@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:ebuttm="urn:ebu:tt:metadata" ttp:timeBase="media" ttp:cellResolution="32 15" xml:lang="">
+  <head>
+    <metadata>
+      <ebuttm:conformsToStandard>urn:ebu:tt:distribution:2018-04</ebuttm:conformsToStandard>
+      <ttm:agent xml:id="speaker1" type="character"><ttm:name type="full">Alice</ttm:name></ttm:agent>
+    </metadata>
+    <styling>
+      <style xml:id="s1" tts:textAlign="center"/>
+      <style xml:id="s2" tts:fontWeight="bold"/>
+      <style xml:id="s3" tts:fontStyle="italic"/>
+      <style xml:id="s4" tts:textDecoration="underline"/>
+      <style xml:id="s5" tts:color="#ff00007f"/>
+      <style xml:id="s6" tts:textAlign="start"/>
+    </styling>
+    <layout>
+      <region xml:id="bottom" tts:origin="3% 3%" tts:extent="94% 94%" tts:displayAlign="after"/>
+      <region xml:id="top" tts:origin="3% 3%" tts:extent="94% 94%" tts:displayAlign="before"/>
+      <region xml:id="a7_1000_1000" tts:origin="10% 10%" tts:extent="90% 90%" tts:displayAlign="before"/>
+    </layout>
+  </head>
+  <body>
+    <div>
+      <p xml:id="p1" begin="00:00:00.000" end="00:00:02.000" region="bottom" style="s1" ttm:agent="speaker1"><span style="s2">Bold</span>, <span style="s3">italic</span>, <span style="s4">under</span> and struck</p>
+      <p xml:id="p2" begin="00:00:02.000" end="00:00:04.000" region="top" style="s1"><span style="s5">Half red</span> outlined shadowed</p>
+      <p xml:id="p3" begin="00:00:04.000" end="00:00:07.000" region="bottom" style="s1">Sing <span begin="00:00:01.000">a </span><span begin="00:00:02.000">song</span></p>
+      <p xml:id="p4" begin="00:00:07.000" end="00:00:09.000" region="a7_1000_1000" style="s6">Top left</p>
+    </div>
+  </body>
+</tt>

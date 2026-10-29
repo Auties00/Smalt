@@ -1,0 +1,268 @@
+# The region geometry, text effects and images imscJS 1.1.5 computes in the documents of w3c/imsc-tests b7f88fe that
+# use tts:textOutline, tts:textShadow, tts:opacity, tts:position or images, between consecutive media time events.
+# Derived from the W3C IMSC test suite (https://github.com/w3c/imsc-tests), Copyright World Wide Web Consortium,
+# used under the W3C 3-clause BSD License. Written by tools/testdata/imsc-oracle/styles.js, which documents the columns.
+I	imsc1/ttml/altText/altText1.ttml	1000000	9000000	0.25	0.25	0.5	0.5	altText1-img.png	false
+P	imsc1/ttml/animation/Animation014.ttml	0	5000000	0	0	1	1	start	before	This text should be outlined in blurred red from 5s to 10sffffffffnonenone
+P	imsc1/ttml/animation/Animation014.ttml	5000000	10000000	0	0	1	1	start	before	This text should be outlined in blurred red from 5s to 10sffffffffff0000ff:0.6none
+I	imsc1/ttml/aspectRatio/aspectRatio3.ttml	1000000	9000000	0	0	1	1	aspectRatio3-img.png	false
+I	imsc1/ttml/aspectRatio/aspectRatio4.ttml	1000000	9000000	0	0	1	1	aspectRatio4-img.png	false
+I	imsc1/ttml/aspectRatio/aspectRatio6.ttml	1000000	9000000	0	0	1	1	aspectRatio6-img.png	false
+P	imsc1/ttml/backgroundColor/BackgroundColor003.ttml	0	10000000	0	0	1	1	start	before	The background is green with 50% opacity. ffffffffnonenone	This text is 100% green.008000ffnonenone
+P	imsc1/ttml/backgroundColor/BackgroundColor005.ttml	0	10000000	0	0	1	1	start	before	The background is magenta with 50% opacity.ffffffffnonenone	\n	This text is 100% magenta.ff00ffffnonenone
+P	imsc1/ttml/color/Color003.ttml	0	10000000	0	0	1	1	start	before	This is the red color as a reference.ff0000ffnonenone	\n	This text must be semi-transparent red.ff000088nonenone
+P	imsc1/ttml/opacity/Opacity001.ttml	0	10000000	0	0	1	1	start	before	This region and text have an opacity of 1.00 (100% opaque).ffffffffnonenone
+P	imsc1/ttml/opacity/Opacity002.ttml	0	10000000	0	0	1	1	start	before	This region and text have an opacity of 0.50 (50% opaque).ffffff80nonenone
+P	imsc1/ttml/opacity/Opacity003.ttml	0	10000000	0	0	1	1	start	before	This region and text have an opacity of 0.10 (10% opaque).ffffff1anonenone
+P	imsc1/ttml/opacity/Opacity004.ttml	0	10000000	0.1	0.1	0.8	0.8	start	before	The red region and text have an opacity of 0.60 (60% opaque).ffffff99nonenone
+P	imsc1/ttml/textOutline/TextOutline001.ttml	0	10000000	0	0	1	1	start	before	This text has no outline.ffffffffnonenone
+P	imsc1/ttml/textOutline/TextOutline002.ttml	0	10000000	0	0	1	1	start	before	This text has a three-pixel outline that is the same color as the text.ffffffffffffffff:1.8none
+P	imsc1/ttml/textOutline/TextOutline004.ttml	0	10000000	0	0	1	1	start	before	This text has a red, two-pixel outline.ffffffffff0000ff:1.2none
+P	imsc1/ttml/textOutline/TextOutline005.ttml	0	5000000	0.1	0.7	0.8	0.2	center	center	This text has a red, 5% outline.000000ffff0000ff:0.96none
+P	imsc1/ttml/textOutline/TextOutline005.ttml	5000000	10000000	0.1	0.7	0.8	0.2	center	center	This text has a green, 10% outline.000000ff00ff00ff:1.92none
+P	imsc1/ttml/timing/BasicTiming005.ttml	0	1000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff00nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff00nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	1000000	2000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff0dnonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff0dnonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	2000000	3000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff1anonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff1anonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	3000000	4000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff33nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff33nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	4000000	5000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff4dnonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff4dnonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	5000000	6000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff66nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff66nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	6000000	7000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff80nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff80nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	7000000	8000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff99nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff99nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	8000000	9000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffffb3nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffffb3nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	9000000	10000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffffccnonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffffccnonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	10000000	11000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffffe6nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffffe6nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	11000000	12000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffffffnonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffffffnonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	12000000	13000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffffbfnonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffffbfnonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	13000000	14000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff80nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff80nonenone
+P	imsc1/ttml/timing/BasicTiming005.ttml	14000000	15000000	0	0	1	1	start	before	This text must start to appear at 1 secondsffffff40nonenone	\n	and fade in to 10 seconds then fade out to 15 secondsffffff40nonenone
+P	imsc1_1/ttml/disparity/disparity001.ttml	0	1000000	0.1	0.64	0.8	0.2	center	center	Disparity of 2%ffffffffnonenone
+I	imsc1_1/ttml/displayAspectRatio/displayAspectRatio003.ttml	1000000	9000000	0	0	1	1	displayAspectRatio003-img.png	false
+I	imsc1_1/ttml/displayAspectRatio/displayAspectRatio004.ttml	1000000	9000000	0	0	1	1	displayAspectRatio004-img.png	false
+I	imsc1_1/ttml/image/image001.ttml	0	1000000	0.3333	0.6815	0.3333	0.1111	image001-img.png	false
+P	imsc1_1/ttml/lengthRootContainerRelative/lengthRootContainerRelative004.ttml	0	1000000	0.05	0.55	0.9	0.4	start	before	tts:padding="0rh 5rw 10rh 20rw"ffffffffnonenone	\n	tts:displayAlign="before" ffffffffnonenone
+P	imsc1_1/ttml/lengthRootContainerRelative/lengthRootContainerRelative004.ttml	0	1000000	0.05	0.05	0.9	0.4	start	after	tts:padding="0rh 5rw 10rh 20rw"ffffffffnonenone	\n	tts:displayAlign="after" ffffffffnonenone
+P	imsc1_1/ttml/lengthRootContainerRelative/lengthRootContainerRelative006.ttml	0	10000000	0	0	1	1	start	before	This text has a 10% outline that is black.ffffffff000000ff:4.32none
+P	imsc1_1/ttml/position/position001.ttml	0	1000000	0.2	0.4	0.6	0.2	center	center	centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	1000000	2000000	0	0.4	0.6	0.2	center	center	leftffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	2000000	3000000	0.4	0.4	0.6	0.2	center	center	rightffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	3000000	4000000	0.2	0	0.6	0.2	center	center	topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	4000000	5000000	0.2	0.8	0.6	0.2	center	center	bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	5000000	6000000	0.1	0.4	0.6	0.2	center	center	25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	6000000	7000000	0.2	0.8	0.6	0.2	center	center	bottom centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	7000000	8000000	0	0.8	0.6	0.2	center	center	bottom leftffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	8000000	9000000	0.4	0.8	0.6	0.2	center	center	bottom rightffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	9000000	10000000	0.2	0.4	0.6	0.2	center	center	center centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	10000000	11000000	0.2	0	0.6	0.2	center	center	center topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	11000000	12000000	0.2	0.8	0.6	0.2	center	center	center bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	12000000	13000000	0	0.4	0.6	0.2	center	center	center leftffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	13000000	14000000	0.4	0.4	0.6	0.2	center	center	center rightffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	14000000	15000000	0.2	0.2	0.6	0.2	center	center	center 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	15000000	16000000	0	0.4	0.6	0.2	center	center	left centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	16000000	17000000	0	0	0.6	0.2	center	center	left topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	17000000	18000000	0	0.8	0.6	0.2	center	center	left bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	18000000	19000000	0	0.2	0.6	0.2	center	center	left 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	19000000	20000000	0.4	0.4	0.6	0.2	center	center	right centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	20000000	21000000	0.4	0	0.6	0.2	center	center	right topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	21000000	22000000	0.4	0.8	0.6	0.2	center	center	right bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	22000000	23000000	0.4	0.2	0.6	0.2	center	center	right 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	23000000	24000000	0.2	0	0.6	0.2	center	center	top centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	24000000	25000000	0	0	0.6	0.2	center	center	top leftffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	25000000	26000000	0.4	0	0.6	0.2	center	center	top rightffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	26000000	27000000	0.1	0.4	0.6	0.2	center	center	25% centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	27000000	28000000	0.1	0	0.6	0.2	center	center	25% topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	28000000	29000000	0.1	0.8	0.6	0.2	center	center	25% bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	29000000	30000000	0.1	0.2	0.6	0.2	center	center	25% 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	30000000	31000000	0.1	0.8	0.6	0.2	center	center	bottom left 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	31000000	32000000	0.3	0.8	0.6	0.2	center	center	bottom right 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	32000000	33000000	0.2	0.6	0.6	0.2	center	center	bottom 25% centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	33000000	34000000	0	0.6	0.6	0.2	center	center	bottom 25% leftffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	34000000	35000000	0.4	0.6	0.6	0.2	center	center	bottom 25% rightffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	35000000	36000000	0.2	0.6	0.6	0.2	center	center	center bottom 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	36000000	37000000	0.1	0.4	0.6	0.2	center	center	center left 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	37000000	38000000	0.3	0.4	0.6	0.2	center	center	center right 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	38000000	39000000	0.2	0.2	0.6	0.2	center	center	center top 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	39000000	40000000	0	0.6	0.6	0.2	center	center	left bottom 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	40000000	41000000	0	0.2	0.6	0.2	center	center	left top 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	41000000	42000000	0.1	0.8	0.6	0.2	center	center	left 25% bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	42000000	43000000	0.1	0.4	0.6	0.2	center	center	left 25% centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	43000000	44000000	0.1	0	0.6	0.2	center	center	left 25% topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	44000000	45000000	0.4	0.6	0.6	0.2	center	center	right bottom 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	45000000	46000000	0.4	0.2	0.6	0.2	center	center	right top 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	46000000	47000000	0.3	0.8	0.6	0.2	center	center	right 25% bottomffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	47000000	48000000	0.3	0.4	0.6	0.2	center	center	right 25% centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	48000000	49000000	0.3	0	0.6	0.2	center	center	right 25% topffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	49000000	50000000	0.1	0	0.6	0.2	center	center	top left 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	50000000	51000000	0.3	0	0.6	0.2	center	center	top right 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	51000000	52000000	0.2	0.2	0.6	0.2	center	center	top 25% centerffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	52000000	53000000	0	0.2	0.6	0.2	center	center	top 25% leftffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	53000000	54000000	0.4	0.2	0.6	0.2	center	center	top 25% rightffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	54000000	55000000	0.1	0.6	0.6	0.2	center	center	bottom 25% left 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	55000000	56000000	0.3	0.6	0.6	0.2	center	center	bottom 25% right 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	56000000	57000000	0.1	0.6	0.6	0.2	center	center	left 25% bottom 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	57000000	58000000	0.3	0.6	0.6	0.2	center	center	right 25% bottom 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	58000000	59000000	0.1	0.2	0.6	0.2	center	center	top 25% left 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	59000000	60000000	0.3	0.2	0.6	0.2	center	center	top 25% right 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	60000000	61000000	0.1	0.2	0.6	0.2	center	center	left 25% top 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position001.ttml	61000000	62000000	0.3	0.2	0.6	0.2	center	center	right 25% top 25%ffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	0	1000000	0.1875	0.45	0.625	0.1	center	center	centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	1000000	2000000	0	0.45	0.625	0.1	center	center	leftffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	2000000	3000000	0.375	0.45	0.625	0.1	center	center	rightffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	3000000	4000000	0.1875	0	0.625	0.1	center	center	topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	4000000	5000000	0.1875	0.9	0.625	0.1	center	center	bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	5000000	6000000	0.075	0.45	0.625	0.1	center	center	48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	6000000	7000000	0.1875	0.9	0.625	0.1	center	center	bottom centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	7000000	8000000	0	0.9	0.625	0.1	center	center	bottom leftffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	8000000	9000000	0.375	0.9	0.625	0.1	center	center	bottom rightffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	9000000	10000000	0.1875	0.45	0.625	0.1	center	center	center centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	10000000	11000000	0.1875	0	0.625	0.1	center	center	center topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	11000000	12000000	0.1875	0.9	0.625	0.1	center	center	center bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	12000000	13000000	0	0.45	0.625	0.1	center	center	center leftffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	13000000	14000000	0.375	0.45	0.625	0.1	center	center	center rightffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	14000000	15000000	0.1875	0.1	0.625	0.1	center	center	center 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	15000000	16000000	0	0.45	0.625	0.1	center	center	left centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	16000000	17000000	0	0	0.625	0.1	center	center	left topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	17000000	18000000	0	0.9	0.625	0.1	center	center	left bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	18000000	19000000	0	0.1	0.625	0.1	center	center	left 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	19000000	20000000	0.375	0.45	0.625	0.1	center	center	right centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	20000000	21000000	0.375	0	0.625	0.1	center	center	right topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	21000000	22000000	0.375	0.9	0.625	0.1	center	center	right bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	22000000	23000000	0.375	0.1	0.625	0.1	center	center	right 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	23000000	24000000	0.1875	0	0.625	0.1	center	center	top centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	24000000	25000000	0	0	0.625	0.1	center	center	top leftffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	25000000	26000000	0.375	0	0.625	0.1	center	center	top rightffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	26000000	27000000	0.075	0.45	0.625	0.1	center	center	48px centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	27000000	28000000	0.075	0	0.625	0.1	center	center	48px topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	28000000	29000000	0.075	0.9	0.625	0.1	center	center	48px bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	29000000	30000000	0.075	0.1	0.625	0.1	center	center	48px 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	30000000	31000000	0.075	0.9	0.625	0.1	center	center	bottom left 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	31000000	32000000	0.3	0.9	0.625	0.1	center	center	bottom right 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	32000000	33000000	0.1875	0.8	0.625	0.1	center	center	bottom 48px centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	33000000	34000000	0	0.8	0.625	0.1	center	center	bottom 48px leftffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	34000000	35000000	0.375	0.8	0.625	0.1	center	center	bottom 48px rightffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	35000000	36000000	0.1875	0.8	0.625	0.1	center	center	center bottom 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	36000000	37000000	0.075	0.45	0.625	0.1	center	center	center left 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	37000000	38000000	0.3	0.45	0.625	0.1	center	center	center right 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	38000000	39000000	0.1875	0.1	0.625	0.1	center	center	center top 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	39000000	40000000	0	0.8	0.625	0.1	center	center	left bottom 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	40000000	41000000	0	0.1	0.625	0.1	center	center	left top 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	41000000	42000000	0.075	0.9	0.625	0.1	center	center	left 48px bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	42000000	43000000	0.075	0.45	0.625	0.1	center	center	left 48px centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	43000000	44000000	0.075	0	0.625	0.1	center	center	left 48px topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	44000000	45000000	0.375	0.8	0.625	0.1	center	center	right bottom 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	45000000	46000000	0.375	0.1	0.625	0.1	center	center	right top 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	46000000	47000000	0.3	0.9	0.625	0.1	center	center	right 48px bottomffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	47000000	48000000	0.3	0.45	0.625	0.1	center	center	right 48px centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	48000000	49000000	0.3	0	0.625	0.1	center	center	right 48px topffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	49000000	50000000	0.075	0	0.625	0.1	center	center	top left 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	50000000	51000000	0.3	0	0.625	0.1	center	center	top right 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	51000000	52000000	0.1875	0.1	0.625	0.1	center	center	top 48px centerffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	52000000	53000000	0	0.1	0.625	0.1	center	center	top 48px leftffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	53000000	54000000	0.375	0.1	0.625	0.1	center	center	top 48px rightffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	54000000	55000000	0.075	0.8	0.625	0.1	center	center	bottom 48px left 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	55000000	56000000	0.3	0.8	0.625	0.1	center	center	bottom 48px right 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	56000000	57000000	0.075	0.8	0.625	0.1	center	center	left 48px bottom 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	57000000	58000000	0.3	0.8	0.625	0.1	center	center	right 48px bottom 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	58000000	59000000	0.075	0.1	0.625	0.1	center	center	top 48px left 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	59000000	60000000	0.3	0.1	0.625	0.1	center	center	top 48px right 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	60000000	61000000	0.075	0.1	0.625	0.1	center	center	left 48px top 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position002.ttml	61000000	62000000	0.3	0.1	0.625	0.1	center	center	right 48px top 48pxffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	0	1000000	0.2	0.4	0.6	0.2	center	center	centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	1000000	2000000	0	0.4	0.6	0.2	center	center	leftffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	2000000	3000000	0.4	0.4	0.6	0.2	center	center	rightffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	3000000	4000000	0.2	0	0.6	0.2	center	center	topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	4000000	5000000	0.2	0.8	0.6	0.2	center	center	bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	5000000	6000000	0.1406	0.4	0.6	0.2	center	center	25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	6000000	7000000	0.2	0.8	0.6	0.2	center	center	bottom centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	7000000	8000000	0	0.8	0.6	0.2	center	center	bottom leftffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	8000000	9000000	0.4	0.8	0.6	0.2	center	center	bottom rightffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	9000000	10000000	0.2	0.4	0.6	0.2	center	center	center centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	10000000	11000000	0.2	0	0.6	0.2	center	center	center topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	11000000	12000000	0.2	0.8	0.6	0.2	center	center	center bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	12000000	13000000	0	0.4	0.6	0.2	center	center	center leftffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	13000000	14000000	0.4	0.4	0.6	0.2	center	center	center rightffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	14000000	15000000	0.2	0.25	0.6	0.2	center	center	center 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	15000000	16000000	0	0.4	0.6	0.2	center	center	left centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	16000000	17000000	0	0	0.6	0.2	center	center	left topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	17000000	18000000	0	0.8	0.6	0.2	center	center	left bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	18000000	19000000	0	0.4444	0.6	0.2	center	center	left 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	19000000	20000000	0.4	0.4	0.6	0.2	center	center	right centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	20000000	21000000	0.4	0	0.6	0.2	center	center	right topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	21000000	22000000	0.4	0.8	0.6	0.2	center	center	right bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	22000000	23000000	0.4	0.4444	0.6	0.2	center	center	right 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	23000000	24000000	0.2	0	0.6	0.2	center	center	top centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	24000000	25000000	0	0	0.6	0.2	center	center	top leftffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	25000000	26000000	0.4	0	0.6	0.2	center	center	top rightffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	26000000	27000000	0.25	0.4	0.6	0.2	center	center	25rw centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	27000000	28000000	0.25	0	0.6	0.2	center	center	25rw topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	28000000	29000000	0.25	0.8	0.6	0.2	center	center	25rw bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	29000000	30000000	0.25	0.25	0.6	0.2	center	center	25rw 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	30000000	31000000	0.25	0.8	0.6	0.2	center	center	bottom left 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	31000000	32000000	0.15	0.8	0.6	0.2	center	center	bottom right 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	32000000	33000000	0.2	0.55	0.6	0.2	center	center	bottom 25rh centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	33000000	34000000	0	0.55	0.6	0.2	center	center	bottom 25rh leftffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	34000000	35000000	0.4	0.55	0.6	0.2	center	center	bottom 25rh rightffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	35000000	36000000	0.2	0.55	0.6	0.2	center	center	center bottom 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	36000000	37000000	0.25	0.4	0.6	0.2	center	center	center left 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	37000000	38000000	0.15	0.4	0.6	0.2	center	center	center right 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	38000000	39000000	0.2	0.25	0.6	0.2	center	center	center top 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	39000000	40000000	0	0.55	0.6	0.2	center	center	left bottom 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	40000000	41000000	0	0.25	0.6	0.2	center	center	left top 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	41000000	42000000	0.25	0.8	0.6	0.2	center	center	left 25rw bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	42000000	43000000	0.25	0.4	0.6	0.2	center	center	left 25rw centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	43000000	44000000	0.25	0	0.6	0.2	center	center	left 25rw topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	44000000	45000000	0.4	0.55	0.6	0.2	center	center	right bottom 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	45000000	46000000	0.4	0.25	0.6	0.2	center	center	right top 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	46000000	47000000	0.15	0.8	0.6	0.2	center	center	right 25rw bottomffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	47000000	48000000	0.15	0.4	0.6	0.2	center	center	right 25rw centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	48000000	49000000	0.15	0	0.6	0.2	center	center	right 25rw topffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	49000000	50000000	0.25	0	0.6	0.2	center	center	top left 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	50000000	51000000	0.15	0	0.6	0.2	center	center	top right 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	51000000	52000000	0.2	0.25	0.6	0.2	center	center	top 25rh centerffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	52000000	53000000	0	0.25	0.6	0.2	center	center	top 25rh leftffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	53000000	54000000	0.4	0.25	0.6	0.2	center	center	top 25rh rightffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	54000000	55000000	0.25	0.55	0.6	0.2	center	center	bottom 25rh left 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	55000000	56000000	0.15	0.55	0.6	0.2	center	center	bottom 25rh right 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	56000000	57000000	0.25	0.55	0.6	0.2	center	center	left 25rw bottom 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	57000000	58000000	0.15	0.55	0.6	0.2	center	center	right 25rw bottom 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	58000000	59000000	0.25	0.25	0.6	0.2	center	center	top 25rh left 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	59000000	60000000	0.15	0.25	0.6	0.2	center	center	top 25rh right 25rwffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	60000000	61000000	0.25	0.25	0.6	0.2	center	center	left 25rw top 25rhffffffffnonenone
+P	imsc1_1/ttml/position/position003.ttml	61000000	62000000	0.15	0.25	0.6	0.2	center	center	right 25rw top 25rhffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign001.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign002.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign003.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	0	1000000	0.1	0.3	0.8	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone	\n
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	0	1000000	0.1	0.3	0.8	0.4	center	center	tts:rubyAlign="spaceAround"ffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	1000000	2000000	0.1	0.3	0.8	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	1000000	2000000	0.1	0.3	0.8	0.4	center	center	tts:rubyAlign="spaceAround"ffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	2000000	3000000	0.1	0.3	0.8	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	2000000	3000000	0.1	0.3	0.8	0.4	center	center	tts:rubyAlign="spaceAround"ffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	3000000	4000000	0.1	0.3	0.8	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/rubyAlign/rubyAlign004.ttml	3000000	4000000	0.1	0.3	0.8	0.4	center	center	tts:rubyAlign="center"ffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby001.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	利用許諾ffffffffnonenone	ライセンスffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby002.ttml	0	1000000	0.4	0.1	0.2	0.8	center	center	東南ffffffffnonenone	とうなんffffffffnonenone	たつみffffffffnonenone	の方角ffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby003.ttml	0	1000000	0.3	0.1	0.4	0.8	center	center	Lorem ipsumffffffffnonenone	\n	利用許諾ffffffffnonenone	ライセンスffffffffnonenone	\n	dolor sit amet ffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby004.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	利用許諾ffffffffnonenone	(ffffffffnonenone	ライセンスffffffffnonenone	)ffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby005.ttml	0	1000000	0.1	0.35	0.8	0.3	center	center	base base baseffffffffnonenone	50% base font sizeffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby005.ttml	1000000	2000000	0.1	0.35	0.8	0.3	center	center	base base baseffffffffnonenone	50% base font sizeffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby005.ttml	2000000	3000000	0.1	0.35	0.8	0.3	center	center	base base baseffffffffnonenone	100% base font sizeffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby005.ttml	3000000	4000000	0.1	0.35	0.8	0.3	center	center	base base baseffffffffnonenone	100% base font sizeffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby005.ttml	4000000	5000000	0.1	0.35	0.8	0.3	center	center	base base baseffffffffnonenone	100% base font sizeffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby005.ttml	5000000	6000000	0.1	0.35	0.8	0.3	center	center	base base baseffffffffnonenone	100% base font sizeffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby006.ttml	0	1000000	0.2	0.63	0.6	0.3	center	center	single underline baseffffffffnonenone	defaultffffffffnonenone
+P	imsc1_1/ttml/ruby/ruby006.ttml	0	1000000	0.2	0.07	0.6	0.3	center	center	single underline baseffffffffnonenone	preserveffffffffnonenone	 ffffffffnonenone
+P	imsc1_1/ttml/textCombine/textCombine001.ttml	0	1000000	0.18	0.1	0.1	0.8	center	center	あいffffffffnonenone	AB34ffffffffnonenone	三四ffffffffnonenone
+P	imsc1_1/ttml/textCombine/textCombine001.ttml	0	1000000	0.72	0.1	0.1	0.8	center	center	あいffffffffnonenone	AB34ffffffffnonenone	三四ffffffffnonenone
+P	imsc1_1/ttml/textCombine/textCombine002.ttml	0	1000000	0.18	0.1	0.1	0.8	center	center	あいffffffffnonenone	AB34ffffffffnonenone	2ndffffffffnonenone	三四ffffffffnonenone
+P	imsc1_1/ttml/textCombine/textCombine002.ttml	0	1000000	0.72	0.1	0.1	0.8	center	center	あいffffffffnonenone	AB34ffffffffnonenone	2ndffffffffnonenone	三四ffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis001.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	花ffffffffnonenone	 ffffffffnonenone	よffffffffnonenone	 ffffffffnonenone	りffffffffnonenone	 ffffffffnonenone	だffffffffnonenone	 ffffffffnonenone	んffffffffnonenone	 ffffffffnonenone	ごffffffffnonenone	\n	花ffffffffnonenone	 ffffffffnonenone	よffffffffnonenone	 ffffffffnonenone	りffffffffnonenone	 ffffffffnonenone	だffffffffnonenone	 ffffffffnonenone	んffffffffnonenone	 ffffffffnonenone	ごffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis002.ttml	0	1000000	0.3	0.3	0.4	0.4	center	center	hello ffffffffnonenone	bonjourffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis003.ttml	0	1000000	0.4	0.3	0.2	0.4	center	center	花ffffffffnonenone	よffffffffnonenone	りffffffffnonenone	\n	花ffffffffnonenone	よffffffffnonenone	りffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	0	1000000	0.1	0.1	0.8	0.8	center	center	\n	tbrl ffffffffnonenone	beforeffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	1000000	2000000	0.1	0.1	0.8	0.8	center	center	tbrl ffffffffnonenone	afterffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	2000000	3000000	0.1	0.1	0.8	0.8	center	center	\n	tblr ffffffffnonenone	beforeffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	3000000	4000000	0.1	0.1	0.8	0.8	center	center	tblr ffffffffnonenone	afterffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	4000000	5000000	0.1	0.1	0.8	0.8	center	center	\n	lrtb ffffffffnonenone	beforeffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	5000000	6000000	0.1	0.1	0.8	0.8	center	center	lrtb ffffffffnonenone	afterffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	6000000	7000000	0.1	0.1	0.8	0.8	center	center	\n	rltb ffffffffnonenone	beforeffffffffnonenone
+P	imsc1_1/ttml/textEmphasis/textEmphasis004.ttml	7000000	8000000	0.1	0.1	0.8	0.8	center	center	rltb ffffffffnonenone	afterffffffffnonenone

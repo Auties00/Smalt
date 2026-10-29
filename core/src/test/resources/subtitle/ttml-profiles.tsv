@@ -1,0 +1,27 @@
+# The paragraphs, regions and text effects imscJS 1.1.5 shows in the documents of ttml-profiles, the cues of core's
+# TtmlProfilesTest written in each TTML profile. Written by tools/testdata/imsc-oracle/styles.js --all, which
+# documents the columns.
+P	ebu-tt-d.ttml	0	2000000	0.03	0.03	0.94	0.94	center	after	Boldffffffffnonenone	, ffffffffnonenone	italicffffffffnonenone	, ffffffffnonenone	underffffffffnonenone	 and struckffffffffnonenone
+P	ebu-tt-d.ttml	2000000	4000000	0.03	0.03	0.94	0.94	center	before	Half redff00007fnonenone	 outlined shadowedffffffffnonenone
+P	ebu-tt-d.ttml	4000000	5000000	0.03	0.03	0.94	0.94	center	after	Singffffffffnonenone
+P	ebu-tt-d.ttml	5000000	6000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	affffffffnonenone
+P	ebu-tt-d.ttml	6000000	7000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone	songffffffffnonenone
+P	ebu-tt-d.ttml	7000000	9000000	0.1	0.1	0.9	0.9	start	before	Top leftffffffffnonenone
+P	imsc1-1-text.ttml	0	2000000	0.03	0.03	0.94	0.94	center	after	Boldffffffffnonenone	, ffffffffnonenone	italicffffffffnonenone	, ffffffffnonenone	underffffffffnonenone	 and ffffffffnonenone	struckffffffffnonenone
+P	imsc1-1-text.ttml	2000000	4000000	0.03	0.03	0.94	0.94	center	before	Half redff00007fnonenone	 ffffffffnonenone	outlined ffffffff00ff00ff:1.4976none	shadowedffffffff00ff00ff:1.4976000000ff:1.9987:0.9994:0
+P	imsc1-1-text.ttml	4000000	5000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone
+P	imsc1-1-text.ttml	5000000	6000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone
+P	imsc1-1-text.ttml	6000000	7000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone	songffffffffnonenone
+P	imsc1-1-text.ttml	7000000	9000000	0.1	0.1	0.9	0.9	start	before	Top leftffffffffnonenone
+P	imsc1-text.ttml	0	2000000	0.03	0.03	0.94	0.94	center	after	Boldffffffffnonenone	, ffffffffnonenone	italicffffffffnonenone	, ffffffffnonenone	underffffffffnonenone	 and ffffffffnonenone	struckffffffffnonenone
+P	imsc1-text.ttml	2000000	4000000	0.03	0.03	0.94	0.94	center	before	Half redff00007fnonenone	 ffffffffnonenone	outlined ffffffff00ff00ff:1.4976none	shadowedffffffff00ff00ff:1.4976none
+P	imsc1-text.ttml	4000000	5000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone
+P	imsc1-text.ttml	5000000	6000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone
+P	imsc1-text.ttml	6000000	7000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone	songffffffffnonenone
+P	imsc1-text.ttml	7000000	9000000	0.1	0.1	0.9	0.9	start	before	Top leftffffffffnonenone
+P	smpte-tt.ttml	0	2000000	0.03	0.03	0.94	0.94	center	after	Boldffffffffnonenone	, ffffffffnonenone	italicffffffffnonenone	, ffffffffnonenone	underffffffffnonenone	 and ffffffffnonenone	struckffffffffnonenone
+P	smpte-tt.ttml	2000000	4000000	0.03	0.03	0.94	0.94	center	before	Half redff00007fnonenone	 ffffffffnonenone	outlined ffffffff00ff00ff:1.4976none	shadowedffffffff00ff00ff:1.4976none
+P	smpte-tt.ttml	4000000	5000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone
+P	smpte-tt.ttml	5000000	6000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone
+P	smpte-tt.ttml	6000000	7000000	0.03	0.03	0.94	0.94	center	after	Sing ffffffffnonenone	a ffffffffnonenone	songffffffffnonenone
+P	smpte-tt.ttml	7000000	9000000	0.1	0.1	0.9	0.9	start	before	Top leftffffffffnonenone
