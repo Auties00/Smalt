@@ -1,0 +1,486 @@
+package com.github.auties00.smalt.container.packaging;
+
+import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.hls.HlsDemuxer;
+import com.github.auties00.smalt.container.hls.HlsDemuxerOptions;
+import com.github.auties00.smalt.io.DataReferenceResolver;
+import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.validate.Validators;
+import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.TrackKind;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Packages encodes as Low-Latency HLS (rfc8216bis) and low-latency DASH (DASH-IF IOP low-latency modes) events, through
+ * an output that validates every playlist and manifest the moment it is written against the files on disk then: parts
+ * that never exceed the part target and, but the last of a segment, last at least 85% of it, parts that add up to
+ * their segment's duration and bytes, preload hints that name the part written next, rendition reports that never run
+ * ahead of the playlists they name, and manifests whose segments are available a segment less one part early. The
+ * presentations read back (Smalt's demuxers, ffmpeg as the oracle) give the input's packets, and a player following
+ * the playlists through {@link LowLatencyPlaylists} with blocking reloads, while the presentation is packaged on
+ * another thread, reads every packet.
+ */
+@DisplayName("Packager low latency")
+class PackagerLowLatencyTest {
+    private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
+
+    private static final Pattern PART = Pattern.compile("#EXT-X-PART:DURATION=([0-9.]+),URI=\"([^\"]+)\"");
+
+    private static final Pattern HINT = Pattern.compile("#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"([^\"]+)\"(?:,BYTERANGE-START=(\\d+))?");
+
+    /** Records every version and validates it on the spot. */
+    private static Presentations.Recording recording(Path directory) {
+        return new Presentations.Recording(directory, (name, bytes) -> {
+            if (name.endsWith(".m3u8")) {
+                Validators.assertValidHls(directory.resolve(name));
+            } else if (name.endsWith(".mpd")) {
+                Validators.assertValidDash(directory.resolve(name));
+            }
+        });
+    }
+
+    private static PackagingResult pack(PackageOutput output, PackagingOptions options, Path input) {
+        try (var source = MediaSource.of(input)) {
+            return Packager.pack(List.of(Rendition.of("v", source)), output, options);
+        }
+    }
+
+    private static int count(String text, String regex) {
+        var matcher = Pattern.compile(regex).matcher(text);
+        var count = 0;
+        while (matcher.find()) {
+            count++;
+        }
+        return count;
+    }
+
+    /** Returns the part tags of a playlist. */
+    private static List<String> partLines(String playlist) {
+        return playlist.lines().filter(line -> line.startsWith("#EXT-X-PART:")).toList();
+    }
+
+    /** Returns the URIs of the parts a playlist lists. */
+    private static List<String> partUris(String playlist) {
+        var uris = new ArrayList<String>();
+        var matcher = PART.matcher(playlist);
+        while (matcher.find()) {
+            uris.add(matcher.group(2));
+        }
+        return uris;
+    }
+
+    /** Counts the movie fragment boxes at the top level of a file. */
+    private static int fragments(byte[] file) {
+        var count = 0;
+        for (var offset = 0; offset + 8 <= file.length; ) {
+            var size = ByteBuffer.wrap(file, offset, 4).getInt();
+            if (new String(file, offset + 4, 4, StandardCharsets.ISO_8859_1).equals("moof")) {
+                count++;
+            }
+            offset += size;
+        }
+        return count;
+    }
+
+    @ParameterizedTest(name = "byte ranges: {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("write Low-Latency HLS playlists after every part, whose hints name the next part")
+    void hls(boolean byteRanges) {
+        var input = Presentations.video("320x240", "400k", 30, 4);
+        var directory = Presentations.directory("ll-hls-" + byteRanges);
+        var output = recording(directory);
+        var options = PackagingOptions.hlsCmaf().toBuilder().segmentMicros(1_000_000).byteRanges(byteRanges)
+                .presentation(PackagingOptions.Presentation.EVENT).programDateTime(START).lowLatency(200_000)
+                .build();
+        pack(output, options, input);
+        var versions = output.texts("v_video.m3u8");
+        // five parts per one-second segment, a version per part and per segment, then the complete playlist
+        assertTrue(versions.size() >= 20, versions.size() + " versions");
+        var parts = new ArrayList<String>();
+        // the hints written after the last part name a part the end of the presentation never writes
+        var finalPart = partLines(versions.getLast()).getLast();
+        for (var index = 0; index < versions.size(); index++) {
+            var version = versions.get(index);
+            var last = index == versions.size() - 1;
+            assertTrue(version.contains("#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=0.600000\n"),
+                    version);
+            assertTrue(version.contains("#EXT-X-PART-INF:PART-TARGET=0.200000\n"), version);
+            assertTrue(version.contains("#EXT-X-TARGETDURATION:1\n"), "the target never changes: " + version);
+            assertEquals(!last, version.contains("#EXT-X-PRELOAD-HINT"), version);
+            var matcher = PART.matcher(version);
+            while (matcher.find()) {
+                if (!byteRanges && !parts.contains(matcher.group(2))) {
+                    parts.add(matcher.group(2));
+                }
+            }
+            var hint = HINT.matcher(version);
+            if (!last) {
+                assertTrue(hint.find(), version);
+                if (partLines(version).contains(finalPart)) {
+                    continue;
+                }
+                if (byteRanges) {
+                    assertEquals("v_video.mp4", hint.group(1));
+                    // the next part starts where the file ends now
+                    var range = "@" + hint.group(2) + Character.toString(34);
+                    assertFalse(version.contains(range), "a hint names a part not listed yet");
+                    assertTrue(versions.subList(index + 1, versions.size()).stream()
+                            .anyMatch(later -> later.contains(range)), "the hinted byte range starts the next part");
+                } else {
+                    var hinted = hint.group(1);
+                    assertFalse(partUris(version).contains(hinted), "a hint names a part not listed yet");
+                    assertTrue(versions.subList(index + 1, versions.size()).stream()
+                            .anyMatch(later -> partUris(later).contains(hinted)), "hinted " + hinted);
+                }
+            }
+        }
+        var last = versions.getLast();
+        assertTrue(last.endsWith("#EXT-X-ENDLIST\n"), last);
+        // each playlist reports the other once it has a part; the audio runs a frame past four seconds, into a fifth
+        // segment of one part
+        assertTrue(last.contains("#EXT-X-RENDITION-REPORT:URI=\"v_audio.m3u8\",LAST-MSN=4,LAST-PART=0\n"), last);
+        assertTrue(versions.stream().filter(version -> version.contains("#EXT-X-RENDITION-REPORT:URI=\"v_audio.m3u8\""))
+                .count() >= versions.size() - 2, "reports from the first parts on");
+        assertEquals(4, count(last, "#EXTINF:"), last);
+        if (!byteRanges) {
+            assertEquals(20, parts.size(), "five parts per segment: " + parts);
+            assertEquals("v_video_part00001.m4s", parts.getFirst());
+            for (var segment = 1; segment <= 4; segment++) {
+                var bytes = Presentations.read(directory.resolve(String.format("v_video_%05d.m4s", segment)));
+                assertEquals(5, fragments(bytes), "segment " + segment + " is five CMAF chunks");
+            }
+        } else {
+            assertEquals(20, fragments(Presentations.read(directory.resolve("v_video.mp4"))),
+                    "five CMAF chunks per segment");
+        }
+        // the audio parts: AAC frames of 21.3 ms, nine to a part
+        var audio = output.texts("v_audio.m3u8").getLast();
+        var durations = PART.matcher(audio);
+        while (durations.find()) {
+            var duration = Double.parseDouble(durations.group(1));
+            assertTrue(duration <= 0.2, audio);
+        }
+        assertTrue(audio.contains("#EXT-X-PART:DURATION=0.192000,"), audio);
+        Validators.assertValidHls(directory.resolve("master.m3u8"));
+        for (var kind : List.of(TrackKind.VIDEO, TrackKind.AUDIO)) {
+            var original = Presentations.source(input, kind);
+            try (var demuxer = Presentations.hls(directory.resolve("master.m3u8"))) {
+                var read = Presentations.streams(demuxer).stream().filter(stream -> stream.track().kind() == kind)
+                        .findFirst().orElseThrow();
+                Presentations.assertSamePackets(kind.name(), original, read,
+                        read.startMicros() - original.startMicros(), true);
+            }
+        }
+        // ffmpeg reads the segments of the ended playlists
+        assertEquals(java.util.Set.of("h264", "aac"), java.util.Set.copyOf(Presentations.probe(
+                directory.resolve("master.m3u8"))));
+        assertEquals(Presentations.packets(input), Presentations.packets(directory.resolve("master.m3u8")));
+    }
+
+    @Test
+    @DisplayName("write low-latency DASH manifests of chunked segments, available a segment less one part early")
+    void dash() throws Exception {
+        var input = Presentations.video("320x240", "400k", 30, 4);
+        var directory = Presentations.directory("ll-dash");
+        var output = recording(directory);
+        var options = PackagingOptions.dash().toBuilder().segmentMicros(1_000_000)
+                .presentation(PackagingOptions.Presentation.EVENT).programDateTime(START).lowLatency(250_000).build();
+        pack(output, options, input);
+        var versions = output.texts("manifest.mpd");
+        assertTrue(versions.size() >= 4, versions.size() + " versions");
+        for (var index = 0; index < versions.size(); index++) {
+            var version = versions.get(index);
+            var last = index == versions.size() - 1;
+            assertTrue(version.contains("http://www.dashif.org/guidelines/low-latency-live-v5"), version);
+            assertTrue(version.contains("<ServiceDescription id=\"0\">\n    <Latency target=\"750\" referenceId=\"0\"/>"),
+                    version);
+            assertEquals(2, count(version, "<ProducerReferenceTime id=\"0\" type=\"encoder\" "
+                    + "wallClockTime=\"2026-01-01T00:00:00.000Z\" presentationTime=\"0\"/>"), version);
+            assertEquals(last ? 0 : 2, count(version, "availabilityTimeOffset=\"0.750000\" "
+                    + "availabilityTimeComplete=\"false\""), version);
+        }
+        // a part takes the frames that fit in 250 ms, seven of 33.3 ms: a second is four such parts and two frames
+        for (var segment = 1; segment <= 4; segment++) {
+            var bytes = Presentations.read(directory.resolve(String.format("v_video_%05d.m4s", segment)));
+            assertEquals(5, fragments(bytes), "segment " + segment + " is five CMAF chunks");
+        }
+        try (var demuxer = Presentations.dash(directory.resolve("manifest.mpd"))) {
+            var streams = Presentations.streams(demuxer);
+            for (var kind : List.of(TrackKind.VIDEO, TrackKind.AUDIO)) {
+                var original = Presentations.source(input, kind);
+                var read = streams.stream().filter(stream -> stream.track().kind() == kind).findFirst().orElseThrow();
+                Presentations.assertSamePackets(kind.name(), original, read,
+                        read.startMicros() - original.startMicros(), true);
+            }
+        }
+        // ffprobe lists the streams of the manifest's program, then the streams again
+        // DASH low latency writes no part files: each segment is its chunks
+        try (var listing = Files.list(directory)) {
+            assertTrue(listing.noneMatch(file -> file.getFileName().toString().contains("_part")), "no part files");
+        }
+        // ffmpeg reads every chunk of the joined segments of each stream (it plays a dynamic manifest from the live
+        // edge of the wall clock, long past this event)
+        for (var kind : List.of(TrackKind.VIDEO, TrackKind.AUDIO)) {
+            var name = kind == TrackKind.VIDEO ? "v_video" : "v_audio";
+            var joined = new ByteArrayOutputStream();
+            joined.writeBytes(Presentations.read(directory.resolve(name + "_init.mp4")));
+            for (var segment = 1; Files.exists(directory.resolve(String.format("%s_%05d.m4s", name, segment)));
+                 segment++) {
+                joined.writeBytes(Presentations.read(directory.resolve(String.format("%s_%05d.m4s", name, segment))));
+            }
+            var file = directory.resolve(name + "-joined.mp4");
+            Files.write(file, joined.toByteArray());
+            assertEquals(Presentations.source(input, kind).packets().size(), Presentations.packets(file), name);
+        }
+    }
+
+    @Test
+    @DisplayName("serve blocking playlist reloads to a player following the presentation while it is packaged")
+    void blockingReloads() throws Exception {
+        var input = Presentations.video("320x240", "400k", 30, 4);
+        var directory = Presentations.directory("ll-blocking");
+        var files = new CompletedFiles(PackageOutput.directory(directory));
+        var playlists = LowLatencyPlaylists.of(files);
+        var options = PackagingOptions.hlsCmaf().toBuilder().segmentMicros(1_000_000)
+                .presentation(PackagingOptions.Presentation.EVENT).lowLatency(200_000).build();
+        var failure = new AtomicReference<Throwable>();
+        var packager = Thread.ofPlatform().start(() -> {
+            try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source);
+                 var writer = Packager.open(List.of(Rendition.builder(demuxer.tracks()).name("v").build()),
+                         playlists, options)) {
+                for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                    writer.writePacket("v", packet);
+                    // a live source: a few packets per part
+                    Thread.sleep(2);
+                }
+                writer.finish();
+            } catch (Throwable throwable) {
+                failure.set(throwable);
+            }
+        });
+        var requests = new ArrayList<String>();
+        DataReferenceResolver server = reference -> {
+            var location = reference.location();
+            synchronized (requests) {
+                requests.add(location);
+            }
+            try {
+                if (location.contains(".m3u8")) {
+                    var answer = playlists.request(location, Duration.ofSeconds(30));
+                    assertEquals(200, answer.status(), location);
+                    return answer.playlist().map(text -> MediaSource.of(text.getBytes(StandardCharsets.UTF_8)));
+                }
+                return files.await(location, Duration.ofSeconds(30)).map(MediaSource::of);
+            } catch (InterruptedException exception) {
+                throw new IllegalStateException(exception);
+            }
+        };
+        // the master playlist is written once every stream has a segment
+        while (playlists.playlist("master.m3u8").isEmpty() && packager.isAlive()) {
+            Thread.sleep(5);
+        }
+        var master = playlists.playlist("master.m3u8").orElseThrow();
+        var hlsOptions = HlsDemuxerOptions.defaults().toBuilder().followLive(true).liveFromFirstSegment(true).build();
+        List<Packet> video;
+        try (var demuxer = HlsDemuxer.open("master.m3u8", DemuxerOptions.builder().dataReferences(server).build(),
+                hlsOptions)) {
+            var track = demuxer.tracks().stream().filter(candidate -> candidate.kind() == TrackKind.VIDEO)
+                    .findFirst().orElseThrow();
+            video = new ArrayList<>();
+            for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                if (packet.trackId() == track.id()) {
+                    video.add(packet);
+                }
+            }
+        }
+        packager.join();
+        assertNull(failure.get(), () -> "the packager failed: " + failure.get());
+        assertTrue(master.contains("#EXT-X-STREAM-INF:"), master);
+        var original = Presentations.source(input, TrackKind.VIDEO);
+        assertEquals(original.packets().size(), video.size(), "every video packet is read once");
+        for (var index = 0; index < video.size(); index++) {
+            assertTrue(java.util.Arrays.equals(original.packets().get(index).data(), video.get(index).data()),
+                    "packet " + index);
+        }
+        synchronized (requests) {
+            assertTrue(requests.stream().anyMatch(request -> request.contains("_HLS_msn=")
+                    && request.contains("_HLS_part=")), "the player asked for parts with blocking reloads: "
+                    + requests);
+            assertTrue(requests.stream().anyMatch(request -> request.contains("_part")),
+                    "the player read parts: " + requests);
+        }
+    }
+
+    @Test
+    @DisplayName("answer the delivery directives as rfc8216bis clause 6.2.5.2 asks")
+    void directives() throws Exception {
+        var directory = Presentations.directory("ll-directives");
+        var playlists = LowLatencyPlaylists.of(PackageOutput.directory(directory));
+        assertEquals(404, playlists.request("a.m3u8").status());
+        write(playlists, "a.m3u8", """
+                #EXTM3U
+                #EXT-X-TARGETDURATION:1
+                #EXT-X-MEDIA-SEQUENCE:3
+                #EXT-X-PART:DURATION=0.2,URI="p1.m4s"
+                #EXTINF:1.0,
+                s3.m4s
+                #EXT-X-PART:DURATION=0.2,URI="p2.m4s"
+                """);
+        assertEquals("#EXTM3U", Files.readAllLines(directory.resolve("a.m3u8")).getFirst(), "written through");
+        assertEquals(200, playlists.request("a.m3u8").status());
+        assertEquals(200, playlists.request("a.m3u8?_HLS_msn=3").status());
+        assertEquals(200, playlists.request("a.m3u8?_HLS_msn=3&_HLS_part=0").status(), "a part of segment 3");
+        assertEquals(200, playlists.request("a.m3u8?_HLS_msn=4&_HLS_part=0").status(), "the open segment's part");
+        assertEquals(400, playlists.request("a.m3u8?_HLS_part=1").status(), "a part without a sequence number");
+        assertEquals(400, playlists.request("a.m3u8?_HLS_msn=x").status());
+        assertEquals(400, playlists.request("a.m3u8?_HLS_msn=6").status(), "more than two segments ahead");
+        assertEquals(503, playlists.request("a.m3u8?_HLS_msn=4&_HLS_part=1", Duration.ofMillis(50)).status());
+        // a request held until the part is written
+        var answer = new AtomicReference<LowLatencyPlaylists.Response>();
+        var waiting = Thread.ofPlatform().start(() -> {
+            try {
+                answer.set(playlists.request("a.m3u8?_HLS_msn=4&_HLS_part=1", Duration.ofSeconds(30)));
+            } catch (InterruptedException exception) {
+                throw new IllegalStateException(exception);
+            }
+        });
+        Thread.sleep(50);
+        assertNull(answer.get(), "held");
+        write(playlists, "a.m3u8", """
+                #EXTM3U
+                #EXT-X-TARGETDURATION:1
+                #EXT-X-MEDIA-SEQUENCE:3
+                #EXT-X-PART:DURATION=0.2,URI="p1.m4s"
+                #EXTINF:1.0,
+                s3.m4s
+                #EXT-X-PART:DURATION=0.2,URI="p2.m4s"
+                #EXT-X-PART:DURATION=0.2,URI="p3.m4s"
+                """);
+        waiting.join();
+        assertEquals(200, answer.get().status());
+        assertTrue(answer.get().playlist().orElseThrow().contains("p3.m4s"));
+        write(playlists, "a.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1.0,\ns0.m4s\n#EXT-X-ENDLIST\n");
+        assertEquals(200, playlists.request("a.m3u8?_HLS_msn=9").status(), "an ended playlist answers at once");
+    }
+
+    private static void write(PackageOutput output, String name, String text) {
+        var sink = output.open(name);
+        sink.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
+        sink.close();
+    }
+
+    @Test
+    @DisplayName("reject low latency where it cannot work")
+    void rejects() {
+        var live = PackagingOptions.hlsCmaf().toBuilder().presentation(PackagingOptions.Presentation.EVENT);
+        assertThrows(IllegalArgumentException.class, () -> PackagingOptions.hlsCmaf().toBuilder().lowLatency(200_000)
+                .build(), "on demand");
+        assertThrows(IllegalArgumentException.class, () -> PackagingOptions.hls().toBuilder()
+                .presentation(PackagingOptions.Presentation.EVENT).lowLatency(200_000).build(), "transport streams");
+        assertThrows(IllegalArgumentException.class, () -> live.lowLatency(0).build());
+        assertThrows(IllegalArgumentException.class, () -> live.segmentMicros(1_000_000).lowLatency(2_000_000)
+                .build());
+        assertThrows(IllegalArgumentException.class, () -> live.lowLatency(200_000).encryption(
+                PackagingEncryption.forAes128(new byte[16], "key.bin")).build(), "AES-128 parts");
+        assertEquals(200_000, live.noEncryption().lowLatency(200_000).segmentMicros(6_000_000).build().partMicros()
+                .orElseThrow());
+        // parts shorter than a video frame cannot keep to their target
+        var directory = Presentations.directory("ll-short-parts");
+        var input = Presentations.video("320x240", "400k", 30, 2);
+        var exception = assertThrows(MediaException.Unsupported.class, () -> pack(PackageOutput.directory(directory),
+                live.segmentMicros(1_000_000).lowLatency(20_000).build(), input));
+        assertTrue(exception.getMessage().contains("part target"), exception.getMessage());
+    }
+
+    /**
+     * An output that writes to another and keeps each completed file, so that a server answers a request of a file
+     * being written (a hinted part) once it is complete.
+     */
+    private static final class CompletedFiles implements PackageOutput {
+        private final PackageOutput output;
+        private final Map<String, byte[]> completed = new HashMap<>();
+
+        CompletedFiles(PackageOutput output) {
+            this.output = output;
+        }
+
+        @Override
+        public MediaSink open(String name) {
+            var sink = output.open(name);
+            var bytes = new ByteArrayOutputStream();
+            return new MediaSink() {
+                @Override
+                public long position() {
+                    return bytes.size();
+                }
+
+                @Override
+                public void position(long position) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public boolean isSeekable() {
+                    return false;
+                }
+
+                @Override
+                public void write(ByteBuffer data) {
+                    var copy = new byte[data.remaining()];
+                    data.duplicate().get(copy);
+                    bytes.writeBytes(copy);
+                    sink.write(data);
+                }
+
+                @Override
+                public void close() {
+                    sink.close();
+                    synchronized (CompletedFiles.this) {
+                        completed.put(name, bytes.toByteArray());
+                        CompletedFiles.this.notifyAll();
+                    }
+                }
+            };
+        }
+
+        /** Waits until a file is complete. */
+        synchronized Optional<byte[]> await(String name, Duration timeout) throws InterruptedException {
+            var deadline = System.nanoTime() + timeout.toNanos();
+            while (!completed.containsKey(name)) {
+                var left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    return Optional.empty();
+                }
+                wait(Math.max(1, left / 1_000_000));
+            }
+            return Optional.of(completed.get(name));
+        }
+    }
+}
