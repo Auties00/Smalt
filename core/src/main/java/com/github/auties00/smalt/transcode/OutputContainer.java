@@ -1,0 +1,466 @@
+package com.github.auties00.smalt.transcode;
+
+import com.github.auties00.smalt.audio.AudioDecoders;
+import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.matroska.MatroskaDocType;
+import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
+import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.track.Codec;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Enumerates the files a transcode writes: a container format together with the profile of it
+ * that decides which codecs it carries.
+ *
+ * <p>Several constants share a {@link ContainerFormat}: {@link #MP4}, {@link #M4A},
+ * {@link #FRAGMENTED_MP4} and {@link #MOV} are all ISO base media files, {@link #WEBM} is the
+ * WebM profile of {@link #MATROSKA}, and {@link #OGG_FLAC} the FLAC profile of {@link #OGG}. Each constant knows the
+ * codecs its muxer accepts ({@link #supports(Codec)}), the codecs a transcode picks when the caller names
+ * none ({@link #videoCodecs()}, {@link #audioCodecs()}), and whether the file stores a display
+ * orientation and edit lists, which decide how a transcode rotates video and trims copied streams.
+ *
+ * <p>Constants may be added in minor releases, so a {@code switch} over this type needs a
+ * {@code default} branch.
+ */
+public enum OutputContainer {
+    /**
+     * A fast-start MP4 file: the {@code moov} precedes the media data, so the file plays while it
+     * downloads. The media data is spooled (in memory, then in a temporary file) until the end.
+     */
+    MP4(ContainerFormat.MP4, "mp4", "video/mp4", List.of(Codec.H264, Codec.VP9, Codec.AV1, Codec.HEVC),
+            List.of(Codec.AAC, Codec.OPUS)),
+
+    /**
+     * A fast-start QuickTime movie with the {@code qt  } brand: it carries every PCM format besides the codecs of
+     * {@link #MP4}, and a transcode picks H.264 when the caller names no video codec.
+     */
+    MOV(ContainerFormat.MP4, "mov", "video/quicktime", List.of(Codec.H264, Codec.HEVC),
+            List.of(Codec.AAC)),
+
+    /**
+     * An audio-only fast-start MP4 file with the {@code M4A} brand.
+     */
+    M4A(ContainerFormat.MP4, "m4a", "audio/mp4", List.of(), List.of(Codec.AAC, Codec.OPUS)),
+
+    /**
+     * A fragmented MP4 file, written as it is produced, so a streaming sink works and a truncated
+     * file stays playable up to its last complete fragment.
+     */
+    FRAGMENTED_MP4(ContainerFormat.MP4, "mp4", "video/mp4", List.of(Codec.H264, Codec.VP9, Codec.AV1, Codec.HEVC),
+            List.of(Codec.AAC, Codec.OPUS)),
+
+    /**
+     * A Matroska file.
+     */
+    MATROSKA(ContainerFormat.MATROSKA, "mkv", "video/x-matroska", List.of(Codec.VP9, Codec.H264, Codec.VP8, Codec.AV1,
+            Codec.HEVC), List.of(Codec.OPUS, Codec.AAC, Codec.FLAC, Codec.PCM_S16LE)),
+
+    /**
+     * A WebM file: Matroska restricted to VP8, VP9, AV1, Opus and Vorbis.
+     */
+    WEBM(ContainerFormat.MATROSKA, "webm", "video/webm", List.of(Codec.VP9, Codec.VP8, Codec.AV1), List.of(Codec.OPUS, Codec.VORBIS)),
+
+    /**
+     * An Ogg Opus, Ogg Vorbis or Ogg FLAC file; a transcode picks Opus when the caller names no
+     * audio codec.
+     */
+    OGG(ContainerFormat.OGG, "opus", "audio/ogg", List.of(), List.of(Codec.OPUS, Codec.VORBIS)),
+
+    /**
+     * An Ogg FLAC file: FLAC streams in Ogg pages, following the FLAC-to-Ogg mapping. It carries
+     * FLAC only, so a transcode copies a FLAC stream and encodes any other audio to FLAC.
+     */
+    OGG_FLAC(ContainerFormat.OGG, "oga", "audio/ogg", List.of(), List.of(Codec.FLAC)),
+
+    /**
+     * A RIFF WAVE file, switching to RF64 when it outgrows 4 GiB.
+     *
+     * <p>It carries every PCM format and the coded audio
+     * {@link com.github.auties00.smalt.container.wav.WavMuxer} writes, but a transcode copies coded audio into
+     * it only when the options ask to copy or name the stream's codec, or when no decoder of the codec is
+     * installed: in {@link StreamMode#AUTO} without a codec it decodes coded audio to PCM, the samples
+     * readers of WAVE files expect.
+     */
+    WAV(ContainerFormat.WAV, "wav", "audio/wav", List.of(), List.of(Codec.PCM_S16LE)),
+
+    /**
+     * An AIFF or AIFF-C file.
+     */
+    AIFF(ContainerFormat.AIFF, "aiff", "audio/aiff", List.of(), List.of(Codec.PCM_S16BE)),
+
+    /**
+     * An Apple Core Audio Format file; a transcode picks ALAC when the caller names no audio codec, and 16-bit PCM
+     * when no ALAC encoder is installed.
+     */
+    CAF(ContainerFormat.CAF, "caf", "audio/x-caf", List.of(), List.of(Codec.ALAC, Codec.PCM_S16BE)),
+
+    /**
+     * An AAC elementary stream in ADTS framing.
+     */
+    ADTS(ContainerFormat.ADTS, "aac", "audio/aac", List.of(), List.of(Codec.AAC)),
+
+    /**
+     * An MP3 file.
+     */
+    MP3(ContainerFormat.MPEG_AUDIO, "mp3", "audio/mpeg", List.of(), List.of(Codec.MP3)),
+
+    /**
+     * A native FLAC stream.
+     */
+    FLAC(ContainerFormat.FLAC, "flac", "audio/flac", List.of(), List.of(Codec.FLAC)),
+
+    /**
+     * An AMR-NB or AMR-WB storage file.
+     */
+    AMR(ContainerFormat.AMR, "amr", "audio/amr", List.of(), List.of(Codec.AMR_NB, Codec.AMR_WB)),
+
+    /**
+     * An MPEG-2 transport stream of 188-byte packets, written as it is produced, so a streaming
+     * sink works; it carries H.264, HEVC, AV1, MPEG-4 Part 2, AAC, MP3, MP2, AC-3, E-AC-3, Opus and 16 and
+     * 24-bit PCM.
+     */
+    MPEG_TS(ContainerFormat.MPEG_TS, "ts", "video/mp2t", List.of(Codec.H264, Codec.HEVC),
+            List.of(Codec.AAC, Codec.MP3, Codec.OPUS)),
+
+    /**
+     * A SubRip ({@code .srt}) subtitle file, holding one subtitle stream.
+     */
+    SRT(ContainerFormat.SUBRIP, "srt", "application/x-subrip", List.of(), List.of()),
+
+    /**
+     * A WebVTT ({@code .vtt}) subtitle file, holding one subtitle stream.
+     */
+    WEBVTT(ContainerFormat.WEBVTT, "vtt", "text/vtt", List.of(), List.of()),
+
+    /**
+     * An Advanced SubStation Alpha ({@code .ass}, v4.00+) script, holding one subtitle stream; an SSA script
+     * is converted to ASS.
+     */
+    ASS(ContainerFormat.ASS, "ass", "text/x-ssa", List.of(), List.of()),
+
+    /**
+     * A SubStation Alpha ({@code .ssa}, v4.00) script, holding one subtitle stream; an ASS script is
+     * converted to SSA.
+     */
+    SSA(ContainerFormat.ASS, "ssa", "text/x-ssa", List.of(), List.of()),
+
+    /**
+     * A TTML document ({@code .ttml}) in the IMSC 1.0.1 text profile, holding one subtitle stream.
+     */
+    TTML(ContainerFormat.TTML, "ttml", "application/ttml+xml", List.of(), List.of());
+
+    /**
+     * The container format written.
+     */
+    private final ContainerFormat format;
+
+    /**
+     * The conventional file extension, without the dot.
+     */
+    private final String extension;
+
+    /**
+     * The media type of the file.
+     */
+    private final String mimeType;
+
+    /**
+     * The video codecs a transcode tries, in order, when the caller names none.
+     */
+    private final List<Codec> videoCodecs;
+
+    /**
+     * The audio codecs a transcode tries, in order, when the caller names none.
+     */
+    private final List<Codec> audioCodecs;
+
+    /**
+     * Constructs a constant.
+     *
+     * @param format      the container format written
+     * @param extension   the conventional file extension
+     * @param mimeType    the media type
+     * @param videoCodecs the preferred video codecs
+     * @param audioCodecs the preferred audio codecs
+     */
+    OutputContainer(ContainerFormat format, String extension, String mimeType, List<Codec> videoCodecs,
+                    List<Codec> audioCodecs) {
+        this.format = format;
+        this.extension = extension;
+        this.mimeType = mimeType;
+        this.videoCodecs = videoCodecs;
+        this.audioCodecs = audioCodecs;
+    }
+
+    /**
+     * Returns the container format written.
+     *
+     * @return the format
+     */
+    public ContainerFormat format() {
+        return format;
+    }
+
+    /**
+     * Returns the conventional file extension.
+     *
+     * @return the extension without the leading dot, for example {@code "webm"}
+     */
+    public String extension() {
+        return extension;
+    }
+
+    /**
+     * Returns the media type of the file.
+     *
+     * @return the type, for example {@code "video/webm"}
+     */
+    public String mimeType() {
+        return mimeType;
+    }
+
+    /**
+     * Returns the video codecs a transcode tries, in order, when the caller names no codec.
+     *
+     * <p>The first codec an encoder is available for is used.
+     *
+     * @return the codecs, empty for an audio-only container; unmodifiable
+     */
+    public List<Codec> videoCodecs() {
+        return videoCodecs;
+    }
+
+    /**
+     * Returns the audio codecs a transcode tries, in order, when the caller names no codec.
+     *
+     * <p>The first codec an encoder is available for is used.
+     *
+     * @return the codecs, empty for a video-only container; unmodifiable
+     */
+    public List<Codec> audioCodecs() {
+        return audioCodecs;
+    }
+
+    /**
+     * Returns the text subtitle codecs a transcode converts subtitles to, in order of preference,
+     * when the file cannot carry a stream's own codec and the caller names none.
+     *
+     * <p>MP4 and QuickTime files carry 3GPP timed text and WebVTT, Matroska files SubRip, ASS and WebVTT, WebM
+     * files and WebVTT files WebVTT, SubRip files SubRip, SSA and ASS files ASS and TTML files TTML; the other files
+     * carry no subtitles.
+     *
+     * @return the codecs, empty when the file carries no subtitles; unmodifiable
+     */
+    public List<Codec> subtitleCodecs() {
+        return switch (this) {
+            case MP4, MOV -> List.of(Codec.MOV_TEXT, Codec.WEBVTT);
+            case MATROSKA -> List.of(Codec.SUBRIP, Codec.ASS, Codec.WEBVTT);
+            case WEBM, WEBVTT -> List.of(Codec.WEBVTT);
+            case SRT -> List.of(Codec.SUBRIP);
+            case ASS, SSA -> List.of(Codec.ASS);
+            case TTML -> List.of(Codec.TTML);
+            default -> List.of();
+        };
+    }
+
+    /**
+     * Returns whether the file can carry a stream of a codec.
+     *
+     * <p>The answer follows the muxer of the container ({@link Containers#isMuxable(ContainerFormat,
+     * Codec)}) and the brand or profile it writes: {@link #M4A} carries the compressed audio of {@link #MP4},
+     * {@link #MOV} the codecs of {@link Mp4Muxer#supports} for the QuickTime brand,
+     * {@link #WEBM} the WebM codecs only and {@link #OGG_FLAC} FLAC only.
+     *
+     * @param codec the codec of the stream
+     * @return {@code true} when the file can carry the codec
+     * @throws NullPointerException if {@code codec} is {@code null}
+     */
+    public boolean supports(Codec codec) {
+        Objects.requireNonNull(codec, "codec");
+        return switch (this) {
+            case M4A -> Mp4Muxer.supports(Mp4MuxerOptions.Brand.M4A, codec);
+            case MP4 -> codec.isSubtitle() ? subtitleCodecs().contains(codec) : Containers.isMuxable(format, codec);
+            case MOV -> codec.isSubtitle() ? subtitleCodecs().contains(codec)
+                    : Mp4Muxer.supports(Mp4MuxerOptions.Brand.QUICKTIME, codec);
+            case FRAGMENTED_MP4 -> FragmentedMp4Muxer.supports(codec);
+            case MATROSKA -> MatroskaMuxer.supports(MatroskaDocType.MATROSKA, codec);
+            case WEBM -> MatroskaMuxer.supports(MatroskaDocType.WEBM, codec);
+            case OGG_FLAC -> codec == Codec.FLAC;
+            default -> Containers.isMuxable(format, codec);
+        };
+    }
+
+    /**
+     * Returns whether a transcode in {@link StreamMode#AUTO} copies a stream of a codec the file can carry without the
+     * options naming the codec.
+     *
+     * @param codec the codec of the stream
+     * @return {@code false} for coded audio in {@link #WAV} that an installed decoder decodes to PCM, {@code true}
+     * otherwise
+     */
+    boolean copiesByDefault(Codec codec) {
+        return this != WAV || codec.isPcm() || !AudioDecoders.isSupported(codec);
+    }
+
+    /**
+     * Returns whether the file stores a display orientation for video, so that a transcode can
+     * keep the coded pixels and record the rotation instead of turning the pixels upright.
+     *
+     * @return {@code true} for the MP4 family
+     */
+    public boolean storesOrientation() {
+        return format == ContainerFormat.MP4;
+    }
+
+    /**
+     * Returns whether the file stores a sample aspect ratio for video, so that a transcode can keep
+     * non-square samples as stored instead of resampling them to square ones.
+     *
+     * @return {@code true} for the MP4 family, Matroska and WebM
+     */
+    public boolean storesSampleAspectRatio() {
+        return format == ContainerFormat.MP4 || format == ContainerFormat.MATROSKA;
+    }
+
+    /**
+     * Returns whether the file stores transparent video as a second coded stream, the alpha frames a
+     * track that {@linkplain com.github.auties00.smalt.track.VideoTrack#hasAlpha() carries alpha}
+     * attaches to its packets, as transparent VP8 and VP9 video in WebM.
+     *
+     * @return {@code true} for Matroska and WebM
+     */
+    public boolean storesAlpha() {
+        return format == ContainerFormat.MATROSKA;
+    }
+
+    /**
+     * Returns whether the file stores edit lists, so that a copied stream that starts before the
+     * requested start (at a key frame, or with decoder pre-roll) is still presented from exactly
+     * that start.
+     *
+     * @return {@code true} for the MP4 family
+     */
+    public boolean hasEditLists() {
+        return format == ContainerFormat.MP4;
+    }
+
+    /**
+     * Returns whether the file stores tags, the tags of its tracks, attached pictures or chapters, so that a
+     * transcode carries them into it ({@link TranscodeOptions#tagMode()}).
+     *
+     * <p>What each file stores is what its muxer writes
+     * ({@link Muxer#setTags(com.github.auties00.smalt.metadata.MediaTags) Muxer.setTags}): everything in the MP4
+     * family, Matroska, WebM, Ogg, FLAC, MP3, AMR, ADTS, WAV, AIFF and CAF files; the track names and some audio
+     * dispositions in a transport stream; the title and descriptive script fields in an SSA or ASS file; and the
+     * title, description and copyright in a TTML file.
+     *
+     * @return {@code false} for the SubRip and WebVTT files
+     */
+    public boolean supportsTags() {
+        return this != SRT && this != WEBVTT;
+    }
+
+    /**
+     * Returns whether the file can hold more than one audio track.
+     *
+     * @return {@code true} for the MP4 family, Matroska, WebM, Ogg and MPEG transport streams
+     */
+    boolean carriesSeveralTracks() {
+        return format == ContainerFormat.MP4 || format == ContainerFormat.MATROSKA || format == ContainerFormat.OGG
+                || format == ContainerFormat.MPEG_TS;
+    }
+
+    /**
+     * Returns whether the file needs a codec's out-of-band configuration (such as {@code avcC} or
+     * an {@code AudioSpecificConfig}) to carry a copied stream.
+     *
+     * @param codec the codec of the stream
+     * @return {@code true} when a track of {@code codec} without a configuration cannot be written
+     */
+    boolean needsConfig(Codec codec) {
+        return switch (format) {
+            case MP4 -> switch (codec) {
+                case H264, HEVC, VVC, AAC, CELP, TWINVQ, HVXC, OPUS, ALAC, FLAC -> true;
+                default -> false;
+            };
+            case MATROSKA -> switch (codec) {
+                case H264, HEVC, VVC, AAC, FLAC, VORBIS, ALAC -> true;
+                default -> false;
+            };
+            case MPEG_TS -> switch (codec) {
+                case H264, HEVC, VVC, MPEG4_PART2, AAC, OPUS -> true;
+                default -> false;
+            };
+            case OGG -> codec == Codec.VORBIS || codec == Codec.FLAC;
+            case WAV -> codec == Codec.AAC || codec == Codec.FLAC;
+            case CAF -> codec == Codec.AAC || codec == Codec.ALAC || codec == Codec.OPUS;
+            default -> false;
+        };
+    }
+
+    /**
+     * Returns the constant whose conventional extension matches a file name or extension.
+     *
+     * <p>{@code mp4} maps to {@link #MP4}, {@code mov} and {@code qt} to {@link #MOV}, {@code m4a} to
+     * {@link #M4A}, {@code mkv} and
+     * {@code mka} to {@link #MATROSKA}, {@code webm} to {@link #WEBM}, {@code ogg}, {@code oga}
+     * and {@code opus} to {@link #OGG}, {@code wav} to {@link #WAV}, {@code aif}, {@code aiff} and
+     * {@code aifc} to {@link #AIFF}, {@code aac} and {@code adts} to {@link #ADTS}, {@code caf} to {@link #CAF},
+     * {@code mp3}, {@code flac} and {@code amr} to their constants, {@code ts} to {@link #MPEG_TS}, {@code srt} to
+     * {@link #SRT}, {@code vtt} to {@link #WEBVTT}, {@code ass} and {@code ssa} to {@link #ASS} and {@link #SSA}, and
+     * {@code ttml}, {@code dfxp} and {@code xml} to {@link #TTML}; no extension
+     * maps to {@link #OGG_FLAC}, whose {@code oga} maps to {@link #OGG}. Matching ignores case.
+     *
+     * @param fileName a file name such as {@code "clip.webm"}, or a bare extension
+     * @return the constant, or empty when the extension is not recognized
+     * @throws NullPointerException if {@code fileName} is {@code null}
+     */
+    public static Optional<OutputContainer> forFileName(String fileName) {
+        Objects.requireNonNull(fileName, "fileName");
+        var dot = fileName.lastIndexOf('.');
+        var extension = (dot >= 0 ? fileName.substring(dot + 1) : fileName).toLowerCase(Locale.ROOT);
+        return Optional.ofNullable(switch (extension) {
+            case "mp4", "m4v" -> MP4;
+            case "mov", "qt" -> MOV;
+            case "m4a" -> M4A;
+            case "mkv", "mka" -> MATROSKA;
+            case "webm" -> WEBM;
+            case "ogg", "oga", "opus" -> OGG;
+            case "wav" -> WAV;
+            case "aif", "aiff", "aifc" -> AIFF;
+            case "aac", "adts" -> ADTS;
+            case "caf" -> CAF;
+            case "mp3" -> MP3;
+            case "flac" -> FLAC;
+            case "amr" -> AMR;
+            case "ts" -> MPEG_TS;
+            case "srt" -> SRT;
+            case "vtt" -> WEBVTT;
+            case "ass" -> ASS;
+            case "ssa" -> SSA;
+            case "ttml", "dfxp", "xml" -> TTML;
+            default -> null;
+        });
+    }
+
+    /**
+     * Creates the muxer that writes this file.
+     *
+     * @param sink the output, written from its position
+     * @return the muxer, which the caller finishes and closes
+     * @throws com.github.auties00.smalt.MediaException.Unsupported if the sink cannot hold the
+     *                                                               file
+     */
+    Muxer createMuxer(MediaSink sink) {
+        return Containers.openMuxer(this, sink);
+    }
+}
