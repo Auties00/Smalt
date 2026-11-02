@@ -1,0 +1,8 @@
+WEBVTT
+
+STYLE
+::cue(.loud) { color: red; font: bold 6vh serif }
+::cue(v[voice="Ann"] > b, #intro) { background: rgba(0, 0, 0, 0.5) }
+
+REGION
+id:r width:40% lines:2 regionanchor:0%,100% viewportanchor:10%,90% scroll:upFUZZ-TAG<c.loud>Hello</c> <v Ann>there</v>FUZZ-TAG<i><b>two</b></i>
