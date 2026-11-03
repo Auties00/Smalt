@@ -30,6 +30,7 @@
         <module>bom</module>
         <module>kernel-lint</module>
         <module>core</module>
+        <module>image</module>
     </modules>
 
     <properties>
