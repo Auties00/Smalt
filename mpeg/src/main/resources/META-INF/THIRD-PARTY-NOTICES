@@ -1,0 +1,1981 @@
+Smalt MPEG: Third-Party Notices
+===============================
+
+Smalt MPEG (Maven artifact com.github.auties00:smalt-mpeg, JPMS module
+com.github.auties00.smalt.mpeg) is part of Smalt, a pure-Java media library
+(https://github.com/Auties00/Smalt), and is licensed under the MIT License.
+
+Smalt is written in Java, but parts of it are ports of, or are
+otherwise derived from, the open source projects listed below: C code
+translated to Java, tables copied from the C sources, or algorithms and code
+structure followed closely. Each section names the project, where its code
+and license text were obtained, the Smalt packages that derive from it, the
+upstream copyright notices, and the full upstream license text, reproduced
+as published upstream.
+
+The derived Java code is NOT the original software. It has been translated
+from C to Java and modified: restructured, adapted to Smalt's APIs,
+extended, and in places vectorized with the Java Vector API. The Java
+sources that derive from a project name the upstream files or functions they
+follow in their documentation.
+
+All package names below are relative to com.github.auties00.smalt.
+
+Contents
+  6.  VisualOn AAC encoder (vo-aacenc)
+  11. OpenH264
+  12. H.264/AVC JM reference software
+  13. HEVC HM reference software
+  24. PacketVideo AAC decoder (aacdec)
+  29. opencore-amr (AMR-NB codec and AMR-WB decoder)
+  30. VisualOn AMR-WB encoder (vo-amrwbenc)
+  36. libxaac
+  44. ISO/IEC 23003-3 MPEG-D USAC reference software
+  45. ISO/IEC 23003-4 MPEG-D DRC reference software
+  46. 3DV-ATM, the ITU-T H.264.2 3D-AVC reference software
+  47. EBU ADM Renderer
+
+The H.264 decoder and encoder implement a standard covered by patents. The
+licenses below cover the code only; they grant no patent rights, which are
+licensed separately (for H.264, through the Via LA AVC patent pool).
+
+
+===============================================================================
+6. VisualOn AAC encoder (vo-aacenc)
+===============================================================================
+
+Project:      VisualOn AAC encoder, as shipped in the Android Open Source
+              Project (frameworks/av/media/libstagefright/codecs/aacenc) and
+              maintained standalone as vo-aacenc in the opencore-amr project
+Source:       https://android.googlesource.com/platform/frameworks/av
+              https://github.com/mstorsjo/vo-aacenc
+License text: https://raw.githubusercontent.com/mstorsjo/vo-aacenc/master/COPYING
+NOTICE:       https://raw.githubusercontent.com/mstorsjo/vo-aacenc/master/NOTICE
+License:      Apache License, Version 2.0
+
+Derived Smalt packages:
+  audio.aac.internal (HuffmanTables; BandLayout, EncoderChannel,
+  EncoderEngine, TnsEncoder, TransientDetector)
+  container.internal (AacHuffmanTables)
+
+Derivation: the AAC Huffman codeword and length values are taken from the
+tables of aacenc/src/aac_rom.c. The encoder's psychoacoustic model, block
+switching, M/S decision, bit reservoir control and TNS parameters follow the
+3GPP TS 26.403 encoder as implemented there. The Java code is a new
+implementation and differs from the original (for example, in its rate
+control); it is not a copy of the original files.
+
+Copyright:
+  Copyright 2003-2010, VisualOn, Inc.
+
+Attribution notices from the upstream NOTICE file (Apache License 2.0,
+section 4(d)):
+
+   =========================================================================
+   ==  NOTICE file corresponding to the section 4 d of                    ==
+   ==  the Apache License, Version 2.0,                                   ==
+   ==  in this case for Additional Codecs code.                           ==
+   =========================================================================
+
+Additional Codecs
+These files are Copyright 2003-2010 VisualOn, but released under
+the Apache2 License.
+
+(The upstream NOTICE file continues with a copy of the Apache License 2.0,
+reproduced below from COPYING, and with a Unicode, Inc. data files license
+that does not pertain to any part of Smalt.)
+
+-------------------------------------------------------------------------------
+Apache License, Version 2.0 (vo-aacenc COPYING)
+-------------------------------------------------------------------------------
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+"License" shall mean the terms and conditions for use, reproduction, and
+distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the
+copyright owner that is granting the License.
+
+"Legal Entity" shall mean the union of the acting entity and all other
+entities that control, are controlled by, or are under common control with
+that entity. For the purposes of this definition, "control" means (i) the
+power, direct or indirect, to cause the direction or management of such
+entity, whether by contract or otherwise, or (ii) ownership of fifty
+percent (50%) or more of the outstanding shares, or (iii) beneficial
+ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising
+permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications,
+including but not limited to software source code, documentation source,
+and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation
+or translation of a Source form, including but not limited to compiled
+object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form,
+made available under the License, as indicated by a copyright notice that
+is included in or attached to the work (an example is provided in the
+Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form,
+that is based on (or derived from) the Work and for which the editorial
+revisions, annotations, elaborations, or other modifications represent, as
+a whole, an original work of authorship. For the purposes of this License,
+Derivative Works shall not include works that remain separable from, or
+merely link (or bind by name) to the interfaces of, the Work and Derivative
+Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original
+version of the Work and any modifications or additions to that Work or
+Derivative Works thereof, that is intentionally submitted to Licensor for
+inclusion in the Work by the copyright owner or by an individual or Legal
+Entity authorized to submit on behalf of the copyright owner. For the
+purposes of this definition, "submitted" means any form of electronic,
+verbal, or written communication sent to the Licensor or its
+representatives, including but not limited to communication on electronic
+mailing lists, source code control systems, and issue tracking systems that
+are managed by, or on behalf of, the Licensor for the purpose of discussing
+and improving the Work, but excluding communication that is conspicuously
+marked or otherwise designated in writing by the copyright owner as "Not a
+Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on
+behalf of whom a Contribution has been received by Licensor and
+subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this
+License, each Contributor hereby grants to You a perpetual, worldwide,
+non-exclusive, no-charge, royalty-free, irrevocable copyright license to
+reproduce, prepare Derivative Works of, publicly display, publicly perform,
+sublicense, and distribute the Work and such Derivative Works in Source or
+Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this
+License, each Contributor hereby grants to You a perpetual, worldwide,
+non-exclusive, no-charge, royalty-free, irrevocable (except as stated in
+this section) patent license to make, have made, use, offer to sell, sell,
+import, and otherwise transfer the Work, where such license applies only to
+those patent claims licensable by such Contributor that are necessarily
+infringed by their Contribution(s) alone or by combination of their
+Contribution(s) with the Work to which such Contribution(s) was submitted.
+If You institute patent litigation against any entity (including a
+cross-claim or counterclaim in a lawsuit) alleging that the Work or a
+Contribution incorporated within the Work constitutes direct or
+contributory patent infringement, then any patent licenses granted to You
+under this License for that Work shall terminate as of the date such
+litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or
+Derivative Works thereof in any medium, with or without modifications, and
+in Source or Object form, provided that You meet the following conditions:
+
+   1. You must give any other recipients of the Work or Derivative Works a
+copy of this License; and
+
+   2. You must cause any modified files to carry prominent notices stating
+that You changed the files; and
+
+   3. You must retain, in the Source form of any Derivative Works that You
+distribute, all copyright, patent, trademark, and attribution notices from
+the Source form of the Work, excluding those notices that do not pertain to
+any part of the Derivative Works; and
+
+   4. If the Work includes a "NOTICE" text file as part of its
+distribution, then any Derivative Works that You distribute must include a
+readable copy of the attribution notices contained within such NOTICE file,
+excluding those notices that do not pertain to any part of the Derivative
+Works, in at least one of the following places: within a NOTICE text file
+distributed as part of the Derivative Works; within the Source form or
+documentation, if provided along with the Derivative Works; or, within a
+display generated by the Derivative Works, if and wherever such third-party
+notices normally appear. The contents of the NOTICE file are for
+informational purposes only and do not modify the License. You may add Your
+own attribution notices within Derivative Works that You distribute,
+alongside or as an addendum to the NOTICE text from the Work, provided that
+such additional attribution notices cannot be construed as modifying the
+License.
+
+You may add Your own copyright statement to Your modifications and may
+provide additional or different license terms and conditions for use,
+reproduction, or distribution of Your modifications, or for any such
+Derivative Works as a whole, provided Your use, reproduction, and
+distribution of the Work otherwise complies with the conditions stated in
+this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any
+Contribution intentionally submitted for inclusion in the Work by You to
+the Licensor shall be under the terms and conditions of this License,
+without any additional terms or conditions. Notwithstanding the above,
+nothing herein shall supersede or modify the terms of any separate license
+agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+names, trademarks, service marks, or product names of the Licensor, except
+as required for reasonable and customary use in describing the origin of
+the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to
+in writing, Licensor provides the Work (and each Contributor provides its
+Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied, including, without limitation, any
+warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or
+FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for
+determining the appropriateness of using or redistributing the Work and
+assume any risks associated with Your exercise of permissions under this
+License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether
+in tort (including negligence), contract, or otherwise, unless required by
+applicable law (such as deliberate and grossly negligent acts) or agreed to
+in writing, shall any Contributor be liable to You for damages, including
+any direct, indirect, special, incidental, or consequential damages of any
+character arising as a result of this License or out of the use or
+inability to use the Work (including but not limited to damages for loss of
+goodwill, work stoppage, computer failure or malfunction, or any and all
+other commercial damages or losses), even if such Contributor has been
+advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the
+Work or Derivative Works thereof, You may choose to offer, and charge a fee
+for, acceptance of support, warranty, indemnity, or other liability
+obligations and/or rights consistent with this License. However, in
+accepting such obligations, You may act only on Your own behalf and on Your
+sole responsibility, not on behalf of any other Contributor, and only if
+You agree to indemnify, defend, and hold each Contributor harmless for any
+liability incurred by, or claims asserted against, such Contributor by
+reason of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work
+
+To apply the Apache License to your work, attach the following boilerplate
+notice, with the fields enclosed by brackets "[]" replaced with your own
+identifying information. (Don't include the brackets!) The text should be
+enclosed in the appropriate comment syntax for the file format. We also
+recommend that a file or class name and description of purpose be included
+on the same "printed page" as the copyright notice for easier
+identification within third-party archives.
+
+ Copyright [yyyy] [name of copyright owner]
+
+ Licensed under the Apache License, Version 2.0 (the "License"); you may
+ not use this file except in compliance with the License. You may obtain a
+ copy of the License at
+
+ http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable
+ law or agreed to in writing, software distributed under the License is
+ distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ KIND, either express or implied. See the License for the specific language
+ governing permissions and limitations under the License.
+
+
+===============================================================================
+11. OpenH264
+===============================================================================
+
+Project:      OpenH264, Cisco's H.264 encoder and decoder
+Source:       https://github.com/cisco/openh264
+License text: https://raw.githubusercontent.com/cisco/openh264/master/LICENSE
+License:      BSD 2-Clause License
+
+Derived Smalt packages:
+  video.h264.internal (CabacTables: the arithmetic coding engine's state
+  transition and range tables, ITU-T H.264 Tables 9-44 and 9-45, as laid out
+  in codec/common/src/common_tables.cpp)
+  video.h264.encoder.internal (the structure of the motion search from
+  codec/encoder/core/src/svc_motion_estimate.cpp)
+
+Derivation: constant tables copied from the C sources, and one algorithm's
+structure followed.
+
+Copyright:
+  Copyright (c) 2013, Cisco Systems
+
+-------------------------------------------------------------------------------
+OpenH264 license (LICENSE)
+-------------------------------------------------------------------------------
+
+Copyright (c) 2013, Cisco Systems
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice, this
+  list of conditions and the following disclaimer in the documentation and/or
+  other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+===============================================================================
+12. H.264/AVC JM reference software
+===============================================================================
+
+Project:      JM, the ITU-T / ISO/IEC H.264/AVC reference software
+Source:       https://vcgit.hhi.fraunhofer.de/jvet/JM
+License text: COPYRIGHT_ITU.txt and COPYRIGHT_ISO_IEC.txt at the root of the
+              repository
+License:      royalty-free use and modification with the copyright notices
+              below
+
+Derived Smalt packages:
+  video.h264.internal (CavlcTables: the CAVLC code tables of ITU-T H.264
+  Tables 9-5 and 9-7 to 9-10, in the layout of the JM decoder's vlc.c;
+  CabacTables: the 8x8 significance context maps of app/lencod/cabac.c)
+  video.h264.encoder.internal (the coefficient decimation costs of
+  app/lencod/block.c, the quantization tables of app/lencod/q_matrix.c, the
+  rate-distortion lambdas of app/lencod/lambda.c, the UMHexagonS search
+  patterns of app/lencod/me_umhex.c, and the JM default rounding offsets)
+
+Derivation: constant tables transcribed from the reference software, and
+its encoder decisions followed.
+
+-------------------------------------------------------------------------------
+ITU copyright and warranty information (COPYRIGHT_ITU.txt)
+-------------------------------------------------------------------------------
+
+/*
+***********************************************************************
+* COPYRIGHT AND WARRANTY INFORMATION
+*
+* Copyright 2001, International Telecommunications Union, Geneva
+*
+* DISCLAIMER OF WARRANTY
+*
+* These software programs are available to the user without any
+* license fee or royalty on an "as is" basis. The ITU disclaims
+* any and all warranties, whether express, implied, or
+* statutory, including any implied warranties of merchantability
+* or of fitness for a particular purpose.  In no event shall the
+* contributor or the ITU be liable for any incidental, punitive, or
+* consequential damages of any kind whatsoever arising from the
+* use of these programs.
+*
+* This disclaimer of warranty extends to the user of these programs
+* and user's customers, employees, agents, transferees, successors,
+* and assigns.
+*
+* The ITU does not represent or warrant that the programs furnished
+* hereunder are free of infringement of any third-party patents.
+* Commercial implementations of ITU-T Recommendations, including
+* shareware, may be subject to royalty fees to patent holders.
+* Information regarding the ITU-T patent policy is available from
+* the ITU Web site at http://www.itu.int.
+*
+* THIS IS NOT A GRANT OF PATENT RIGHTS - SEE THE ITU-T PATENT POLICY.
+************************************************************************
+*/
+
+
+-------------------------------------------------------------------------------
+ISO/IEC software copyright licensing disclaimer (COPYRIGHT_ISO_IEC.txt)
+-------------------------------------------------------------------------------
+
+/**********************************************************************
+ * Software Copyright Licensing Disclaimer
+ *
+ * This software module was originally developed by contributors to the
+ * course of the development of ISO/IEC 14496-10 for reference purposes
+ * and its performance may not have been optimized.  This software
+ * module is an implementation of one or more tools as specified by
+ * ISO/IEC 14496-10.  ISO/IEC gives users free license to this software
+ * module or modifications thereof. Those intending to use this software
+ * module in products are advised that its use may infringe existing
+ * patents.  ISO/IEC have no liability for use of this software module
+ * or modifications thereof.  The original contributors retain full
+ * rights to modify and use the code for their own purposes, and to
+ * assign or donate the code to third-parties.
+ *
+ * This copyright notice must be included in all copies or derivative
+ * works.  Copyright (c) ISO/IEC 2004, 2005, 2006, 2007, 2008.
+ **********************************************************************/
+
+-------------------------------------------------------------------------------
+Disclaimer of warranty (disclaimer.txt)
+-------------------------------------------------------------------------------
+
+/*
+ * Disclaimer of Warranty
+ *
+ * These software programs are available to the user without any
+ * license fee or royalty on an "as is" basis. The ITU-T
+ * disclaims any and all warranties, whether express, implied, or
+ * statutory, including any implied warranties of merchantability
+ * or of fitness for a particular purpose.  In no event shall the
+ * copyright-holder be liable for any incidental, punitive, or
+ * consequential damages of any kind whatsoever arising from the
+ * use of these programs.
+ *
+ * This disclaimer of warranty extends to the user of these programs
+ * and user's customers, employees, agents, transferees, successors,
+ * and assigns.
+ *
+ * The ITU-T does not represent or warrant that the programs furnished
+ * hereunder are free of infringement of any third-party patents.
+ * Commercial implementations of ITU-T standards, including shareware,
+ * may be subject to royalty fees to patent holders.  Information
+ * regarding the ITU patent policy is available from the ITU
+ * Web site at http://www.itu.int.
+ *
+ */
+
+
+
+===============================================================================
+13. HEVC HM reference software
+===============================================================================
+
+Project:      HM, the ITU-T / ISO/IEC H.265/HEVC reference software
+Source:       https://vcgit.hhi.fraunhofer.de/jvet/HM
+License text: COPYING at the root of the repository
+License:      BSD 3-Clause License
+
+Derived Smalt packages:
+  video.h264.encoder.internal (CabacEncoder: the binary arithmetic encoder
+  engine of source/Lib/TLibEncoder/TEncBinCoderCABAC.cpp)
+  video.hevc.internal (CabacDecoder: the binary arithmetic decoder engine
+  of source/Lib/TLibDecoder/TDecBinCoderCABAC.cpp; PaletteCoding: the
+  palette mode parsing and reconstruction of the HM-16.21+SCM-8.8 screen
+  content coding branch, source/Lib/TLibDecoder/TDecSbac.cpp and
+  TDecCu.cpp; Hevc3dPredictor: the advanced residual prediction, bilinear
+  interpolation and illumination compensation of the 3D-HEVC reference
+  software HTM-16.3, source/Lib/TLibCommon/TComPrediction.cpp, TComYuv.cpp
+  and TComInterpolationFilter.cpp; MotionPredictor: the 3D-HEVC merging
+  candidate list, inter-view candidates and disparity vector derivation of
+  HTM-16.3 source/Lib/TLibCommon/TComDataCU.cpp, with its texture merging
+  and view synthesis prediction candidates; HevcDecoderEngine: the
+  slice-level 3D-HEVC variables of HTM-16.3 TComSlice.cpp and TComPic.cpp;
+  Hevc3dIntra: the depth intra modes, wedgelet tables, depth look-up tables
+  and segment-wise DC coding of HTM-16.3 TComPrediction.cpp,
+  TComWedgelet.cpp, TComRom.cpp, TComSlice.cpp and
+  source/Lib/TLibDecoder/TDecCu.cpp; SliceDecoder: the 3D-HEVC coding unit
+  syntax of HTM-16.3 TDecSbac.cpp, TDecEntropy.cpp and TDecCu.cpp, the
+  depth-based block partitioning of TComPrediction.cpp and the view
+  synthesis prediction sub-block motion of TComDataCU.cpp)
+  video.hevc.encoder.internal (CabacWriter: the binary arithmetic encoder
+  engine of source/Lib/TLibEncoder/TEncBinCoderCABAC.cpp; CabacCounter: the
+  fractional bit estimate table of source/Lib/TLibCommon/ContextModel.cpp;
+  SaoEncoder: the sample adaptive offset decision of
+  source/Lib/TLibEncoder/TEncSampleAdaptiveOffset.cpp; ForwardTransform:
+  the forward transform shifts, quantizer scales, quantization and sign
+  bit hiding of source/Lib/TLibCommon/TComTrQuant.cpp)
+
+Derivation: algorithm structure followed; H.264 and HEVC share the CABAC
+engine. The rest of the HEVC decoder is written from the ITU-T H.265
+specification; HM and HM-SCM served as the reference decoders its output
+is compared with.
+
+Copyright:
+  Copyright (c) 2010-2026, ITU/ISO/IEC
+
+-------------------------------------------------------------------------------
+HM license (COPYING)
+-------------------------------------------------------------------------------
+
+The copyright in this software is being made available under the BSD
+License, included below. This software may be subject to other third party
+and contributor rights, including patent rights, and no such rights are
+granted under this license.   
+
+Copyright (c) 2010-2026, ITU/ISO/IEC
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+ * Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+ * Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+ * Neither the name of the ITU/ISO/IEC nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+THE POSSIBILITY OF SUCH DAMAGE.
+
+
+===============================================================================
+24. PacketVideo AAC decoder (aacdec)
+===============================================================================
+
+Project:      PacketVideo AAC decoder (aacdec), as shipped in the Android Open
+              Source Project (frameworks/base/media/libstagefright/codecs/aacdec)
+Source:       https://android.googlesource.com/platform/frameworks/base
+              (tag android-4.0.4_r2.1)
+License text: the license header of each source file, which grants the
+              Apache License, Version 2.0, reproduced in full in section 6
+              (see section 6)
+License:      Apache License, Version 2.0
+
+Derived Smalt packages:
+  audio.aac.internal.sbr (PsDecoder, SbrChannel, SbrFrequencies,
+  SbrHuffman, SbrTables)
+
+Derivation: the Huffman trees of the spectral band replication envelopes and
+noise floors (sbr_code_book_envlevel.cpp) and of the parametric stereo
+parameters (ps_read_data.cpp) are taken from that decoder, and the QMF window
+and the noise table were checked against qmf_filterbank_coeff.cpp and
+sbr_envelope_calc_tbl.cpp. The limiter band table
+(sbr_create_limiter_bands.cpp), the indexing of the noise and sinusoid
+generators (calc_sbr_envelope.cpp) and the baseline parametric stereo decoder
+(ps_*.cpp: hybrid analysis filterbank, all-pass decorrelator, transient
+detection, stereo mixing) follow that decoder's floating-point paths. The
+Java code is a new implementation of ISO/IEC 14496-3, written against the
+standard, and differs from the original; it is not a copy of the original
+files.
+
+Copyright:
+  Copyright (C) 1998-2010 PacketVideo
+
+
+===============================================================================
+29. opencore-amr (AMR-NB codec and AMR-WB decoder)
+===============================================================================
+
+Project:      opencore-amr 0.1.6, the PacketVideo OpenCORE AMR-NB and AMR-WB
+              speech codecs of the Android Open Source Project, packaged
+              standalone
+Home:         https://sourceforge.net/projects/opencore-amr/
+Source:       https://sourceforge.net/projects/opencore-amr/files/opencore-amr/opencore-amr-0.1.6.tar.gz
+              (SHA-256 483eb4061088e2b34b358e47540b5d495a96cd468e361050fae615b1809dc4a1)
+License text: LICENSE at the root of the release
+License:      Apache License, Version 2.0
+
+Derived Smalt packages:
+  audio.amr.internal.nb (the AMR-NB decoder and encoder: the basic
+  fixed-point operators, LPC, LSP and LSF processing, quantizer tables, the
+  decoder of sp_dec.cpp and dec_amr.cpp with its comfort noise, concealment
+  and post-processing, the encoder of sp_enc.cpp and cod_amr.cpp with its
+  pitch, codebook and gain searches, VAD options 1 and 2 (vad1.cpp,
+  vad2.cpp, r_fft.cpp, lflg_upd.cpp) and DTX, and the bit ordering of the
+  RFC 4867 storage format)
+  audio.amr.internal.wb (the AMR-WB decoder of pvamrwbdecoder.cpp and the
+  files it calls, with its comfort noise, concealment, high-band synthesis
+  and bit ordering)
+  audio.amr.internal.wbcommon (the AMR-WB tables and pitch routines shared
+  by the decoder and the encoder)
+  audio.amr.internal (the logarithm, power and inverse square root tables
+  shared by the AMR-NB and AMR-WB codecs)
+
+Derivation: the C sources of opencore/codecs_v2/audio/gsm_amr (amr_nb/common,
+amr_nb/dec, amr_nb/enc, amr_wb/dec) and the frame handling of amrnb/wrapper.cpp
+and amrwb/wrapper.cpp translated to Java, with the tables copied, so that the
+output stays bit-exact with the original. The homing procedure of TS 26.073,
+absent from the AMR-NB code, was added. In the AMR-WB decoder, the arithmetic
+of the basic operators, filters, excitation, concealment and comfort noise
+routines was then aligned with the 3GPP TS 26.173 fixed-point reference (the
+normative specification of AMR-WB, release 18) wherever opencore departs from
+it, so that the decoder passes the TS 26.174 test sequences, and the muting of
+the AMR-NB comfort noise was aligned with the TS 26.073 reference, which does
+not clamp the muted energy. The saturating arithmetic of the AMR-NB encoder and
+decoder (the pre-processing filter, the synthesis and analysis filters and the
+decoder's synthesis overflow rescaling, the autocorrelation, the codebook and
+pitch correlations, the gain computations, the 32-bit normalization of negative
+values and the comfort noise parameter update) was likewise aligned with the
+TS 26.073 reference where opencore wraps instead of saturating, so that the
+codec passes the A-law and mu-law TS 26.074 sequences and codes full-scale
+input like the reference; no 3GPP source text was copied. The source files
+carry this notice about their 3GPP origin:
+
+  Portions of this file are derived from the following 3GPP standard:
+      3GPP TS 26.073 (AMR-NB) / 3GPP TS 26.173 (AMR-WB)
+      ANSI-C code for the Adaptive Multi-Rate (AMR) speech codec
+      Available from http://www.3gpp.org
+  (C) 2004, 3GPP Organizational Partners (ARIB, ATIS, CCSA, ETSI, TTA, TTC)
+  Permission to distribute, modify and use this file under the standard
+  license terms listed above has been obtained from the copyright holder.
+
+AMR-NB and AMR-WB are covered by patents; this license covers the code only
+(AMR-WB patents are licensed through the VoiceAge pool).
+
+Copyright:
+  Copyright (C) 1998-2010 PacketVideo
+  Copyright (C) 2009-2010 Martin Storsjo (wrapper code)
+
+-------------------------------------------------------------------------------
+Apache License, Version 2.0 (opencore-amr LICENSE)
+-------------------------------------------------------------------------------
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+"License" shall mean the terms and conditions for use, reproduction, and
+distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the
+copyright owner that is granting the License.
+
+"Legal Entity" shall mean the union of the acting entity and all other
+entities that control, are controlled by, or are under common control with
+that entity. For the purposes of this definition, "control" means (i) the
+power, direct or indirect, to cause the direction or management of such
+entity, whether by contract or otherwise, or (ii) ownership of fifty
+percent (50%) or more of the outstanding shares, or (iii) beneficial
+ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising
+permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications,
+including but not limited to software source code, documentation source,
+and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation
+or translation of a Source form, including but not limited to compiled
+object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form,
+made available under the License, as indicated by a copyright notice that
+is included in or attached to the work (an example is provided in the
+Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form,
+that is based on (or derived from) the Work and for which the editorial
+revisions, annotations, elaborations, or other modifications represent, as
+a whole, an original work of authorship. For the purposes of this License,
+Derivative Works shall not include works that remain separable from, or
+merely link (or bind by name) to the interfaces of, the Work and Derivative
+Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original
+version of the Work and any modifications or additions to that Work or
+Derivative Works thereof, that is intentionally submitted to Licensor for
+inclusion in the Work by the copyright owner or by an individual or Legal
+Entity authorized to submit on behalf of the copyright owner. For the
+purposes of this definition, "submitted" means any form of electronic,
+verbal, or written communication sent to the Licensor or its
+representatives, including but not limited to communication on electronic
+mailing lists, source code control systems, and issue tracking systems that
+are managed by, or on behalf of, the Licensor for the purpose of discussing
+and improving the Work, but excluding communication that is conspicuously
+marked or otherwise designated in writing by the copyright owner as "Not a
+Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on
+behalf of whom a Contribution has been received by Licensor and
+subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this
+License, each Contributor hereby grants to You a perpetual, worldwide,
+non-exclusive, no-charge, royalty-free, irrevocable copyright license to
+reproduce, prepare Derivative Works of, publicly display, publicly perform,
+sublicense, and distribute the Work and such Derivative Works in Source or
+Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this
+License, each Contributor hereby grants to You a perpetual, worldwide,
+non-exclusive, no-charge, royalty-free, irrevocable (except as stated in
+this section) patent license to make, have made, use, offer to sell, sell,
+import, and otherwise transfer the Work, where such license applies only to
+those patent claims licensable by such Contributor that are necessarily
+infringed by their Contribution(s) alone or by combination of their
+Contribution(s) with the Work to which such Contribution(s) was submitted.
+If You institute patent litigation against any entity (including a
+cross-claim or counterclaim in a lawsuit) alleging that the Work or a
+Contribution incorporated within the Work constitutes direct or
+contributory patent infringement, then any patent licenses granted to You
+under this License for that Work shall terminate as of the date such
+litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or
+Derivative Works thereof in any medium, with or without modifications, and
+in Source or Object form, provided that You meet the following conditions:
+
+   1. You must give any other recipients of the Work or Derivative Works a
+copy of this License; and
+
+   2. You must cause any modified files to carry prominent notices stating
+that You changed the files; and
+
+   3. You must retain, in the Source form of any Derivative Works that You
+distribute, all copyright, patent, trademark, and attribution notices from
+the Source form of the Work, excluding those notices that do not pertain to
+any part of the Derivative Works; and
+
+   4. If the Work includes a "NOTICE" text file as part of its
+distribution, then any Derivative Works that You distribute must include a
+readable copy of the attribution notices contained within such NOTICE file,
+excluding those notices that do not pertain to any part of the Derivative
+Works, in at least one of the following places: within a NOTICE text file
+distributed as part of the Derivative Works; within the Source form or
+documentation, if provided along with the Derivative Works; or, within a
+display generated by the Derivative Works, if and wherever such third-party
+notices normally appear. The contents of the NOTICE file are for
+informational purposes only and do not modify the License. You may add Your
+own attribution notices within Derivative Works that You distribute,
+alongside or as an addendum to the NOTICE text from the Work, provided that
+such additional attribution notices cannot be construed as modifying the
+License.
+
+You may add Your own copyright statement to Your modifications and may
+provide additional or different license terms and conditions for use,
+reproduction, or distribution of Your modifications, or for any such
+Derivative Works as a whole, provided Your use, reproduction, and
+distribution of the Work otherwise complies with the conditions stated in
+this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any
+Contribution intentionally submitted for inclusion in the Work by You to
+the Licensor shall be under the terms and conditions of this License,
+without any additional terms or conditions. Notwithstanding the above,
+nothing herein shall supersede or modify the terms of any separate license
+agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+names, trademarks, service marks, or product names of the Licensor, except
+as required for reasonable and customary use in describing the origin of
+the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to
+in writing, Licensor provides the Work (and each Contributor provides its
+Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied, including, without limitation, any
+warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or
+FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for
+determining the appropriateness of using or redistributing the Work and
+assume any risks associated with Your exercise of permissions under this
+License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether
+in tort (including negligence), contract, or otherwise, unless required by
+applicable law (such as deliberate and grossly negligent acts) or agreed to
+in writing, shall any Contributor be liable to You for damages, including
+any direct, indirect, special, incidental, or consequential damages of any
+character arising as a result of this License or out of the use or
+inability to use the Work (including but not limited to damages for loss of
+goodwill, work stoppage, computer failure or malfunction, or any and all
+other commercial damages or losses), even if such Contributor has been
+advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the
+Work or Derivative Works thereof, You may choose to offer, and charge a fee
+for, acceptance of support, warranty, indemnity, or other liability
+obligations and/or rights consistent with this License. However, in
+accepting such obligations, You may act only on Your own behalf and on Your
+sole responsibility, not on behalf of any other Contributor, and only if
+You agree to indemnify, defend, and hold each Contributor harmless for any
+liability incurred by, or claims asserted against, such Contributor by
+reason of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work
+
+To apply the Apache License to your work, attach the following boilerplate
+notice, with the fields enclosed by brackets "[]" replaced with your own
+identifying information. (Don't include the brackets!) The text should be
+enclosed in the appropriate comment syntax for the file format. We also
+recommend that a file or class name and description of purpose be included
+on the same "printed page" as the copyright notice for easier
+identification within third-party archives.
+
+ Copyright [yyyy] [name of copyright owner]
+
+ Licensed under the Apache License, Version 2.0 (the "License"); you may
+ not use this file except in compliance with the License. You may obtain a
+ copy of the License at
+
+ http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable
+ law or agreed to in writing, software distributed under the License is
+ distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ KIND, either express or implied. See the License for the specific language
+ governing permissions and limitations under the License.
+
+
+===============================================================================
+30. VisualOn AMR-WB encoder (vo-amrwbenc)
+===============================================================================
+
+Project:      vo-amrwbenc 0.1.3, the VisualOn AMR-WB encoder of the Android
+              Open Source Project, packaged standalone with opencore-amr
+Home:         https://sourceforge.net/projects/opencore-amr/
+Source:       https://sourceforge.net/projects/opencore-amr/files/vo-amrwbenc/vo-amrwbenc-0.1.3.tar.gz
+              (SHA-256 5652b391e0f0e296417b841b02987d3fd33e6c0af342c69542cbb016a71d9d4e)
+License text: COPYING at the root of the release
+NOTICE:       NOTICE at the root of the release
+License:      Apache License, Version 2.0
+
+Derived Smalt packages:
+  audio.amr.internal.wbenc (the AMR-WB encoder of voAMRWBEnc.c and the files
+  it calls: pre-processing and decimation, LPC and ISF quantization,
+  open- and closed-loop pitch, the algebraic codebook search, gain
+  quantization, VAD and DTX, homing, and the RFC 4867 bit ordering)
+  audio.amr.internal.wbcommon (the AMR-WB tables and pitch routines shared
+  by the decoder and the encoder)
+  audio.amr.internal (the logarithm, power and inverse square root tables
+  shared by the AMR-NB and AMR-WB codecs)
+
+Derivation: the C sources of amrwbenc/src (the portable C paths, not the ARM
+assembly) translated to Java, with the tables copied. The arithmetic of the
+basic operators, filters, LP analysis, pitch searches, algebraic codebook
+search, gain quantization, VAD and high-band synthesis was then aligned with
+the 3GPP TS 26.173 fixed-point reference (the normative specification of
+AMR-WB, release 18) wherever vo-amrwbenc departs from it, including the
+release's 6.60/8.85 kbit/s pitch gain clipping and codebook impulse response
+scaling, so that the encoder passes the TS 26.174 test sequences; no 3GPP
+source text was copied.
+
+Copyright:
+  Copyright 2003-2010, VisualOn, Inc.
+
+Attribution notices from the upstream NOTICE file (Apache License 2.0,
+section 4(d)):
+
+   =========================================================================
+   ==  NOTICE file corresponding to the section 4 d of                    ==
+   ==  the Apache License, Version 2.0,                                   ==
+   ==  in this case for Additional Codecs code.                           ==
+   =========================================================================
+
+Additional Codecs
+These files are Copyright 2003-2010 VisualOn, but released under
+the Apache2 License.
+
+(The upstream NOTICE file continues with a copy of the Apache License 2.0,
+reproduced below from COPYING.)
+
+-------------------------------------------------------------------------------
+Apache License, Version 2.0 (vo-amrwbenc COPYING)
+-------------------------------------------------------------------------------
+
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+"License" shall mean the terms and conditions for use, reproduction, and
+distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the
+copyright owner that is granting the License.
+
+"Legal Entity" shall mean the union of the acting entity and all other
+entities that control, are controlled by, or are under common control with
+that entity. For the purposes of this definition, "control" means (i) the
+power, direct or indirect, to cause the direction or management of such
+entity, whether by contract or otherwise, or (ii) ownership of fifty
+percent (50%) or more of the outstanding shares, or (iii) beneficial
+ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising
+permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications,
+including but not limited to software source code, documentation source,
+and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation
+or translation of a Source form, including but not limited to compiled
+object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form,
+made available under the License, as indicated by a copyright notice that
+is included in or attached to the work (an example is provided in the
+Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form,
+that is based on (or derived from) the Work and for which the editorial
+revisions, annotations, elaborations, or other modifications represent, as
+a whole, an original work of authorship. For the purposes of this License,
+Derivative Works shall not include works that remain separable from, or
+merely link (or bind by name) to the interfaces of, the Work and Derivative
+Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original
+version of the Work and any modifications or additions to that Work or
+Derivative Works thereof, that is intentionally submitted to Licensor for
+inclusion in the Work by the copyright owner or by an individual or Legal
+Entity authorized to submit on behalf of the copyright owner. For the
+purposes of this definition, "submitted" means any form of electronic,
+verbal, or written communication sent to the Licensor or its
+representatives, including but not limited to communication on electronic
+mailing lists, source code control systems, and issue tracking systems that
+are managed by, or on behalf of, the Licensor for the purpose of discussing
+and improving the Work, but excluding communication that is conspicuously
+marked or otherwise designated in writing by the copyright owner as "Not a
+Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on
+behalf of whom a Contribution has been received by Licensor and
+subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this
+License, each Contributor hereby grants to You a perpetual, worldwide,
+non-exclusive, no-charge, royalty-free, irrevocable copyright license to
+reproduce, prepare Derivative Works of, publicly display, publicly perform,
+sublicense, and distribute the Work and such Derivative Works in Source or
+Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this
+License, each Contributor hereby grants to You a perpetual, worldwide,
+non-exclusive, no-charge, royalty-free, irrevocable (except as stated in
+this section) patent license to make, have made, use, offer to sell, sell,
+import, and otherwise transfer the Work, where such license applies only to
+those patent claims licensable by such Contributor that are necessarily
+infringed by their Contribution(s) alone or by combination of their
+Contribution(s) with the Work to which such Contribution(s) was submitted.
+If You institute patent litigation against any entity (including a
+cross-claim or counterclaim in a lawsuit) alleging that the Work or a
+Contribution incorporated within the Work constitutes direct or
+contributory patent infringement, then any patent licenses granted to You
+under this License for that Work shall terminate as of the date such
+litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or
+Derivative Works thereof in any medium, with or without modifications, and
+in Source or Object form, provided that You meet the following conditions:
+
+   1. You must give any other recipients of the Work or Derivative Works a
+copy of this License; and
+
+   2. You must cause any modified files to carry prominent notices stating
+that You changed the files; and
+
+   3. You must retain, in the Source form of any Derivative Works that You
+distribute, all copyright, patent, trademark, and attribution notices from
+the Source form of the Work, excluding those notices that do not pertain to
+any part of the Derivative Works; and
+
+   4. If the Work includes a "NOTICE" text file as part of its
+distribution, then any Derivative Works that You distribute must include a
+readable copy of the attribution notices contained within such NOTICE file,
+excluding those notices that do not pertain to any part of the Derivative
+Works, in at least one of the following places: within a NOTICE text file
+distributed as part of the Derivative Works; within the Source form or
+documentation, if provided along with the Derivative Works; or, within a
+display generated by the Derivative Works, if and wherever such third-party
+notices normally appear. The contents of the NOTICE file are for
+informational purposes only and do not modify the License. You may add Your
+own attribution notices within Derivative Works that You distribute,
+alongside or as an addendum to the NOTICE text from the Work, provided that
+such additional attribution notices cannot be construed as modifying the
+License.
+
+You may add Your own copyright statement to Your modifications and may
+provide additional or different license terms and conditions for use,
+reproduction, or distribution of Your modifications, or for any such
+Derivative Works as a whole, provided Your use, reproduction, and
+distribution of the Work otherwise complies with the conditions stated in
+this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any
+Contribution intentionally submitted for inclusion in the Work by You to
+the Licensor shall be under the terms and conditions of this License,
+without any additional terms or conditions. Notwithstanding the above,
+nothing herein shall supersede or modify the terms of any separate license
+agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+names, trademarks, service marks, or product names of the Licensor, except
+as required for reasonable and customary use in describing the origin of
+the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to
+in writing, Licensor provides the Work (and each Contributor provides its
+Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied, including, without limitation, any
+warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or
+FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for
+determining the appropriateness of using or redistributing the Work and
+assume any risks associated with Your exercise of permissions under this
+License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether
+in tort (including negligence), contract, or otherwise, unless required by
+applicable law (such as deliberate and grossly negligent acts) or agreed to
+in writing, shall any Contributor be liable to You for damages, including
+any direct, indirect, special, incidental, or consequential damages of any
+character arising as a result of this License or out of the use or
+inability to use the Work (including but not limited to damages for loss of
+goodwill, work stoppage, computer failure or malfunction, or any and all
+other commercial damages or losses), even if such Contributor has been
+advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the
+Work or Derivative Works thereof, You may choose to offer, and charge a fee
+for, acceptance of support, warranty, indemnity, or other liability
+obligations and/or rights consistent with this License. However, in
+accepting such obligations, You may act only on Your own behalf and on Your
+sole responsibility, not on behalf of any other Contributor, and only if
+You agree to indemnify, defend, and hold each Contributor harmless for any
+liability incurred by, or claims asserted against, such Contributor by
+reason of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work
+
+To apply the Apache License to your work, attach the following boilerplate
+notice, with the fields enclosed by brackets "[]" replaced with your own
+identifying information. (Don't include the brackets!) The text should be
+enclosed in the appropriate comment syntax for the file format. We also
+recommend that a file or class name and description of purpose be included
+on the same "printed page" as the copyright notice for easier
+identification within third-party archives.
+
+ Copyright [yyyy] [name of copyright owner]
+
+ Licensed under the Apache License, Version 2.0 (the "License"); you may
+ not use this file except in compliance with the License. You may obtain a
+ copy of the License at
+
+ http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable
+ law or agreed to in writing, software distributed under the License is
+ distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ KIND, either express or implied. See the License for the specific language
+ governing permissions and limitations under the License.
+
+
+===============================================================================
+36. libxaac
+===============================================================================
+
+Project:      libxaac, the Android extended HE-AAC decoder and encoder, at
+              commit 2fbadd57bca46693b7a077bcf1513131106d960c
+Source:       https://github.com/ittiam-systems/libxaac
+              https://android.googlesource.com/platform/external/libxaac
+License text: https://raw.githubusercontent.com/ittiam-systems/libxaac/2fbadd57bca46693b7a077bcf1513131106d960c/LICENSE
+NOTICE:       https://raw.githubusercontent.com/ittiam-systems/libxaac/2fbadd57bca46693b7a077bcf1513131106d960c/NOTICE
+License:      Apache License, Version 2.0
+
+Derived Smalt packages:
+  audio.aac.internal (SamplingTables)
+  audio.aac.internal.mps (MpsDecorrelator, MpsLossless: low delay MPEG
+  Surround)
+  audio.aac.internal.sbr (SbrFrameData, SbrTuning, SbrEncoderElement: the
+  spectral band replication encoder)
+  audio.aac.internal.usac (Avq, LpdDecoder, LpdState, LpdTables: the USAC
+  linear prediction domain decoder; UsacConcealment, EsbrFrame: the USAC
+  error concealment; Mps212Decoder: low delay MPEG Surround)
+
+Derivation: the scalefactor band offsets and TNS limits are taken from
+decoder/ixheaacd_aac_rom.c. The USAC linear prediction domain decoder
+(ACELP, TCX, the LPC and FAC decoding and the RE8 lattice of the AVQ) is
+translated from decoder/ixheaacd_acelp_*.c, ixheaacd_lpc*.c, ixheaacd_tcx_*.c,
+ixheaacd_fwd_alias_cnx.c, ixheaacd_avq_dec.c and the tables of
+ixheaacd_rom.c and ixheaacd_avq_rom.c. The USAC error concealment (its frame
+state machine, fade tables, sign flipping, LSF extrapolation, the ACELP and
+TCX concealment and the lean SBR concealment of the eSBR envelope) follows
+decoder/ixheaacd_usac_ec.c, ixheaacd_ec_rom.c, the ec_flag paths of
+ixheaacd_lpc.c, ixheaacd_acelp_decode.c and ixheaacd_tcx_fwd_alcnx.c, and
+ixheaacd_lean_sbrconcealment of ixheaacd_sbrdec_lpfuncs.c. Low delay MPEG
+Surround follows the low delay SpatialSpecificConfig and spatial frame syntax
+of decoder/ixheaacd_ld_mps_config.c and ixheaacd_mps_parse.c, the extension
+payload of ixheaacd_aacdecoder.c and ixheaacd_ld_mps_dec.c, and takes the
+parameter band maps of the low delay QMF bands from ixheaacd_mps_parse.c, the
+low delay decorrelator filters, delays and split frequencies from
+ixheaacd_mps_decorr.c and its QMF prototype from
+ixheaacd_ldmps_polyphase_filter_coeff of ixheaacd_mps_rom.c.
+The tuning table of the spectral band
+replication encoder is taken from sbr_tuning_table_lc of
+encoder/ixheaace_sbr_rom.c, with the inverse filtering region tables of
+detector_params_aac; its tonality estimation, inverse filtering decision,
+noise floor estimation and frame splitting test follow
+encoder/ixheaace_sbr_ton_corr_hp.c, ixheaace_sbr_inv_filtering_estimation.c,
+ixheaace_sbr_noise_floor_est.c and ixheaace_sbr_tran_det.c, and the envelope
+estimation of bands with synthetic sinusoids and the coupled stereo values
+ixheaace_sbr_env_est.c. The other Java code is a new
+implementation; it is not a copy of the original files.
+
+Copyright:
+  Copyright (C) 2018, 2023 The Android Open Source Project
+  Ittiam Systems
+
+Attribution notices from the upstream NOTICE file (Apache License 2.0,
+section 4(d)):
+
+/******************************************************************************
+ *                                                                            *
+ * Copyright (C) 2018 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ *****************************************************************************
+ * Originally developed and contributed by Ittiam Systems Pvt. Ltd, Bangalore
+*/
+
+-------------------------------------------------------------------------------
+Apache License, Version 2.0 (libxaac LICENSE)
+-------------------------------------------------------------------------------
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   Copyright (c) 2018, The Android Open Source Project
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+
+===============================================================================
+44. ISO/IEC 23003-3 MPEG-D USAC reference software
+===============================================================================
+
+Project:      the reference software of ISO/IEC 23003-3:2019 (MPEG-D Unified
+              Speech and Audio Coding), MPEG-D_USAC_refSoft_src_v02_03_00_20190711,
+              with the MPEG Surround decoder of ISO/IEC 23003-1 and the SBR
+              decoder of ISO/IEC 14496-3 it includes
+Source:       ISO/IEC 23003-3:2019 reference software, ISO's Publicly
+              Available Standards
+License text: the notices of the source files
+License:      free license to the software modules or modifications thereof
+              for use in implementations of ISO/IEC 23003 and products claiming
+              conformance to the MPEG-2 AAC/MPEG-4 Audio standards
+
+Derived Smalt packages:
+  audio.aac.internal.usac (the frequency domain decoder, the arithmetic
+  spectral decoder, complex prediction, the time-warped filterbank of
+  usac_tw_tools.c and its transitions to and from the linear prediction
+  domain decoder of usac_td_dec.c and dec_LPD.c, the frame and extension
+  element decoding of src_usac;
+  eSBR with the QMF transposer and PVC of the ct_*,
+  harmsbrQmftrans.c and sony_pvc* files of src_tf; the MPEG Surround 2-1-2
+  decoder of the sac_* files of mp4spatialdec)
+  audio.aac.internal.mps (the MPEG Surround decoder of the sac_* files of
+  mp4spatialdec: the SpatialSpecificConfig and SpatialFrame parsers, the
+  parameter mapping, the M1 and M2 matrices of every tree, smoothing, the
+  decorrelators, the hybrid and QMF filterbanks, subband domain temporal
+  processing, guided envelope shaping, the arbitrary tree, the MDCT to QMF
+  conversion of the residual signals and the binaural rendering, with the
+  HRTF data sets of sac_hrtf.c, the filterbank of sac_hrtffilter.c and the
+  reverb of sac_parallelReverb.c)
+
+Derivation: C code translated to Java and tables transcribed.
+
+Copyright:
+  AT&T, Dolby Laboratories, Fraunhofer IIS, VoiceAge Corp., Sony
+  Corporation, Coding Technologies, Agere Systems, Philips, Samsung AIT, NEC
+  Corporation, Hughes Electronics, Matsushita Communication Industrial and
+  ISO/IEC (1996 to 2019)
+
+-------------------------------------------------------------------------------
+Notices of the source files
+-------------------------------------------------------------------------------
+
+The ISO/IEC 23003-3:2019 reference software (MPEG-D USAC, MPEG-D_USAC_refSoft_src_v02_03_00_20190711,
+from ISO's Publicly Available Standards) carries these notices in its source files.
+
+USAC decoder modules (usacEncDec/src_usac/decoder_usac.c; the same notice, naming their developers, heads the other src_usac files and the eSBR, PVC and harmonic transposer modules of src_tf):
+
+/*******************************************************************************
+This software module was originally developed by
+
+AT&T, Dolby Laboratories, Fraunhofer IIS, VoiceAge Corp.
+
+and edited by
+Yoshiaki Oikawa     (Sony Corporation),
+Mitsuyuki Hatanaka  (Sony Corporation),
+Ralph Sperschneider (Fraunhofer Gesellschaft IIS)
+Markus Werner       (SEED / Software Development Karlsruhe)
+Eugen Dodenhoeft    (Fraunhofer IIS)
+
+-
+
+in the course of development of ISO/IEC 23003 for reference purposes and its
+performance may not have been optimized. This software module is an
+implementation of one or more tools as specified by ISO/IEC 23003. ISO/IEC gives
+You a royalty-free, worldwide, non-exclusive, copyright license to copy,
+distribute, and make derivative works of this software module or modifications
+thereof for use in implementations of ISO/IEC 23003 in products that satisfy
+conformance criteria (if any). Those intending to use this software module in
+products are advised that its use may infringe existing patents. ISO/IEC have no
+liability for use of this software module or modifications thereof. Copyright is
+not released for products that do not conform to audiovisual and image-coding
+related ITU Recommendations and/or ISO/IEC International Standards.
+
+Assurance that the originally developed software module can be used (1) in
+ISO/IEC 23003 once ISO/IEC 23003 has been adopted; and (2) to develop ISO/IEC
+23003:s
+Fraunhofer IIS, VoiceAge Corp. grant(s) ISO/IEC all
+rights necessary to include the originally developed software module or
+modifications thereof in ISO/IEC 23003 and to permit ISO/IEC to offer You a
+royalty-free, worldwide, non-exclusive, copyright license to copy, distribute,
+and make derivative works for use in implementations of ISO/IEC 23003 in
+products that satisfy conformance criteria (if any), and to the extent that such
+originally developed software module or portions of it are included in ISO/IEC
+23003. To the extent that Fraunhofer IIS, VoiceAge Corp.
+own(s) patent rights that would be required to make, use, or sell the
+originally developed software module or portions thereof included in ISO/IEC
+23003 in a conforming product, Fraunhofer IIS, VoiceAge Corp.
+will assure the ISO/IEC that it is (they are) willing to negotiate
+licenses under reasonable and non-discriminatory terms and conditions with
+applicants throughout the world. ISO/IEC gives You a free license to this
+software module or modifications thereof for the sole purpose of developing
+ISO/IEC 23003.
+
+Fraunhofer IIS, VoiceAge Corp. retain full right to
+modify and use the code for its (their) own purpose, assign or donate the code
+to a third party and to inhibit third parties from using the code for products
+that do not conform to MPEG-related ITU Recommendations and/or ISO/IEC
+International Standards. This copyright notice must be included in all copies or
+derivative works.
+
+Copyright (c) ISO/IEC 2008.
+$Id: decoder_usac.c,v 1.21.2.1 2012-04-19 09:15:33 frd Exp $
+*******************************************************************************/
+
+MPEG Surround decoder modules (mp4spatialdec/src/sac_dec.c; the same notice heads the other sac_* files):
+
+/*******************************************************************************
+This software module was originally developed by
+
+Agere Systems, Coding Technologies, Fraunhofer IIS, Philips
+
+and edited by
+
+-
+
+in the course of development of ISO/IEC 23003 for reference purposes and its
+performance may not have been optimized. This software module is an
+implementation of one or more tools as specified by ISO/IEC 23003. ISO/IEC gives
+You a royalty-free, worldwide, non-exclusive, copyright license to copy,
+distribute, and make derivative works of this software module or modifications
+thereof for use in implementations of ISO/IEC 23003 in products that satisfy
+conformance criteria (if any). Those intending to use this software module in
+products are advised that its use may infringe existing patents. ISO/IEC have no
+liability for use of this software module or modifications thereof. Copyright is
+not released for products that do not conform to audiovisual and image-coding
+related ITU Recommendations and/or ISO/IEC International Standards.
+
+Agere Systems, Coding Technologies, Fraunhofer IIS, Philips retain full right to
+modify and use the code for its (their) own purpose, assign or donate the code
+to a third party and to inhibit third parties from using the code for products
+that do not conform to MPEG-related ITU Recommendations and/or ISO/IEC
+International Standards. This copyright notice must be included in all copies or
+derivative works.
+
+Copyright (c) ISO/IEC 2008.
+*******************************************************************************/
+
+SBR decoder modules (usacEncDec/src_tf/ct_sbrdec.c; the same notice heads the other ct_* files):
+
+/****************************************************************************
+
+SC 29 Software Copyright Licencing Disclaimer:
+
+This software module was originally developed by
+  Coding Technologies
+
+and edited by
+  -
+
+in the course of development of the ISO/IEC 13818-7 and ISO/IEC 14496-3
+standards for reference purposes and its performance may not have been
+optimized. This software module is an implementation of one or more tools as
+specified by the ISO/IEC 13818-7 and ISO/IEC 14496-3 standards.
+ISO/IEC gives users free license to this software module or modifications
+thereof for use in products claiming conformance to audiovisual and
+image-coding related ITU Recommendations and/or ISO/IEC International
+Standards. ISO/IEC gives users the same free license to this software module or
+modifications thereof for research purposes and further ISO/IEC standardisation.
+Those intending to use this software module in products are advised that its
+use may infringe existing patents. ISO/IEC have no liability for use of this
+software module or modifications thereof. Copyright is not released for
+products that do not conform to audiovisual and image-coding related ITU
+Recommendations and/or ISO/IEC International Standards.
+The original developer retains full right to modify and use the code for its
+own purpose, assign or donate the code to a third party and to inhibit third
+parties from using the code for products that do not conform to audiovisual and
+image-coding related ITU Recommendations and/or ISO/IEC International Standards.
+This copyright notice must be included in all copies or derivative works.
+Copyright (c) ISO/IEC 2002.
+
+ $Id: ct_sbrdec.c,v 1.37.2.1 2012-04-19 09:15:33 frd Exp $
+
+*******************************************************************************/
+
+ER BSAC decoder modules (usacEncDec/src_tf/sam_decode_frame.c; the same notice heads the other sam_* files):
+
+/**********************************************************************
+MPEG-4 Audio VM
+
+This software module was originally developed by
+  Y.B. Thomas Kim and S.H. Park (Samsung AIT)
+and edited by
+  Y.B. Thomas Kim (Samsung AIT) on 1999-07-30
+
+in the course of development of the MPEG-2 AAC/MPEG-4 Audio standard
+ISO/IEC 13818-7, 14496-1,2 and 3. This software module is an
+implementation of a part of one or more MPEG-2 AAC/MPEG-4 Audio tools
+as specified by the MPEG-2 AAC/MPEG-4 Audio standard. ISO/IEC gives
+users of the MPEG-2 AAC/MPEG-4 Audio standards free license to this
+software module or modifications thereof for use in hardware or
+software products claiming conformance to the MPEG-2 AAC/ MPEG-4 Audio
+standards. Those intending to use this software module in hardware or
+software products are advised that this use may infringe existing
+patents. The original developer of this software module and his/her
+company, the subsequent editors and their companies, and ISO/IEC have
+no liability for use of this software module or modifications thereof
+in an implementation. Copyright is not released for non MPEG-2
+AAC/MPEG-4 Audio conforming products. The original developer retains
+full right to use the code for his/her own purpose, assign or donate
+the code to a third party and to inhibit third party from using the
+code for non MPEG-2 AAC/MPEG-4 Audio conforming products. This
+copyright notice must be included in all copies or derivative works.
+
+Copyright (c) 1999.
+
+**********************************************************************/
+
+Scalable AAC decoder module (usacEncDec/src_tf/scal_dec_frame.c):
+
+/*******************************************************************************
+This software module was originally developed by
+
+Fraunhofer IIS, VoiceAge Corp.
+
+
+Initial author:
+Bodo Teichmann      (Fraunhofer IIS)
+
+and edited by
+Bernhard Grill      (Fraunhofer IIS)
+Takashi koike       (Sony Corporation)
+Markus Werner       (SEED / Software Development Karlsruhe) 
+Olaf Kaehler        (Fraunhofer IIS)
+
+-
+
+in the course of development of ISO/IEC 23003 for reference purposes and its
+performance may not have been optimized. This software module is an
+implementation of one or more tools as specified by ISO/IEC 23003. ISO/IEC gives
+You a royalty-free, worldwide, non-exclusive, copyright license to copy,
+distribute, and make derivative works of this software module or modifications
+thereof for use in implementations of ISO/IEC 23003 in products that satisfy
+conformance criteria (if any). Those intending to use this software module in
+products are advised that its use may infringe existing patents. ISO/IEC have no
+liability for use of this software module or modifications thereof. Copyright is
+not released for products that do not conform to audiovisual and image-coding
+related ITU Recommendations and/or ISO/IEC International Standards.
+
+Assurance that the originally developed software module can be used (1) in
+ISO/IEC 23003 once ISO/IEC 23003 has been adopted; and (2) to develop ISO/IEC
+23003:s
+Fraunhofer IIS, VoiceAge Corp. grant(s) ISO/IEC all
+rights necessary to include the originally developed software module or
+modifications thereof in ISO/IEC 23003 and to permit ISO/IEC to offer You a
+royalty-free, worldwide, non-exclusive, copyright license to copy, distribute,
+and make derivative works for use in implementations of ISO/IEC 23003 in
+products that satisfy conformance criteria (if any), and to the extent that such
+originally developed software module or portions of it are included in ISO/IEC
+23003. To the extent that Fraunhofer IIS, VoiceAge Corp.
+own(s) patent rights that would be required to make, use, or sell the
+originally developed software module or portions thereof included in ISO/IEC
+23003 in a conforming product, Fraunhofer IIS, VoiceAge Corp. 
+will assure the ISO/IEC that it is (they are) willing to negotiate
+licenses under reasonable and non-discriminatory terms and conditions with
+applicants throughout the world. ISO/IEC gives You a free license to this
+software module or modifications thereof for the sole purpose of developing
+ISO/IEC 23003.
+
+Fraunhofer IIS, VoiceAge Corp. retain full right to
+modify and use the code for its (their) own purpose, assign or donate the code
+to a third party and to inhibit third parties from using the code for products
+that do not conform to MPEG-related ITU Recommendations and/or ISO/IEC
+International Standards. This copyright notice must be included in all copies or
+derivative works.
+
+Copyright (c) ISO/IEC 2008.
+$Id: scal_dec_frame.c,v 1.1.1.1 2009-05-29 14:10:17 mul Exp $
+*******************************************************************************/
+
+CELP core of the scalable AAC decoder: core sample delay buffer (usacEncDec/src_tf/dec_tf.c):
+
+/*******************************************************************************
+This software module was originally developed by
+
+Fraunhofer IIS, VoiceAge Corp.
+
+Initial Author:
+Bernhard Grill     (Fraunhofer Gesellschaft IIS)
+
+and edited by
+Markus Werner      (SEED / Software Development Karlsruhe)
+Eugen Dodenhoeft   (Fraunhofer IIS)
+
+-
+
+in the course of development of ISO/IEC 23003 for reference purposes and its
+performance may not have been optimized. This software module is an
+implementation of one or more tools as specified by ISO/IEC 23003. ISO/IEC gives
+You a royalty-free, worldwide, non-exclusive, copyright license to copy,
+distribute, and make derivative works of this software module or modifications
+thereof for use in implementations of ISO/IEC 23003 in products that satisfy
+conformance criteria (if any). Those intending to use this software module in
+products are advised that its use may infringe existing patents. ISO/IEC have no
+liability for use of this software module or modifications thereof. Copyright is
+not released for products that do not conform to audiovisual and image-coding
+related ITU Recommendations and/or ISO/IEC International Standards.
+
+Assurance that the originally developed software module can be used (1) in
+ISO/IEC 23003 once ISO/IEC 23003 has been adopted; and (2) to develop ISO/IEC
+23003:s
+Fraunhofer IIS, VoiceAge Corp. grant(s) ISO/IEC all
+rights necessary to include the originally developed software module or
+modifications thereof in ISO/IEC 23003 and to permit ISO/IEC to offer You a
+royalty-free, worldwide, non-exclusive, copyright license to copy, distribute,
+and make derivative works for use in implementations of ISO/IEC 23003 in
+products that satisfy conformance criteria (if any), and to the extent that such
+originally developed software module or portions of it are included in ISO/IEC
+23003. To the extent that Fraunhofer IIS, VoiceAge Corp.
+own(s) patent rights that would be required to make, use, or sell the
+originally developed software module or portions thereof included in ISO/IEC
+23003 in a conforming product, Fraunhofer IIS, VoiceAge Corp. 
+will assure the ISO/IEC that it is (they are) willing to negotiate
+licenses under reasonable and non-discriminatory terms and conditions with
+applicants throughout the world. ISO/IEC gives You a free license to this
+software module or modifications thereof for the sole purpose of developing
+ISO/IEC 23003.
+
+Fraunhofer IIS, VoiceAge Corp. retain full right to
+modify and use the code for its (their) own purpose, assign or donate the code
+to a third party and to inhibit third parties from using the code for products
+that do not conform to MPEG-related ITU Recommendations and/or ISO/IEC
+International Standards. This copyright notice must be included in all copies or
+derivative works.
+
+Copyright (c) ISO/IEC 2008.
+$Id: dec_tf.c,v 1.7 2011-05-10 16:18:23 mul Exp $
+*******************************************************************************/
+
+CELP core of the scalable AAC decoder: forward MDCT of the core (usacEncDec/src_tf/transfo.c):
+
+/************************* MPEG-2 AAC Audio Decoder **************************
+ *                                                                           *
+"This software module was originally developed by 
+AT&T, Dolby Laboratories, Fraunhofer Gesellschaft IIS in the course of 
+development of the MPEG-2 AAC/MPEG-4 Audio standard ISO/IEC 13818-7, 
+14496-1,2 and 3. This software module is an implementation of a part of one or more 
+MPEG-2 AAC/MPEG-4 Audio tools as specified by the MPEG-2 AAC/MPEG-4 
+Audio standard. ISO/IEC  gives users of the MPEG-2 AAC/MPEG-4 Audio 
+standards free license to this software module or modifications thereof for use in 
+hardware or software products claiming conformance to the MPEG-2 AAC/MPEG-4
+Audio  standards. Those intending to use this software module in hardware or 
+software products are advised that this use may infringe existing patents. 
+The original developer of this software module and his/her company, the subsequent 
+editors and their companies, and ISO/IEC have no liability for use of this software 
+module or modifications thereof in an implementation. Copyright is not released for 
+non MPEG-2 AAC/MPEG-4 Audio conforming products.The original developer
+retains full right to use the code for his/her  own purpose, assign or donate the 
+code to a third party and to inhibit third party from using the code for non 
+MPEG-2 AAC/MPEG-4 Audio conforming products. This copyright notice must
+be included in all copies or derivative works." 
+Copyright(c)1996.
+ *                                                                           *
+ ****************************************************************************/
+
+CELP decoder modules (usacEncDec/src_lpc/nec_cng_module.c; the same notice heads nec_cng_lspvq.c):
+
+/*
+This software module was originally developed by
+Hironori Ito (NEC Corporation)
+and edited by
+
+in the course of development of the
+MPEG-2 AAC/MPEG-4 Audio standard ISO/IEC 13818-7, 14496-1,2 and 3.
+This software module is an implementation of a part of one or more
+MPEG-2 AAC/MPEG-4 Audio tools as specified by the MPEG-2 AAC/MPEG-4 Audio
+standard. ISO/IEC  gives users of the MPEG-2 AAC/MPEG-4 Audio standards
+free license to this software module or modifications thereof for use in
+hardware or software products claiming conformance to the MPEG-2 AAC/
+MPEG-4 Audio  standards. Those intending to use this software module in
+hardware or software products are advised that this use may infringe
+existing patents. The original developer of this software module and
+his/her company, the subsequent editors and their companies, and ISO/IEC
+have no liability for use of this software module or modifications
+thereof in an implementation. Copyright is not released for non
+MPEG-2 AAC/MPEG-4 Audio conforming products. The original developer
+retains full right to use the code for his/her  own purpose, assign or
+donate the code to a third party and to inhibit third party from using
+the code for non MPEG-2 AAC/MPEG-4 Audio conforming products.
+This copyright notice must be included in all copies or derivative works.
+Copyright (c)1996.
+*/
+
+CELP decoder module (usacEncDec/src_lpc/nb_celp_dec.c):
+
+/*
+This software module was originally developed by
+Ron Burns (Hughes Electronics)
+and edited by
+Naoya Tanaka (Matsushita Communication Industrial Co., Ltd.)
+Toshiyuki Nomura (NEC Corporation)
+in the course of development of the
+MPEG-2 AAC/MPEG-4 Audio standard ISO/IEC 13818-7, 14496-1,2 and 3.
+This software module is an implementation of a part of one or more
+MPEG-2 AAC/MPEG-4 Audio tools as specified by the MPEG-2 AAC/MPEG-4 Audio
+standard. ISO/IEC  gives users of the MPEG-2 AAC/MPEG-4 Audio standards
+free license to this software module or modifications thereof for use in
+hardware or software products claiming conformance to the MPEG-2 AAC/
+MPEG-4 Audio  standards. Those intending to use this software module in
+hardware or software products are advised that this use may infringe
+existing patents. The original developer of this software module and
+his/her company, the subsequent editors and their companies, and ISO/IEC
+have no liability for use of this software module or modifications
+thereof in an implementation. Copyright is not released for non
+MPEG-2 AAC/MPEG-4 Audio conforming products. The original developer
+retains full right to use the code for his/her  own purpose, assign or
+donate the code to a third party and to inhibit third party from using
+the code for non MPEG-2 AAC/MPEG-4 Audio conforming products.
+This copyright notice must be included in all copies or derivative works.
+Copyright (c)1996.
+*/
+
+CELP decoder module (usacEncDec/src_lpc/phi_lpc.c):
+
+/*
+This software module was originally developed by Rakesh Taori and Andy
+Gerrits (Philips Research Laboratories, Eindhoven, The Netherlands) in
+the course of development of the MPEG-4 Audio (ISO/IEC 14496-3). This
+software module is an implementation of a part of one or more MPEG-4
+Audio (ISO/IEC 14496-3) tools as specified by the MPEG-4 Audio
+(ISO/IEC 14496-3). ISO/IEC gives users of the MPEG-4 Audio (ISO/IEC
+14496-3) free license to this software module or modifications thereof
+for use in hardware or software products claiming conformance to the
+MPEG-4 Audio (ISO/IEC 14496-3). Those intending to use this software
+module in hardware or software products are advised that its use may
+infringe existing patents. The original developer of this software
+module and his/her company, the subsequent editors and their
+companies, and ISO/IEC have no liability for use of this software
+module or modifications thereof in an implementation. Copyright is not
+released for non MPEG-4 Audio (ISO/IEC 14496-3) conforming products.
+CN1 retains full right to use the code for his/her own purpose, assign
+or donate the code to a third party and to inhibit third parties from
+using the code for non MPEG-4 Audio (ISO/IEC 14496-3) conforming
+products.  This copyright notice must be included in all copies or
+derivative works. Copyright 1996.
+*/
+
+CELP decoder module (usacEncDec/src_lpc/nec_exc_module.c):
+
+/*
+This software module was originally developed by
+Toshiyuki Nomura (NEC Corporation)
+and edited by
+
+in the course of development of the
+MPEG-2 AAC/MPEG-4 Audio standard ISO/IEC 13818-7, 14496-1,2 and 3.
+This software module is an implementation of a part of one or more
+MPEG-2 AAC/MPEG-4 Audio tools as specified by the MPEG-2 AAC/MPEG-4 Audio
+standard. ISO/IEC  gives users of the MPEG-2 AAC/MPEG-4 Audio standards
+free license to this software module or modifications thereof for use in
+hardware or software products claiming conformance to the MPEG-2 AAC/
+MPEG-4 Audio  standards. Those intending to use this software module in
+hardware or software products are advised that this use may infringe
+existing patents. The original developer of this software module and
+his/her company, the subsequent editors and their companies, and ISO/IEC
+have no liability for use of this software module or modifications
+thereof in an implementation. Copyright is not released for non
+MPEG-2 AAC/MPEG-4 Audio conforming products. The original developer
+retains full right to use the code for his/her  own purpose, assign or
+donate the code to a third party and to inhibit third party from using
+the code for non MPEG-2 AAC/MPEG-4 Audio conforming products.
+This copyright notice must be included in all copies or derivative works.
+Copyright (c)1996.
+*/
+
+
+===============================================================================
+45. ISO/IEC 23003-4 MPEG-D DRC reference software
+===============================================================================
+
+Project:      the reference software of ISO/IEC 23003-4 (MPEG-D Dynamic Range
+              Control), MPEG_D_DRC_refsoft
+Source:       ISO/IEC 23003-4 reference software, ISO's Publicly Available
+              Standards
+License text: the notices of the source files
+License:      royalty-free copyright license for use in implementations or
+              products claiming conformance to ISO/IEC 23003-4
+
+Derived Smalt packages:
+  audio.aac.internal.drc (the bitstream parser of uniDrcParser.c and
+  uniDrcInterfaceParser.c, the selection process of uniDrcSelectionProcess*,
+  the gain decoder of uniDrcGainDecoder.c, uniDrcGainDecoder_*.c and
+  uniDrcFilterBank.c, the parametric DRC of parametricDrcDecoder.c, the shape
+  filters of uniDrcShapeFilter.c, the time domain equalizer of uniDrcEq.c,
+  the peak limiter of peakLimiter.c, the tables of uniDrcTables.c and the
+  processing chain of drcToolDecoder.c)
+
+Derivation: C code translated to Java and tables transcribed.
+
+Copyright:
+  Apple Inc., Fraunhofer IIS and ISO/IEC (2014)
+
+-------------------------------------------------------------------------------
+Notices of the source files
+-------------------------------------------------------------------------------
+
+The ISO/IEC 23003-4 reference software (MPEG-D DRC) carries this notice in its source files
+(modules/uniDrcModules/uniDrcBitstreamDecoderLib/src/uniDrcParser.c; the peak limiter of
+peakLimiter.c names Fraunhofer IIS alone):
+
+/***********************************************************************************
+
+ This software module was originally developed by
+
+ Apple Inc. and Fraunhofer IIS
+
+ in the course of development of the ISO/IEC 23003-4 for reference purposes and its
+ performance may not have been optimized. This software module is an implementation
+ of one or more tools as specified by the ISO/IEC 23003-4 standard. ISO/IEC gives
+ you a royalty-free, worldwide, non-exclusive, copyright license to copy, distribute,
+ and make derivative works of this software module or modifications  thereof for use
+ in implementations or products claiming conformance to the ISO/IEC 23003-4 standard
+ and which satisfy any specified conformance criteria. Those intending to use this
+ software module in products are advised that its use may infringe existing patents.
+ ISO/IEC have no liability for use of this software module or modifications thereof.
+ Copyright is not released for products that do not conform to the ISO/IEC 23003-4
+ standard.
+
+ Apple Inc. and Fraunhofer IIS retains full right to modify and use the code for its
+ own purpose, assign or donate the code to a third party and to inhibit third parties
+ from using the code for products that do not conform to MPEG-related ITU Recommenda-
+ tions and/or ISO/IEC International Standards.
+
+ This copyright notice must be included in all copies or derivative works.
+
+ Copyright (c) ISO/IEC 2014.
+
+ ***********************************************************************************/
+
+
+===============================================================================
+46. 3DV-ATM, the ITU-T H.264.2 3D-AVC reference software
+===============================================================================
+
+Project:      3DV-ATM 14.0, the 3D-AVC test model of ITU-T H.264.2 (02/2016)
+Source:       https://www.itu.int/rec/T-REC-H.264.2
+License text: disclaimer_itu.txt at the root of the software package
+License:      use without license fee or royalty, with the disclaimer of
+              warranty below
+
+Derived Smalt packages:
+  video.h264.internal (H264Avc3dExtension: the layout of the sequence
+  parameter set 3D-AVC extension and of depth parameter sets, and the
+  prediction of camera parameters, of ldecod parset.c and lcommon
+  3dv_acquisition.c; Avc3dContext: the non-linear depth representation of
+  lcommon nonlinear_depth.c; Avc3dTexture, SliceDecoder and
+  H264DecoderEngine: the 3D-AVC texture coding tools of ldecod
+  macroblock.c, mb_prediction.c, mc_prediction.c, cabac.c, context_ini.c,
+  image.c and mbuffer.c and lcommon mv_prediction.c, alc.c and
+  ctx_tables.h: depth-based motion vector prediction, view synthesis
+  prediction, adaptive luminance compensation, run-length skip coding,
+  the neighboring block disparity derivation, the disparity tables and
+  depth-range-based weighted prediction)
+
+Derivation: syntax and arithmetic followed where the conformance bitstreams
+of ITU-T H.264.1 depart from the text of ITU-T H.264 Annex I.
+
+-------------------------------------------------------------------------------
+ITU disclaimer of warranty (disclaimer_itu.txt)
+-------------------------------------------------------------------------------
+
+/*
+ * Disclaimer of Warranty
+ *
+ * Copyright 2001-2015, International Telecommunication Union, Geneva
+ *
+ * These software programs are available to the user without any
+ * license fee or royalty on an "as is" basis. The ITU disclaims
+ * any and all warranties, whether express, implied, or statutory,
+ * including any implied warranties of merchantability or of fitness
+ * for a particular purpose.  In no event shall the ITU be liable for
+ * any incidental, punitive, or consequential damages of any kind
+ * whatsoever arising from the use of these programs.
+ *
+ * This disclaimer of warranty extends to the user of these programs
+ * and the user's customers, employees, agents, transferees,
+ * successors, and assigns.
+ *
+ * The ITU does not represent or warrant that the programs furnished
+ * hereunder are free of infringement of any third-party patents.
+ * Commercial implementations of ITU-T Recommendations, including
+ * shareware, may be subject to royalty fees to patent holders.
+ * Information regarding the ITU-T patent policy is available from the
+ * ITU web site at http://www.itu.int.
+ *
+ * THIS IS NOT A GRANT OF PATENT RIGHTS - SEE THE ITU-T PATENT POLICY.
+ *
+ */
+
+
+
+===============================================================================
+47. EBU ADM Renderer
+===============================================================================
+
+Project:      EBU ADM Renderer (EAR), the reference implementation of
+              Recommendation ITU-R BS.2127, version 2.1.0
+Source:       https://github.com/ebu/ebu_adm_renderer
+License text: https://raw.githubusercontent.com/ebu/ebu_adm_renderer/2.1.0/LICENSE
+License:      BSD 3-Clause Clear License
+
+Derived Smalt packages:
+  audio.ac3.internal (the allocentric object panner of the E-AC-3 object
+  renderer: point source and extent panning, zone exclusion, channel lock)
+
+Derivation: Python code translated to Java from ear/core/point_source.py,
+ear/core/objectbased/allo_extent.py, ear/core/objectbased/gain_calc.py and
+ear/core/allocentric.py.
+
+Copyright:
+  Copyright (c) 2018-2019 EBU ADM Renderer Authors
+
+-------------------------------------------------------------------------------
+BSD 3-Clause Clear License (LICENSE)
+-------------------------------------------------------------------------------
+
+Copyright (c) 2018-2019 EBU ADM Renderer Authors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted (subject to the limitations in the disclaimer below) provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY THIS LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
