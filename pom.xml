@@ -33,6 +33,7 @@
         <module>image</module>
         <module>audio</module>
         <module>video</module>
+        <module>mpeg</module>
     </modules>
 
     <properties>
