@@ -34,6 +34,7 @@
         <module>audio</module>
         <module>video</module>
         <module>mpeg</module>
+        <module>capture</module>
     </modules>
 
     <properties>
