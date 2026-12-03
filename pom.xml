@@ -35,6 +35,7 @@
         <module>video</module>
         <module>mpeg</module>
         <module>capture</module>
+        <module>desktop</module>
     </modules>
 
     <properties>
