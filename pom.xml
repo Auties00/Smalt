@@ -36,6 +36,7 @@
         <module>mpeg</module>
         <module>capture</module>
         <module>desktop</module>
+        <module>aot</module>
     </modules>
 
     <properties>
