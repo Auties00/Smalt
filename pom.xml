@@ -37,6 +37,7 @@
         <module>capture</module>
         <module>desktop</module>
         <module>aot</module>
+        <module>it</module>
     </modules>
 
     <properties>
