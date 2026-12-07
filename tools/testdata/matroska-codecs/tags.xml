@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Tags SYSTEM "matroskatags.dtd">
+<Tags>
+  <Tag>
+    <Targets><TargetTypeValue>50</TargetTypeValue></Targets>
+    <Simple><Name>TITLE</Name><String>Binary tag sample</String></Simple>
+    <Simple><Name>SMALT_BLOB</Name><Binary format="hex">00 01 02 03 FE FF 7F 80</Binary></Simple>
+  </Tag>
+</Tags>

@@ -1,0 +1,9 @@
+# The published test data, one OCI artifact per area; see testdata.py. Columns:
+# area	reference
+clips	ghcr.io/auties00/smalt-testdata@sha256:3e878309e8ba292e17b4e8ad31f3335687ffe8579ad5918a7753f02375001d7d
+containers	ghcr.io/auties00/smalt-testdata@sha256:aebf6b1b624feec4356b144d5216c379a8afab29ec71d82b2b9b1e3f1f8ed0a1
+images	ghcr.io/auties00/smalt-testdata@sha256:10bcadd1a3c13cca992567fa6c9633496d8fde20bca05db1548928c5d82ff96d
+mpeg-audio	ghcr.io/auties00/smalt-testdata@sha256:b5ccbe6236c2f17f3d49a8150af2873c9a61206d88da3d0a7b42847595165e13
+mpeg-video	ghcr.io/auties00/smalt-testdata@sha256:b888a8f0df05c8bcb598fb0718273f256dde51493a4055cbc2159fafce3020a0
+open-audio	ghcr.io/auties00/smalt-testdata@sha256:84a75781026e7db28faef1f4bc69042f23a822a11226e2218245d3d7a5206598
+open-video	ghcr.io/auties00/smalt-testdata@sha256:4c302bd04f56bbe8ce781d3db85e9f91f416070063a6853fc1e1782c966226ee
