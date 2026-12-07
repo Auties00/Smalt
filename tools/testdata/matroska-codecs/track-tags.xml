@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Tags SYSTEM "matroskatags.dtd">
+<Tags>
+  <Tag>
+    <Targets><TargetTypeValue>30</TargetTypeValue></Targets>
+    <Simple><Name>ARTIST</Name><String>Smalt</String></Simple>
+    <Simple><Name>SMALT_TRACK_BLOB</Name><Binary format="base64">c21hbHQ=</Binary></Simple>
+  </Tag>
+</Tags>

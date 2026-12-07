@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<USFSubtitles version="1.0">
+  <metadata>
+    <title>Smalt USF sample</title>
+    <language code="eng">English</language>
+  </metadata>
+  <subtitles>
+    <language code="eng"/>
+    <subtitle start="00:00:01.000" stop="00:00:02.500">
+      <text>First line</text>
+    </subtitle>
+    <subtitle start="00:00:03.000" stop="00:00:04.000">
+      <text>Second line</text>
+    </subtitle>
+  </subtitles>
+</USFSubtitles>
