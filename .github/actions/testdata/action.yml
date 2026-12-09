@@ -1,0 +1,73 @@
+# Pulls the project's hosted test data into SMALT_TESTDATA (when unset: ~/.smalt/testdata, or a directory next
+# to the workspace when that filesystem has more free space, exported for the later steps): the OCI artifacts that
+# tools/testdata/artifacts.tsv pins by digest on GHCR, one per area. The tests read nothing else, so a run
+# never downloads from the sources the manifests name. Each artifact is a set of tar shards, streamed into the
+# data directory one at a time, so the runner's disk holds the data once. A shard that cannot be pulled
+# fails the step, and a file the pull leaves out fails its test.
+name: Test data
+description: Pulls the pinned test-data artifacts from GHCR
+inputs:
+  areas:
+    description: Space-separated areas of artifacts.tsv to pull, or all
+    default: all
+runs:
+  using: composite
+  steps:
+    - uses: oras-project/setup-oras@v1
+
+    - name: Log in to GHCR
+      shell: bash
+      run: echo '${{ github.token }}' | oras login ghcr.io -u '${{ github.actor }}' --password-stdin
+
+    - name: Pull the test data
+      shell: bash
+      run: |
+        set -euo pipefail
+        wanted='${{ inputs.areas }}'
+        manifests="$(mktemp -d)"
+        need=0
+        while IFS=$'\t' read -r area reference; do
+          if [ "$wanted" != all ] && ! grep -qw -- "$area" <<< "$wanted"; then
+            continue
+          fi
+          # A failed fetch inside the loop's word list would not stop the step: fetch first. "not found" for a
+          # pinned digest the package holds means this repository's token may not read the package: make it
+          # public, link it to the repository, or grant the repository read access in its Actions access settings.
+          if ! oras manifest fetch "$reference" > "$manifests/$area.json"; then
+            echo "::error::cannot fetch the $area test data ($reference)"
+            exit 1
+          fi
+          need=$(( need + $(python3 -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]))' < "$manifests/$area.json") ))
+        done < <(grep -v '^#' tools/testdata/artifacts.tsv | tr -d '\r')
+        # The data does not fit the system drive of every runner (Windows runners keep C: nearly full and the
+        # workspace on a larger D:), so without an explicit SMALT_TESTDATA it goes to whichever of the home and
+        # the workspace filesystems has the most free space, and the tests are pointed at it.
+        root="${SMALT_TESTDATA:-}"
+        if [ -z "$root" ]; then
+          best=-1
+          for candidate in "$HOME/.smalt/testdata" "$(dirname "$GITHUB_WORKSPACE")/smalt-testdata"; do
+            mkdir -p "$candidate"
+            free=$(( $(df -Pk "$candidate" | awk 'NR == 2 { print $4 }') * 1024 ))
+            if [ "$free" -gt "$best" ]; then
+              best=$free
+              root=$candidate
+            fi
+          done
+          echo "SMALT_TESTDATA=$root" >> "$GITHUB_ENV"
+        fi
+        mkdir -p "$root"
+        free=$(( $(df -Pk "$root" | awk 'NR == 2 { print $4 }') * 1024 ))
+        echo "test data: $(( need >> 30 )) GiB into $root ($(( free >> 30 )) GiB free)"
+        if [ "$free" -lt $(( need + (8 << 30) )) ]; then
+          echo "::error::the test data needs $(( need >> 30 )) GiB plus 8 GiB of headroom; $root has $(( free >> 30 )) GiB free"
+          exit 1
+        fi
+        for json in "$manifests"/*.json; do
+          area="$(basename "$json" .json)"
+          repository="$(grep -v '^#' tools/testdata/artifacts.tsv | tr -d '\r' | awk -F'\t' -v a="$area" '$1 == a { sub(/@.*/, "", $2); print $2 }')"
+          for layer in $(python3 -c 'import json,sys; print(" ".join(l["digest"] for l in json.load(sys.stdin)["layers"]))' < "$json"); do
+            oras blob fetch --output - "$repository@$layer" | tar -x -C "$root"
+          done
+          echo "$area: pulled"
+        done
+        du -sh "$root"
