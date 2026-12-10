@@ -465,8 +465,9 @@ public final class AlacDecoder implements AudioDecoder {
     }
 
     /**
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      */
     @Override
     public AudioBuffer poll() throws MediaException {
@@ -553,8 +554,9 @@ public final class AlacDecoder implements AudioDecoder {
     }
 
     /**
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      */
     @Override
     public IntegerAudioBuffer pollIntegers() throws MediaException {
@@ -577,8 +579,9 @@ public final class AlacDecoder implements AudioDecoder {
     }
 
     /**
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      */
     @Override
     public DoubleAudioBuffer pollDoubles() throws MediaException {

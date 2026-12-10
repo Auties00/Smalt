@@ -513,8 +513,7 @@ public final class H264EncoderOptions {
      *   <li>no frame is coded a second time to correct the size the rate control model predicted for
      *       it; a frame is coded again only when it would overflow the buffering verifier;</li>
      *   <li>a frame whose timestamp does not increase is accepted rather than rejected (see
-     *       {@link H264Encoder#encode(com.github.auties00.smalt.video.VideoFrame,
-     *       java.util.function.Consumer)});</li>
+     *       {@link H264Encoder#encode(com.github.auties00.smalt.video.VideoFrame)});</li>
      *   <li>{@link #lookahead()} and {@link #bFrames()} are ignored and treated as 0.</li>
      * </ul>
      */

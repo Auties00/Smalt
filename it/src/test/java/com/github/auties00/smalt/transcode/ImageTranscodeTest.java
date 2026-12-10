@@ -209,7 +209,7 @@ class ImageTranscodeTest {
                 .toBuilder().maxBytes(4_000).build());
         assertTrue(tiny.bytes() <= 4_000);
         assertTrue(tiny.width() < 1600, "shrunk " + tiny.width());
-        assertThrows(MediaException.LimitExceeded.class, () -> transcode(photo(), directory.resolve("none.png"),
+        assertThrows(MediaException.TargetUnreachable.class, () -> transcode(photo(), directory.resolve("none.png"),
                 ImageTranscodeOptions.of(ImageFormat.PNG).toBuilder().maxBytes(10).build()));
     }
 
@@ -246,7 +246,7 @@ class ImageTranscodeTest {
             Oracle.assertDecodesCleanly(output);
             assertEquals(10, Oracle.decodeVideo(output, "rgb24", 0).length / (result.width() * result.height() * 3));
         }
-        assertThrows(MediaException.LimitExceeded.class, () -> transcode(input, directory.resolve("none." + extension),
+        assertThrows(MediaException.TargetUnreachable.class, () -> transcode(input, directory.resolve("none." + extension),
                 ImageTranscodeOptions.of(format).toBuilder().maxBytes(8).build()));
     }
 
@@ -312,7 +312,7 @@ class ImageTranscodeTest {
         assertTrue(decimated.bytes() <= 100);
         assertTrue(Math.max(decimated.width(), decimated.height()) < 160);
         // a single frame takes 16 bytes
-        assertThrows(MediaException.LimitExceeded.class, () -> run(input, writers, 15));
+        assertThrows(MediaException.TargetUnreachable.class, () -> run(input, writers, 15));
     }
 
     @Test

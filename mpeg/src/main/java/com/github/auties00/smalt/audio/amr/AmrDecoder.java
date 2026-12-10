@@ -254,7 +254,8 @@ public final class AmrDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      */
     @Override
     public AudioBuffer poll() throws MediaException {
