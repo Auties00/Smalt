@@ -227,7 +227,7 @@ class PackagerEncryptionTest {
                         .next(), EncryptedFixtures.packets(demuxer).values().iterator().next());
             }
             try (var source = MediaSource.of(joined)) {
-                assertThrows(MediaException.Unsupported.class, () -> new Mp4Demuxer(source).close());
+                assertThrows(MediaException.MissingKey.class, () -> new Mp4Demuxer(source).close());
             }
         }
     }

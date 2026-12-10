@@ -13,12 +13,11 @@ finding: an unchecked exception, an `AssertionError` from a check of the output 
 whose planes do not match its layout, a tag written and not read back), `OutOfMemoryError` or `StackOverflowError`.
 
 Smalt's entry points run their bodies under a guard that turns any other runtime exception into a
-`MediaException.Malformed` caused by it, and running out of memory or stack into a `MediaException.LimitExceeded`.
-So that the guard does not hide bugs from the fuzzer, `Fuzz.check` turns such a rejection back into a finding: a
+`MediaException.Malformed` caused by it; running out of memory or stack is never translated. So that the guard does not hide bugs from the fuzzer, `Fuzz.check` turns such a rejection back into a finding: a
 `MediaException` whose cause chain holds an `Error`, an `IndexOutOfBoundsException`, a `NegativeArraySizeException`,
 a `NullPointerException`, a `ClassCastException`, an `ArrayStoreException`, a buffer underflow or overflow, a
 `NoSuchElementException`, a `ConcurrentModificationException`, an `UnsupportedOperationException` or a division by
-zero, and one reporting that the decoder ran out of memory or stack. An `IllegalArgumentException` or
+zero. An `IllegalArgumentException` or
 `IllegalStateException` in the chain stays a rejection, since Smalt throws them on purpose (a muxer refusing a
 packet the input timed wrongly, for example) and translates them knowingly.
 Targets decode under `Fuzz.LIMITS` (8192 pixels per side, 1 megapixel, 32 frames, 16 channels, 64 MiB per

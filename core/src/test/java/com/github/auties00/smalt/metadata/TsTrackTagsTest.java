@@ -166,7 +166,7 @@ class TsTrackTagsTest {
         for (var track : read.tracks()) {
             builder.track(track.withName("n".repeat(200)));
         }
-        assertThrows(MediaException.Unsupported.class, () -> TagEditor.write(file, builder.build()));
+        assertThrows(MediaException.CapacityExceeded.class, () -> TagEditor.write(file, builder.build()));
         assertArrayEquals(before, Files.readAllBytes(file));
     }
 
