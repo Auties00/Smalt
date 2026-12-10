@@ -169,11 +169,11 @@ public final class HlsDemuxer implements Demuxer {
      * so a presentation is read with {@link #HlsDemuxer(MediaSource, DemuxerOptions)} and a resolver.
      *
      * @param source the playlist
-     * @throws MediaException.Unsupported if a file the playlist names cannot be resolved
      * @throws MediaException.Malformed if a playlist or a segment is malformed
+     * @throws MediaException.Unsupported if a file the playlist names cannot be resolved
      * @throws MediaException.Io if reading fails
      */
-    public HlsDemuxer(MediaSource source) {
+    public HlsDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -182,15 +182,15 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param source the playlist, master or media, not closed by the demuxer
      * @param options the limits, the resolver of the files the playlist names, and the decryption keys
+     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, or a key method cannot be
      * decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
-     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public HlsDemuxer(MediaSource source, DemuxerOptions options) {
+    public HlsDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options, HlsDemuxerOptions.defaults());
     }
 
@@ -202,17 +202,17 @@ public final class HlsDemuxer implements Demuxer {
      * @param source the playlist, master or media, not closed by the demuxer
      * @param options the limits, the resolver of the files the playlist names, and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
+     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, a key method cannot be
      * decrypted, or a live media playlist read on its own is to be followed
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
-     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
      * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
      * playlist
      */
-    public HlsDemuxer(MediaSource source, DemuxerOptions options, HlsDemuxerOptions hlsOptions) {
+    public HlsDemuxer(MediaSource source, DemuxerOptions options, HlsDemuxerOptions hlsOptions) throws MediaException {
         this(text(SourceBytes.readAll(Objects.requireNonNull(source, "source"),
                 Objects.requireNonNull(options, "options").limits(), true)), "", options, hlsOptions);
     }
@@ -841,15 +841,15 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param playlist the master or media playlist
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
-     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public static HlsDemuxer open(Path playlist) {
+    public static HlsDemuxer open(Path playlist) throws MediaException {
         return open(playlist, DemuxerOptions.defaults());
     }
 
@@ -860,15 +860,15 @@ public final class HlsDemuxer implements Demuxer {
      * @param playlist the master or media playlist
      * @param options the limits and the decryption keys
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
-     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public static HlsDemuxer open(Path playlist, DemuxerOptions options) {
+    public static HlsDemuxer open(Path playlist, DemuxerOptions options) throws MediaException {
         return open(playlist, options, HlsDemuxerOptions.defaults());
     }
 
@@ -880,17 +880,18 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
-     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
      * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
      * playlist
      */
-    public static HlsDemuxer open(Path playlist, DemuxerOptions options, HlsDemuxerOptions hlsOptions) {
+    public static HlsDemuxer open(Path playlist, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
+            throws MediaException {
         Objects.requireNonNull(playlist, "playlist");
         Objects.requireNonNull(options, "options");
         var directory = playlist.toAbsolutePath().getParent();
@@ -921,17 +922,18 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits, the resolver of the playlist and the files it names, and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if the playlist or a file it names cannot be resolved, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
-     * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
      * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
      * playlist
      */
-    public static HlsDemuxer open(String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions) {
+    public static HlsDemuxer open(String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
+            throws MediaException {
         Objects.requireNonNull(uri, "uri");
         Objects.requireNonNull(options, "options");
         return new HlsDemuxer(fetch(uri, options.dataReferences(), options), uri, options, hlsOptions);
@@ -1491,7 +1493,7 @@ public final class HlsDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         return merge.read();
     }
 
@@ -1501,7 +1503,7 @@ public final class HlsDemuxer implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         merge.seek(micros);
     }
 

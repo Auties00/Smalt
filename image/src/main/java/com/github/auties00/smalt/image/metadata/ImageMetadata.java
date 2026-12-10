@@ -178,13 +178,13 @@ public final class ImageMetadata {
      * @param source the image, read from offset zero; not closed
      * @return the metadata
      * @throws NullPointerException         if {@code source} is {@code null}
+     * @throws MediaException.Malformed     if the file structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
-     * @throws MediaException.Malformed     if the file structure is corrupt
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException.Io            if reading fails
      */
-    public static ImageMetadata read(MediaSource source) {
+    public static ImageMetadata read(MediaSource source) throws MediaException {
         return read(source, MediaLimits.DEFAULT);
     }
 
@@ -198,13 +198,13 @@ public final class ImageMetadata {
      * @param limits the resource bounds
      * @return the metadata
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws MediaException.Malformed     if the file structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
-     * @throws MediaException.Malformed     if the file structure is corrupt
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException.Io            if reading fails
      */
-    public static ImageMetadata read(MediaSource source, MediaLimits limits) {
+    public static ImageMetadata read(MediaSource source, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         return ImageFiles.guard(() -> ImageFiles.open(source, limits).metadata());
@@ -216,11 +216,11 @@ public final class ImageMetadata {
      * @param image the complete image file
      * @return the metadata
      * @throws NullPointerException if {@code image} is {@code null}
+     * @throws MediaException.Malformed if the file structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
-     * @throws MediaException.Malformed if the file structure is corrupt
      */
-    public static ImageMetadata read(byte[] image) {
+    public static ImageMetadata read(byte[] image) throws MediaException {
         return read(MediaSource.of(image));
     }
 
@@ -230,12 +230,12 @@ public final class ImageMetadata {
      * @param file the path of the image file
      * @return the metadata
      * @throws NullPointerException if {@code file} is {@code null}
+     * @throws MediaException.Malformed if the file structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
-     * @throws MediaException.Malformed if the file structure is corrupt
      * @throws MediaException.Io if the file cannot be read
      */
-    public static ImageMetadata read(Path file) {
+    public static ImageMetadata read(Path file) throws MediaException {
         try (var source = MediaSource.of(file)) {
             return read(source);
         }
@@ -370,8 +370,10 @@ public final class ImageMetadata {
     /**
      * {@return the C2PA manifest store, the Content Credentials of the file: the first JUMBF
      * superbox of type {@link C2paManifestStore#TYPE}; empty when the file has none}
+     * @throws MediaException.Malformed if that superbox is not a well-formed manifest store
+     * @throws MediaException.LimitExceeded if it exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
-    public Optional<C2paManifestStore> c2pa() {
+    public Optional<C2paManifestStore> c2pa() throws MediaException {
         for (var box : jumbf) {
             if (box.type().equals(C2paManifestStore.TYPE)) {
                 return Optional.of(C2paManifestStore.of(box));

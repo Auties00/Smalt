@@ -103,7 +103,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] transform(MediaSource source, JpegTransformOptions options) {
+    public static byte[] transform(MediaSource source, JpegTransformOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -130,7 +130,8 @@ public final class JpegTransforms {
      * @throws MediaException.Io if reading the source or writing the sink fails
      * @see #transform(MediaSource, JpegTransformOptions)
      */
-    public static void transform(MediaSource source, MediaSink sink, JpegTransformOptions options) {
+    public static void transform(MediaSource source, MediaSink sink, JpegTransformOptions options)
+            throws MediaException {
         Objects.requireNonNull(sink, "sink");
         sink.write(transform(source, options));
     }
@@ -148,7 +149,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] rotate(MediaSource source, int degrees) {
+    public static byte[] rotate(MediaSource source, int degrees) throws MediaException {
         if (degrees % 90 != 0) {
             throw new IllegalArgumentException("rotation " + degrees + " is not a multiple of 90 degrees");
         }
@@ -165,7 +166,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] flipHorizontal(MediaSource source) {
+    public static byte[] flipHorizontal(MediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.of(Orientation.FLIP_HORIZONTAL));
     }
 
@@ -179,7 +180,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] flipVertical(MediaSource source) {
+    public static byte[] flipVertical(MediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.of(Orientation.FLIP_VERTICAL));
     }
 
@@ -200,7 +201,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] crop(MediaSource source, Region crop) {
+    public static byte[] crop(MediaSource source, Region crop) throws MediaException {
         Objects.requireNonNull(crop, "crop");
         return transform(source, JpegTransformOptions.builder().crop(crop).build());
     }
@@ -221,7 +222,7 @@ public final class JpegTransforms {
      * @throws MediaException.Io if reading the source fails
      * @see JpegTransformOptions#wipe()
      */
-    public static byte[] wipe(MediaSource source, Region region) {
+    public static byte[] wipe(MediaSource source, Region region) throws MediaException {
         Objects.requireNonNull(region, "region");
         return transform(source, JpegTransformOptions.builder().wipe(region).build());
     }
@@ -247,7 +248,7 @@ public final class JpegTransforms {
      * @throws MediaException.Io if reading the source or the image fails
      * @see JpegTransformOptions#dropImage()
      */
-    public static byte[] drop(MediaSource source, MediaSource image, int x, int y) {
+    public static byte[] drop(MediaSource source, MediaSource image, int x, int y) throws MediaException {
         Objects.requireNonNull(image, "image");
         var bytes = SourceBytes.readAll(image, JpegTransformOptions.defaults().limits(), true);
         return transform(source, JpegTransformOptions.builder().drop(bytes, x, y).build());
@@ -265,7 +266,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] grayscale(MediaSource source) {
+    public static byte[] grayscale(MediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.builder().grayscale(true).build());
     }
 
@@ -280,7 +281,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] progressive(MediaSource source) {
+    public static byte[] progressive(MediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.builder().progressive(true).build());
     }
 
@@ -296,7 +297,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] sequential(MediaSource source) {
+    public static byte[] sequential(MediaSource source) throws MediaException {
         return transform(source, JpegTransformOptions.defaults());
     }
 
@@ -315,7 +316,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] autoOrient(MediaSource source) {
+    public static byte[] autoOrient(MediaSource source) throws MediaException {
         return autoOrient(source, JpegTransformOptions.defaults());
     }
 
@@ -340,7 +341,7 @@ public final class JpegTransforms {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] autoOrient(MediaSource source, JpegTransformOptions options) {
+    public static byte[] autoOrient(MediaSource source, JpegTransformOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

@@ -179,7 +179,7 @@ public interface Demuxer extends AutoCloseable {
      * @throws MediaException.Malformed if the container is corrupt
      * @throws MediaException.Io        if reading the source fails
      */
-    Packet read();
+    Packet read() throws MediaException;
 
     /**
      * Returns whether {@link #seek(long)} is supported.
@@ -208,11 +208,11 @@ public interface Demuxer extends AutoCloseable {
      * @param micros the presentation time in microseconds
      * @throws UnsupportedOperationException if the demuxer cannot seek ({@link #isSeekable()} is {@code false}),
      * except for the targets an implementation documents that it reaches without being seekable
-     * @throws MediaException.Unsupported if seeking to this target needs data the demuxer can no longer read
      * @throws MediaException.Malformed if the index needed to seek is corrupt
+     * @throws MediaException.Unsupported if seeking to this target needs data the demuxer can no longer read
      * @throws MediaException.Io if reading the source fails
      */
-    default void seek(long micros) {
+    default void seek(long micros) throws MediaException {
         throw new UnsupportedOperationException(format().name().toLowerCase(Locale.ROOT)
                 + " demuxing cannot seek");
     }

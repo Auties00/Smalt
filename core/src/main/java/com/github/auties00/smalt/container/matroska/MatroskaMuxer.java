@@ -657,7 +657,7 @@ public final class MatroskaMuxer implements Muxer {
      * live, or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         var first = true;
         for (var existing : tracks) {
@@ -787,7 +787,7 @@ public final class MatroskaMuxer implements Muxer {
      * the other attachments are left out, as the WebM specification allows none of them.
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -935,7 +935,8 @@ public final class MatroskaMuxer implements Muxer {
      * that is not H.264, HEVC, VVC, VP8, VP9 or AV1
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1057,7 +1058,8 @@ public final class MatroskaMuxer implements Muxer {
      * @throws IllegalStateException if the muxer is already finished
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

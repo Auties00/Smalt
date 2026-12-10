@@ -374,7 +374,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public OggDemuxer(MediaSource source) {
+    public OggDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -388,7 +388,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public OggDemuxer(MediaSource source, DemuxerOptions options) {
+    public OggDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -1126,7 +1126,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Io {@inheritDoc}
      */
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             while (true) {
                 if (filter != null) {
@@ -1233,7 +1233,7 @@ public final class OggDemuxer implements Demuxer {
      * packets read or a packet of a link with a Theora or VP8 stream was read
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (!hasTimestamps()) {
             throw new UnsupportedOperationException("this Ogg file cannot seek: no stream is timestamped");
         }

@@ -193,7 +193,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
      */
-    public Av1Decoder(VideoTrack track) {
+    public Av1Decoder(VideoTrack track) throws MediaException {
         this(track, Av1DecoderOptions.defaults());
     }
 
@@ -206,7 +206,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
      */
-    public Av1Decoder(VideoTrack track, Av1DecoderOptions options) {
+    public Av1Decoder(VideoTrack track, Av1DecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.AV1) {
@@ -258,7 +258,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -309,7 +309,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         checkOpen();
         output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {
@@ -510,7 +510,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalStateException if the decoder is closed
      * @throws MediaException.LimitExceeded if a frame exceeds the decoder's limits
      */
-    public void setAnchorFrames(List<? extends Picture> frames) {
+    public void setAnchorFrames(List<? extends Picture> frames) throws MediaException.LimitExceeded {
         Objects.requireNonNull(frames, "frames");
         if (closed) {
             throw new IllegalStateException("decoder is closed");

@@ -57,7 +57,7 @@ public final class VideoDevices {
      * @throws CaptureException if the platform's device enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    public static List<CaptureDevice.Camera> cameras() throws InterruptedException {
+    public static List<CaptureDevice.Camera> cameras() throws CaptureException, InterruptedException {
         return CaptureBackend.current().cameras();
     }
 
@@ -67,7 +67,7 @@ public final class VideoDevices {
      * @return the screens, the primary one first; empty when capture is unavailable
      * @throws CaptureException if the platform's display enumeration fails
      */
-    public static List<CaptureDevice.Screen> screens() {
+    public static List<CaptureDevice.Screen> screens() throws CaptureException {
         return CaptureBackend.current().screens();
     }
 
@@ -78,7 +78,7 @@ public final class VideoDevices {
      * @throws CaptureException if the platform's device enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    public static Optional<CaptureDevice.Camera> defaultCamera() throws InterruptedException {
+    public static Optional<CaptureDevice.Camera> defaultCamera() throws CaptureException, InterruptedException {
         return CaptureBackend.current().defaultCamera();
     }
 
@@ -88,7 +88,7 @@ public final class VideoDevices {
      * @return the screen, or empty when capture is unavailable
      * @throws CaptureException if the platform's display enumeration fails
      */
-    public static Optional<CaptureDevice.Screen> primaryScreen() {
+    public static Optional<CaptureDevice.Screen> primaryScreen() throws CaptureException {
         return screens().stream().findFirst();
     }
 
@@ -100,7 +100,7 @@ public final class VideoDevices {
      * @throws CaptureException if the platform's device enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    public static Optional<CaptureDevice.Camera> camera(String id) throws InterruptedException {
+    public static Optional<CaptureDevice.Camera> camera(String id) throws CaptureException, InterruptedException {
         Objects.requireNonNull(id, "id");
         return CaptureBackend.current().camera(id);
     }
@@ -112,7 +112,7 @@ public final class VideoDevices {
      * @return the screen, or empty when no screen has that identifier
      * @throws CaptureException if the platform's display enumeration fails
      */
-    public static Optional<CaptureDevice.Screen> screen(String id) {
+    public static Optional<CaptureDevice.Screen> screen(String id) throws CaptureException {
         Objects.requireNonNull(id, "id");
         return screens().stream().filter(screen -> screen.id().equals(id)).findFirst();
     }
@@ -131,7 +131,7 @@ public final class VideoDevices {
      * @throws CaptureException if the platform's window enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    public static List<CaptureDevice.Window> windows() throws InterruptedException {
+    public static List<CaptureDevice.Window> windows() throws CaptureException, InterruptedException {
         return CaptureBackend.current().windows();
     }
 
@@ -143,7 +143,7 @@ public final class VideoDevices {
      * @throws CaptureException if the platform's window enumeration fails
      * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    public static Optional<CaptureDevice.Window> window(String id) throws InterruptedException {
+    public static Optional<CaptureDevice.Window> window(String id) throws CaptureException, InterruptedException {
         Objects.requireNonNull(id, "id");
         return CaptureBackend.current().window(id);
     }
@@ -163,7 +163,7 @@ public final class VideoDevices {
      * @throws CaptureException if the watch cannot be started
      * @throws InterruptedException if the thread is interrupted while it waits for the first listing of the cameras
      */
-    public static void addListener(VideoDeviceListener listener) throws InterruptedException {
+    public static void addListener(VideoDeviceListener listener) throws CaptureException, InterruptedException {
         VideoEventHub.instance().add(Objects.requireNonNull(listener, "listener"));
     }
 
@@ -185,7 +185,8 @@ public final class VideoDevices {
      * @throws CaptureException.Unsupported if capture is unavailable on this platform
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
-    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera) throws InterruptedException {
+    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera)
+            throws CaptureException, InterruptedException {
         return CaptureBackend.current().open(Objects.requireNonNull(camera, "camera"), null);
     }
 
@@ -207,7 +208,8 @@ public final class VideoDevices {
      * {@link CameraPixelFormat#HEVC}
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
-    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(camera, "camera");
         Objects.requireNonNull(mode, "mode");
         if (mode.format() != null && !mode.format().decodable()) {
@@ -233,7 +235,8 @@ public final class VideoDevices {
      * capture in {@code mode}
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
-    public static CompressedCaptureSession openCompressedCapture(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
+    public static CompressedCaptureSession openCompressedCapture(CaptureDevice.Camera camera, CaptureMode mode)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(camera, "camera");
         Objects.requireNonNull(mode, "mode");
         if (mode.format() == null || !mode.format().compressed()) {
@@ -257,7 +260,7 @@ public final class VideoDevices {
      * @throws CaptureException.Unsupported if capture is unavailable on this platform
      * @throws InterruptedException if the calling thread is interrupted while waiting for the frame
      */
-    public static YuvPicture capturePhoto(CaptureDevice.Camera camera) throws InterruptedException {
+    public static YuvPicture capturePhoto(CaptureDevice.Camera camera) throws CaptureException, InterruptedException {
         Objects.requireNonNull(camera, "camera");
         var mode = camera.modes().stream()
                 .filter(candidate -> candidate.format() == null || candidate.format().decodable())
@@ -279,7 +282,8 @@ public final class VideoDevices {
      * @throws CaptureException.Unsupported if capture is unavailable on this platform
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, int fps) throws InterruptedException {
+    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, int fps)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Checks.positive("frame rate", fps);
         return CaptureBackend.current().open(screen, ScreenCaptureOptions.builder().frameRate(fps).build());
@@ -299,7 +303,8 @@ public final class VideoDevices {
      * @throws CaptureException.Unsupported if capture is unavailable on this platform
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, Rational frameRate) throws InterruptedException {
+    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, Rational frameRate)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Objects.requireNonNull(frameRate, "frameRate");
         return CaptureBackend.current().open(screen, ScreenCaptureOptions.builder().frameRate(frameRate).build());
@@ -331,7 +336,8 @@ public final class VideoDevices {
      * options ask
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Objects.requireNonNull(options, "options");
         checkRegion(options, screen.width(), screen.height(), "the screen " + screen.name());
@@ -356,7 +362,8 @@ public final class VideoDevices {
      * out the windows or capture the sound as the options ask
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static HdrCaptureSession openHdrCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
+    public static HdrCaptureSession openHdrCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Objects.requireNonNull(options, "options");
         checkRegion(options, screen.width(), screen.height(), "the screen " + screen.name());
@@ -386,7 +393,8 @@ public final class VideoDevices {
      * area is smaller than 2x2 pixels, or the platform cannot capture the window's sound
      * @throws InterruptedException if the thread is interrupted while it waits for the window
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
+    public static VideoCaptureSession openCapture(CaptureDevice.Window window, ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(window, "window");
         Objects.requireNonNull(options, "options");
         checkRegion(options, window.width(), window.height(), "the window " + window.name());
@@ -419,7 +427,8 @@ public final class VideoDevices {
      * window is smaller than 2x2 pixels (as when the region of {@code options} lies outside it)
      * @throws InterruptedException if the thread is interrupted while it waits for the user to pick a window
      */
-    public static VideoCaptureSession openPickedWindowCapture(ScreenCaptureOptions options) throws InterruptedException {
+    public static VideoCaptureSession openPickedWindowCapture(ScreenCaptureOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(options, "options");
         return CaptureBackend.current().openPickedWindow(options);
     }
@@ -444,7 +453,7 @@ public final class VideoDevices {
      * @return the virtual cameras; empty when there is none or the platform has none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static List<VirtualCamera> virtualCameras() {
+    public static List<VirtualCamera> virtualCameras() throws CaptureException {
         return CaptureBackend.current().virtualCameras();
     }
 
@@ -469,7 +478,7 @@ public final class VideoDevices {
      * pictures of that size in a format listed above
      */
     public static VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height,
-                                                         Rational frameRate) {
+                                                         Rational frameRate) throws CaptureException {
         Objects.requireNonNull(camera, "camera");
         Objects.requireNonNull(frameRate, "frameRate");
         Checks.positive("width", width);

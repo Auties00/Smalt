@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.amr.internal.AmrFrameEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -180,7 +181,7 @@ public final class AmrEncoder implements AudioEncoder {
      * @throws IllegalArgumentException if {@code bitsPerSecond} is not positive
      */
     @Override
-    public void setTargetBitrate(long bitsPerSecond) {
+    public void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         if (bitsPerSecond <= 0) {
             throw new IllegalArgumentException("invalid bitrate " + bitsPerSecond);
         }

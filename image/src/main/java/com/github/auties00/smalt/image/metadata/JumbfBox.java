@@ -143,7 +143,7 @@ public final class JumbfBox {
      * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default
      * limits}
      */
-    public static JumbfBox parse(byte[] box) {
+    public static JumbfBox parse(byte[] box) throws MediaException {
         return parse(box, MediaLimits.DEFAULT);
     }
 
@@ -157,7 +157,7 @@ public final class JumbfBox {
      * @throws MediaException.LimitExceeded if superboxes nest deeper than {@link MediaLimits#maxDepth()}, or the
      * superbox holds more than {@link MediaLimits#maxEntries()} boxes in all
      */
-    public static JumbfBox parse(byte[] box, MediaLimits limits) {
+    public static JumbfBox parse(byte[] box, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(box, "box");
         var bytes = box.clone();

@@ -41,11 +41,13 @@ public final class GifEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete GIF datastream
+     * @throws MediaException.Unsupported if lossless coding is requested and the picture cannot be
+     * coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
      * @see #encode(Picture, GifEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, GifEncoderOptions.defaults());
     }
 
@@ -63,7 +65,8 @@ public final class GifEncoder {
      * {@link Integer#MAX_VALUE} pixels
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, GifEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, GifEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -85,7 +88,8 @@ public final class GifEncoder {
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
      */
-    public static byte[] encode(Picture picture, GifEncoderOptions options) {
+    public static byte[] encode(Picture picture, GifEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         var rgba = picture instanceof RgbaPicture direct ? direct : ImageOps.toRgba(picture);

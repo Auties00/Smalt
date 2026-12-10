@@ -127,7 +127,7 @@ public final class H264StreamInfo {
      * @return the description of the first sequence parameter set
      * @throws MediaException.Malformed if no valid sequence parameter set is found
      */
-    public static H264StreamInfo probe(byte[] codecConfigOrAnnexB) {
+    public static H264StreamInfo probe(byte[] codecConfigOrAnnexB) throws MediaException {
         Objects.requireNonNull(codecConfigOrAnnexB, "codecConfigOrAnnexB");
         try {
             var data = codecConfigOrAnnexB;

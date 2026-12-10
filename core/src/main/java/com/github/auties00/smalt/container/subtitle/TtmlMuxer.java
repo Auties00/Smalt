@@ -119,7 +119,7 @@ public final class TtmlMuxer implements Muxer {
      * @throws IllegalArgumentException if a track is already declared or its codec is not {@link Codec#TTML}
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || !documents.isEmpty()) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -152,7 +152,7 @@ public final class TtmlMuxer implements Muxer {
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (finished || !documents.isEmpty()) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -161,7 +161,8 @@ public final class TtmlMuxer implements Muxer {
     }
 
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -186,7 +187,8 @@ public final class TtmlMuxer implements Muxer {
      * @throws MediaException.Io {@inheritDoc}
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

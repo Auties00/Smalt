@@ -64,11 +64,14 @@ public final class AvifEncoder {
      *
      * @param picture the image to encode
      * @return the AVIF file
-     * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @see #encode(Picture, AvifEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, AvifEncoderOptions.defaults());
     }
 
@@ -82,12 +85,13 @@ public final class AvifEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @return the AVIF file
+     * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
-    public static byte[] encode(Picture picture, AvifEncoderOptions options) {
+    public static byte[] encode(Picture picture, AvifEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -104,11 +108,14 @@ public final class AvifEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @param sink the output; not closed
-     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, AvifEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, AvifEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -124,13 +131,14 @@ public final class AvifEncoder {
      * @param auxiliaryImages the auxiliary images, in item order
      * @param options the encoder settings, of the auxiliary images too
      * @return the AVIF file
+     * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, List<AvifAuxiliaryPicture> auxiliaryImages,
-                                AvifEncoderOptions options) {
+                                AvifEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(auxiliaryImages, "auxiliaryImages");
         Objects.requireNonNull(options, "options");
@@ -158,12 +166,13 @@ public final class AvifEncoder {
      * @param options the encoder settings of every picture
      * @return the AVIF file
      * @throws IllegalArgumentException if {@code pictures} is empty
+     * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, the file
      * would hold more than 65535 items, or it would exceed 2 GiB
-     * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
-    public static byte[] encode(List<? extends Picture> pictures, AvifEncoderOptions options) {
+    public static byte[] encode(List<? extends Picture> pictures, AvifEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(pictures, "pictures");
         Objects.requireNonNull(options, "options");
         if (pictures.isEmpty()) {
@@ -186,11 +195,14 @@ public final class AvifEncoder {
      * @param options the encoder settings of every picture
      * @param sink the output; not closed
      * @throws IllegalArgumentException if {@code pictures} is empty
-     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(List<? extends Picture> pictures, AvifEncoderOptions options, MediaSink sink) {
+    public static void encode(List<? extends Picture> pictures, AvifEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(pictures, options));
     }
@@ -220,11 +232,14 @@ public final class AvifEncoder {
      * @param gainMap the gain map of the picture
      * @return the AVIF file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a picture exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @see #encode(Picture, GainMap, AvifEncoderOptions, AvifEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) {
+    public static byte[] encode(Picture picture, GainMap gainMap)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, gainMap, AvifEncoderOptions.defaults(), AvifEncoderOptions.defaults());
     }
 
@@ -251,13 +266,14 @@ public final class AvifEncoder {
      * threads
      * @return the AVIF file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
+     * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, GainMap gainMap, AvifEncoderOptions options,
-                                AvifEncoderOptions gainMapOptions) {
+                                AvifEncoderOptions gainMapOptions)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -281,12 +297,15 @@ public final class AvifEncoder {
      * @param gainMapOptions the encoder settings of the gain map image
      * @param sink the output; not closed
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, GainMap gainMap, AvifEncoderOptions options,
-                              AvifEncoderOptions gainMapOptions, MediaSink sink) {
+                              AvifEncoderOptions gainMapOptions, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }
@@ -310,7 +329,7 @@ public final class AvifEncoder {
      * throws {@link MediaException.CapacityExceeded} when the file would exceed 2 GiB
      */
     public static AnimationWriter openAnimationWriter(int width, int height, AvifEncoderOptions options,
-                                                      MediaSink sink) {
+                                                      MediaSink sink) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         if (width < 1 || height < 1) {

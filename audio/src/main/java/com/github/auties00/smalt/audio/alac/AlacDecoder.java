@@ -288,7 +288,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.LimitExceeded if the channel count or the frame or concealment buffers exceed
      * {@link MediaLimits#DEFAULT}
      */
-    public AlacDecoder(AudioTrack track) {
+    public AlacDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
     }
 
@@ -308,7 +308,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.LimitExceeded if the channel count or the frame or concealment buffers exceed the
      * options' limits
      */
-    public AlacDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AlacDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         this(track, options.limits());
     }
 
@@ -430,7 +430,7 @@ public final class AlacDecoder implements AudioDecoder {
     }
 
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -528,7 +528,7 @@ public final class AlacDecoder implements AudioDecoder {
      * <p>No block is ever held back, so this makes none due.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         output.open();
     }

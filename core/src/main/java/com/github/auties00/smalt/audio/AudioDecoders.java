@@ -45,10 +45,10 @@ public final class AudioDecoders {
      * @param track the track to decode
      * @return the decoder, which the caller closes
      * @throws NullPointerException       if {@code track} is {@code null}
-     * @throws MediaException.Unsupported if the codec is not decodable
      * @throws MediaException.Malformed   if the track's configuration is corrupt
+     * @throws MediaException.Unsupported if the codec is not decodable
      */
-    public static AudioDecoder create(AudioTrack track) {
+    public static AudioDecoder create(AudioTrack track) throws MediaException {
         return create(track, AudioDecoderOptions.defaults());
     }
 
@@ -62,10 +62,10 @@ public final class AudioDecoders {
      * @param options the limits and the preferred output rate
      * @return the decoder, which the caller closes
      * @throws NullPointerException       if an argument is {@code null}
-     * @throws MediaException.Unsupported if the codec is not decodable
      * @throws MediaException.Malformed   if the track's configuration is corrupt
+     * @throws MediaException.Unsupported if the codec is not decodable
      */
-    public static AudioDecoder create(AudioTrack track, AudioDecoderOptions options) {
+    public static AudioDecoder create(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         var codec = track.codec();

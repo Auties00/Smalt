@@ -72,7 +72,7 @@ public interface MediaSource extends AutoCloseable {
      * @throws MediaException.Malformed if the source ends before {@code length} bytes were read
      * @throws MediaException.Io if the underlying read fails or returns no byte before the end
      */
-    default void readFully(long position, byte[] buffer, int offset, int length) {
+    default void readFully(long position, byte[] buffer, int offset, int length) throws MediaException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         var done = 0;
         while (done < length) {

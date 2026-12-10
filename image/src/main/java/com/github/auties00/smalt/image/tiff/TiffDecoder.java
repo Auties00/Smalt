@@ -216,7 +216,7 @@ public final class TiffDecoder {
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         try (var pages = openPages(source)) {
             return pages.probe(0);
@@ -235,7 +235,7 @@ public final class TiffDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -257,7 +257,7 @@ public final class TiffDecoder {
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         try (var pages = openPages(source, options)) {
             return pages.read(0);
         }
@@ -273,7 +273,7 @@ public final class TiffDecoder {
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static TiffPages openPages(MediaSource source) {
+    public static TiffPages openPages(MediaSource source) throws MediaException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -289,7 +289,7 @@ public final class TiffDecoder {
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static TiffPages openPages(MediaSource source, ImageDecoderOptions options) {
+    public static TiffPages openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return Guards.malformed("TIFF file", () -> new TiffPages(TiffFile.open(source, options.limits()), options));

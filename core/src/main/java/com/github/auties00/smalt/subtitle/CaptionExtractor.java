@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -69,8 +70,9 @@ public final class CaptionExtractor {
      *
      * @param packet the next packet of the video track, in decoding order
      * @return the caption packets now known to be in presentation order, often empty
+     * @throws MediaException.Malformed if the packet's structure is corrupt beyond what the reader skips
      */
-    public List<Packet> extract(Packet packet) {
+    public List<Packet> extract(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         var data = ClosedCaptions.ccData(video, packet);
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts() != Packet.NO_TIMESTAMP

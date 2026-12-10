@@ -289,7 +289,7 @@ public final class OggMuxer implements Muxer {
      * @throws IllegalStateException if a packet of the current link was already written or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         checkOpen();
         if (started) {
@@ -483,7 +483,7 @@ public final class OggMuxer implements Muxer {
      * the 16 MiB a block holds
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet of a link");
@@ -516,7 +516,8 @@ public final class OggMuxer implements Muxer {
      * @throws MediaException.Io if writing fails
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         var stream = streams.get(packet.trackId());
@@ -623,7 +624,8 @@ public final class OggMuxer implements Muxer {
      * @throws MediaException.Io if writing fails
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         checkOpen();
         if (!streams.isEmpty() || links == 0) {
             start();

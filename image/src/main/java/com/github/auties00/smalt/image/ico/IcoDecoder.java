@@ -84,7 +84,7 @@ public final class IcoDecoder {
      * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         var entries = entries(source);
         var entry = entries.get(choose(entries, 0, 0));
         return info(entry, entries.size());
@@ -100,7 +100,7 @@ public final class IcoDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #entries(MediaSource, ImageDecoderOptions)
      */
-    public static List<IcoEntry> entries(MediaSource source) {
+    public static List<IcoEntry> entries(MediaSource source) throws MediaException {
         return entries(source, ImageDecoderOptions.defaults());
     }
 
@@ -115,7 +115,7 @@ public final class IcoDecoder {
      * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<IcoEntry> entries(MediaSource source, ImageDecoderOptions options) {
+    public static List<IcoEntry> entries(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return Guards.malformed(WHAT, () -> Directory.read(source, options.limits()).entries());
@@ -132,7 +132,7 @@ public final class IcoDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -151,7 +151,7 @@ public final class IcoDecoder {
      * @throws MediaException.LimitExceeded if the entry exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return ImageRegions.decode(options, () -> probe(source), whole -> Guards.malformed(WHAT, () -> {
@@ -176,7 +176,8 @@ public final class IcoDecoder {
      * @throws MediaException.LimitExceeded if the entry exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, int index, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, int index, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var directory = Guards.malformed(WHAT, () -> Directory.read(source, options.limits()));
@@ -200,7 +201,7 @@ public final class IcoDecoder {
      * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var region = options.region();
@@ -241,7 +242,7 @@ public final class IcoDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
-    public static PageReader openPages(MediaSource source) {
+    public static PageReader openPages(MediaSource source) throws MediaException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 

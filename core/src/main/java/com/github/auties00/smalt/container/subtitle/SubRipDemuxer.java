@@ -28,7 +28,7 @@ public final class SubRipDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
      * @throws MediaException.Io if reading the source fails
      */
-    public SubRipDemuxer(MediaSource source) {
+    public SubRipDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -40,7 +40,7 @@ public final class SubRipDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
      * @throws MediaException.Io if reading the source fails
      */
-    public SubRipDemuxer(MediaSource source, DemuxerOptions options) {
+    public SubRipDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         super(Codec.SUBRIP, null, SubRipText.parse(readText(source, options)));
     }
 

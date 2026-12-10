@@ -146,12 +146,12 @@ public final class PcmDecoder implements AudioDecoder {
      *
      * @param track the track to decode
      * @throws IllegalArgumentException if the track's codec is not a PCM codec
-     * @throws MediaException.Unsupported if the track's codec is G.711 A-law or mu-law
      * @throws MediaException.Malformed if the track declares no sample rate or no layout
+     * @throws MediaException.Unsupported if the track's codec is G.711 A-law or mu-law
      * @throws MediaException.LimitExceeded if the channel count or the buffers its sampling rate needs exceed the
      * default limits
      */
-    public PcmDecoder(AudioTrack track) {
+    public PcmDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
     }
 
@@ -162,12 +162,12 @@ public final class PcmDecoder implements AudioDecoder {
      * @param options the decoding options, whose limits bound the channel count and the buffers the sampling rate
      * needs
      * @throws IllegalArgumentException if the track's codec is not a PCM codec
-     * @throws MediaException.Unsupported if the track's codec is G.711 A-law or mu-law
      * @throws MediaException.Malformed if the track declares no sample rate or no layout
+     * @throws MediaException.Unsupported if the track's codec is G.711 A-law or mu-law
      * @throws MediaException.LimitExceeded if the channel count or the buffers its sampling rate needs exceed the
      * options' limits
      */
-    public PcmDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public PcmDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         this.codec = track.codec();
@@ -246,7 +246,7 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet.data();
@@ -254,7 +254,7 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public AudioBuffer poll() {
+    public AudioBuffer poll() throws MediaException {
         if (!output.take()) {
             return null;
         }
@@ -339,7 +339,7 @@ public final class PcmDecoder implements AudioDecoder {
 
     /** @throws UnsupportedOperationException if the format has no integer output */
     @Override
-    public IntegerAudioBuffer pollIntegers() {
+    public IntegerAudioBuffer pollIntegers() throws MediaException {
         if (integerBits == 0) {
             throw new UnsupportedOperationException(codec + " has no integer output");
         }
@@ -365,7 +365,7 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public DoubleAudioBuffer pollDoubles() {
+    public DoubleAudioBuffer pollDoubles() throws MediaException {
         var data = takeExact();
         if (data == null) {
             return null;
@@ -389,7 +389,7 @@ public final class PcmDecoder implements AudioDecoder {
      * <p>No block is ever held back, so this makes none due.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         output.open();
     }

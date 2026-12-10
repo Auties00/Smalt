@@ -287,7 +287,7 @@ public final class FlacDecoder implements AudioDecoder {
      * {@code STREAMINFO}
      * @throws MediaException.LimitExceeded if {@code STREAMINFO} exceeds {@link MediaLimits#DEFAULT}
      */
-    public FlacDecoder(AudioTrack track) {
+    public FlacDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
     }
 
@@ -309,7 +309,7 @@ public final class FlacDecoder implements AudioDecoder {
      * {@code STREAMINFO}
      * @throws MediaException.LimitExceeded if {@code STREAMINFO} exceeds the options' limits
      */
-    public FlacDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public FlacDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         this(track, options.limits(), options.verifyIntegrity());
     }
 
@@ -394,7 +394,7 @@ public final class FlacDecoder implements AudioDecoder {
      * <p>Every packet yields one block, and packets may follow {@link #finish()}.
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;

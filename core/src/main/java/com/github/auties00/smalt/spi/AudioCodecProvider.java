@@ -59,10 +59,10 @@ public interface AudioCodecProvider {
      * @param track the track to decode, of a codec {@link #decodes(Codec)} accepts
      * @param options the limits and the preferred output rate
      * @return the decoder, which the caller closes
-     * @throws MediaException.Unsupported if the track uses a feature the decoder lacks
      * @throws MediaException.Malformed if the track's configuration is corrupt
+     * @throws MediaException.Unsupported if the track uses a feature the decoder lacks
      */
-    default AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) {
+    default AudioDecoder createDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no codec");
     }
 

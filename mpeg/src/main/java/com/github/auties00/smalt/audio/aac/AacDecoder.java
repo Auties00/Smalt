@@ -166,7 +166,7 @@ public final class AacDecoder implements AudioDecoder {
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the
      * default limits allow
      */
-    public AacDecoder(AudioTrack track) {
+    public AacDecoder(AudioTrack track) throws MediaException {
         this(track, AacDecoderOptions.defaults());
     }
 
@@ -185,7 +185,7 @@ public final class AacDecoder implements AudioDecoder {
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the
      * options' limits allow
      */
-    public AacDecoder(AudioTrack track, AacDecoderOptions options) {
+    public AacDecoder(AudioTrack track, AacDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.AAC) {
@@ -546,7 +546,7 @@ public final class AacDecoder implements AudioDecoder {
      * the MPEG-D DRC decoder, where the samples its delay still holds become due.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         stage.finish();
         finishing = true;

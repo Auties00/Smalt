@@ -446,7 +446,7 @@ public final class Ac3Decoder implements AudioDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -1254,7 +1254,7 @@ public final class Ac3Decoder implements AudioDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         checkOpen();
         output.requireDrained();
         finishing = objects != null;

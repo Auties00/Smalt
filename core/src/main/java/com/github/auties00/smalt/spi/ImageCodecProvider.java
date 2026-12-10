@@ -72,11 +72,11 @@ public interface ImageCodecProvider {
      *
      * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
      * @return the summary
-     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.Malformed if the headers are corrupt
+     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.Io if reading the source fails
      */
-    default ImageInfo probe(MediaSource source) {
+    default ImageInfo probe(MediaSource source) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
@@ -89,12 +89,12 @@ public interface ImageCodecProvider {
      * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
      * @param options the limits and the reduced-size hint
      * @return the decoded image in its format's native picture representation
-     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.Malformed if the image is corrupt
+     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    default DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    default DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
@@ -130,12 +130,13 @@ public interface ImageCodecProvider {
      * @param options the limits; the reduced-size hint is ignored
      * @return the reader, which the caller closes, or an empty {@link Optional} when the format
      * has no animated form
-     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.Malformed if the image is corrupt
+     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    default Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options) {
+    default Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options)
+            throws MediaException {
         return Optional.empty();
     }
 
@@ -155,12 +156,12 @@ public interface ImageCodecProvider {
      * page
      * @return the reader, which the caller closes, or an empty {@link Optional} when the format
      * holds a single image
-     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.Malformed if the image is corrupt
+     * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    default Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) {
+    default Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
         return Optional.empty();
     }
 
@@ -198,9 +199,12 @@ public interface ImageCodecProvider {
      * @throws IllegalArgumentException if the color profile does not describe the picture, or the EXIF
      * block exceeds what the format stores
      * @throws MediaException.Unsupported if the format cannot honor the options (lossless JPEG)
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
      * @throws MediaException.Io if writing the sink fails
      */
-    default void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    default void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no format");
     }
 
@@ -237,12 +241,14 @@ public interface ImageCodecProvider {
      * @return the writer, which the caller finishes and closes
      * @throws IllegalArgumentException if a dimension is not positive, the loop count
      * exceeds what the format stores or the EXIF block exceeds what the format stores
-     * @throws MediaException.LimitExceeded if a dimension exceeds what the format stores
      * @throws MediaException.Unsupported if the format cannot honor the options, an orientation
      * it cannot record included
+     * @throws MediaException.LimitExceeded if the canvas exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if a dimension exceeds what the format stores
      */
     default AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                                MediaSink sink) {
+                                                MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no animation format");
     }
 

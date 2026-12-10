@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
@@ -775,7 +776,7 @@ public final class OpusEncoder implements AudioEncoder {
      * {@link Integer#MAX_VALUE}
      */
     @Override
-    public void setTargetBitrate(long bitsPerSecond) {
+    public void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         if (bitsPerSecond <= 0 || bitsPerSecond > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("invalid bitrate " + bitsPerSecond);
         }

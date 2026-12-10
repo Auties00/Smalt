@@ -101,7 +101,7 @@ public interface VideoEncoder extends AutoCloseable {
      * implementation that can force keyframes overrides it.
      * @throws MediaException.Unsupported if the encoder cannot force a keyframe
      */
-    default void requestKeyframe() {
+    default void requestKeyframe() throws MediaException.Unsupported {
         throw new MediaException.Unsupported.Feature("keyframe request",
                 codec().displayName() + " encoder cannot force a keyframe");
     }
@@ -120,7 +120,7 @@ public interface VideoEncoder extends AutoCloseable {
      * constant-quality mode
      * @throws MediaException.Unsupported if the encoder cannot change its bitrate while running
      */
-    default void setTargetBitrate(long bitsPerSecond) {
+    default void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         throw new MediaException.Unsupported.Feature("bitrate change",
                 codec().displayName() + " encoder cannot change its bitrate while running");
     }

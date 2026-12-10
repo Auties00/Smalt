@@ -86,7 +86,7 @@ public final class WebpEncoder {
      * limit
      * @see #encode(Picture, WebpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, WebpEncoderOptions.defaults());
     }
 
@@ -103,7 +103,8 @@ public final class WebpEncoder {
      * limit
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -128,7 +129,8 @@ public final class WebpEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
      */
-    public static byte[] encode(Picture picture, WebpEncoderOptions options) {
+    public static byte[] encode(Picture picture, WebpEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");

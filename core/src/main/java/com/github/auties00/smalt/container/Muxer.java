@@ -30,8 +30,10 @@ public interface Muxer extends AutoCloseable {
      * @throws IllegalArgumentException if the id is already used or the container cannot carry the codec
      * @throws IllegalStateException if a packet was already written and {@link #supportsLateTracks()} does not
      * hold, or the muxer is finished
+     * @throws MediaException.Unsupported if the muxer cannot carry the track under its options, such as an
+     * encrypted PCM track of a progressive MP4 file
      */
-    void addTrack(Track track);
+    void addTrack(Track track) throws MediaException.Unsupported;
 
     /**
      * Returns whether {@link #addTrack(Track)} takes a track after packets were written.
@@ -108,7 +110,7 @@ public interface Muxer extends AutoCloseable {
      * its form
      * @throws MediaException.CapacityExceeded if a value outgrows what the container's form holds
      */
-    default void setTags(MediaTags tags) {
+    default void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         throw new MediaException.Unsupported.Feature("container", getClass().getSimpleName() + " cannot store tags");
     }
 
@@ -128,11 +130,16 @@ public interface Muxer extends AutoCloseable {
      * @param packet the next packet of its track, in decoding order
      * @throws IllegalArgumentException if the packet's track was not declared
      * @throws IllegalStateException if the muxer is finished
+     * @throws MediaException.Malformed if the muxer reads the packet's data to write it (the NAL units of an
+     * H.264 or HEVC packet it encrypts, a subtitle document it merges) and that data is corrupt
      * @throws MediaException.Unsupported if the packet changes its track's codec configuration and
      * the container cannot store the change
+     * @throws MediaException.CapacityExceeded if the packet makes the output exceed what the container can
+     * represent
      * @throws MediaException.Io if writing the output fails
      */
-    void writePacket(Packet packet);
+    void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded;
 
     /**
      * Replaces the codec configuration of a declared track with the final form its encoder
@@ -159,9 +166,13 @@ public interface Muxer extends AutoCloseable {
      * Completes the output.
      *
      * @throws IllegalStateException if the muxer is already finished
+     * @throws MediaException.Malformed if the muxer parses data it held back (the subtitle documents it merges)
+     * and that data is corrupt
+     * @throws MediaException.LimitExceeded if data the muxer parses exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the completed output exceeds what the container can represent
      * @throws MediaException.Io if writing the output fails
      */
-    void finish();
+    void finish() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded;
 
     /**
      * Releases the muxer's resources, including temporary files; the caller's output is not

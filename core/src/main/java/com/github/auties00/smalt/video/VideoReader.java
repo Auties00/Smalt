@@ -158,12 +158,12 @@ public final class VideoReader implements AutoCloseable {
      *
      * @param source the input; read by the reader and not closed by it
      * @return the reader, which the caller closes
+     * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
-     * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Io if reading the source fails
      */
-    public static VideoReader open(MediaSource source) {
+    public static VideoReader open(MediaSource source) throws MediaException {
         return open(source, VideoDecoderOptions.defaults());
     }
 
@@ -176,12 +176,12 @@ public final class VideoReader implements AutoCloseable {
      * @param source the input; read by the reader and not closed by it
      * @param options the limits the demuxer and decoder enforce and the decoder's settings
      * @return the reader, which the caller closes
+     * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
-     * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Io if reading the source fails
      */
-    public static VideoReader open(MediaSource source, VideoDecoderOptions options) {
+    public static VideoReader open(MediaSource source, VideoDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build());
@@ -247,7 +247,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Malformed if {@value #MAX_CONSECUTIVE_FAILURES} consecutive packets are corrupt
      * @throws MediaException.Io if reading the source fails
      */
-    public VideoFrame read() {
+    public VideoFrame read() throws MediaException {
         if (following != null) {
             var frame = following;
             following = null;
@@ -295,7 +295,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Malformed if the index needed to seek is corrupt or the track's configuration is
      * @throws MediaException.Io if reading the source fails
      */
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         demuxer.seek(micros);
         var replacement = VideoDecoders.create(track, options);
         decoder.close();

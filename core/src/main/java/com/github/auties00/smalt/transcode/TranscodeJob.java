@@ -103,7 +103,7 @@ public final class TranscodeJob {
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException.Io            if reading the input or writing the output fails
      */
-    public TranscodeResult run() {
+    public TranscodeResult run() throws MediaException {
         if (outputs.size() > 1) {
             throw new IllegalStateException("the job has " + outputs.size() + " outputs: run it with runAll()");
         }
@@ -126,7 +126,7 @@ public final class TranscodeJob {
      * @throws MediaException.LimitExceeded if an input exceeds the limits
      * @throws MediaException.Io            if reading an input or writing an output fails
      */
-    public List<TranscodeResult> runAll() {
+    public List<TranscodeResult> runAll() throws MediaException {
         if (!ran.compareAndSet(false, true)) {
             throw new IllegalStateException("the job already ran");
         }

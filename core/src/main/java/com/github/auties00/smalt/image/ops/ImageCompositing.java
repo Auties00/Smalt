@@ -50,7 +50,8 @@ public final class ImageCompositing {
      * @return the composited picture, as {@link #composite(Picture, Picture, int, int, CompositeOptions)} describes
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
-    public static Picture composite(Picture base, Picture overlay, int x, int y) {
+    public static Picture composite(Picture base, Picture overlay, int x, int y)
+            throws MediaException.CapacityExceeded {
         return composite(base, overlay, x, y, CompositeOptions.defaults());
     }
 
@@ -70,7 +71,8 @@ public final class ImageCompositing {
      * @return a new picture with the size of the backdrop
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
-    public static Picture composite(Picture base, Picture overlay, int x, int y, CompositeOptions options) {
+    public static Picture composite(Picture base, Picture overlay, int x, int y, CompositeOptions options)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(base, "base");
             Objects.requireNonNull(overlay, "overlay");
@@ -100,7 +102,8 @@ public final class ImageCompositing {
      * @throws MediaException.LimitExceeded if the resized mark is larger than the mark and exceeds the default limits
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
-    public static Picture watermark(Picture picture, Picture mark, WatermarkOptions options) {
+    public static Picture watermark(Picture picture, Picture mark, WatermarkOptions options)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(mark, "mark");

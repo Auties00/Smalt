@@ -53,7 +53,7 @@ public final class H264FirstPass {
      * or buffer that {@link H264Encoder#H264Encoder(int, int, H264EncoderOptions)} rejects
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public H264FirstPass(int width, int height, H264EncoderOptions options) {
+    public H264FirstPass(int width, int height, H264EncoderOptions options) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         if (options.rateControl() != H264RateControl.AVERAGE_BITRATE || options.realtime() || options.lossless()) {
             throw new IllegalArgumentException("a two-pass encode needs lossy AVERAGE_BITRATE rate control outside "

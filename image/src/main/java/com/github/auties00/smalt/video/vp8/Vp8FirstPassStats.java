@@ -72,7 +72,7 @@ public final class Vp8FirstPassStats {
      * @throws MediaException.Malformed if {@code data} is not the serialized form of first-pass
      * statistics of this version
      */
-    public static Vp8FirstPassStats fromByteArray(byte[] data) {
+    public static Vp8FirstPassStats fromByteArray(byte[] data) throws MediaException {
         if (data.length < HEADER) {
             throw new MediaException.Malformed("vp8 first-pass statistics are truncated");
         }

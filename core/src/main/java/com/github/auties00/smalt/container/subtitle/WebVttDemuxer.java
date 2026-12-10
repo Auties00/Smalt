@@ -31,7 +31,7 @@ public final class WebVttDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
      * @throws MediaException.Io if reading the source fails
      */
-    public WebVttDemuxer(MediaSource source) {
+    public WebVttDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -44,7 +44,7 @@ public final class WebVttDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
      * @throws MediaException.Io if reading the source fails
      */
-    public WebVttDemuxer(MediaSource source, DemuxerOptions options) {
+    public WebVttDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(WebVttText.parse(TextFiles.decodeVerbatim(readBytes(source, options), options.charset().orElse(null))));
     }
 

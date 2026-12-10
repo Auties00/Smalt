@@ -57,7 +57,7 @@ public record JxlGainMap(int version, byte[] metadata, Optional<byte[]> alternat
      * @throws MediaException.Unsupported if the metadata has an unsupported minimum version, or the backward
      * direction flag with a base headroom below the alternate one
      */
-    public GainMap toGainMap() {
+    public GainMap toGainMap() throws MediaException {
         var profile = alternateIcc.flatMap(icc -> {
             try {
                 return Optional.of(ColorProfile.parse(icc));

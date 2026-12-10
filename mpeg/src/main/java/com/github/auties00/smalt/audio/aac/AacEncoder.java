@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.aac.internal.EncoderEngine;
 import com.github.auties00.smalt.audio.aac.internal.EncoderMetadata;
 import com.github.auties00.smalt.audio.aac.internal.drc.UniDrcWriter;
 import com.github.auties00.smalt.audio.aac.internal.sbr.SbrEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -229,7 +230,7 @@ public final class AacEncoder implements AudioEncoder {
      * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void setTargetBitrate(long bitsPerSecond) {
+    public void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
         }

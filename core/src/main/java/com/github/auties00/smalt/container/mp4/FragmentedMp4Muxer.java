@@ -452,7 +452,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * would get a second track
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (started || finished) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -659,11 +659,11 @@ public final class FragmentedMp4Muxer implements Muxer {
      * a time address
      * @throws MediaException.Unsupported if the value of an iTunes integer atom is not an integer
      * the atom holds, or a value of the {@code loci} key is not ISO 6709 coordinates
-     * @throws MediaException.LimitExceeded if a chapter lasts longer than a 32-bit sample duration in milliseconds
-     * holds
+     * @throws MediaException.CapacityExceeded if a chapter lasts longer than a 32-bit sample duration in
+     * milliseconds holds
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || initialized || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -702,16 +702,17 @@ public final class FragmentedMp4Muxer implements Muxer {
      * the previous one ends, or the packet is the first one and the {@code timecode} tag is not a
      * valid address at the nominal rate of the first video track, or there is no video track with a
      * frame rate and the address is not a drop-frame one
+     * @throws MediaException.Malformed if, under {@link FragmentedMp4MuxerOptions#encryption()},
+     * a NAL unit length of an H.264 or HEVC packet runs past the packet
      * @throws MediaException.Unsupported if the packet changes the codec configuration, which the
      * initialization segment fixes, a fragment it completes is too large for its per-fragment
      * segment index reference, or, under {@link FragmentedMp4MuxerOptions#encryption()}, the
      * packet needs more subsamples than the 255 bytes of its auxiliary information describe (more
      * than about 40 slices, VP9 frames or AV1 tiles)
-     * @throws MediaException.Malformed if, under {@link FragmentedMp4MuxerOptions#encryption()},
-     * a NAL unit length of an H.264 or HEVC packet runs past the packet
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -840,7 +841,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * references that each fit those limits
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

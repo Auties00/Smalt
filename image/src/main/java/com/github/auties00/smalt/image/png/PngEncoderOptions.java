@@ -526,7 +526,7 @@ public final class PngEncoderOptions {
          * @throws MediaException.Unsupported if the color profile is an ICC profile of a color space
          * other than RGB and gray
          */
-        public PngEncoderOptions build() {
+        public PngEncoderOptions build() throws MediaException.Unsupported {
             Checks.inRange("compression level", compressionLevel, 0, 9);
             if (significantBits != null) {
                 Checks.inRange("significant bits", significantBits, 1, 16);

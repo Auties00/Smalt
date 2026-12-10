@@ -146,7 +146,7 @@ public final class BmpDecoder {
      * limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         return Guards.malformed(WHAT, () -> {
             var entries = entries(source, MediaLimits.defaults());
@@ -167,7 +167,7 @@ public final class BmpDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -191,7 +191,7 @@ public final class BmpDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return ImageRegions.decode(options, () -> probe(source), whole -> Guards.malformed(WHAT, () -> {
@@ -219,7 +219,7 @@ public final class BmpDecoder {
      * @throws MediaException.LimitExceeded if the bitmap count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var region = options.region();
@@ -259,7 +259,7 @@ public final class BmpDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
-    public static PageReader openPages(MediaSource source) {
+    public static PageReader openPages(MediaSource source) throws MediaException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 

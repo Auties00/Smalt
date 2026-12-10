@@ -82,7 +82,7 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.Io if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return Guards.malformed("WebP file", () -> {
@@ -104,12 +104,12 @@ public final class WebpDecoder {
      * @param source the input
      * @return the decoded image
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -140,11 +140,11 @@ public final class WebpDecoder {
      * first {@code ICCP}, {@code EXIF} and {@code XMP } chunks)
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (options.region().isPresent() && ImageRegions.hinted(options)) {
@@ -210,7 +210,7 @@ public final class WebpDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) {
+    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -227,7 +227,7 @@ public final class WebpDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return Guards.malformed("WebP file", () -> {

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.subtitle;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -235,7 +236,8 @@ public final class SubtitleRenderer {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a mask, a drawing or an outline
      * exceeds the limits of the renderer, or a glyph those of its font
      */
-    public List<SubtitleBitmap> render(List<SubtitleCue> cues, long timeMicros, int width, int height) {
+    public List<SubtitleBitmap> render(List<SubtitleCue> cues, long timeMicros, int width, int height)
+            throws MediaException {
         Objects.requireNonNull(cues, "cues");
         checkSize(width, height);
         return Guards.malformed("subtitle cues", () -> {
@@ -338,7 +340,7 @@ public final class SubtitleRenderer {
      * {@linkplain MediaLimits#defaults() default limits}, or a glyph the limits of its font
      */
     public static Optional<SubtitleBitmap> render(SubtitleCue cue, SubtitleMarkup markup, SubtitleStyle style,
-                                                  int width, int height) {
+                                                  int width, int height) throws MediaException {
         Objects.requireNonNull(cue, "cue");
         Objects.requireNonNull(markup, "markup");
         Objects.requireNonNull(style, "style");

@@ -405,7 +405,7 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      */
-    public H264Decoder(VideoTrack track) {
+    public H264Decoder(VideoTrack track) throws MediaException {
         this(track, H264DecoderOptions.defaults());
     }
 
@@ -418,7 +418,7 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      */
-    public H264Decoder(VideoTrack track, H264DecoderOptions options) {
+    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.H264) {
@@ -482,7 +482,7 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         submit(packet, false, false);
     }
 
@@ -671,7 +671,7 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         finish(false);
     }
 

@@ -65,9 +65,13 @@ public final class PackageWriter implements AutoCloseable {
      * @throws IllegalArgumentException if no rendition has that name
      * @throws IllegalStateException if the writer is finished or closed
      * @throws MediaException.Malformed if the packet cannot be packaged, for example a timestamp going backwards
+     * @throws MediaException.Unsupported if the packet changes its track's codec configuration and the segment
+     * format cannot store the change
+     * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
      * @throws MediaException.Io if writing a segment or a manifest fails
      */
-    public void writePacket(String rendition, Packet packet) {
+    public void writePacket(String rendition, Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(rendition, "rendition");
         Objects.requireNonNull(packet, "packet");
         checkOpen();
@@ -103,9 +107,12 @@ public final class PackageWriter implements AutoCloseable {
      * @return the description of what was written
      * @throws IllegalStateException if the writer is finished or closed
      * @throws MediaException.Malformed if what was written cannot be packaged
+     * @throws MediaException.LimitExceeded if data the segment muxers parse exceeds the default limits
+     * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
      * @throws MediaException.Io if writing fails
      */
-    public PackagingResult finish() {
+    public PackagingResult finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         checkOpen();
         result = presentation.finish();
         return result;

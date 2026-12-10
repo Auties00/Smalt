@@ -71,7 +71,7 @@ public final class TimedId3 {
      * @return the sample, without a presentation time
      * @throws MediaException.Malformed if the data does not start with an ID3v2 tag
      */
-    public static TimedId3 parse(byte[] data) {
+    public static TimedId3 parse(byte[] data) throws MediaException {
         return parse(data, MediaLimits.DEFAULT);
     }
 
@@ -87,7 +87,7 @@ public final class TimedId3 {
      * @return the sample, without a presentation time
      * @throws MediaException.Malformed if the data does not start with an ID3v2 tag
      */
-    public static TimedId3 parse(byte[] data, MediaLimits limits) {
+    public static TimedId3 parse(byte[] data, MediaLimits limits) throws MediaException {
         return decode(Objects.requireNonNull(data, "data"), Objects.requireNonNull(limits, "limits"),
                 Packet.NO_TIMESTAMP);
     }
@@ -101,7 +101,7 @@ public final class TimedId3 {
      * @throws MediaException.Malformed if the packet does not start with an ID3v2 tag
      * @throws IllegalArgumentException if the packet is not one of the track
      */
-    public static TimedId3 of(Packet packet, Track track) {
+    public static TimedId3 of(Packet packet, Track track) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         Objects.requireNonNull(track, "track");
         if (packet.trackId() != track.id()) {

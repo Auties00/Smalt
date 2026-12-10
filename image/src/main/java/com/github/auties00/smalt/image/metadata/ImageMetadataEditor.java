@@ -89,13 +89,13 @@ public final class ImageMetadataEditor {
      * @param edit the change
      * @return the edited image; the input when the edit changes nothing
      * @throws NullPointerException if an argument is {@code null}
+     * @throws MediaException.Malformed if the image structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized or cannot store the
      * change
-     * @throws MediaException.Malformed if the image structure is corrupt
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      * edit
      */
-    public static byte[] apply(byte[] image, ImageMetadataEdit edit) {
+    public static byte[] apply(byte[] image, ImageMetadataEdit edit) throws MediaException {
         Objects.requireNonNull(image, "image");
         Objects.requireNonNull(edit, "edit");
         return ImageFiles.guard(() -> {
@@ -115,14 +115,14 @@ public final class ImageMetadataEditor {
      * @param sink   the destination, written from its current position; not closed
      * @param edit   the change
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws MediaException.Malformed     if the image structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized or cannot store the
      *                                      change
-     * @throws MediaException.Malformed     if the image structure is corrupt
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
      * @throws MediaException.Io            if reading or writing fails
      */
-    public static void apply(MediaSource source, MediaSink sink, ImageMetadataEdit edit) {
+    public static void apply(MediaSource source, MediaSink sink, ImageMetadataEdit edit) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(edit, "edit");
@@ -145,14 +145,14 @@ public final class ImageMetadataEditor {
      * @param file the image file
      * @param edit the change
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws MediaException.Malformed     if the image structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized or cannot store the
      *                                      change
-     * @throws MediaException.Malformed     if the image structure is corrupt
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
      * @throws MediaException.Io            if reading or writing fails
      */
-    public static void apply(Path file, ImageMetadataEdit edit) {
+    public static void apply(Path file, ImageMetadataEdit edit) throws MediaException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(edit, "edit");
         ImageFiles.guard(() -> FileEdits.apply(file, true, source -> {
@@ -167,10 +167,10 @@ public final class ImageMetadataEditor {
      * @param image the complete image file
      * @return the edited image
      * @throws NullPointerException if {@code image} is {@code null}
-     * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
      * @throws MediaException.Malformed if the image structure is corrupt
+     * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
      */
-    public static byte[] stripLocation(byte[] image) {
+    public static byte[] stripLocation(byte[] image) throws MediaException {
         return apply(image, ImageMetadataEdit.stripLocation());
     }
 
@@ -180,10 +180,10 @@ public final class ImageMetadataEditor {
      * @param image the complete image file
      * @return the edited image
      * @throws NullPointerException if {@code image} is {@code null}
-     * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
      * @throws MediaException.Malformed if the image structure is corrupt
+     * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
      */
-    public static byte[] stripAll(byte[] image) {
+    public static byte[] stripAll(byte[] image) throws MediaException {
         return apply(image, ImageMetadataEdit.stripAll());
     }
 

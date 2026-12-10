@@ -64,7 +64,7 @@ public final class AssDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
      * @throws MediaException.Io if reading the source fails
      */
-    public AssDemuxer(MediaSource source) {
+    public AssDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -77,7 +77,7 @@ public final class AssDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
      * @throws MediaException.Io if reading the source fails
      */
-    public AssDemuxer(MediaSource source, DemuxerOptions options) {
+    public AssDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(parse(readText(source, options)));
     }
 

@@ -561,7 +561,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public MatroskaDemuxer(MediaSource source) {
+    public MatroskaDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -577,7 +577,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public MatroskaDemuxer(MediaSource source, DemuxerOptions options) {
+    public MatroskaDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options, null);
     }
 
@@ -594,7 +594,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Io if opening or reading a file fails
      * @see #open(Path, DemuxerOptions)
      */
-    public static MatroskaDemuxer open(Path file) {
+    public static MatroskaDemuxer open(Path file) throws MediaException {
         return open(file, DemuxerOptions.defaults());
     }
 
@@ -614,7 +614,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if opening or reading a file fails
      */
-    public static MatroskaDemuxer open(Path file, DemuxerOptions options) {
+    public static MatroskaDemuxer open(Path file, DemuxerOptions options) throws MediaException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
         var directory = file.toAbsolutePath().getParent();
@@ -1780,7 +1780,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Io {@inheritDoc}
      */
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         if (timeline == null) {
             return rawRead();
         }
@@ -1878,7 +1878,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * it, the packets then being those a read from the start returns.
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (timeline == null) {
             rawSeek(micros);
             return;

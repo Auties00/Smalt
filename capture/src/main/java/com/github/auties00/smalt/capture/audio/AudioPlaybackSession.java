@@ -99,7 +99,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * @throws InterruptedException if the calling thread is interrupted while waiting; the
      * frames queued so far stay queued
      */
-    int write(AudioBuffer buffer) throws InterruptedException;
+    int write(AudioBuffer buffer) throws CaptureException, InterruptedException;
 
     /**
      * Queues interleaved float samples, blocking while the queue is full.
@@ -115,7 +115,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * @throws InterruptedException if the calling thread is interrupted while waiting; the
      * frames queued so far stay queued
      */
-    int write(float[] samples, int offset, int frames) throws InterruptedException;
+    int write(float[] samples, int offset, int frames) throws CaptureException, InterruptedException;
 
     /**
      * Queues interleaved signed 16-bit samples, blocking while the queue is full.
@@ -132,7 +132,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * @throws InterruptedException if the calling thread is interrupted while waiting; the
      * frames queued so far stay queued
      */
-    int write(short[] samples, int offset, int frames) throws InterruptedException;
+    int write(short[] samples, int offset, int frames) throws CaptureException, InterruptedException;
 
     /**
      * Returns the number of frames queued and not yet handed to the device.
@@ -173,7 +173,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    void drain() throws InterruptedException;
+    void drain() throws CaptureException, InterruptedException;
 
     /**
      * Stops playing, discarding the queued audio, and releases the device; a write blocked in

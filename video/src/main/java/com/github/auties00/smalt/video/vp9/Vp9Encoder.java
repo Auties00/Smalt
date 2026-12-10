@@ -159,7 +159,7 @@ public final class Vp9Encoder implements VideoEncoder {
      * layers and a dimension is not a multiple of {@code 2^(n-1)}
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public Vp9Encoder(int width, int height, Vp9EncoderOptions options) {
+    public Vp9Encoder(int width, int height, Vp9EncoderOptions options) throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
@@ -250,7 +250,7 @@ public final class Vp9Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if a dimension is outside 1 to 16384
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      */
-    public Vp9Encoder(int width, int height) {
+    public Vp9Encoder(int width, int height) throws MediaException.LimitExceeded {
         this(width, height, Vp9EncoderOptions.defaults());
     }
 
@@ -499,7 +499,7 @@ public final class Vp9Encoder implements VideoEncoder {
      * a key frame.
      */
     @Override
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
         state.requestKeyframe();
     }
 
@@ -571,7 +571,7 @@ public final class Vp9Encoder implements VideoEncoder {
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void setTargetBitrate(long bitrate) {
+    public void setTargetBitrate(long bitrate) throws MediaException.Unsupported {
         reconfigure(options.toBuilder().bitrate(bitrate).build());
     }
 

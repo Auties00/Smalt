@@ -62,11 +62,11 @@ public final class VideoDecoders {
      *
      * @param track the track to decode
      * @return the decoder, which the caller closes
+     * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable, or the track is a Dolby Vision track without
      * a backward compatible base layer that cannot be reconstructed
-     * @throws MediaException.Malformed if the track's configuration is corrupt
      */
-    public static VideoDecoder create(VideoTrack track) {
+    public static VideoDecoder create(VideoTrack track) throws MediaException {
         return create(track, VideoDecoderOptions.defaults());
     }
 
@@ -82,12 +82,12 @@ public final class VideoDecoders {
      * @param track the track to decode
      * @param options the limits and the thread count
      * @return the decoder, which the caller closes
+     * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable, or the track is a Dolby Vision track without
      * a backward compatible base layer that cannot be reconstructed: its codec is neither HEVC nor AV1, it carries no
      * reference processing units, it has an enhancement layer or an alpha plane
-     * @throws MediaException.Malformed if the track's configuration is corrupt
      */
-    public static VideoDecoder create(VideoTrack track, VideoDecoderOptions options) {
+    public static VideoDecoder create(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         var codec = track.codec();

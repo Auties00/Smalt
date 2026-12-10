@@ -163,11 +163,11 @@ public final class Images {
      * @param source the input
      * @return the summary
      * @throws NullPointerException       if {@code source} is {@code null}
-     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Malformed   if the headers are corrupt
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Io          if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         return provider(source).probe(source);
     }
 
@@ -176,11 +176,11 @@ public final class Images {
      *
      * @param file the file, opened for the call and closed before it returns
      * @return the summary
-     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Malformed if the headers are corrupt
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static ImageInfo probe(Path file) {
+    public static ImageInfo probe(Path file) throws MediaException {
         try (var source = MediaSource.of(file)) {
             return probe(source);
         }
@@ -193,12 +193,12 @@ public final class Images {
      * @param source the input
      * @return the decoded image in its format's native picture representation
      * @throws NullPointerException         if {@code source} is {@code null}
-     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.Malformed     if the image is corrupt
+     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -213,12 +213,12 @@ public final class Images {
      * @return the decoded image in its format's native picture representation
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the region does not lie inside the image
-     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Malformed if the image is corrupt
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         var format = format(source);
         return decode(decoderOf(format), format, source, options);
@@ -230,12 +230,12 @@ public final class Images {
      *
      * @param file the file, opened for the call and closed before it returns
      * @return the decoded image in its format's native picture representation
-     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Malformed if the image is corrupt
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static DecodedImage decode(Path file) {
+    public static DecodedImage decode(Path file) throws MediaException {
         return decode(file, ImageDecoderOptions.defaults());
     }
 
@@ -246,12 +246,12 @@ public final class Images {
      * @param options the limits, the reduced-size hint, the region and the other decoding settings
      * @return the decoded image in its format's native picture representation
      * @throws IllegalArgumentException if the region does not lie inside the image
-     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.Malformed if the image is corrupt
+     * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static DecodedImage decode(Path file, ImageDecoderOptions options) {
+    public static DecodedImage decode(Path file, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return decode(source, options);
@@ -264,13 +264,13 @@ public final class Images {
      * @param source the input
      * @return the reader, which the caller closes
      * @throws NullPointerException         if {@code source} is {@code null}
-     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.Malformed     if the image is corrupt
+     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) {
+    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -287,12 +287,12 @@ public final class Images {
      * @param options the limits and the bit depth choice; the reduced-size hint and the region are ignored
      * @return the reader, which the caller closes
      * @throws NullPointerException         if an argument is {@code null}
-     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.Malformed     if the image is corrupt
+     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         var full = options.toBuilder().fullSize().wholeImage().build();
         var provider = provider(source);
@@ -309,13 +309,13 @@ public final class Images {
      * @param source the input
      * @return the reader, which the caller closes
      * @throws NullPointerException         if {@code source} is {@code null}
-     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.Malformed     if the image is corrupt
+     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
-    public static PageReader openPages(MediaSource source) {
+    public static PageReader openPages(MediaSource source) throws MediaException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -340,12 +340,12 @@ public final class Images {
      * page
      * @return the reader, which the caller closes
      * @throws NullPointerException         if an argument is {@code null}
-     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.Malformed     if the image is corrupt
+     * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         var format = format(source);
         var provider = decoderOf(format);
@@ -373,8 +373,11 @@ public final class Images {
      * @return the complete encoded image
      * @throws NullPointerException       if an argument is {@code null}
      * @throws MediaException.Unsupported if the format is not encodable
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
      */
-    public static byte[] encode(Picture picture, ImageFormat format) {
+    public static byte[] encode(Picture picture, ImageFormat format)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, format, ImageEncoderOptions.defaults());
     }
 
@@ -395,8 +398,11 @@ public final class Images {
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
      *                                    8-bit picture)
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
      */
-    public static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options) {
+    public static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encode(picture, format, options, sink);
         return sink.toByteArray();
@@ -426,9 +432,12 @@ public final class Images {
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
      *                                    8-bit picture)
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
      * @throws MediaException.Io          if writing the sink fails
      */
-    public static void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
@@ -451,11 +460,13 @@ public final class Images {
      * @return the writer, which the caller finishes and closes
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IllegalArgumentException     if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds what the format stores
      * @throws MediaException.Unsupported   if animations of the format are not encodable
+     * @throws MediaException.LimitExceeded if the canvas exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if a dimension exceeds what the format stores
      * @see #openAnimationWriter(ImageFormat, int, int, ImageEncoderOptions, MediaSink)
      */
-    public static AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, MediaSink sink) {
+    public static AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return openAnimationWriter(format, width, height, ImageEncoderOptions.defaults(), sink);
     }
 
@@ -484,13 +495,15 @@ public final class Images {
      * @throws IllegalArgumentException     if a dimension is not positive, the loop count
      *                                      exceeds what the format stores or the color profile is
      *                                      neither RGB nor gray
-     * @throws MediaException.LimitExceeded if a dimension exceeds what the format stores
      * @throws MediaException.Unsupported   if animations of the format are not encodable, or the
      *                                      format cannot honor the options (an orientation a GIF or
      *                                      ANI animation cannot record)
+     * @throws MediaException.LimitExceeded if the canvas exceeds the default limits of the format's encoder
+     * @throws MediaException.CapacityExceeded if a dimension exceeds what the format stores
      */
     public static AnimationWriter openAnimationWriter(ImageFormat format, int width, int height,
-                                                      ImageEncoderOptions options, MediaSink sink) {
+                                                      ImageEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
@@ -516,7 +529,7 @@ public final class Images {
      * @throws MediaException.Unsupported if multi-page images of the format are not encodable
      * @see #openPageWriter(ImageFormat, ImageEncoderOptions, MediaSink)
      */
-    public static PageWriter openPageWriter(ImageFormat format, MediaSink sink) {
+    public static PageWriter openPageWriter(ImageFormat format, MediaSink sink) throws MediaException.Unsupported {
         return openPageWriter(format, ImageEncoderOptions.defaults(), sink);
     }
 
@@ -539,7 +552,8 @@ public final class Images {
      * @throws NullPointerException if an argument is {@code null}
      * @throws MediaException.Unsupported if multi-page images of the format are not encodable
      */
-    public static PageWriter openPageWriter(ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    public static PageWriter openPageWriter(ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported {
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");

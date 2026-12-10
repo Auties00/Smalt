@@ -80,7 +80,7 @@ public final class JxlEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @see #encode(Picture, JxlEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded {
         return encode(picture, JxlEncoderOptions.defaults());
     }
 
@@ -96,7 +96,8 @@ public final class JxlEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -113,7 +114,7 @@ public final class JxlEncoder {
      * preview's channels do not match the picture's
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
-    public static byte[] encode(Picture picture, JxlEncoderOptions options) {
+    public static byte[] encode(Picture picture, JxlEncoderOptions options) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         checkSize(picture.width(), picture.height());
@@ -134,7 +135,7 @@ public final class JxlEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @see #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) {
+    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.CapacityExceeded {
         return encode(picture, gainMap, JxlEncoderOptions.defaults(), JxlEncoderOptions.defaults());
     }
 
@@ -159,7 +160,7 @@ public final class JxlEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JxlEncoderOptions options,
-                                JxlEncoderOptions gainMapOptions) {
+                                JxlEncoderOptions gainMapOptions) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -195,7 +196,8 @@ public final class JxlEncoder {
      * a preview
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
-    public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options) {
+    public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(layers, "layers");
         Objects.requireNonNull(options, "options");
         if (width <= 0 || height <= 0) {
@@ -301,7 +303,7 @@ public final class JxlEncoder {
      * @throws MediaException.Io if reading the source fails
      * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
      */
-    public static byte[] recompressJpeg(MediaSource jpeg) {
+    public static byte[] recompressJpeg(MediaSource jpeg) throws MediaException {
         return recompressJpeg(jpeg, JxlEncoderOptions.defaults());
     }
 
@@ -329,7 +331,7 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) {
+    public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) throws MediaException {
         return recompressJpeg(jpeg, options, MediaLimits.DEFAULT);
     }
 
@@ -347,7 +349,8 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options, MediaLimits limits) {
+    public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
+            throws MediaException {
         Objects.requireNonNull(jpeg, "jpeg");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(limits, "limits");

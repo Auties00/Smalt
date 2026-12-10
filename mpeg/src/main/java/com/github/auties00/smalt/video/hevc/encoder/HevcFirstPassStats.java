@@ -64,7 +64,7 @@ public final class HevcFirstPassStats {
      * @throws MediaException.Malformed if {@code data} is not the serialized form of first pass statistics of
      * this version
      */
-    public static HevcFirstPassStats fromByteArray(byte[] data) {
+    public static HevcFirstPassStats fromByteArray(byte[] data) throws MediaException {
         if (data.length < HEADER) {
             throw new MediaException.Malformed("hevc first pass statistics are truncated");
         }

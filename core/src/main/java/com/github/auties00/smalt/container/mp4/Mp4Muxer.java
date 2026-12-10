@@ -549,9 +549,11 @@ public final class Mp4Muxer implements Muxer {
      * track has no sampling rate or channel layout, an AMR track has more than one channel, or the brand cannot
      * carry the track
      * @throws IllegalStateException if the muxer is finished
+     * @throws MediaException.Unsupported if the options encrypt the file and the track is a PCM track, whose
+     * samples are single frames
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -611,7 +613,7 @@ public final class Mp4Muxer implements Muxer {
      * @throws MediaException.Unsupported if the track is PCM, whose samples are single frames
      * @throws IllegalStateException if a packet was already written
      */
-    public void setEncryption(int trackId, TrackEncryption encryption) {
+    public void setEncryption(int trackId, TrackEncryption encryption) throws MediaException.Unsupported {
         Objects.requireNonNull(encryption, "encryption");
         if (started || finished) {
             throw new IllegalStateException("the encryption of a track is set before the first packet");
@@ -799,7 +801,7 @@ public final class Mp4Muxer implements Muxer {
      * the atom holds, or a value of the {@code loci} key is not ISO 6709 coordinates
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -854,7 +856,8 @@ public final class Mp4Muxer implements Muxer {
      * H.263, Motion-JPEG)
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (planning) {
             throw new IllegalStateException("a planning muxer takes sample sizes, not packets");
@@ -1303,7 +1306,8 @@ public final class Mp4Muxer implements Muxer {
      * configuration and no key frame it can be derived from
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

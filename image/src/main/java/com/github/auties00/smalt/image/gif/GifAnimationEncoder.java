@@ -94,7 +94,7 @@ public final class GifAnimationEncoder {
      * {@link Integer#MAX_VALUE} pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, GifEncoderOptions options,
-                                                      MediaSink sink) {
+                                                      MediaSink sink) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         return new GifAnimationWriter(new GifAnimationEncoder(width, height, options), width, height, sink);
@@ -110,7 +110,7 @@ public final class GifAnimationEncoder {
      * {@link Integer#MAX_VALUE} pixels
      * @see #GifAnimationEncoder(int, int, GifEncoderOptions)
      */
-    public GifAnimationEncoder(int canvasWidth, int canvasHeight) {
+    public GifAnimationEncoder(int canvasWidth, int canvasHeight) throws MediaException.CapacityExceeded {
         this(canvasWidth, canvasHeight, GifEncoderOptions.defaults());
     }
 
@@ -124,7 +124,8 @@ public final class GifAnimationEncoder {
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
      * {@link Integer#MAX_VALUE} pixels
      */
-    public GifAnimationEncoder(int canvasWidth, int canvasHeight, GifEncoderOptions options) {
+    public GifAnimationEncoder(int canvasWidth, int canvasHeight, GifEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         if (canvasWidth <= 0 || canvasHeight <= 0) {
             throw new IllegalArgumentException("invalid canvas size " + canvasWidth + "x" + canvasHeight);
@@ -148,7 +149,7 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot
      * be coded exactly
      */
-    public void addFrame(RgbaPicture frame, int delayCentiseconds) {
+    public void addFrame(RgbaPicture frame, int delayCentiseconds) throws MediaException.Unsupported {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -180,8 +181,11 @@ public final class GifAnimationEncoder {
      * duration is negative, or the delay exceeds 65535 hundredths of a second
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot be coded exactly
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
+     * {@link Integer#MAX_VALUE} pixels
      */
-    public void addFrame(Picture frame, Duration duration) {
+    public void addFrame(Picture frame, Duration duration)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -201,7 +205,7 @@ public final class GifAnimationEncoder {
      * cannot be coded exactly
      * @throws MediaException.Io if writing the sink fails
      */
-    public void finish(MediaSink sink) {
+    public void finish(MediaSink sink) throws MediaException.Unsupported {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }
@@ -214,7 +218,7 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
      */
-    public byte[] finish() {
+    public byte[] finish() throws MediaException.Unsupported {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");

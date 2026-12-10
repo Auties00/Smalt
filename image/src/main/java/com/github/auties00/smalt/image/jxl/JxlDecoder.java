@@ -109,7 +109,7 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if the file exceeds the default byte limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         return run(() -> {
             var data = SourceBytes.readAll(source, MediaLimits.DEFAULT, false);
@@ -132,7 +132,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -164,7 +164,7 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var region = options.region().orElse(null);
@@ -197,7 +197,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decodePreview(MediaSource, ImageDecoderOptions)
      */
-    public static Optional<DecodedImage> decodePreview(MediaSource source) {
+    public static Optional<DecodedImage> decodePreview(MediaSource source) throws MediaException {
         return decodePreview(source, ImageDecoderOptions.defaults());
     }
 
@@ -217,7 +217,8 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Optional<DecodedImage> decodePreview(MediaSource source, ImageDecoderOptions options) {
+    public static Optional<DecodedImage> decodePreview(MediaSource source, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return run(() -> {
@@ -243,7 +244,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
-    public static Optional<JxlGainMap> decodeGainMap(MediaSource source) {
+    public static Optional<JxlGainMap> decodeGainMap(MediaSource source) throws MediaException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -263,7 +264,8 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Optional<JxlGainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) {
+    public static Optional<JxlGainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return run(() -> {
@@ -316,7 +318,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #readBoxes(MediaSource, ImageDecoderOptions)
      */
-    public static List<JxlBox> readBoxes(MediaSource source) {
+    public static List<JxlBox> readBoxes(MediaSource source) throws MediaException {
         return readBoxes(source, ImageDecoderOptions.defaults());
     }
 
@@ -335,7 +337,7 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the byte limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<JxlBox> readBoxes(MediaSource source, ImageDecoderOptions options) {
+    public static List<JxlBox> readBoxes(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return run(() -> {
@@ -458,7 +460,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decodeFloat(MediaSource, ImageDecoderOptions)
      */
-    public static JxlFloatImage decodeFloat(MediaSource source) {
+    public static JxlFloatImage decodeFloat(MediaSource source) throws MediaException {
         return decodeFloat(source, ImageDecoderOptions.defaults());
     }
 
@@ -475,7 +477,7 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static JxlFloatImage decodeFloat(MediaSource source, ImageDecoderOptions options) {
+    public static JxlFloatImage decodeFloat(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return run(() -> {
@@ -508,7 +510,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) {
+    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -528,7 +530,7 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return run(() -> {
@@ -557,7 +559,7 @@ public final class JxlDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #reconstructJpeg(MediaSource, ImageDecoderOptions)
      */
-    public static Optional<byte[]> reconstructJpeg(MediaSource source) {
+    public static Optional<byte[]> reconstructJpeg(MediaSource source) throws MediaException {
         return reconstructJpeg(source, ImageDecoderOptions.defaults());
     }
 
@@ -574,7 +576,8 @@ public final class JxlDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Optional<byte[]> reconstructJpeg(MediaSource source, ImageDecoderOptions options) {
+    public static Optional<byte[]> reconstructJpeg(MediaSource source, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return run(() -> {

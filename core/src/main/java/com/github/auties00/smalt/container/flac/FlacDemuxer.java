@@ -271,7 +271,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public FlacDemuxer(MediaSource source) {
+    public FlacDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -284,7 +284,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public FlacDemuxer(MediaSource source, DemuxerOptions options) {
+    public FlacDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -413,7 +413,7 @@ public final class FlacDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             return nextFrame();
         } catch (MediaException exception) {
@@ -535,10 +535,10 @@ public final class FlacDemuxer implements Demuxer {
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported if the size of the source is unknown or the stream holds no frame
+     * @throws UnsupportedOperationException if the size of the source is unknown or the stream holds no frame
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("this FLAC stream cannot seek: its size is unknown or it holds no frame");
         }

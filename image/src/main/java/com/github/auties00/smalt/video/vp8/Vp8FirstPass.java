@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.MediaRuntime;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -82,7 +83,7 @@ public final class Vp8FirstPass {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
-    public Vp8FirstPass(int width, int height, Vp8EncoderOptions options) {
+    public Vp8FirstPass(int width, int height, Vp8EncoderOptions options) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);

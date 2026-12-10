@@ -552,7 +552,7 @@ public final class TsMuxer implements Muxer {
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         addTrack(track, options.programNumber());
     }
 
@@ -694,7 +694,7 @@ public final class TsMuxer implements Muxer {
      * @throws IllegalArgumentException if the tags name a service while a declared PID is {@code 0x11}
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -723,7 +723,7 @@ public final class TsMuxer implements Muxer {
      * or the title and publisher the 252 bytes of a service descriptor
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      */
-    public void setProgramTags(int programNumber, MediaTags tags) {
+    public void setProgramTags(int programNumber, MediaTags tags) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -1260,7 +1260,8 @@ public final class TsMuxer implements Muxer {
      * that is not H.264, HEVC, VVC, AV1, MPEG-4 Part 2, MPEG-1 or MPEG-2 video or AAC
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1522,7 +1523,8 @@ public final class TsMuxer implements Muxer {
      * @throws MediaException.Io if writing the output fails
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

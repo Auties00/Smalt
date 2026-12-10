@@ -78,7 +78,7 @@ public final class JxlAnimationEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, JxlEncoderOptions options,
-                                                      MediaSink sink) {
+                                                      MediaSink sink) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         var encoder = new JxlAnimationEncoder(width, height, options);
         return new AnimationWriter() {
@@ -125,7 +125,7 @@ public final class JxlAnimationEncoder {
      * @throws IllegalArgumentException if a size is not positive
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
-    public JxlAnimationEncoder(int width, int height) {
+    public JxlAnimationEncoder(int width, int height) throws MediaException.CapacityExceeded {
         this(width, height, JxlEncoderOptions.lossless());
     }
 
@@ -139,7 +139,8 @@ public final class JxlAnimationEncoder {
      * @throws IllegalArgumentException if a size is not positive, or the options have splines or a preview
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
-    public JxlAnimationEncoder(int width, int height, JxlEncoderOptions options) {
+    public JxlAnimationEncoder(int width, int height, JxlEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("invalid canvas size " + width + "x" + height);

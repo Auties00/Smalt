@@ -53,7 +53,7 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public TtmlDemuxer(MediaSource source) {
+    public TtmlDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -66,7 +66,7 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public TtmlDemuxer(MediaSource source, DemuxerOptions options) {
+    public TtmlDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(readBytes(source, options), options.limits());
     }
 

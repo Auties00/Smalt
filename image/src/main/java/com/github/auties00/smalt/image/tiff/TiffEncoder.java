@@ -231,8 +231,9 @@ public final class TiffEncoder {
      * @param picture the picture to encode
      * @return the complete file
      * @throws NullPointerException if {@code picture} is {@code null}
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded {
         return encode(picture, TiffEncoderOptions.defaults());
     }
 
@@ -247,7 +248,7 @@ public final class TiffEncoder {
      * {@link TiffCompression#JPEG}
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
-    public static byte[] encode(Picture picture, TiffEncoderOptions options) {
+    public static byte[] encode(Picture picture, TiffEncoderOptions options) throws MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -265,7 +266,8 @@ public final class TiffEncoder {
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         var encoder = new TiffEncoder(options, sink);
         encoder.addPage(picture);
@@ -281,7 +283,7 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if {@code pictures} is empty
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
-    public static byte[] encode(List<? extends Picture> pictures) {
+    public static byte[] encode(List<? extends Picture> pictures) throws MediaException.CapacityExceeded {
         return encode(pictures, TiffEncoderOptions.defaults());
     }
 
@@ -296,7 +298,8 @@ public final class TiffEncoder {
      * pixels under {@link TiffCompression#JPEG}
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
-    public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options) {
+    public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encode(pictures, options, sink);
         return sink.toByteArray();
@@ -314,7 +317,8 @@ public final class TiffEncoder {
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink) {
+    public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(pictures, "pictures");
         if (pictures.isEmpty()) {
             throw new IllegalArgumentException("a TIFF file needs at least one page");
@@ -339,7 +343,7 @@ public final class TiffEncoder {
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public void addPage(Picture picture) {
+    public void addPage(Picture picture) throws MediaException.CapacityExceeded {
         addPage(picture, options);
     }
 
@@ -361,7 +365,7 @@ public final class TiffEncoder {
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public void addPage(Picture picture, TiffEncoderOptions pageOptions) {
+    public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(pageOptions, "pageOptions");
         if (finished) {

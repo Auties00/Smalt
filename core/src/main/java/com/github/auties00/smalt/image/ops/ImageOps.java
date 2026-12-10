@@ -132,10 +132,12 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already an {@link RgbaPicture}, otherwise a new one
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toRgba(Picture, ChromaUpsampling)
      */
-    public static RgbaPicture toRgba(Picture picture) {
+    public static RgbaPicture toRgba(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             return toRgba(picture, ChromaUpsampling.TRIANGLE);
         }
@@ -167,7 +169,8 @@ public final class ImageOps {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static RgbaPicture toRgba(Picture picture, ChromaUpsampling upsampling) {
+    public static RgbaPicture toRgba(Picture picture, ChromaUpsampling upsampling)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(upsampling, "upsampling");
@@ -195,7 +198,8 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toYuv(Picture, ChromaFormat, ColorInfo, ChromaDownsampling)
      */
-    public static YuvPicture toYuv(Picture picture, ChromaFormat format, ColorInfo color) {
+    public static YuvPicture toYuv(Picture picture, ChromaFormat format, ColorInfo color)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             return toYuv(picture, format, color, ChromaDownsampling.AVERAGE);
         }
@@ -241,7 +245,8 @@ public final class ImageOps {
      * @return the picture itself if it already has this layout and color, otherwise a new one
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static YuvPicture toYuv(Picture picture, ChromaFormat format, ColorInfo color, ChromaDownsampling downsampling) {
+    public static YuvPicture toYuv(Picture picture, ChromaFormat format, ColorInfo color, ChromaDownsampling downsampling)
+            throws MediaException.CapacityExceeded {
         return toYuv(picture, format, color, downsampling, PictureBuffers.FRESH);
     }
 
@@ -291,10 +296,12 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already an {@link Rgba16Picture}, otherwise a new one
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toRgba16(Picture, ChromaUpsampling)
      */
-    public static Rgba16Picture toRgba16(Picture picture) {
+    public static Rgba16Picture toRgba16(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return toRgba16(picture, ChromaUpsampling.TRIANGLE);
     }
 
@@ -328,7 +335,8 @@ public final class ImageOps {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Rgba16Picture toRgba16(Picture picture, ChromaUpsampling upsampling) {
+    public static Rgba16Picture toRgba16(Picture picture, ChromaUpsampling upsampling)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(upsampling, "upsampling");
@@ -360,7 +368,8 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toYuv16(Picture, ChromaFormat, ColorInfo, int, ChromaDownsampling)
      */
-    public static Yuv16Picture toYuv16(Picture picture, ChromaFormat format, ColorInfo color, int bitDepth) {
+    public static Yuv16Picture toYuv16(Picture picture, ChromaFormat format, ColorInfo color, int bitDepth)
+            throws MediaException.CapacityExceeded {
         return toYuv16(picture, format, color, bitDepth, ChromaDownsampling.AVERAGE);
     }
 
@@ -409,7 +418,7 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Yuv16Picture toYuv16(Picture picture, ChromaFormat format, ColorInfo color, int bitDepth,
-                                       ChromaDownsampling downsampling) {
+                                       ChromaDownsampling downsampling) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(format, "format");
@@ -445,7 +454,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code width} or {@code height} is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
-    public static Picture resize(Picture picture, int width, int height, ResizeFilter filter) {
+    public static Picture resize(Picture picture, int width, int height, ResizeFilter filter)
+            throws MediaException.LimitExceeded {
         Objects.requireNonNull(filter, "filter");
         return resize(picture, width, height, ResizeOptions.of(filter));
     }
@@ -486,7 +496,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code width} or {@code height} is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
-    public static Picture resize(Picture picture, int width, int height, ResizeOptions options) {
+    public static Picture resize(Picture picture, int width, int height, ResizeOptions options)
+            throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -602,7 +613,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if a canvas dimension is not positive
      * @throws MediaException.LimitExceeded if the canvas is larger than the picture and exceeds the default limits
      */
-    public static Picture pad(Picture picture, int canvasWidth, int canvasHeight, int x, int y, int argbBackground) {
+    public static Picture pad(Picture picture, int canvasWidth, int canvasHeight, int x, int y, int argbBackground)
+            throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requirePositive(canvasWidth, canvasHeight);
@@ -678,8 +690,10 @@ public final class ImageOps {
      * @param filter the reconstruction filter
      * @return the input if both sides are already within the bound, otherwise a new picture
      * @throws IllegalArgumentException if {@code maxEdge} is not positive
+     * @throws MediaException.LimitExceeded if the canvas is larger than the picture and exceeds the default limits
      */
-    public static Picture fitWithin(Picture picture, int maxEdge, ResizeFilter filter) {
+    public static Picture fitWithin(Picture picture, int maxEdge, ResizeFilter filter)
+            throws MediaException.LimitExceeded {
         Objects.requireNonNull(filter, "filter");
         return fitWithin(picture, maxEdge, ResizeOptions.of(filter));
     }
@@ -694,8 +708,10 @@ public final class ImageOps {
      * @param options the filter and the linear-light setting
      * @return the input if both sides are already within the bound, otherwise a new picture
      * @throws IllegalArgumentException if {@code maxEdge} is not positive
+     * @throws MediaException.LimitExceeded if the canvas is larger than the picture and exceeds the default limits
      */
-    public static Picture fitWithin(Picture picture, int maxEdge, ResizeOptions options) {
+    public static Picture fitWithin(Picture picture, int maxEdge, ResizeOptions options)
+            throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -733,7 +749,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if a box dimension is not positive
      * @throws MediaException.LimitExceeded if the box is larger than the picture and exceeds the default limits
      */
-    public static Picture fitInto(Picture picture, int boxWidth, int boxHeight, ResizeFilter filter, int argbBackground) {
+    public static Picture fitInto(Picture picture, int boxWidth, int boxHeight, ResizeFilter filter, int argbBackground)
+            throws MediaException.LimitExceeded {
         Objects.requireNonNull(filter, "filter");
         return fitInto(picture, boxWidth, boxHeight, ResizeOptions.of(filter), argbBackground);
     }
@@ -755,7 +772,7 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the box is larger than the picture and exceeds the default limits
      */
     public static Picture fitInto(Picture picture, int boxWidth, int boxHeight, ResizeOptions options,
-                                  int argbBackground) {
+                                  int argbBackground) throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -798,7 +815,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code side} is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
-    public static Picture coverSquare(Picture picture, int side, ResizeFilter filter) {
+    public static Picture coverSquare(Picture picture, int side, ResizeFilter filter)
+            throws MediaException.LimitExceeded {
         Objects.requireNonNull(filter, "filter");
         return coverSquare(picture, side, ResizeOptions.of(filter));
     }
@@ -815,7 +833,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code side} is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
-    public static Picture coverSquare(Picture picture, int side, ResizeOptions options) {
+    public static Picture coverSquare(Picture picture, int side, ResizeOptions options)
+            throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -845,7 +864,7 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code degrees} is not finite
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
-    public static Picture rotate(Picture picture, double degrees) {
+    public static Picture rotate(Picture picture, double degrees) throws MediaException.LimitExceeded {
         return rotate(picture, degrees, Interpolation.BICUBIC, RotationCanvas.EXPAND, 0);
     }
 
@@ -884,7 +903,7 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
     public static Picture rotate(Picture picture, double degrees, Interpolation interpolation, RotationCanvas canvas,
-                                 int argbBackground) {
+                                 int argbBackground) throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(interpolation, "interpolation");
@@ -972,7 +991,7 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
     public static Picture affine(Picture picture, AffineTransform transform, int width, int height,
-                                 Interpolation interpolation, int argbBackground) {
+                                 Interpolation interpolation, int argbBackground) throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(transform, "transform");
@@ -1020,7 +1039,8 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
     public static Picture perspective(Picture picture, PerspectiveTransform transform, int width, int height,
-                                      Interpolation interpolation, int argbBackground) {
+                                      Interpolation interpolation, int argbBackground)
+            throws MediaException.LimitExceeded {
         Objects.requireNonNull(transform, "transform");
         if (!transform.isInvertible()) {
             throw new IllegalArgumentException("the perspective transform " + transform + " is not invertible");
@@ -1055,7 +1075,7 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
     public static Picture quad(Picture picture, Quad source, int width, int height, Interpolation interpolation,
-                               int argbBackground) {
+                               int argbBackground) throws MediaException.LimitExceeded {
         Objects.requireNonNull(source, "source");
         requirePositive(width, height);
         return warp(picture, SourceMap.quad(source, 0, 0, width, height), width, height, interpolation,
@@ -1086,7 +1106,7 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
     public static Picture mesh(Picture picture, List<MeshCell> cells, int width, int height,
-                               Interpolation interpolation, int argbBackground) {
+                               Interpolation interpolation, int argbBackground) throws MediaException.LimitExceeded {
         var copy = List.copyOf(cells);
         return warp(picture, SourceMap.mesh(copy), width, height, interpolation, argbBackground);
     }
@@ -1129,7 +1149,8 @@ public final class ImageOps {
      * @throws MediaException.Unsupported if the picture is a {@link ChannelPicture}
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Histogram histogram(Picture picture) {
+    public static Histogram histogram(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return histogram(picture, null);
     }
 
@@ -1151,7 +1172,8 @@ public final class ImageOps {
      * of ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Histogram histogram(Picture picture, Picture mask) {
+    public static Histogram histogram(Picture picture, Picture mask)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             try {
@@ -1190,7 +1212,7 @@ public final class ImageOps {
      * @return the channels, an immutable list
      * @throws MediaException.CapacityExceeded if the channels do not fit Java arrays
      */
-    public static List<ChannelPicture> split(Picture picture) {
+    public static List<ChannelPicture> split(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             try {
@@ -1218,7 +1240,8 @@ public final class ImageOps {
      * not a single-channel picture of the size and sample type of the first one
      * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
-    public static ChannelPicture merge(PixelLayout layout, List<? extends Picture> channels) {
+    public static ChannelPicture merge(PixelLayout layout, List<? extends Picture> channels)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(layout, "layout");
             var copy = List.copyOf(channels);
@@ -1251,7 +1274,8 @@ public final class ImageOps {
      * picture a channel picture of ink separations that must be converted
      * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
-    public static Picture putAlpha(Picture picture, Picture alpha) {
+    public static Picture putAlpha(Picture picture, Picture alpha)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(alpha, "alpha");
@@ -1276,7 +1300,8 @@ public final class ImageOps {
      * @throws MediaException.Unsupported if the picture is a channel picture with premultiplied alpha
      * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
-    public static Picture putAlpha(Picture picture, int alpha) {
+    public static Picture putAlpha(Picture picture, int alpha)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         if (alpha < 0 || alpha > 255) {
             throw new IllegalArgumentException("alpha " + alpha + " is outside 0..255");
         }
@@ -1302,7 +1327,7 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Optional<Region> trimBounds(Picture picture, int tolerance) {
+    public static Optional<Region> trimBounds(Picture picture, int tolerance) throws MediaException.CapacityExceeded {
         return findBounds(picture, -1L, tolerance);
     }
 
@@ -1321,7 +1346,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Optional<Region> trimBounds(Picture picture, int argbBorder, int tolerance) {
+    public static Optional<Region> trimBounds(Picture picture, int argbBorder, int tolerance)
+            throws MediaException.CapacityExceeded {
         return findBounds(picture, argbBorder & 0xFFFFFFFFL, tolerance);
     }
 
@@ -1336,7 +1362,7 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture trim(Picture picture, int tolerance) {
+    public static Picture trim(Picture picture, int tolerance) throws MediaException.CapacityExceeded {
         return trimBounds(picture, tolerance)
                 .map(bounds -> crop(picture, bounds.x(), bounds.y(), bounds.width(), bounds.height()))
                 .orElse(picture);
@@ -1354,7 +1380,7 @@ public final class ImageOps {
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture trim(Picture picture, int argbBorder, int tolerance) {
+    public static Picture trim(Picture picture, int argbBorder, int tolerance) throws MediaException.CapacityExceeded {
         return trimBounds(picture, argbBorder, tolerance)
                 .map(bounds -> crop(picture, bounds.x(), bounds.y(), bounds.width(), bounds.height()))
                 .orElse(picture);
@@ -1382,7 +1408,7 @@ public final class ImageOps {
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
     public static Picture extend(Picture picture, int top, int right, int bottom, int left, ExtendMode mode,
-                                 int argbBackground) {
+                                 int argbBackground) throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(mode, "mode");
@@ -1426,7 +1452,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
      */
-    public static Picture resizeCanvas(Picture picture, int width, int height, Anchor anchor, int argbBackground) {
+    public static Picture resizeCanvas(Picture picture, int width, int height, Anchor anchor, int argbBackground)
+            throws MediaException.LimitExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(anchor, "anchor");
@@ -1465,9 +1492,11 @@ public final class ImageOps {
      * @return a new picture, or the input when it already has this size and the crop is the whole picture
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture smartCrop(Picture picture, int width, int height, SmartCropStrategy strategy,
-                                    ResizeFilter filter) {
+                                    ResizeFilter filter)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(filter, "filter");
         return smartCrop(picture, width, height, strategy, ResizeOptions.of(filter));
     }
@@ -1486,9 +1515,11 @@ public final class ImageOps {
      * @return a new picture, or the input when it already has this size and the crop is the whole picture
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.LimitExceeded if the result is larger than the input and exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture smartCrop(Picture picture, int width, int height, SmartCropStrategy strategy,
-                                    ResizeOptions options) {
+                                    ResizeOptions options)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -1530,7 +1561,8 @@ public final class ImageOps {
      * @throws IllegalArgumentException if a part of the aspect ratio is not positive
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Region findSmartCrop(Picture picture, int aspectWidth, int aspectHeight, SmartCropStrategy strategy) {
+    public static Region findSmartCrop(Picture picture, int aspectWidth, int aspectHeight, SmartCropStrategy strategy)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(strategy, "strategy");
@@ -1563,8 +1595,9 @@ public final class ImageOps {
      *
      * @param picture the picture to reduce
      * @return the picture itself if it has 8-bit storage, otherwise a new picture
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture toEightBit(Picture picture) {
+    public static Picture toEightBit(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             return switch (picture) {
@@ -1714,7 +1747,7 @@ public final class ImageOps {
      * @return the picture itself if it is already a {@link Channel8Picture}, otherwise a new one
      * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
-    public static Channel8Picture toChannel8(Picture picture) {
+    public static Channel8Picture toChannel8(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             try {
@@ -1738,7 +1771,7 @@ public final class ImageOps {
      * @return the picture itself if it is already a {@link Channel16Picture}, otherwise a new one
      * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
-    public static Channel16Picture toChannel16(Picture picture) {
+    public static Channel16Picture toChannel16(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             try {
@@ -1763,7 +1796,7 @@ public final class ImageOps {
      * @return the picture itself if it is already a {@link ChannelFloatPicture}, otherwise a new one
      * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
-    public static ChannelFloatPicture toChannelFloat(Picture picture) {
+    public static ChannelFloatPicture toChannelFloat(Picture picture) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             try {
@@ -1789,7 +1822,8 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see ColorTransform
      */
-    public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target) {
+    public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target)
+            throws MediaException {
         return convertColor(picture, source, target, ColorTransformOptions.defaults());
     }
 
@@ -1808,7 +1842,7 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target,
-                                       ColorTransformOptions options) {
+                                       ColorTransformOptions options) throws MediaException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             return convertColor(picture, ColorTransform.create(source, target, options));
@@ -1850,7 +1884,8 @@ public final class ImageOps {
      * CMYK or multi-ink
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture convertColor(Picture picture, ColorTransform transform) {
+    public static Picture convertColor(Picture picture, ColorTransform transform)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(transform, "transform");
@@ -1881,7 +1916,8 @@ public final class ImageOps {
      * @throws MediaException.Unsupported if the picture's color description is not supported
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static RgbaPicture toSrgb(Picture picture) {
+    public static RgbaPicture toSrgb(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return toSrgb(picture, ColorTransformOptions.defaults());
     }
 
@@ -1894,7 +1930,8 @@ public final class ImageOps {
      * @throws MediaException.Unsupported if the picture's color description is not supported
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static RgbaPicture toSrgb(Picture picture, ColorTransformOptions options) {
+    public static RgbaPicture toSrgb(Picture picture, ColorTransformOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -1931,7 +1968,8 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see ImageDecoderOptions#convertToSrgb()
      */
-    public static DecodedImage toSrgb(DecodedImage image) {
+    public static DecodedImage toSrgb(DecodedImage image)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(image, "image");
             try {

@@ -34,11 +34,11 @@ public interface PageReader extends AutoCloseable {
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the summary; its {@link ImageInfo#frameCount()} is the page count of the file
      * @throws IndexOutOfBoundsException  if {@code index} is out of range
-     * @throws MediaException.Unsupported if the page uses a feature the decoder lacks
      * @throws MediaException.Malformed   if the page headers are corrupt
+     * @throws MediaException.Unsupported if the page uses a feature the decoder lacks
      * @throws MediaException.Io          if reading the source fails
      */
-    ImageInfo probe(int index);
+    ImageInfo probe(int index) throws MediaException;
 
     /**
      * Decodes a page.
@@ -46,12 +46,12 @@ public interface PageReader extends AutoCloseable {
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the decoded page, in its format's native picture representation
      * @throws IndexOutOfBoundsException    if {@code index} is out of range
-     * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks
      * @throws MediaException.Malformed     if the page is corrupt
+     * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
-    DecodedImage read(int index);
+    DecodedImage read(int index) throws MediaException;
 
     /**
      * Returns the groups of related pages the file declares, such as the left and right views of a stereo pair.

@@ -84,7 +84,7 @@ public interface HdrCaptureSession extends AutoCloseable {
      * @throws CaptureException if the capture fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    Frame read() throws InterruptedException;
+    Frame read() throws CaptureException, InterruptedException;
 
     /**
      * Returns the sound captured with the picture, when the options asked for it; see

@@ -80,7 +80,7 @@ public final class AudioDevices {
      * @return the active inputs, the system's default one first; empty when there is none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static List<AudioDevice.Input> inputs() {
+    public static List<AudioDevice.Input> inputs() throws CaptureException {
         return AudioBackend.current().inputs();
     }
 
@@ -90,7 +90,7 @@ public final class AudioDevices {
      * @return the active outputs, the system's default one first; empty when there is none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static List<AudioDevice.Output> outputs() {
+    public static List<AudioDevice.Output> outputs() throws CaptureException {
         return AudioBackend.current().outputs();
     }
 
@@ -100,7 +100,7 @@ public final class AudioDevices {
      * @return the device, or empty when there is none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static Optional<AudioDevice.Input> defaultInput() {
+    public static Optional<AudioDevice.Input> defaultInput() throws CaptureException {
         return AudioBackend.current().defaultInput();
     }
 
@@ -110,7 +110,7 @@ public final class AudioDevices {
      * @return the device, or empty when there is none
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static Optional<AudioDevice.Output> defaultOutput() {
+    public static Optional<AudioDevice.Output> defaultOutput() throws CaptureException {
         return AudioBackend.current().defaultOutput();
     }
 
@@ -121,7 +121,7 @@ public final class AudioDevices {
      * @return the device, or empty when no active input has that identifier
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static Optional<AudioDevice.Input> input(String id) {
+    public static Optional<AudioDevice.Input> input(String id) throws CaptureException {
         Objects.requireNonNull(id, "id");
         return AudioBackend.current().input(id);
     }
@@ -133,7 +133,7 @@ public final class AudioDevices {
      * @return the device, or empty when no active output has that identifier
      * @throws CaptureException if the platform's device enumeration fails
      */
-    public static Optional<AudioDevice.Output> output(String id) {
+    public static Optional<AudioDevice.Output> output(String id) throws CaptureException {
         Objects.requireNonNull(id, "id");
         return AudioBackend.current().output(id);
     }
@@ -148,7 +148,8 @@ public final class AudioDevices {
      * @throws CaptureException.Unsupported if audio capture is unavailable on this platform
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openCapture(AudioDevice.Input device) throws InterruptedException {
+    public static AudioCaptureSession openCapture(AudioDevice.Input device)
+            throws CaptureException, InterruptedException {
         return openCapture(device, AudioStreamOptions.defaults());
     }
 
@@ -166,7 +167,8 @@ public final class AudioDevices {
      * device without it
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
+    public static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing() && options.shareMode() != AudioShareMode.SHARED) {
@@ -185,7 +187,8 @@ public final class AudioDevices {
      * @throws CaptureException.Unsupported if audio playback is unavailable on this platform
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioPlaybackSession openPlayback(AudioDevice.Output device) throws InterruptedException {
+    public static AudioPlaybackSession openPlayback(AudioDevice.Output device)
+            throws CaptureException, InterruptedException {
         return openPlayback(device, AudioStreamOptions.defaults());
     }
 
@@ -202,7 +205,8 @@ public final class AudioDevices {
      * {@linkplain AudioStreamOptions#voiceProcessing() voice processing}, which applies to captures only
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    public static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing()) {
@@ -222,7 +226,8 @@ public final class AudioDevices {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      * @see #openLoopback(AudioDevice.Output, AudioStreamOptions)
      */
-    public static AudioCaptureSession openLoopback(AudioDevice.Output device) throws InterruptedException {
+    public static AudioCaptureSession openLoopback(AudioDevice.Output device)
+            throws CaptureException, InterruptedException {
         return openLoopback(device, AudioStreamOptions.defaults());
     }
 
@@ -256,7 +261,8 @@ public final class AudioDevices {
      * {@linkplain AudioStreamOptions#voiceProcessing() voice processing}
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
+    public static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing()) {
@@ -276,7 +282,8 @@ public final class AudioDevices {
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      * @see #openProcessLoopback(ProcessHandle, ProcessLoopbackMode, AudioStreamOptions)
      */
-    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode) throws InterruptedException {
+    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode)
+            throws CaptureException, InterruptedException {
         return openProcessLoopback(process, mode, AudioStreamOptions.defaults());
     }
 
@@ -317,7 +324,8 @@ public final class AudioDevices {
      * {@code options} asks for the exclusive mode or voice processing
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {
+    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode, AudioStreamOptions options)
+            throws CaptureException, InterruptedException {
         Objects.requireNonNull(process, "process");
         Objects.requireNonNull(mode, "mode");
         Objects.requireNonNull(options, "options");
@@ -344,7 +352,7 @@ public final class AudioDevices {
      * @throws CaptureException.Unsupported if the device has no volume control (a bare ALSA device on
      * Linux, a device whose driver has none on macOS, the device of a process loopback)
      */
-    public static float volume(AudioDevice device) {
+    public static float volume(AudioDevice device) throws CaptureException {
         ProcessLoopbackDevice.requireEndpoint(Objects.requireNonNull(device, "device"));
         return AudioBackend.current().volume(device);
     }
@@ -361,7 +369,7 @@ public final class AudioDevices {
      * @throws CaptureException if the device was removed or the request fails
      * @throws CaptureException.Unsupported if the device has no volume control
      */
-    public static void setVolume(AudioDevice device, float volume) {
+    public static void setVolume(AudioDevice device, float volume) throws CaptureException {
         Objects.requireNonNull(device, "device");
         Checks.inRange("volume", volume, 0.0, 1.0);
         ProcessLoopbackDevice.requireEndpoint(device);
@@ -377,7 +385,7 @@ public final class AudioDevices {
      * @throws CaptureException.Unsupported if the device has no mute control (a bare ALSA device on Linux,
      * a device whose driver has none on macOS, the device of a process loopback)
      */
-    public static boolean muted(AudioDevice device) {
+    public static boolean muted(AudioDevice device) throws CaptureException {
         ProcessLoopbackDevice.requireEndpoint(Objects.requireNonNull(device, "device"));
         return AudioBackend.current().muted(device);
     }
@@ -392,7 +400,7 @@ public final class AudioDevices {
      * @throws CaptureException if the device was removed or the request fails
      * @throws CaptureException.Unsupported if the device has no mute control
      */
-    public static void setMuted(AudioDevice device, boolean muted) {
+    public static void setMuted(AudioDevice device, boolean muted) throws CaptureException {
         ProcessLoopbackDevice.requireEndpoint(Objects.requireNonNull(device, "device"));
         AudioBackend.current().setMuted(device, muted);
     }
@@ -406,7 +414,7 @@ public final class AudioDevices {
      * @param listener the listener, called on the dispatch thread
      * @throws CaptureException if the platform's notifications cannot be started
      */
-    public static void addListener(AudioDeviceListener listener) {
+    public static void addListener(AudioDeviceListener listener) throws CaptureException {
         DeviceEventHub.instance().add(Objects.requireNonNull(listener, "listener"));
     }
 

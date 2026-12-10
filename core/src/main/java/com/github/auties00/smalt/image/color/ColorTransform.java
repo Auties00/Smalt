@@ -320,7 +320,7 @@ public final class ColorTransform {
      * {@link #create(List, ColorTransformOptions)} chains
      * @see #create(ColorProfile, ColorProfile, ColorTransformOptions)
      */
-    public static ColorTransform create(ColorProfile source, ColorProfile target) {
+    public static ColorTransform create(ColorProfile source, ColorProfile target) throws MediaException {
         return create(source, target, ColorTransformOptions.defaults());
     }
 
@@ -342,7 +342,8 @@ public final class ColorTransform {
      * @throws MediaException.Unsupported if a profile is a device link, abstract or named color profile, which only
      * {@link #create(List, ColorTransformOptions)} chains
      */
-    public static ColorTransform create(ColorProfile source, ColorProfile target, ColorTransformOptions options) {
+    public static ColorTransform create(ColorProfile source, ColorProfile target, ColorTransformOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(target, "target");
         requireDeviceProfile(source);
@@ -381,7 +382,7 @@ public final class ColorTransform {
      * the first
      * @see #create(List, ColorTransformOptions)
      */
-    public static ColorTransform create(List<ColorProfile> profiles) {
+    public static ColorTransform create(List<ColorProfile> profiles) throws MediaException {
         return create(profiles, ColorTransformOptions.defaults());
     }
 
@@ -407,7 +408,8 @@ public final class ColorTransform {
      * @throws MediaException.Unsupported if consecutive profiles do not connect, or a named color profile is not
      * the first
      */
-    public static ColorTransform create(List<ColorProfile> profiles, ColorTransformOptions options) {
+    public static ColorTransform create(List<ColorProfile> profiles, ColorTransformOptions options)
+            throws MediaException {
         var chain = List.copyOf(profiles);
         Objects.requireNonNull(options, "options");
         if (chain.isEmpty() || chain.size() > MAX_PROFILES) {
@@ -429,7 +431,8 @@ public final class ColorTransform {
      * @throws MediaException.Unsupported if a profile is a device link, abstract or named color profile
      * @see #createProofing(ColorProfile, ColorProfile, ColorProfile, ColorTransformOptions, ProofingOptions)
      */
-    public static ColorTransform createProofing(ColorProfile source, ColorProfile proof, ColorProfile target) {
+    public static ColorTransform createProofing(ColorProfile source, ColorProfile proof, ColorProfile target)
+            throws MediaException {
         return createProofing(source, proof, target, ColorTransformOptions.defaults(), ProofingOptions.defaults());
     }
 
@@ -461,7 +464,8 @@ public final class ColorTransform {
      * profiles do not connect
      */
     public static ColorTransform createProofing(ColorProfile source, ColorProfile proof, ColorProfile target,
-                                                ColorTransformOptions options, ProofingOptions proofing) {
+                                                ColorTransformOptions options, ProofingOptions proofing)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(proof, "proof");
         Objects.requireNonNull(target, "target");
@@ -590,7 +594,7 @@ public final class ColorTransform {
      * colorant table of {@link #inputChannels()} colorants
      * @throws MediaException.Malformed if the colorant table is damaged
      */
-    public List<Colorant> inputColorants() {
+    public List<Colorant> inputColorants() throws MediaException {
         if (named) {
             return List.of();
         }
@@ -607,7 +611,7 @@ public final class ColorTransform {
      * connection space or the target profile has no colorant table of {@link #outputChannels()} colorants
      * @throws MediaException.Malformed if the colorant table is damaged
      */
-    public List<Colorant> outputColorants() {
+    public List<Colorant> outputColorants() throws MediaException {
         if (exitSpace == IccReader.signature("Lab ") || exitSpace == IccReader.signature("XYZ ")) {
             return List.of();
         }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaRuntime;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.internal.codec.FrameClock;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -50,7 +51,7 @@ public final class Vp9FirstPass {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
-    public Vp9FirstPass(int width, int height, Vp9EncoderOptions options) {
+    public Vp9FirstPass(int width, int height, Vp9EncoderOptions options) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         if (width < 1 || height < 1 || width > 16_384 || height > 16_384) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);

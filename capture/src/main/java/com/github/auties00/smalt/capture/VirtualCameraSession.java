@@ -72,7 +72,7 @@ public interface VirtualCameraSession extends AutoCloseable {
      * @throws IllegalStateException if the session is closed
      * @throws CaptureException if the device fails or was removed
      */
-    void write(YuvPicture picture);
+    void write(YuvPicture picture) throws CaptureException;
 
     /**
      * Stops feeding the device and releases it; does nothing when the session is already closed.

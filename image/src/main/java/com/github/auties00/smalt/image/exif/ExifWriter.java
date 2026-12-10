@@ -74,9 +74,9 @@ public final class ExifWriter {
      *
      * @param data the directories and thumbnail
      * @return the block, starting with its byte-order mark
-     * @throws MediaException.LimitExceeded if the block exceeds what TIFF offsets address
+     * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
      */
-    public static byte[] write(ExifData data) {
+    public static byte[] write(ExifData data) throws MediaException.CapacityExceeded {
         return write(data, ByteOrder.BIG_ENDIAN);
     }
 
@@ -95,7 +95,7 @@ public final class ExifWriter {
      * @return the block, starting with its byte-order mark
      * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
      */
-    public static byte[] write(ExifData data, ByteOrder order) {
+    public static byte[] write(ExifData data, ByteOrder order) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(order, "order");
         var little = order == ByteOrder.LITTLE_ENDIAN;
@@ -173,7 +173,7 @@ public final class ExifWriter {
      * @return the edited block, in the byte order of the original
      * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
      */
-    public static byte[] rewrite(byte[] original, ExifData edited) {
+    public static byte[] rewrite(byte[] original, ExifData edited) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(original, "original");
         Objects.requireNonNull(edited, "edited");
         var order = ExifReader.byteOrder(original);
