@@ -2,10 +2,9 @@ package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +44,7 @@ final class V4l2VirtualCameras {
      * Lists the loopback nodes that take a producer.
      *
      * @return the virtual cameras in node order
-     * @throws MediaException.Io if {@code /dev} cannot be listed
+     * @throws CaptureException if {@code /dev} cannot be listed
      */
     static List<VirtualCamera> list() {
         var stableIds = V4l2Cameras.stableIds();
@@ -108,45 +107,33 @@ final class V4l2VirtualCameras {
      * @param height the picture height, positive and even
      * @param frameRate the frame rate to announce
      * @return the session
-     * @throws MediaException.Io if the node cannot be opened, or another process feeds it
-     * @throws MediaException.Unsupported if the node is not a loopback output or refuses the format
+     * @throws CaptureException if the node cannot be opened, or another process feeds it
+     * @throws CaptureException.Unsupported if the node is not a loopback output or refuses the format
      */
     static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate) {
         var path = V4l2Cameras.nodePath(camera.id());
         var posix = new Posix();
         var fd = posix.open(path, Posix.O_RDWR | Posix.O_NONBLOCK | Posix.O_CLOEXEC);
         if (fd < 0) {
-            var error = posix.errno();
-            throw error == Posix.ENOENT || error == Posix.ENODEV || error == Posix.ENXIO
-                    ? ioFailure("the virtual camera " + camera.id() + " is not connected")
-                    : ioFailure("cannot open the virtual camera " + path + ": " + Posix.describe(error));
+            throw Posix.failure("open", "cannot open the virtual camera " + path, posix.errno());
         }
         try {
             V4l2Device device = (request, argument) -> posix.ioctl(fd, request, argument);
-            var node = query(device).orElseThrow(() -> ioFailure("VIDIOC_QUERYCAP failed on " + path));
+            var node = query(device).orElseThrow(() -> new CaptureException.DeviceFailure("VIDIOC_QUERYCAP",
+                    "VIDIOC_QUERYCAP failed on " + path));
             if (!node.loopback()) {
-                throw new MediaException.Unsupported.Feature("virtual camera", path + " is not a v4l2loopback node (its driver is "
+                throw new CaptureException.Unsupported("virtual camera", path + " is not a v4l2loopback node (its driver is "
                         + node.driver() + ")");
             }
             if (!node.takesProducer()) {
-                throw ioFailure("the virtual camera " + path + " is busy: another process feeds it");
+                throw new CaptureException.DeviceBusy("the virtual camera " + path + " is busy: another process feeds it");
             }
             var format = V4l2VirtualCameraSession.negotiate(device, path, width, height, frameRate);
             return new V4l2VirtualCameraSession(camera, posix, fd, width, height, format);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             posix.close(fd);
             throw failure;
         }
-    }
-
-    /**
-     * Builds the failure of a device operation.
-     *
-     * @param message what failed
-     * @return the failure
-     */
-    private static MediaException.Io ioFailure(String message) {
-        return new MediaException.Io(message, new IOException(message));
     }
 
     /**

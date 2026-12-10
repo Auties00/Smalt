@@ -9,21 +9,25 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The run of one fuzz target over one input: the steps it took and the {@link MediaException}s they threw.
+ * The run of one fuzz target over one input: the steps it took and the failures they threw.
  *
- * <p>A step that throws a {@code MediaException} is rejected and the run goes on, unless the exception hides
- * an internal failure ({@link Fuzz#check}); any other throwable propagates. Instances are not thread-safe.
+ * <p>A step that throws a failure of the family the target's entry point reports ({@link MediaException} unless the
+ * run was {@linkplain Fuzz#start(String, Class) started} with another) is rejected and the run goes on, unless the
+ * exception hides an internal failure ({@link Fuzz#check}); any other throwable propagates. Instances are not
+ * thread-safe.
  */
 public final class FuzzRun {
     private final String target;
+    private final Class<? extends Exception> family;
     private final boolean thorough;
     private final List<String> rejections = new ArrayList<>();
     private int accepted;
     private long outputs;
     private String skipped;
 
-    FuzzRun(String target, boolean thorough) {
+    FuzzRun(String target, Class<? extends Exception> family, boolean thorough) {
         this.target = target;
+        this.family = family;
         this.thorough = thorough;
     }
 
@@ -47,14 +51,17 @@ public final class FuzzRun {
      *
      * @param name the name of the step, for messages
      * @param action the step
-     * @return {@code true} if the step completed, {@code false} if it threw a {@link MediaException}
+     * @return {@code true} if the step completed, {@code false} if it threw a failure of the family
      */
     public boolean step(String name, Runnable action) {
         try {
             action.run();
             accepted++;
             return true;
-        } catch (MediaException exception) {
+        } catch (Exception exception) {
+            if (!family.isInstance(exception)) {
+                throw exception;
+            }
             rejected(name, exception);
             return false;
         }
@@ -66,14 +73,17 @@ public final class FuzzRun {
      * @param <T> the type of the value
      * @param name the name of the step, for messages
      * @param action the step
-     * @return the value, or empty if the step threw a {@link MediaException} or returned {@code null}
+     * @return the value, or empty if the step threw a failure of the family or returned {@code null}
      */
     public <T> Optional<T> value(String name, Supplier<T> action) {
         try {
             var value = action.get();
             accepted++;
             return Optional.ofNullable(value);
-        } catch (MediaException exception) {
+        } catch (Exception exception) {
+            if (!family.isInstance(exception)) {
+                throw exception;
+            }
             rejected(name, exception);
             return Optional.empty();
         }
@@ -102,7 +112,7 @@ public final class FuzzRun {
         }
     }
 
-    private void rejected(String name, MediaException exception) {
+    private void rejected(String name, Exception exception) {
         Fuzz.check(target + ": " + name, exception);
         rejections.add(name + ": " + exception);
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.util.List;
 import java.util.Objects;
@@ -46,8 +46,8 @@ public interface CameraControls {
      * @param control the setting to describe, read or change
      * @return the state
      * @throws IllegalStateException if the session is closed
-     * @throws MediaException.Unsupported if the camera does not offer the control
-     * @throws MediaException.Io if the camera refuses the request
+     * @throws CaptureException.Unsupported if the camera does not offer the control
+     * @throws CaptureException if the camera refuses the request
      */
     State get(CameraControl control);
 
@@ -62,8 +62,8 @@ public interface CameraControls {
      * @throws IllegalArgumentException if {@code value} lies outside the control's range or is not one of
      * its discrete values
      * @throws IllegalStateException if the session is closed
-     * @throws MediaException.Unsupported if the camera does not offer a manual value for the control
-     * @throws MediaException.Io if the camera refuses the request
+     * @throws CaptureException.Unsupported if the camera does not offer a manual value for the control
+     * @throws CaptureException if the camera refuses the request
      */
     void set(CameraControl control, long value);
 
@@ -74,8 +74,8 @@ public interface CameraControls {
      * @param automatic whether the camera adjusts the control itself; {@code false} keeps the value the
      * camera is using
      * @throws IllegalStateException if the session is closed
-     * @throws MediaException.Unsupported if the camera has no automatic mode for the control
-     * @throws MediaException.Io if the camera refuses the request
+     * @throws CaptureException.Unsupported if the camera has no automatic mode for the control
+     * @throws CaptureException if the camera refuses the request
      */
     void setAutomatic(CameraControl control, boolean automatic);
 

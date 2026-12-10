@@ -4,14 +4,13 @@ import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
 import com.github.auties00.smalt.capture.internal.audio.RateConverter;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -249,17 +248,16 @@ final class CoreAudioTap implements DeviceEngine {
      * @param device the output device
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if no device has the UID or the tap cannot be created
-     * @throws MediaException.Unsupported if the options ask for the exclusive mode
+     * @throws CaptureException if no device has the UID or the tap cannot be created
+     * @throws CaptureException.Unsupported if the options ask for the exclusive mode
      */
     static AudioCaptureSession open(AudioDevice.Output device, AudioStreamOptions options) {
         if (options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
+            throw new CaptureException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
         var object = CoreAudioDevices.resolve(device.id());
         if (object == 0) {
-            var message = "cannot open the audio device " + device.name() + ": no such device";
-            throw new MediaException.Io(message, new IOException(message));
+            throw new CaptureException.DeviceUnavailable("cannot open the audio device " + device.name() + ": no such device");
         }
         return start(new CoreAudioTap(device, object, device.id(), new int[0], false), options);
     }
@@ -273,14 +271,13 @@ final class CoreAudioTap implements DeviceEngine {
      * @param include whether the tree is recorded, rather than every process but the tree
      * @param options the stream options, in the shared mode
      * @return the session
-     * @throws MediaException.Io if the default output is gone or the tap cannot be created
+     * @throws CaptureException if the default output is gone or the tap cannot be created
      */
     static AudioCaptureSession openProcesses(AudioDevice.Output device, AudioDevice.Output output, int[] processes,
                                              boolean include, AudioStreamOptions options) {
         var object = CoreAudioDevices.resolve(output.id());
         if (object == 0) {
-            var message = "cannot open the audio device " + output.name() + ": no such device";
-            throw new MediaException.Io(message, new IOException(message));
+            throw new CaptureException.DeviceUnavailable("cannot open the audio device " + output.name() + ": no such device");
         }
         return start(new CoreAudioTap(device, object, output.id(), processes, include), options);
     }
@@ -295,7 +292,7 @@ final class CoreAudioTap implements DeviceEngine {
     private static AudioCaptureSession start(CoreAudioTap stream, AudioStreamOptions options) {
         try {
             stream.start(options);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             stream.stop();
             throw failure;
         }
@@ -319,12 +316,13 @@ final class CoreAudioTap implements DeviceEngine {
         var format = arena.allocate(CoreAudio.ASBD_SIZE, 8);
         var read = CoreAudio.property(tap, CoreAudio.address(arena, CoreAudio.TAP_FORMAT, CoreAudio.SCOPE_GLOBAL), format, arena);
         if (read != CoreAudio.ASBD_SIZE) {
-            throw CoreAudio.failure("cannot read the format of the tap of the audio device " + device.name(), read);
+            throw new CaptureException.DeviceFailure("AudioObjectGetPropertyData(TapFormat)",
+                    "cannot read the format of the tap of the audio device " + device.name());
         }
         if (format.get(JAVA_INT, ASBD_FORMAT_ID) != CoreAudio.FORMAT_LINEAR_PCM
             || (format.get(JAVA_INT, ASBD_FORMAT_FLAGS) & FLAG_FLOAT) == 0
             || format.get(JAVA_INT, ASBD_BITS) != 32) {
-            throw new MediaException.Unsupported.Feature("loopback capture", "the tap of the audio device " + device.name() + " does not deliver 32-bit floats");
+            throw new CaptureException.Unsupported("loopback capture", "the tap of the audio device " + device.name() + " does not deliver 32-bit floats");
         }
         var tapRate = (int) Math.round(format.get(JAVA_DOUBLE, 0));
         var rate = (int) Math.round(CoreAudio.doubleProperty(aggregate, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, tapRate));
@@ -397,7 +395,7 @@ final class CoreAudioTap implements DeviceEngine {
             description = ObjC.idWithLong(ObjC.id(ObjC.objcClass("CATapDescription"), ObjC.ALLOC),
                     ObjC.selector(initializer), list, deviceUid, 0L);
             if (ObjC.isNull(description)) {
-                throw CoreAudio.failure("cannot describe a tap of the audio device " + device.name(), -1);
+                throw new CaptureException.DeviceFailure(initializer, "cannot describe a tap of the audio device " + device.name());
             }
             ObjC.call(description, ObjC.selector("setName:"), label);
             var setPrivate = ObjC.selector("setPrivate:");
@@ -422,7 +420,8 @@ final class CoreAudioTap implements DeviceEngine {
     private void createAggregate(String name) {
         var tapUid = CoreAudio.stringProperty(tap, CoreAudio.TAP_UID);
         if (tapUid == null) {
-            throw CoreAudio.failure("cannot read the identifier of the tap of the audio device " + device.name(), -1);
+            throw new CaptureException.DeviceFailure("AudioObjectGetPropertyData(TapUID)",
+                    "cannot read the identifier of the tap of the audio device " + device.name());
         }
         var yes = ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithBool:"), 1);
         var subTap = dictionary();
@@ -570,8 +569,7 @@ final class CoreAudioTap implements DeviceEngine {
      * Fails the session after the device disappeared.
      */
     private void lost() {
-        var message = "the audio device " + device.name() + " was removed";
-        session.fail(new MediaException.Io(message, new IOException(message)));
+        session.fail(new CaptureException.DeviceUnavailable("the audio device " + device.name() + " was removed"));
     }
 
     /**

@@ -1,10 +1,9 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -550,15 +549,21 @@ final class Alsa {
     }
 
     /**
-     * Builds the failure raised for a failed call.
+     * Builds the failure of a call on a device: the subtype the error identifies, or a
+     * {@link CaptureException.DeviceFailure} carrying it as an {@code errno} value.
      *
-     * @param message the description of the failure
+     * @param operation the name of the failed call
+     * @param message the description of the failure, to which the error is appended
      * @param error the negative error
      * @return the exception
      */
-    static MediaException.Io failure(String message, int error) {
+    static CaptureException failure(String operation, String message, int error) {
         var detail = message + ": " + describe(error) + " (" + error + ")";
-        return new MediaException.Io(detail, new IOException(detail));
+        return switch (-error) {
+            case Posix.EBUSY -> new CaptureException.DeviceBusy(detail);
+            case Posix.EACCES, Posix.EPERM -> new CaptureException.AccessDenied(detail);
+            case Posix.ENOENT, Posix.ENODEV, Posix.ENXIO, -EBADFD -> new CaptureException.DeviceUnavailable(detail);
+            default -> new CaptureException.DeviceFailure(operation, -error, detail);
+        };
     }
-
 }

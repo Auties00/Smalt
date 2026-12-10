@@ -1,14 +1,13 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.audio.AudioDevice;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
-import java.util.function.BiFunction;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
@@ -40,7 +39,7 @@ final class WasapiVolume {
      *
      * @param device the endpoint
      * @return the level from {@code 0} to {@code 1}
-     * @throws MediaException.Io if the endpoint is gone or the call fails
+     * @throws CaptureException if the endpoint is gone or the call fails
      */
     static float volume(AudioDevice device) {
         return call(device, (control, arena) -> {
@@ -55,7 +54,7 @@ final class WasapiVolume {
      *
      * @param device the endpoint
      * @param volume the level from {@code 0} to {@code 1}
-     * @throws MediaException.Io if the endpoint is gone or the call fails
+     * @throws CaptureException if the endpoint is gone or the call fails
      */
     static void setVolume(AudioDevice device, float volume) {
         call(device, (control, _) -> {
@@ -75,7 +74,7 @@ final class WasapiVolume {
      *
      * @param device the endpoint
      * @return whether it is muted
-     * @throws MediaException.Io if the endpoint is gone or the call fails
+     * @throws CaptureException if the endpoint is gone or the call fails
      */
     static boolean muted(AudioDevice device) {
         return call(device, (control, arena) -> {
@@ -90,7 +89,7 @@ final class WasapiVolume {
      *
      * @param device the endpoint
      * @param muted whether it is muted
-     * @throws MediaException.Io if the endpoint is gone or the call fails
+     * @throws CaptureException if the endpoint is gone or the call fails
      */
     static void setMuted(AudioDevice device, boolean muted) {
         call(device, (control, _) -> {
@@ -106,19 +105,37 @@ final class WasapiVolume {
      * @param request receives the interface and the arena of the request's thread
      * @return the request's result
      */
-    private static <T> T call(AudioDevice device, BiFunction<MemorySegment, Arena, T> request) {
+    private static <T> T call(AudioDevice device, Request<T> request) {
         return Apartment.call("smalt-audio-volume", () -> {
             try (var arena = Arena.ofConfined()) {
                 var endpoint = WasapiDevices.open(device.id(), device.name(), arena);
                 var control = MemorySegment.NULL;
                 try {
                     control = Wasapi.activate(endpoint, Wasapi.IID_AUDIO_ENDPOINT_VOLUME, arena);
-                    return request.apply(control, arena);
+                    return request.run(control, arena);
                 } finally {
                     Com.release(control);
                     Com.release(endpoint);
                 }
             }
         });
+    }
+
+    /**
+     * A request on an endpoint's volume interface.
+     *
+     * @param <T> the type of the result
+     */
+    @FunctionalInterface
+    private interface Request<T> {
+        /**
+         * Runs the request.
+         *
+         * @param control the {@code IAudioEndpointVolume}
+         * @param arena the arena of the request's thread
+         * @return the result
+         * @throws CaptureException if a call fails
+         */
+        T run(MemorySegment control, Arena arena) throws CaptureException;
     }
 }

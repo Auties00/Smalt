@@ -2,10 +2,9 @@ package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.NativeCameraControls;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -163,17 +162,17 @@ final class AvFoundationControls extends NativeCameraControls {
     /**
      * Runs a change with the device locked for configuration.
      *
-     * @throws MediaException.Io if the device cannot be locked
+     * @throws CaptureException if the device cannot be locked
      */
     private void configure(Runnable change) {
-        PlatformThreads.run(() -> {
+        PlatformThreads.call(() -> {
             try (var arena = Arena.ofConfined()) {
                 var error = arena.allocate(ADDRESS);
                 if (!ObjC.bool(device, AvFoundation.LOCK_FOR_CONFIGURATION, error)) {
                     var reason = NsError.read(error.get(ADDRESS, 0));
                     throw reason == null
-                            ? new MediaException.Io("cannot configure the camera", new IOException("lockForConfiguration: failed"))
-                            : reason.toException("cannot configure the camera");
+                            ? new CaptureException.DeviceFailure("lockForConfiguration:", "cannot configure the camera")
+                            : reason.toException("lockForConfiguration:", "cannot configure the camera");
                 }
             }
             try {
@@ -181,6 +180,7 @@ final class AvFoundationControls extends NativeCameraControls {
             } finally {
                 ObjC.call(device, AvFoundation.UNLOCK_FOR_CONFIGURATION);
             }
+            return null;
         });
     }
 

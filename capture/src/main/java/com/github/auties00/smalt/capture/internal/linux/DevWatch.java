@@ -75,7 +75,7 @@ final class DevWatch implements AutoCloseable {
             service = FileSystems.getDefault().newWatchService();
             directory.register(service, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_DELETE);
             return new DevWatch(service, nodes, callback);
-        } catch (IOException | RuntimeException exception) {
+        } catch (IOException | UnsupportedOperationException exception) {
             if (service != null) {
                 try {
                     service.close();

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
-import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -250,9 +250,9 @@ class ScreenCastBufferTest {
             var negative = new Fake(PipeWire.DATA_DMA_BUF, -1, MemorySegment.NULL, 0, 2 * STRIDE).chunk(0, 2 * STRIDE, STRIDE, 0);
             assertFalse(frames.read(negative.pwBuffer, WIDTH, HEIGHT));
             var closed = new Fake(PipeWire.DATA_DMA_BUF, 1_000_000, MemorySegment.NULL, 0, 2 * STRIDE).chunk(0, 2 * STRIDE, STRIDE, 0);
-            assertThrows(MediaException.Io.class, () -> frames.read(closed.pwBuffer, WIDTH, HEIGHT));
+            assertThrows(CaptureException.DeviceFailure.class, () -> frames.read(closed.pwBuffer, WIDTH, HEIGHT));
             var sizeless = new Fake(PipeWire.DATA_DMA_BUF, 1_000_000, MemorySegment.NULL, 0, 0).chunk(0, 0, STRIDE, 0);
-            assertThrows(MediaException.Io.class, () -> frames.read(sizeless.pwBuffer, WIDTH, HEIGHT), "no size from the descriptor or the data");
+            assertThrows(CaptureException.DeviceFailure.class, () -> frames.read(sizeless.pwBuffer, WIDTH, HEIGHT), "no size from the descriptor or the data");
             var bottomUp = new Fake(PipeWire.DATA_DMA_BUF, fd, MemorySegment.NULL, 0, 2 * STRIDE).chunk(0, 2 * STRIDE, -STRIDE, 0);
             assertFalse(frames.read(bottomUp.pwBuffer, WIDTH, 1));
         } finally {

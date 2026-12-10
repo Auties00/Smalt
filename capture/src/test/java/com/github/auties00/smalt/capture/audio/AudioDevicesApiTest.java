@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.audio;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
-import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,10 +29,10 @@ class AudioDevicesApiTest {
     @Test
     @DisplayName("voice processing is refused on a playback, a loopback and an exclusive capture")
     void voiceProcessingScope() {
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openPlayback(OUTPUT, VOICE));
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openLoopback(OUTPUT, VOICE));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openPlayback(OUTPUT, VOICE));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openLoopback(OUTPUT, VOICE));
         var exclusive = VOICE.toBuilder().shareMode(AudioShareMode.EXCLUSIVE).build();
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openCapture(INPUT, exclusive));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openCapture(INPUT, exclusive));
     }
 
     @Test
@@ -40,9 +40,9 @@ class AudioDevicesApiTest {
     void processLoopbackChecks() {
         var self = ProcessHandle.current();
         var exclusive = AudioStreamOptions.builder().shareMode(AudioShareMode.EXCLUSIVE).build();
-        assertThrows(MediaException.Unsupported.class,
+        assertThrows(CaptureException.Unsupported.class,
                 () -> AudioDevices.openProcessLoopback(self, ProcessLoopbackMode.INCLUDE_TREE, exclusive));
-        assertThrows(MediaException.Unsupported.class,
+        assertThrows(CaptureException.Unsupported.class,
                 () -> AudioDevices.openProcessLoopback(self, ProcessLoopbackMode.EXCLUDE_TREE, VOICE));
         assertThrows(NullPointerException.class,
                 () -> AudioDevices.openProcessLoopback(null, ProcessLoopbackMode.INCLUDE_TREE, AudioStreamOptions.defaults()));
@@ -66,10 +66,10 @@ class AudioDevicesApiTest {
         assertEquals("process-loopback:exclude:42", exclude.id());
         assertTrue(include.formats().isEmpty());
         assertEquals(AudioDevice.Direction.OUTPUT, exclude.direction());
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.volume(include));
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.setVolume(include, 0.5f));
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.muted(exclude));
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.setMuted(exclude, true));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.volume(include));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.setVolume(include, 0.5f));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.muted(exclude));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.setMuted(exclude, true));
     }
 
     @Test

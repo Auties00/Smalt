@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
-import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -290,20 +290,20 @@ class SpaPodTest {
         var bytes = format(8, true).end().bytes();
         var oversized = bytes.clone();
         ByteBuffer.wrap(oversized).order(ByteOrder.nativeOrder()).putInt(0, bytes.length);
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readVideoFormat(oversized));
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readVideoFormat(oversized));
         var property = bytes.clone();
         ByteBuffer.wrap(property).order(ByteOrder.nativeOrder()).putInt(16 + 8, 4096);
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readVideoFormat(property));
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readVideoFormat(new byte[4]));
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readVideoFormat(property));
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readVideoFormat(new byte[4]));
         var shortObject = new Pod().begin(SpaPod.TYPE_OBJECT).ints(SpaPod.OBJECT_FORMAT).end().bytes();
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readVideoFormat(shortObject));
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readVideoFormat(shortObject));
         var random = new SplittableRandom(5);
         for (var trial = 0; trial < 20_000; trial++) {
             var copy = bytes.clone();
             copy[random.nextInt(copy.length)] = (byte) random.nextInt(256);
             try {
                 SpaPod.readVideoFormat(copy);
-            } catch (MediaException.Malformed expected) {
+            } catch (CaptureException.DeviceFailure expected) {
                 assertTrue(expected.getMessage() != null);
             }
         }

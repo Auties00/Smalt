@@ -2,12 +2,11 @@ package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.VirtualFrames;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.concurrent.locks.ReentrantLock;
@@ -106,14 +105,14 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
      * @param height the picture height, positive and even
      * @param frameRate the frame rate to announce
      * @return the format the driver settled on
-     * @throws MediaException.Io if the node is busy or fails
-     * @throws MediaException.Unsupported if the driver changes the size or the pixel format
+     * @throws CaptureException if the node is busy or fails
+     * @throws CaptureException.Unsupported if the driver changes the size or the pixel format
      */
     static OutputFormat negotiate(V4l2Device device, String path, int width, int height, Rational frameRate) {
         var pixelFormat = V4l2PixelFormat.YUV420.fourcc();
         var tight = (long) width * height * 3 / 2;
         if (tight > Integer.MAX_VALUE) {
-            throw new MediaException.Unsupported.Feature("virtual camera", width + "x" + height
+            throw new CaptureException.Unsupported("virtual camera", width + "x" + height
                     + " frames exceed the 32-bit frame size of Video4Linux2");
         }
         try (var arena = Arena.ofConfined()) {
@@ -128,7 +127,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
             format.set(JAVA_INT, pix + V4l2.PIX_SIZEIMAGE, (int) tight);
             var error = device.ioctl(V4l2.VIDIOC_S_FMT, format);
             if (error == Posix.EBUSY) {
-                throw ioFailure("the virtual camera " + path + " is busy: another process feeds it");
+                throw new CaptureException.DeviceBusy("the virtual camera " + path + " is busy: another process feeds it");
             }
             if (error != 0) {
                 throw V4l2Formats.failure("VIDIOC_S_FMT", error);
@@ -137,7 +136,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
             var setHeight = format.get(JAVA_INT, pix + V4l2.PIX_HEIGHT);
             var setFormat = format.get(JAVA_INT, pix + V4l2.PIX_PIXELFORMAT);
             if (setWidth != width || setHeight != height || setFormat != pixelFormat) {
-                throw new MediaException.Unsupported.Feature("virtual camera", path + " does not take " + width + "x"
+                throw new CaptureException.Unsupported("virtual camera", path + " does not take " + width + "x"
                         + height + " YU12 frames (the driver offered " + setWidth + "x" + setHeight + " "
                         + V4l2.fourccName(setFormat) + ")");
             }
@@ -146,7 +145,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
                 bytesPerLine = width;
             }
             if ((bytesPerLine & 1) != 0) {
-                throw new MediaException.Unsupported.Feature("virtual camera", path + " set an odd YU12 row pitch of "
+                throw new CaptureException.Unsupported("virtual camera", path + " set an odd YU12 row pitch of "
                         + bytesPerLine + " bytes");
             }
             var needed = (long) bytesPerLine * height + (long) bytesPerLine * (height / 2);
@@ -239,7 +238,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
                 return;
             }
             if (written >= 0) {
-                throw ioFailure("the virtual camera " + camera.id() + " took " + written + " of "
+                throw new CaptureException.DeviceFailure("write", "the virtual camera " + camera.id() + " took " + written + " of "
                         + frame.byteSize() + " bytes of a frame");
             }
             var error = posix.errno();
@@ -247,8 +246,8 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
                 return;
             }
             throw error == Posix.ENODEV || error == Posix.ENXIO
-                    ? ioFailure("the virtual camera " + camera.id() + " was removed")
-                    : V4l2Formats.failure("write to " + camera.id(), error);
+                    ? new CaptureException.DeviceUnavailable("the virtual camera " + camera.id() + " was removed")
+                    : Posix.failure("write", "cannot write to the virtual camera " + camera.id(), error);
         } finally {
             lock.unlock();
         }
@@ -267,16 +266,6 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
         } finally {
             lock.unlock();
         }
-    }
-
-    /**
-     * Builds the failure of a device operation.
-     *
-     * @param message what failed
-     * @return the failure
-     */
-    private static MediaException.Io ioFailure(String message) {
-        return new MediaException.Io(message, new IOException(message));
     }
 
     /**

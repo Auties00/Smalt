@@ -3,8 +3,8 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CameraPosition;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.NativeCameraControls;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.foreign.Arena;
 import java.util.ArrayList;
@@ -336,7 +336,7 @@ final class V4l2Controls extends NativeCameraControls {
     /**
      * Reads a driver control.
      *
-     * @throws MediaException.Io if the driver refuses
+     * @throws CaptureException if the driver refuses
      */
     private int getControl(int id) {
         try (var arena = Arena.ofConfined()) {
@@ -344,7 +344,7 @@ final class V4l2Controls extends NativeCameraControls {
             control.set(JAVA_INT, V4l2.CONTROL_ID, id);
             var error = device.ioctl(V4l2.VIDIOC_G_CTRL, control);
             if (error != 0) {
-                throw V4l2Formats.failure("VIDIOC_G_CTRL " + Integer.toHexString(id), error);
+                throw failure("VIDIOC_G_CTRL", id, error);
             }
             return control.get(JAVA_INT, V4l2.CONTROL_VALUE);
         }
@@ -353,7 +353,7 @@ final class V4l2Controls extends NativeCameraControls {
     /**
      * Writes a driver control.
      *
-     * @throws MediaException.Io if the driver refuses
+     * @throws CaptureException if the driver refuses
      */
     private void setControl(int id, int value) {
         try (var arena = Arena.ofConfined()) {
@@ -362,9 +362,20 @@ final class V4l2Controls extends NativeCameraControls {
             control.set(JAVA_INT, V4l2.CONTROL_VALUE, value);
             var error = device.ioctl(V4l2.VIDIOC_S_CTRL, control);
             if (error != 0) {
-                throw V4l2Formats.failure("VIDIOC_S_CTRL " + Integer.toHexString(id) + " = " + value, error);
+                throw failure("VIDIOC_S_CTRL", id, error);
             }
         }
+    }
+
+    /**
+     * Builds the failure of a control request, for which {@code EACCES} means a control that cannot be
+     * read or written.
+     */
+    private static CaptureException failure(String request, int id, int errno) {
+        var message = request + " failed for control 0x" + Integer.toHexString(id);
+        return errno == Posix.EACCES
+                ? new CaptureException.Unsupported("camera control", message + ": the driver does not allow it")
+                : Posix.failure(request, message, errno);
     }
 
     /**

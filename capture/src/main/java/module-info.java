@@ -22,6 +22,9 @@ module com.github.auties00.smalt.capture {
     // Microphone capture and speaker playback through the operating system's APIs
     exports com.github.auties00.smalt.capture.audio;
 
+    // The failures of capture and playback devices
+    exports com.github.auties00.smalt.capture.exception;
+
     // The training round of the conversion kernels, run by the ahead-of-time cache training workloads
     exports com.github.auties00.smalt.capture.internal.convert to com.github.auties00.smalt.aot;
 }

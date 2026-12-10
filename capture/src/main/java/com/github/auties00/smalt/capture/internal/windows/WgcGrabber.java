@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 import java.lang.foreign.Arena;
@@ -84,12 +84,12 @@ final class WgcGrabber implements ScreenGrabber {
      * Opens a capture of a window.
      *
      * @param window the window handle
-     * @throws MediaException.Unsupported if the system does not support Windows Graphics Capture
-     * @throws MediaException.Io if a step of the setup fails
+     * @throws CaptureException.Unsupported if the system does not support Windows Graphics Capture
+     * @throws CaptureException if a step of the setup fails
      */
     WgcGrabber(MemorySegment window) {
         if (!GraphicsCapture.supported()) {
-            throw new MediaException.Unsupported.Feature("window capture", "Windows Graphics Capture is not supported on this system");
+            throw new CaptureException.Unsupported("window capture", "Windows Graphics Capture is not supported on this system");
         }
         this.window = window;
         this.arena = Arena.ofConfined();
@@ -106,7 +106,7 @@ final class WgcGrabber implements ScreenGrabber {
             var itemWidth = size.get(JAVA_INT, 0);
             var itemHeight = size.get(JAVA_INT, 4);
             if (itemWidth < 1 || itemHeight < 1) {
-                throw Com.failure("the window has no size", 0);
+                throw new CaptureException.Unsupported("capture size", "the window is " + itemWidth + "x" + itemHeight + " pixels");
             }
             var visible = image.visibleSize();
             var usable = visible != null && visible[0] >= 2 && visible[1] >= 2;
@@ -122,7 +122,7 @@ final class WgcGrabber implements ScreenGrabber {
                 Com.release(session3);
             }
             Com.check(Com.call(session, GraphicsCapture.SESSION_START_CAPTURE), "IGraphicsCaptureSession::StartCapture");
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }
@@ -138,7 +138,8 @@ final class WgcGrabber implements ScreenGrabber {
         context = slot2.get(ADDRESS, 0);
         var dxgiDevice = Com.query(device, GraphicsCapture.IID_DXGI_DEVICE, slot);
         if (dxgiDevice.equals(MemorySegment.NULL)) {
-            throw Com.failure("the Direct3D device has no DXGI device", Com.E_NOINTERFACE);
+            throw new CaptureException.DeviceFailure("ID3D11Device::QueryInterface(IDXGIDevice)", Com.E_NOINTERFACE,
+                    "the Direct3D device has no DXGI device");
         }
         try {
             Com.check(GraphicsCapture.wrapDevice(dxgiDevice, slot), "CreateDirect3D11DeviceFromDXGIDevice");
@@ -152,7 +153,8 @@ final class WgcGrabber implements ScreenGrabber {
             Com.release(inspectable);
         }
         if (winrtDevice.equals(MemorySegment.NULL)) {
-            throw Com.failure("the WinRT device has no IDirect3DDevice", Com.E_NOINTERFACE);
+            throw new CaptureException.DeviceFailure("IInspectable::QueryInterface(IDirect3DDevice)", Com.E_NOINTERFACE,
+                    "the WinRT device has no IDirect3DDevice");
         }
     }
 

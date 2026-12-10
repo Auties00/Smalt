@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -71,12 +72,11 @@ final class PrintWindowGrabber implements ScreenGrabber {
      * Opens a grabber for a window.
      *
      * @param window the window handle
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if GDI is unavailable, the window cannot be read
-     * or the bitmap cannot be created
+     * @throws CaptureException if GDI is unavailable, the window cannot be read or the bitmap cannot be created
      */
     PrintWindowGrabber(MemorySegment window) {
         if (!Gdi.available() || !TopWindows.available()) {
-            throw Com.failure("GDI is not available", 0x80004005);
+            throw new CaptureException.Unsupported("gdi", "GDI is not available on this system");
         }
         this.window = window;
         this.arena = Arena.ofConfined();
@@ -89,20 +89,22 @@ final class PrintWindowGrabber implements ScreenGrabber {
             this.image = new WindowImage(window, arena);
             var visible = image.visibleSize();
             if (visible == null || !TopWindows.windowRect(window, rect)) {
-                throw Com.failure("cannot read the bounds of the window", 0);
+                throw TopWindows.exists(window)
+                        ? new CaptureException.DeviceFailure("GetWindowRect", "cannot read the bounds of the window")
+                        : new CaptureException.DeviceUnavailable("the window no longer exists");
             }
             this.openWidth = visible[0];
             this.openHeight = visible[1];
             this.screenDc = Gdi.screenDc();
             if (screenDc.equals(MemorySegment.NULL)) {
-                throw Com.failure("GetDC failed", 0);
+                throw new CaptureException.DeviceFailure("GetDC", "GetDC failed");
             }
             this.memoryDc = Gdi.createCompatibleDc(screenDc);
             if (memoryDc.equals(MemorySegment.NULL)) {
-                throw Com.failure("CreateCompatibleDC failed", 0);
+                throw new CaptureException.DeviceFailure("CreateCompatibleDC", "CreateCompatibleDC failed");
             }
             createBitmap(rectWidth(), rectHeight());
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }
@@ -131,7 +133,7 @@ final class PrintWindowGrabber implements ScreenGrabber {
         bitmap = Gdi.createDibSection(memoryDc, bitmapInfo, slot);
         if (bitmap.equals(MemorySegment.NULL) || slot.get(ADDRESS, 0).equals(MemorySegment.NULL)) {
             bitmap = MemorySegment.NULL;
-            throw Com.failure("CreateDIBSection failed", 0);
+            throw new CaptureException.DeviceFailure("CreateDIBSection", "CreateDIBSection failed");
         }
         pixels = slot.get(ADDRESS, 0).reinterpret(4L * width * height);
         replaced = Gdi.selectObject(memoryDc, bitmap);

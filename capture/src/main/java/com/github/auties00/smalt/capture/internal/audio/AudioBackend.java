@@ -6,11 +6,11 @@ import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Platform;
 import com.github.auties00.smalt.capture.internal.linux.AlsaAudioBackend;
 import com.github.auties00.smalt.capture.internal.macos.CoreAudioBackend;
 import com.github.auties00.smalt.capture.internal.windows.WasapiAudioBackend;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,8 +22,8 @@ import java.util.function.Consumer;
  *
  * <p>Implementations must not load any library that is not part of the operating system, must
  * return empty lists rather than fail when the platform has no device of a direction, must list
- * the default device of each direction first, and must raise {@link MediaException.Io} when a
- * device cannot be opened or fails and {@link MediaException.Unsupported} when a requested share
+ * the default device of each direction first, and must raise {@link CaptureException} when a
+ * device cannot be opened or fails and {@link CaptureException.Unsupported} when a requested share
  * mode or format cannot be honored. The arguments are checked by the public API before they reach
  * a backend.
  */
@@ -32,7 +32,7 @@ public interface AudioBackend {
      * Lists the active input devices with their formats.
      *
      * @return the devices, the default one first
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     List<AudioDevice.Input> inputs();
 
@@ -40,7 +40,7 @@ public interface AudioBackend {
      * Lists the active output devices with their formats.
      *
      * @return the devices, the default one first
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     List<AudioDevice.Output> outputs();
 
@@ -50,7 +50,7 @@ public interface AudioBackend {
      * @implSpec The default implementation searches {@link #inputs()}.
      *
      * @return the device, or empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     default Optional<AudioDevice.Input> defaultInput() {
         return inputs().stream().filter(AudioDevice::defaultDevice).findFirst();
@@ -62,7 +62,7 @@ public interface AudioBackend {
      * @implSpec The default implementation searches {@link #outputs()}.
      *
      * @return the device, or empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     default Optional<AudioDevice.Output> defaultOutput() {
         return outputs().stream().filter(AudioDevice::defaultDevice).findFirst();
@@ -75,7 +75,7 @@ public interface AudioBackend {
      *
      * @param id the identifier, as {@link AudioDevice#id()} returns it
      * @return the device, or empty when no active input has that identifier
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     default Optional<AudioDevice.Input> input(String id) {
         return inputs().stream().filter(device -> device.id().equals(id)).findFirst();
@@ -88,7 +88,7 @@ public interface AudioBackend {
      *
      * @param id the identifier, as {@link AudioDevice#id()} returns it
      * @return the device, or empty when no active output has that identifier
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     default Optional<AudioDevice.Output> output(String id) {
         return outputs().stream().filter(device -> device.id().equals(id)).findFirst();
@@ -99,30 +99,33 @@ public interface AudioBackend {
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the share mode or format cannot be honored
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the share mode or format cannot be honored
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options);
+    AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException;
 
     /**
      * Opens an output device.
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the share mode or format cannot be honored
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the share mode or format cannot be honored
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options);
+    AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException;
 
     /**
      * Opens the loopback of an output device.
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the platform has no loopback capture
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the platform has no loopback capture
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options);
+    AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException;
 
     /**
      * Opens the loopback of a process tree, or of every process but that tree.
@@ -131,10 +134,11 @@ public interface AudioBackend {
      * @param mode whether the tree of the target is recorded or left out
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the loopback cannot be opened
-     * @throws MediaException.Unsupported if the platform has no process loopback
+     * @throws CaptureException if the loopback cannot be opened
+     * @throws CaptureException.Unsupported if the platform has no process loopback
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options);
+    AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException;
 
     /**
      * Reads the master volume of a device.
@@ -142,8 +146,8 @@ public interface AudioBackend {
      * @param device a device this backend listed
      * @return the level, {@code 0} silent and {@code 1} full scale on the operating system's volume
      * slider; above {@code 1} where the system amplifies
-     * @throws MediaException.Io if the device is gone or the request fails
-     * @throws MediaException.Unsupported if the device has no volume control
+     * @throws CaptureException if the device is gone or the request fails
+     * @throws CaptureException.Unsupported if the device has no volume control
      */
     float volume(AudioDevice device);
 
@@ -152,8 +156,8 @@ public interface AudioBackend {
      *
      * @param device a device this backend listed
      * @param volume the level, from {@code 0} to {@code 1}
-     * @throws MediaException.Io if the device is gone or the request fails
-     * @throws MediaException.Unsupported if the device has no volume control
+     * @throws CaptureException if the device is gone or the request fails
+     * @throws CaptureException.Unsupported if the device has no volume control
      */
     void setVolume(AudioDevice device, float volume);
 
@@ -162,8 +166,8 @@ public interface AudioBackend {
      *
      * @param device a device this backend listed
      * @return whether it is muted
-     * @throws MediaException.Io if the device is gone or the request fails
-     * @throws MediaException.Unsupported if the device has no mute control
+     * @throws CaptureException if the device is gone or the request fails
+     * @throws CaptureException.Unsupported if the device has no mute control
      */
     boolean muted(AudioDevice device);
 
@@ -172,8 +176,8 @@ public interface AudioBackend {
      *
      * @param device a device this backend listed
      * @param muted whether it is muted
-     * @throws MediaException.Io if the device is gone or the request fails
-     * @throws MediaException.Unsupported if the device has no mute control
+     * @throws CaptureException if the device is gone or the request fails
+     * @throws CaptureException.Unsupported if the device has no mute control
      */
     void setMuted(AudioDevice device, boolean muted);
 
@@ -182,7 +186,7 @@ public interface AudioBackend {
      *
      * @param sink receives the events, on a thread of the backend's choosing; it must not block
      * @return the watch, whose {@link DeviceWatch#close()} stops the reports
-     * @throws MediaException.Io if the platform's notifications cannot be started
+     * @throws CaptureException if the platform's notifications cannot be started
      */
     DeviceWatch watch(Consumer<AudioDeviceEvent> sink);
 

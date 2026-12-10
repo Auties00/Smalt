@@ -6,8 +6,8 @@ import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.List;
 import java.util.Optional;
@@ -97,19 +97,19 @@ public final class WasapiAudioBackend implements AudioBackend {
     }
 
     @Override
-    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
         checkAvailable();
         return WasapiStream.openCapture(device, options);
     }
 
     @Override
-    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         checkAvailable();
         return WasapiStream.openPlayback(device, options);
     }
 
     @Override
-    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         checkAvailable();
         return WasapiStream.openLoopback(device, options);
     }
@@ -121,7 +121,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      * Windows 10 build 20348, which follows the processes the tree gains.
      */
     @Override
-    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) {
+    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {
         checkAvailable();
         return WasapiStream.openProcessLoopback(processId, mode == ProcessLoopbackMode.INCLUDE_TREE, options);
     }
@@ -162,12 +162,12 @@ public final class WasapiAudioBackend implements AudioBackend {
     /**
      * Throws when WASAPI cannot be reached.
      *
-     * @throws MediaException.Unsupported if the COM runtime or the system libraries cannot be
+     * @throws CaptureException.Unsupported if the COM runtime or the system libraries cannot be
      * loaded
      */
     private static void checkAvailable() {
         if (!Wasapi.available()) {
-            throw new MediaException.Unsupported.Feature("wasapi", "WASAPI is not available on this system");
+            throw new CaptureException.Unsupported("wasapi", "WASAPI is not available on this system");
         }
     }
 }

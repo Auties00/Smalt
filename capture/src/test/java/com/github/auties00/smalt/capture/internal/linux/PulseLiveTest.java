@@ -11,7 +11,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,6 @@ import java.util.SplittableRandom;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -99,7 +98,7 @@ class PulseLiveTest {
 
     @Test
     @DisplayName("the loopback of this process records its noise, opened before it plays; without this process it does not")
-    void processLoopback() {
+    void processLoopback() throws InterruptedException {
         snapshot();
         assertTimeoutPreemptively(Duration.ofSeconds(90), () -> {
             var sink = AudioDevices.defaultOutput().orElseThrow();
@@ -155,7 +154,7 @@ class PulseLiveTest {
                 assertTrue(outputs.contains("filter.want = \"echo-cancel\""), outputs);
             }
             var alsa = AudioDevices.inputs().stream().filter(device -> device.id().startsWith("hw:")).findFirst();
-            alsa.ifPresent(device -> assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openCapture(device, options)));
+            alsa.ifPresent(device -> assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openCapture(device, options)));
         });
     }
 
@@ -248,12 +247,17 @@ class PulseLiveTest {
         return correlate(player, options -> AudioDevices.openLoopback(loopback, options), Duration.ofSeconds(30));
     }
 
+    /** Opens a recording. */
+    private interface Opener {
+        AudioCaptureSession open(AudioStreamOptions options) throws InterruptedException;
+    }
+
     /**
      * Opens a recording, then plays noise on an output and returns the peak of the normalized
      * cross-correlation of the two, or {@code 0} when the recording delivers less than a second and a
      * half within a timeout.
      */
-    private static double correlate(AudioDevice.Output player, Function<AudioStreamOptions, AudioCaptureSession> opener,
+    private static double correlate(AudioDevice.Output player, Opener opener,
                                     Duration timeout) throws InterruptedException {
         var rate = 16_000;
         var options = AudioStreamOptions.forVoice().toBuilder().bufferDuration(Duration.ofSeconds(2)).build();
@@ -263,7 +267,7 @@ class PulseLiveTest {
             noise[i] = (float) (random.nextDouble() - 0.5) * 0.8f;
         }
         var failure = new AtomicReference<Throwable>();
-        try (AudioCaptureSession recorder = opener.apply(options);
+        try (AudioCaptureSession recorder = opener.open(options);
              AudioPlaybackSession output = AudioDevices.openPlayback(player, AudioStreamOptions.forVoice())) {
             assertEquals(rate, recorder.sampleRate());
             assertEquals(1, recorder.channels());

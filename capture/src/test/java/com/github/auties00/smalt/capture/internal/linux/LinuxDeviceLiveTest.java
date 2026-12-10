@@ -70,7 +70,7 @@ class LinuxDeviceLiveTest {
 
     @Test
     @DisplayName("the controls of the vivid camera agree with v4l2-ctl in both directions")
-    void controls() {
+    void controls() throws InterruptedException {
         var path = Skip.setting("smalt.test.cameraControls", "SMALT_TEST_CAMERA_CONTROLS");
         Skip.unlessDevice(!path.isEmpty(), "camera-controls", "set SMALT_TEST_CAMERA_CONTROLS to a vivid node");
         var camera = VideoDevices.camera(path);

@@ -2,13 +2,13 @@ package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.FrameExchange;
 import com.github.auties00.smalt.capture.internal.HdrFrameExchange;
 import com.github.auties00.smalt.capture.internal.PictureExchange;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -96,7 +96,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @param repeatNanos the repeat interval of the exchange, or {@code 0}
      * @param originNanos the {@link System#nanoTime()} reading at which timestamp zero falls
      * @return the exchange
-     * @throws MediaException.LimitExceeded if the pictures would exceed {@link MediaLimits#DEFAULT}
+     * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      * @throws IllegalArgumentException if a dimension is odd or not positive
      */
     static FrameExchange exchange(int width, int height, long repeatNanos, long originNanos) {
@@ -112,7 +112,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @param repeatNanos the repeat interval of the exchange, or {@code 0}
      * @param originNanos the {@link System#nanoTime()} reading at which timestamp zero falls
      * @return the exchange
-     * @throws MediaException.LimitExceeded if the pictures would exceed {@link MediaLimits#DEFAULT}
+     * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      * @throws IllegalArgumentException if a dimension is odd or not positive
      */
     static HdrFrameExchange hdrExchange(int width, int height, long repeatNanos, long originNanos) {
@@ -126,15 +126,15 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @param width the picture width
      * @param height the picture height
      * @param sampleBytes the bytes of a sample
-     * @throws MediaException.LimitExceeded if the three pictures would exceed {@link MediaLimits#DEFAULT}
+     * @throws CaptureException.Unsupported if the three pictures would exceed {@link MediaLimits#DEFAULT}
      * @throws IllegalArgumentException if a dimension is odd or not positive
      */
     private static void checkSize(int width, int height, int sampleBytes) {
         if (width <= 0 || height <= 0 || (width & 1) != 0 || (height & 1) != 0) {
             throw new IllegalArgumentException("invalid capture size " + width + "x" + height);
         }
-        LimitChecks.checkPicture(MediaLimits.DEFAULT, width, height);
-        LimitChecks.checkAllocation(MediaLimits.DEFAULT, 3L * width * height * 3 / 2 * sampleBytes);
+        CaptureLimits.checkPicture("the capture", width, height);
+        CaptureLimits.checkAllocation("the capture", 3L * width * height * 3 / 2 * sampleBytes);
     }
 
     /**

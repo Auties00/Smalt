@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,7 +69,7 @@ class CoreAudioHogTest {
         }
 
         @Override
-        public boolean setNominalRate(int object, int rate) {
+        public boolean setNominalRate(int object, int rate) throws InterruptedException {
             if (rateRefused) {
                 return false;
             }
@@ -85,7 +85,7 @@ class CoreAudioHogTest {
 
     @Test
     @DisplayName("takes a free device and frees it on release")
-    void takeAndRelease() {
+    void takeAndRelease() throws InterruptedException {
         var hold = hog.acquire(DEVICE, "d", false, 48_000);
         assertEquals(PID, device.owner);
         hog.release(hold);
@@ -97,7 +97,7 @@ class CoreAudioHogTest {
     @DisplayName("refuses a device another process owns without writing the property")
     void foreignOwner() {
         device.owner = FOREIGN;
-        var failure = assertThrows(MediaException.Io.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
+        var failure = assertThrows(CaptureException.DeviceBusy.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
         assertTrue(failure.getMessage().contains("another application (process 2000)"), failure.getMessage());
         assertEquals(0, device.toggles);
         assertEquals(FOREIGN, device.owner);
@@ -107,16 +107,16 @@ class CoreAudioHogTest {
     @DisplayName("never toggles a device this process owns outside the bookkeeping, which would free it")
     void ownedElsewhereInProcess() {
         device.owner = (int) PID;
-        assertThrows(MediaException.Io.class, () -> hog.acquire(DEVICE, "d", true, 48_000));
+        assertThrows(CaptureException.DeviceBusy.class, () -> hog.acquire(DEVICE, "d", true, 48_000));
         assertEquals(0, device.toggles);
         assertEquals(PID, device.owner);
     }
 
     @Test
     @DisplayName("a second stream of one direction is refused and leaves the first holding the device")
-    void sameDirection() {
+    void sameDirection() throws InterruptedException {
         var hold = hog.acquire(DEVICE, "d", true, 48_000);
-        assertThrows(MediaException.Io.class, () -> hog.acquire(DEVICE, "d", true, 48_000));
+        assertThrows(CaptureException.DeviceBusy.class, () -> hog.acquire(DEVICE, "d", true, 48_000));
         assertEquals(1, device.toggles);
         assertEquals(PID, device.owner);
         hog.release(hold);
@@ -125,7 +125,7 @@ class CoreAudioHogTest {
 
     @Test
     @DisplayName("an input and an output stream share a device until the last one leaves")
-    void bothDirections() {
+    void bothDirections() throws InterruptedException {
         var input = hog.acquire(DEVICE, "d", false, 48_000);
         var output = hog.acquire(DEVICE, "d", true, 48_000);
         assertEquals(1, device.toggles);
@@ -138,9 +138,9 @@ class CoreAudioHogTest {
 
     @Test
     @DisplayName("the second direction must run at the first one's rate")
-    void secondDirectionRate() {
+    void secondDirectionRate() throws InterruptedException {
         var input = hog.acquire(DEVICE, "d", false, 96_000);
-        assertThrows(MediaException.Unsupported.class, () -> hog.acquire(DEVICE, "d", true, 44_100));
+        assertThrows(CaptureException.Unsupported.class, () -> hog.acquire(DEVICE, "d", true, 44_100));
         assertEquals(96_000, device.rate);
         var output = hog.acquire(DEVICE, "d", true, 96_000);
         hog.release(input);
@@ -149,7 +149,7 @@ class CoreAudioHogTest {
 
     @Test
     @DisplayName("restores the nominal rate before freeing the device")
-    void restoresRate() {
+    void restoresRate() throws InterruptedException {
         var hold = hog.acquire(DEVICE, "d", false, 96_000);
         assertEquals(96_000, device.rate);
         hog.release(hold);
@@ -160,16 +160,16 @@ class CoreAudioHogTest {
 
     @Test
     @DisplayName("leaves the rate alone when the stream runs at the device's own")
-    void keepsRate() {
+    void keepsRate() throws InterruptedException {
         hog.release(hog.acquire(DEVICE, "d", false, 48_000));
         assertTrue(device.rates.isEmpty());
     }
 
     @Test
     @DisplayName("frees the device again when it refuses the rate")
-    void refusedRate() {
+    void refusedRate() throws InterruptedException {
         device.rateRefused = true;
-        assertThrows(MediaException.Unsupported.class, () -> hog.acquire(DEVICE, "d", false, 96_000));
+        assertThrows(CaptureException.Unsupported.class, () -> hog.acquire(DEVICE, "d", false, 96_000));
         assertEquals(CoreAudioHog.NO_OWNER, device.owner);
         device.rateRefused = false;
         hog.release(hog.acquire(DEVICE, "d", false, 96_000));
@@ -177,24 +177,43 @@ class CoreAudioHogTest {
     }
 
     @Test
+    @DisplayName("an interrupted wait for the rate frees the device, restores the rate and stays an interrupt")
+    void interruptedRate() {
+        var waiting = new FakeDevice() {
+            @Override
+            public boolean setNominalRate(int object, int rate) throws InterruptedException {
+                super.setNominalRate(object, rate);
+                if (rate == 96_000) {
+                    throw new InterruptedException();
+                }
+                return true;
+            }
+        };
+        var waitingHog = new CoreAudioHog(waiting, PID);
+        assertThrows(InterruptedException.class, () -> waitingHog.acquire(DEVICE, "d", false, 96_000));
+        assertEquals(48_000, waiting.nominalRate(DEVICE));
+        assertEquals(CoreAudioHog.NO_OWNER, waiting.owner(DEVICE));
+    }
+
+    @Test
     @DisplayName("takes back a rate the device applies too late to be confirmed")
     void lateRate() {
         var late = new FakeDevice() {
             @Override
-            public boolean setNominalRate(int object, int rate) {
+            public boolean setNominalRate(int object, int rate) throws InterruptedException {
                 super.setNominalRate(object, rate);
                 return rate != 96_000;
             }
         };
         var lateHog = new CoreAudioHog(late, PID);
-        assertThrows(MediaException.Unsupported.class, () -> lateHog.acquire(DEVICE, "d", false, 96_000));
+        assertThrows(CaptureException.Unsupported.class, () -> lateHog.acquire(DEVICE, "d", false, 96_000));
         assertEquals(48_000, late.nominalRate(DEVICE));
         assertEquals(CoreAudioHog.NO_OWNER, late.owner(DEVICE));
     }
 
     @Test
     @DisplayName("never writes back a nominal rate it could not read")
-    void unreadableRate() {
+    void unreadableRate() throws InterruptedException {
         device.rate = 0;
         hog.release(hog.acquire(DEVICE, "d", false, 48_000));
         assertEquals(List.of(48_000), device.rates);
@@ -205,7 +224,7 @@ class CoreAudioHogTest {
     @DisplayName("reports a device that ignores the write as not allowing the exclusive mode")
     void ignoredToggle() {
         device.toggleIgnored = true;
-        var failure = assertThrows(MediaException.Unsupported.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
+        var failure = assertThrows(CaptureException.Unsupported.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
         assertTrue(failure.getMessage().contains("does not allow exclusive mode"), failure.getMessage());
     }
 
@@ -214,7 +233,7 @@ class CoreAudioHogTest {
     @DisplayName("reports a refused write as not allowing the exclusive mode")
     void refusedToggle(int status) {
         device.toggleStatus = status;
-        assertThrows(MediaException.Unsupported.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
+        assertThrows(CaptureException.Unsupported.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
         assertEquals(CoreAudioHog.NO_OWNER, device.owner);
     }
 
@@ -222,13 +241,13 @@ class CoreAudioHogTest {
     @DisplayName("reports the permissions error as a device in use")
     void permissionsError() {
         device.toggleStatus = FourCc.of("!hog");
-        var failure = assertThrows(MediaException.Io.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
+        var failure = assertThrows(CaptureException.DeviceBusy.class, () -> hog.acquire(DEVICE, "d", false, 48_000));
         assertTrue(failure.getMessage().contains("uses the device exclusively"), failure.getMessage());
     }
 
     @Test
     @DisplayName("does not toggle on release when another process owns the device by then")
-    void releaseAfterLoss() {
+    void releaseAfterLoss() throws InterruptedException {
         var hold = hog.acquire(DEVICE, "d", false, 48_000);
         device.owner = FOREIGN;
         var toggles = device.toggles;
@@ -239,7 +258,7 @@ class CoreAudioHogTest {
 
     @Test
     @DisplayName("a device can be taken again after a release")
-    void reacquire() {
+    void reacquire() throws InterruptedException {
         for (var i = 0; i < 3; i++) {
             var hold = hog.acquire(DEVICE, "d", false, 48_000);
             assertEquals(PID, device.owner);
@@ -251,15 +270,15 @@ class CoreAudioHogTest {
     @Test
     @DisplayName("a system without process taps is reported as unsupported, naming the version")
     void belowProcessTaps() {
-        var failure = assertThrows(MediaException.Unsupported.class, () -> CoreAudioBackend.requireProcessTaps(false));
+        var failure = assertThrows(CaptureException.Unsupported.class, () -> CoreAudioBackend.requireProcessTaps(false));
         assertTrue(failure.getMessage().contains("14.2"), failure.getMessage());
         CoreAudioBackend.requireProcessTaps(true);
     }
 
     @Test
-    @DisplayName("a refused permission is reported as unsupported; a granted or unasked one opens")
+    @DisplayName("a refused permission is reported as denied access; a granted or unasked one opens")
     void refusedPermission() {
-        var failure = assertThrows(MediaException.Unsupported.class, () -> CoreAudioBackend.requireTapPermission(1));
+        var failure = assertThrows(CaptureException.AccessDenied.class, () -> CoreAudioBackend.requireTapPermission(1));
         assertTrue(failure.getMessage().contains("System Audio Recording"), failure.getMessage());
         CoreAudioBackend.requireTapPermission(0);
         CoreAudioBackend.requireTapPermission(2);

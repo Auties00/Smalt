@@ -1,12 +1,11 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,8 +34,8 @@ class AudioRingTest {
         return samples;
     }
 
-    private static MediaException.Io deviceGone() {
-        return new MediaException.Io("gone", new IOException("gone"));
+    private static CaptureException.DeviceUnavailable deviceGone() {
+        return new CaptureException.DeviceUnavailable("gone");
     }
 
     @Nested
@@ -151,7 +150,7 @@ class AudioRingTest {
             assertTrue(ring.stopped());
             var out = new float[5];
             assertEquals(3, ring.read(out, 0, 5));
-            assertSame(exception, assertThrows(MediaException.Io.class, () -> ring.read(out, 0, 5)));
+            assertSame(exception, assertThrows(CaptureException.DeviceUnavailable.class, () -> ring.read(out, 0, 5)));
             assertEquals(-1, ring.read(out, 0, 5));
             assertEquals(0, ring.append(ramp(0, 3, 1), 0, 3), "appends after the end are discarded");
         }
@@ -236,7 +235,7 @@ class AudioRingTest {
             var failed = new AudioRing(1, 4);
             var exception = deviceGone();
             failed.fail(exception);
-            assertSame(exception, assertThrows(MediaException.Io.class, () -> failed.write(ramp(0, 2, 1), 0, 2)));
+            assertSame(exception, assertThrows(CaptureException.DeviceUnavailable.class, () -> failed.write(ramp(0, 2, 1), 0, 2)));
             assertEquals(0, failed.write(ramp(0, 2, 1), 0, 2));
         }
 

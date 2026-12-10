@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
@@ -23,7 +23,7 @@ class CaptureBackendDefaultsTest {
     @DisplayName("a backend without a desktop window picker refuses a picked window capture")
     void pickedWindow() {
         var backend = new UnsupportedCaptureBackend("TestOS");
-        var failure = assertThrows(MediaException.Unsupported.class,
+        var failure = assertThrows(CaptureException.Unsupported.class,
                 () -> backend.openPickedWindow(ScreenCaptureOptions.defaults()));
         assertTrue(failure.getMessage().contains("window picker"), failure.getMessage());
     }
@@ -32,7 +32,7 @@ class CaptureBackendDefaultsTest {
     @DisplayName("a backend without HDR screen capture refuses it")
     void hdr() {
         var backend = new UnsupportedCaptureBackend("TestOS");
-        var failure = assertThrows(MediaException.Unsupported.class, () -> backend.openHdr(
+        var failure = assertThrows(CaptureException.Unsupported.class, () -> backend.openHdr(
                 new CaptureDevice.Screen("s", "s", 0, 0, 2, 2, true), ScreenCaptureOptions.defaults()));
         assertTrue(failure.getMessage().contains("HDR"), failure.getMessage());
     }

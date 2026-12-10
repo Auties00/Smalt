@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.CompressedFrames;
 import com.github.auties00.smalt.capture.internal.linux.LinuxParsers;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
@@ -19,7 +20,7 @@ import java.util.List;
 class CaptureFuzzTest {
     @FuzzTest
     void dbus(byte[] data) {
-        var run = Fuzz.start("dbus");
+        var run = Fuzz.start("dbus", CaptureException.class);
         if (run.value("decode", () -> LinuxParsers.dbus(data)).isPresent()) {
             run.output();
         }
@@ -27,7 +28,7 @@ class CaptureFuzzTest {
 
     @FuzzTest
     void spa(byte[] data) {
-        var run = Fuzz.start("spa");
+        var run = Fuzz.start("spa", CaptureException.class);
         var format = run.value("read", () -> LinuxParsers.spa(data));
         if (format.isPresent() && format.get().isPresent()) {
             run.output();
@@ -36,7 +37,7 @@ class CaptureFuzzTest {
 
     @FuzzTest
     void cameraFormats(byte[] data) {
-        var run = Fuzz.start("cameraFormats");
+        var run = Fuzz.start("cameraFormats", CaptureException.class);
         var modes = run.value("read", () -> LinuxParsers.cameraFormats(data));
         if (modes.isPresent() && modes.get().isPresent()) {
             run.output();
@@ -45,7 +46,7 @@ class CaptureFuzzTest {
 
     @FuzzTest
     void cursor(byte[] data) {
-        var run = Fuzz.start("cursor");
+        var run = Fuzz.start("cursor", CaptureException.class);
         var pointer = run.value("read", () -> LinuxParsers.cursor(data));
         if (pointer.isPresent() && pointer.get().isPresent()) {
             run.output();
@@ -59,7 +60,7 @@ class CaptureFuzzTest {
      */
     @FuzzTest
     void compressed(byte[] data) {
-        var run = Fuzz.start("compressed");
+        var run = Fuzz.start("compressed", CaptureException.class);
         if (data.length == 0) {
             run.reject("empty input");
             return;
@@ -82,7 +83,7 @@ class CaptureFuzzTest {
 
     @FuzzTest
     void wayland(byte[] data) {
-        var run = Fuzz.start("wayland");
+        var run = Fuzz.start("wayland", CaptureException.class);
         var screens = run.value("replay", () -> LinuxParsers.wayland(data));
         if (screens.isPresent() && !screens.get().isEmpty()) {
             run.output();

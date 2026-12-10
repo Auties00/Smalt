@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.VideoCaptureSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -9,7 +9,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -277,14 +276,14 @@ class FrameExchangeTest {
         @DisplayName("reports the first failure once, after the pictures published before it, then null")
         void failure() throws InterruptedException {
             var exchange = repeating(TimeUnit.MILLISECONDS.toNanos(5));
-            var error = new MediaException.Io("gone", new IOException("gone"));
+            var error = new CaptureException.DeviceUnavailable("gone");
             write(exchange, 1, 1);
             exchange.fail(error);
-            exchange.fail(new MediaException.Io("second", new IOException("second")));
+            exchange.fail(new CaptureException.DeviceUnavailable("second"));
             assertTrue(exchange.isStopped());
             assertEquals(1, exchange.poll(SECOND).timestampMicros());
             assertFalse(exchange.isDone());
-            assertSame(error, assertThrows(MediaException.Io.class, () -> exchange.poll(SECOND)));
+            assertSame(error, assertThrows(CaptureException.DeviceUnavailable.class, () -> exchange.poll(SECOND)));
             assertTrue(exchange.isDone());
             assertNull(exchange.poll(SECOND));
         }

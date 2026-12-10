@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.lang.foreign.Arena;
@@ -175,12 +176,12 @@ final class PulseServer implements AutoCloseable {
             var level = lookup.findVirtual(PulseServer.class, "onLevel", infoType).bindTo(this);
             this.mainloop = Pulse.mainloopNew();
             if (mainloop.equals(MemorySegment.NULL)) {
-                throw new IllegalStateException("pa_threaded_mainloop_new failed");
+                throw new CaptureException.DeviceFailure("pa_threaded_mainloop_new", "cannot create a PulseAudio main loop");
             }
             this.context = Pulse.contextNew(Pulse.api(mainloop), CLIENT_NAME);
             if (context.equals(MemorySegment.NULL)) {
                 Pulse.mainloopFree(mainloop);
-                throw new IllegalStateException("pa_context_new failed");
+                throw new CaptureException.DeviceFailure("pa_context_new", "cannot create a PulseAudio context");
             }
             var linker = Native.LINKER;
             Pulse.setStateCallback(context, linker.upcallStub(state, Pulse.NOTIFY_CALLBACK, arena));
@@ -209,7 +210,7 @@ final class PulseServer implements AutoCloseable {
         PulseServer server;
         try {
             server = new PulseServer();
-        } catch (RuntimeException exception) {
+        } catch (CaptureException exception) {
             return null;
         }
         if (!server.open()) {
@@ -360,7 +361,6 @@ final class PulseServer implements AutoCloseable {
      * @param listener called on the loop's thread after every change, also when the connection
      * fails; it must return quickly and must not call this connection
      * @return whether the subscription was accepted
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the library lacks the stream API
      */
     boolean subscribeSinkInputs(Runnable listener) {
         this.listener = Objects.requireNonNull(listener, "listener");
@@ -382,7 +382,6 @@ final class PulseServer implements AutoCloseable {
      * Lists the playback streams (sink inputs).
      *
      * @return the streams, or {@code null} when the connection failed
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the library lacks the stream API
      */
     List<SinkInput> sinkInputs() {
         synchronized (lock) {
@@ -434,7 +433,6 @@ final class PulseServer implements AutoCloseable {
      * @param source whether {@code name} is a source
      * @param name the device's name, or {@link Pulse#DEFAULT_SINK} or {@link Pulse#DEFAULT_SOURCE}
      * @return the level, or {@code null} when no such device exists or the connection failed
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the library lacks the volume API
      */
     Level level(boolean source, String name) {
         synchronized (lock) {
@@ -461,7 +459,6 @@ final class PulseServer implements AutoCloseable {
      * @param name the device's name, or {@link Pulse#DEFAULT_SINK} or {@link Pulse#DEFAULT_SOURCE}
      * @param level the loudest channel's new volume relative to the normal level
      * @return whether the server changed it; {@code false} when no such device exists
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the library lacks the volume API
      */
     boolean setVolume(boolean source, String name, float level) {
         synchronized (lock) {
@@ -490,7 +487,6 @@ final class PulseServer implements AutoCloseable {
      * @param name the device's name, or {@link Pulse#DEFAULT_SINK} or {@link Pulse#DEFAULT_SOURCE}
      * @param muted whether the device is muted
      * @return whether the server changed it; {@code false} when no such device exists
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the library lacks the volume API
      */
     boolean setMute(boolean source, String name, boolean muted) {
         synchronized (lock) {
@@ -504,6 +500,20 @@ final class PulseServer implements AutoCloseable {
             } finally {
                 Pulse.unlock(mainloop);
             }
+        }
+    }
+
+    /**
+     * Returns why the last request failed.
+     *
+     * @return the error code
+     */
+    int error() {
+        Pulse.lock(mainloop);
+        try {
+            return Pulse.error(context);
+        } finally {
+            Pulse.unlock(mainloop);
         }
     }
 

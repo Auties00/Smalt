@@ -42,7 +42,7 @@ class DeviceLocationTest {
     @Test
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "[platform:windows] the configuration manager exists only on Windows")
     @DisplayName("an interface that is no device, and every listed camera, resolve without failing")
-    void live() {
+    void live() throws InterruptedException {
         assertEquals(CameraPosition.UNKNOWN, DeviceLocation.of("\\?\no#such#device#{e5323777-f976-4f5b-9b55-b94699c46e44}"));
         for (var camera : VideoDevices.cameras()) {
             assertNotNull(camera.position(), camera.name());

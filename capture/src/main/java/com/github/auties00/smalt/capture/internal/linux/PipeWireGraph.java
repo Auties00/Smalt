@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -131,7 +130,7 @@ final class PipeWireGraph implements AutoCloseable {
     private PipeWireGraph() {
         this.loop = PipeWire.loopNew("smalt-pipewire-camera");
         if (loop.equals(MemorySegment.NULL)) {
-            throw new MediaException.Io("cannot create a PipeWire loop", new IOException("pw_thread_loop_new failed"));
+            throw new CaptureException.DeviceFailure("pw_thread_loop_new", "cannot create a PipeWire loop");
         }
     }
 
@@ -141,15 +140,15 @@ final class PipeWireGraph implements AutoCloseable {
      * @param fd the descriptor of a connection the camera portal opened, which this method takes over,
      * or {@code -1} to connect to the user's PipeWire daemon
      * @return the connection, or {@code null} when no daemon answers a direct connection
-     * @throws MediaException.Unsupported if {@code libpipewire-0.3.so.0} is missing
-     * @throws MediaException.Io if the connection fails or does not answer
+     * @throws CaptureException.Unsupported if {@code libpipewire-0.3.so.0} is missing
+     * @throws CaptureException if the connection fails or does not answer
      */
     static PipeWireGraph open(int fd) {
-        if (!PipeWire.available()) {
+        if (!PipeWire.graphAvailable()) {
             if (fd >= 0) {
                 new Posix().close(fd);
             }
-            throw new MediaException.Unsupported.Feature("pipewire camera",
+            throw new CaptureException.Unsupported("pipewire camera",
                     "PipeWire cameras need libpipewire-0.3.so.0");
         }
         var graph = new PipeWireGraph();
@@ -159,7 +158,7 @@ final class PipeWireGraph implements AutoCloseable {
                 return null;
             }
             return graph;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             graph.close();
             throw failure;
         }
@@ -198,25 +197,24 @@ final class PipeWireGraph implements AutoCloseable {
                 if (fd >= 0) {
                     new Posix().close(fd);
                 }
-                throw new MediaException.Io("cannot create a PipeWire context", new IOException("pw_context_new failed"));
+                throw new CaptureException.DeviceFailure("pw_context_new", "cannot create a PipeWire context");
             }
             core = fd >= 0 ? PipeWire.connect(context, fd) : PipeWire.connect(context);
             if (core.equals(MemorySegment.NULL)) {
                 if (fd >= 0) {
-                    throw new MediaException.Io("cannot connect to PipeWire through the camera portal",
-                            new IOException("pw_context_connect_fd failed"));
+                    throw new CaptureException.DeviceFailure("pw_context_connect_fd", "cannot connect to PipeWire through the camera portal");
                 }
                 return false;
             }
             PipeWire.addListener(core, PipeWire.CORE_ADD_LISTENER, arena.allocate(PipeWire.HOOK), coreEvents, MemorySegment.NULL);
             registry = PipeWire.registry(core);
             if (registry.equals(MemorySegment.NULL)) {
-                throw new MediaException.Io("cannot list the PipeWire objects", new IOException("pw_core_get_registry failed"));
+                throw new CaptureException.DeviceFailure("pw_core_get_registry", "cannot list the PipeWire objects");
             }
             PipeWire.addListener(registry, PipeWire.REGISTRY_ADD_LISTENER, arena.allocate(PipeWire.HOOK), registryEvents,
                     MemorySegment.NULL);
             if (PipeWire.loopStart(loop) < 0) {
-                throw new MediaException.Io("cannot start the PipeWire loop", new IOException("pw_thread_loop_start failed"));
+                throw new CaptureException.DeviceFailure("pw_thread_loop_start", "cannot start the PipeWire loop");
             }
             started = true;
             roundTrip();
@@ -229,7 +227,7 @@ final class PipeWireGraph implements AutoCloseable {
     /**
      * Waits, with the lock held, until the daemon handled every earlier request.
      *
-     * @throws MediaException.Io if the core fails or the daemon does not answer in time
+     * @throws CaptureException if the core fails or the daemon does not answer in time
      */
     private void roundTrip() {
         var pending = PipeWire.sync(core);
@@ -237,13 +235,13 @@ final class PipeWireGraph implements AutoCloseable {
         while (done != pending && error == null) {
             var left = (deadline - System.nanoTime()) / 1_000_000_000L;
             if (left <= 0) {
-                throw new MediaException.Io("PipeWire did not answer", new IOException("no done event within "
-                        + ROUND_TRIP_SECONDS + " seconds"));
+                throw new CaptureException.DeviceFailure("pw_core_sync", "PipeWire did not answer within "
+                        + ROUND_TRIP_SECONDS + " seconds");
             }
             PipeWire.timedWait(loop, (int) Math.max(1, left));
         }
         if (error != null) {
-            throw new MediaException.Io("the PipeWire connection failed", new IOException(error));
+            throw new CaptureException.DeviceFailure("pw_core", "the PipeWire connection failed: " + error);
         }
     }
 
@@ -266,14 +264,14 @@ final class PipeWireGraph implements AutoCloseable {
      *
      * @param node the node's global id
      * @return the parameters' pods, in native byte order and the node's order
-     * @throws MediaException.Io if the node cannot be bound or the daemon does not answer
+     * @throws CaptureException if the node cannot be bound or the daemon does not answer
      */
     List<byte[]> enumFormats(int node) {
         PipeWire.lock(loop);
         try {
             var proxy = PipeWire.bindNode(registry, node);
             if (proxy.equals(MemorySegment.NULL)) {
-                throw new MediaException.Io("cannot bind the PipeWire node " + node, new IOException("pw_registry_bind failed"));
+                throw new CaptureException.DeviceFailure("pw_registry_bind", "cannot bind the PipeWire node " + node);
             }
             var index = (long) nodes.size();
             nodes.add(proxy);

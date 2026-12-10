@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 /**
  * The rectangle of a source's image that a screen or window session captures, and the even size of its
@@ -21,23 +21,23 @@ public record CaptureArea(int x, int y, int width, int height) {
      * @param sourceHeight the height of the source's image
      * @param what the source, named in failures
      * @return the area: the region clipped to the source, or the whole source, cropped to even dimensions
-     * @throws MediaException.Unsupported if the region lies outside the source or the area is smaller than
+     * @throws CaptureException.Unsupported if the region lies outside the source or the area is smaller than
      * 2x2 pixels
      */
     public static CaptureArea of(ScreenCaptureOptions options, int sourceWidth, int sourceHeight, String what) {
         if (sourceWidth < 2 || sourceHeight < 2) {
-            throw new MediaException.Unsupported.Feature("capture size", what + " is " + sourceWidth + "x" + sourceHeight + " pixels");
+            throw new CaptureException.Unsupported("capture size", what + " is " + sourceWidth + "x" + sourceHeight + " pixels");
         }
         var region = options.region().orElse(null);
         if (region == null) {
             return new CaptureArea(0, 0, sourceWidth & ~1, sourceHeight & ~1);
         }
-        var clipped = region.clip(sourceWidth, sourceHeight).orElseThrow(() -> new MediaException.Unsupported.Feature(
+        var clipped = region.clip(sourceWidth, sourceHeight).orElseThrow(() -> new CaptureException.Unsupported(
                 "capture region", "the region " + region + " lies outside " + what + " (" + sourceWidth + "x" + sourceHeight + ")"));
         var width = clipped.width() & ~1;
         var height = clipped.height() & ~1;
         if (width < 2 || height < 2) {
-            throw new MediaException.Unsupported.Feature("capture region", "the part of the region on " + what + " is smaller than 2x2 pixels");
+            throw new CaptureException.Unsupported("capture region", "the part of the region on " + what + " is smaller than 2x2 pixels");
         }
         return new CaptureArea(clipped.x(), clipped.y(), width, height);
     }

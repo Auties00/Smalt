@@ -3,8 +3,8 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CameraPosition;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.track.Rational;
@@ -167,8 +167,8 @@ class PipeWireCameraFormatsTest {
         assertEquals(V4l2PixelFormat.MJPEG, decoded.offer().format(), "a picture session decodes Motion-JPEG");
         var yuyv = PipeWireCameraFormats.select(offers, CaptureMode.of(1280, 720, 30, CameraPixelFormat.YUV422), false);
         assertEquals(4, yuyv.format());
-        assertThrows(MediaException.Unsupported.class, () -> PipeWireCameraFormats.select(offers, CaptureMode.of(320, 240, 30), false));
-        assertThrows(MediaException.Unsupported.class, () -> PipeWireCameraFormats.select(List.of(), null, false));
+        assertThrows(CaptureException.Unsupported.class, () -> PipeWireCameraFormats.select(offers, CaptureMode.of(320, 240, 30), false));
+        assertThrows(CaptureException.Unsupported.class, () -> PipeWireCameraFormats.select(List.of(), null, false));
     }
 
     @Test
@@ -274,11 +274,11 @@ class PipeWireCameraFormatsTest {
         var bytes = libcamera();
         var oversized = bytes.clone();
         ByteBuffer.wrap(oversized).order(ByteOrder.nativeOrder()).putInt(0, bytes.length);
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readObject(oversized));
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readObject(oversized));
         var choice = bytes.clone();
         ByteBuffer.wrap(choice).order(ByteOrder.nativeOrder()).putInt(88, 0);
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readObject(choice), "a choice of zero-byte values");
-        assertThrows(MediaException.Malformed.class, () -> SpaPod.readObject(new byte[4]));
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readObject(choice), "a choice of zero-byte values");
+        assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readObject(new byte[4]));
         var random = new SplittableRandom(11);
         for (var round = 0; round < 20_000; round++) {
             var corrupted = (round % 2 == 0 ? libcamera() : v4l2Yuyv()).clone();
@@ -287,7 +287,7 @@ class PipeWireCameraFormatsTest {
             }
             try {
                 PipeWireCameraFormats.offers(List.of(corrupted));
-            } catch (MediaException.Malformed expected) {
+            } catch (CaptureException.DeviceFailure expected) {
                 // the only failure a corrupted pod may raise
             }
         }

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.VideoDeviceEvent;
 import com.github.auties00.smalt.capture.VideoDeviceListener;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -9,7 +10,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * Delivers the camera and screen changes to the registered {@link VideoDeviceListener}s.
@@ -39,7 +39,7 @@ public final class VideoEventHub {
     /**
      * Starts the device watch over a sink of events and returns what stops it.
      */
-    private final Function<Consumer<VideoDeviceEvent>, AutoCloseable> starter;
+    private final WatchStarter starter;
 
     /**
      * Guards every field below.
@@ -74,10 +74,9 @@ public final class VideoEventHub {
     /**
      * Creates a hub.
      *
-     * @param starter starts the device watch over a sink of events, raising
-     * {@link com.github.auties00.smalt.exception.MediaException.Io} when it cannot, and returns what stops it
+     * @param starter starts the device watch
      */
-    public VideoEventHub(Function<Consumer<VideoDeviceEvent>, AutoCloseable> starter) {
+    public VideoEventHub(WatchStarter starter) {
         this.starter = Objects.requireNonNull(starter, "starter");
     }
 
@@ -93,10 +92,11 @@ public final class VideoEventHub {
     /**
      * Registers a listener, starting the watch if it is the first.
      *
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if the watch cannot be started; the listener is
-     * then not registered
+     * @throws CaptureException if the watch cannot be started; the listener is then not registered
+     * @throws InterruptedException if the thread is interrupted while the watch starts; the listener is then not
+     * registered
      */
-    public void add(VideoDeviceListener listener) {
+    public void add(VideoDeviceListener listener) throws InterruptedException {
         Objects.requireNonNull(listener, "listener");
         synchronized (lock) {
             if (watch == null) {
@@ -156,13 +156,13 @@ public final class VideoEventHub {
     /**
      * Starts the dispatch thread and the watch; called with the lock held.
      */
-    private void start() {
+    private void start() throws InterruptedException {
         var events = new LinkedBlockingQueue<>();
         var thread = Thread.ofPlatform().name(THREAD_NAME).daemon().unstarted(() -> dispatch(events));
         thread.start();
         try {
-            watch = Objects.requireNonNull(starter.apply(events::offer), "watch");
-        } catch (RuntimeException | Error failure) {
+            watch = Objects.requireNonNull(starter.start(events::offer), "watch");
+        } catch (Throwable failure) {
             events.offer(STOP);
             throw failure;
         }
@@ -195,6 +195,22 @@ public final class VideoEventHub {
                 }
             }
         }
+    }
+
+    /**
+     * Starts the device watch of a hub.
+     */
+    @FunctionalInterface
+    public interface WatchStarter {
+        /**
+         * Starts watching the devices.
+         *
+         * @param sink receives the events
+         * @return what stops the watch
+         * @throws CaptureException if the watch cannot be started
+         * @throws InterruptedException if the thread is interrupted while the devices are listed
+         */
+        AutoCloseable start(Consumer<VideoDeviceEvent> sink) throws CaptureException, InterruptedException;
     }
 
     /**

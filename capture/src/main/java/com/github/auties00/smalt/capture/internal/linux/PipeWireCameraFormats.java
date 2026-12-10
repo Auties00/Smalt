@@ -2,7 +2,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CameraPosition;
 import com.github.auties00.smalt.capture.CaptureMode;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -161,7 +161,7 @@ final class PipeWireCameraFormats {
      *
      * @param params the pods of the parameters, in native byte order
      * @return the distinct offers, in the order of the parameters
-     * @throws MediaException.Malformed if a pod is malformed, or the parameters describe more than
+     * @throws CaptureException.DeviceFailure if a pod is malformed, or the parameters describe more than
      * {@value #MAX_OFFERS} offers
      */
     static List<Offer> offers(List<byte[]> params) {
@@ -205,7 +205,7 @@ final class PipeWireCameraFormats {
                 for (var size : validSizes) {
                     for (var rate : validRates) {
                         if (++combinations > MAX_OFFERS) {
-                            throw new MediaException.Malformed("a camera node with more than " + MAX_OFFERS + " formats");
+                            throw new CaptureException.DeviceFailure("read EnumFormat", "a camera node with more than " + MAX_OFFERS + " formats");
                         }
                         offers.add(new Offer(new V4l2Formats.Offer(pixelFormat, size[0], size[1],
                                 new Rational(rate[0], rate[1]).reduce()), subtype, subtype == SpaPod.SUBTYPE_RAW ? format : 0));
@@ -240,7 +240,7 @@ final class PipeWireCameraFormats {
      * @param compressed whether the frames are passed on undecoded, so the mode must name a compressed
      * family
      * @return the offer
-     * @throws MediaException.Unsupported if the node cannot capture {@code mode}, or offers no format this
+     * @throws CaptureException.Unsupported if the node cannot capture {@code mode}, or offers no format this
      * backend reads
      */
     static Offer select(List<Offer> offers, CaptureMode mode, boolean compressed) {
@@ -248,7 +248,7 @@ final class PipeWireCameraFormats {
             return offers.stream()
                     .filter(offer -> offer.offer().format().family().decodable())
                     .min((first, second) -> V4l2Formats.defaultOrder().compare(first.offer(), second.offer()))
-                    .orElseThrow(() -> new MediaException.Unsupported.Feature("pipewire camera format",
+                    .orElseThrow(() -> new CaptureException.Unsupported("pipewire camera format",
                             "the camera offers no video format this backend converts"));
         }
         var rate = mode.frameRate().reduce();
@@ -260,7 +260,7 @@ final class PipeWireCameraFormats {
                 return offer;
             }
         }
-        throw new MediaException.Unsupported.Feature("pipewire camera mode", "the camera cannot capture "
+        throw new CaptureException.Unsupported("pipewire camera mode", "the camera cannot capture "
                 + mode.width() + "x"
                 + mode.height() + " at " + rate + " frames per second in "
                 + (mode.format() == null ? "a supported pixel format" : mode.format()));

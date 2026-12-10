@@ -9,7 +9,8 @@ import java.util.Optional;
  * The contract every fuzz target checks, and the record of the last run on each thread.
  *
  * <p>A fuzz target hands an arbitrary input to one Smalt entry point through {@link FuzzRun#step}. The only
- * exception the entry point may throw is a {@link com.github.auties00.smalt.exception.MediaException}; anything else
+ * exception the entry point may throw is a {@link com.github.auties00.smalt.exception.MediaException} (or, for a
+ * parser of another channel, the family its run names); anything else
  * (an unchecked exception, an {@link Error} such as {@link OutOfMemoryError} or {@link StackOverflowError})
  * propagates out of the target and is a finding. Smalt's entry points turn the internal failures of their
  * bodies into {@code MediaException}s, so a rejection that only hides one is a finding too ({@link #check}).
@@ -59,7 +60,19 @@ public final class Fuzz {
      * @return the run, which also becomes {@link #last()}
      */
     public static FuzzRun start(String target) {
-        var run = new FuzzRun(target, THOROUGH.get());
+        return start(target, MediaException.class);
+    }
+
+    /**
+     * Starts the run of a target whose entry point reports bad input with another family of failures than
+     * {@link MediaException}.
+     *
+     * @param target the name of the target, for messages
+     * @param family the failures a step may be rejected with
+     * @return the run, which also becomes {@link #last()}
+     */
+    public static FuzzRun start(String target, Class<? extends Exception> family) {
+        var run = new FuzzRun(target, family, THOROUGH.get());
         LAST.set(run);
         return run;
     }
@@ -83,7 +96,7 @@ public final class Fuzz {
     }
 
     /**
-     * Fails when a {@link MediaException} only reports an internal failure of the entry point that threw it.
+     * Fails when a rejection only reports an internal failure of the entry point that threw it.
      *
      * <p>The entry points run their bodies under a guard that turns any other runtime exception into a
      * {@link MediaException.Malformed} caused by it, so that a caller only ever sees {@code MediaException}s. For a fuzz
@@ -102,7 +115,7 @@ public final class Fuzz {
      * @param exception the exception the step threw
      * @throws AssertionError if the exception hides an internal failure
      */
-    public static void check(String step, MediaException exception) {
+    public static void check(String step, Exception exception) {
         var depth = 0;
         for (var cause = exception.getCause(); cause != null && depth < 16; cause = cause.getCause(), depth++) {
             if (internalFailure(cause)) {

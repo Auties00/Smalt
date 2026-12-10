@@ -1,25 +1,23 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.PictureExchange;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.capture.internal.ScreenAudio;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
 
 /**
  * Captures a monitor or a window at a fixed frame rate into the pictures of a {@link PictureExchange}: the
@@ -137,18 +135,19 @@ final class ScreenCapture<P extends Picture, F> {
      * @param grab converts the source's image into a picture
      * @param exchanges creates the exchange of the pictures
      * @return the open capture
-     * @throws MediaException.Io if the source or its sound cannot be captured
-     * @throws MediaException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
+     * @throws CaptureException if the source or its sound cannot be captured
+     * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
      * leave out windows or ask for sound the system cannot honor
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static <P extends Picture, F> ScreenCapture<P, F> start(CaptureDevice device, MemorySegment window,
                                                             ScreenCaptureOptions options,
-                                                            Supplier<ScreenGrabber> primary,
-                                                            Supplier<ScreenGrabber> fallback, Grab<P> grab,
-                                                            Exchanges<P, F> exchanges) {
+                                                            CaptureTask<ScreenGrabber, RuntimeException> primary,
+                                                            CaptureTask<ScreenGrabber, RuntimeException> fallback, Grab<P> grab,
+                                                            Exchanges<P, F> exchanges) throws InterruptedException {
         var what = (device instanceof CaptureDevice.Window ? "the window " : "the screen ") + device.name();
         if (options.capturesAudio() && !Wasapi.available()) {
-            throw new MediaException.Unsupported.Feature("screen sound", "WASAPI is not available on this system");
+            throw new CaptureException.Unsupported("screen sound", "WASAPI is not available on this system");
         }
         var excluded = device instanceof CaptureDevice.Screen
                 ? ExcludedWindows.hide(options.excludedWindows())
@@ -160,14 +159,14 @@ final class ScreenCapture<P extends Picture, F> {
             pump.start(worker);
             pump.awaitOpen(OPEN_TIMEOUT, what, worker::abandon);
             capture = new ScreenCapture<>(worker, pump, excluded);
-        } catch (RuntimeException failure) {
+        } catch (Throwable failure) {
             excluded.restore();
             throw failure;
         }
         if (options.capturesAudio()) {
             try {
                 capture.audio = openAudio(window, options, capture.worker.origin);
-            } catch (RuntimeException failure) {
+            } catch (Throwable failure) {
                 capture.close();
                 throw failure;
             }
@@ -183,11 +182,11 @@ final class ScreenCapture<P extends Picture, F> {
      * @param origin the {@link System#nanoTime()} reading at which the frames' timestamp zero falls
      * @return the audio session, on the clock of the frames
      */
-    private static AudioCaptureSession openAudio(MemorySegment window, ScreenCaptureOptions options, long origin) {
+    private static AudioCaptureSession openAudio(MemorySegment window, ScreenCaptureOptions options, long origin) throws InterruptedException {
         if (!window.equals(MemorySegment.NULL)) {
             var process = TopWindows.processId(window);
             if (process == 0) {
-                throw new MediaException.Io("the window no longer exists", new IOException("GetWindowThreadProcessId failed"));
+                throw new CaptureException.DeviceUnavailable("the window no longer exists");
             }
             return ScreenAudio.align(WasapiStream.openProcessLoopback(process, true, options.audioOptions()), origin);
         }
@@ -285,12 +284,12 @@ final class ScreenCapture<P extends Picture, F> {
         /**
          * Opens the preferred grabber, or {@code null}.
          */
-        private final Supplier<ScreenGrabber> primary;
+        private final CaptureTask<ScreenGrabber, RuntimeException> primary;
 
         /**
          * Opens the fallback grabber, or {@code null}.
          */
-        private final Supplier<ScreenGrabber> fallback;
+        private final CaptureTask<ScreenGrabber, RuntimeException> fallback;
 
         /**
          * Converts the source's image into a picture.
@@ -333,8 +332,8 @@ final class ScreenCapture<P extends Picture, F> {
          */
         private volatile boolean abandoned;
 
-        Worker(String what, ScreenCaptureOptions options, Supplier<ScreenGrabber> primary,
-               Supplier<ScreenGrabber> fallback, Grab<P> grab, Exchanges<P, F> exchanges, PumpThread pump) {
+        Worker(String what, ScreenCaptureOptions options, CaptureTask<ScreenGrabber, RuntimeException> primary,
+               CaptureTask<ScreenGrabber, RuntimeException> fallback, Grab<P> grab, Exchanges<P, F> exchanges, PumpThread pump) {
             this.what = what;
             this.options = options;
             this.rate = FramePacing.atMost(options.frameRate(), MAX_RATE);
@@ -363,7 +362,7 @@ final class ScreenCapture<P extends Picture, F> {
             try {
                 try {
                     initialized = Com.available() && Com.initialize();
-                } catch (MediaException exception) {
+                } catch (CaptureException exception) {
                     // without an apartment only Windows Graphics Capture fails, and its fallback takes over
                 }
                 runInApartment();
@@ -382,24 +381,16 @@ final class ScreenCapture<P extends Picture, F> {
             try {
                 Gdi.usePhysicalPixels();
                 grabber = openGrabber();
-                if ((grabber.width() & ~1) == 0 || (grabber.height() & ~1) == 0) {
-                    throw Com.failure(what + " is " + grabber.width() + "x" + grabber.height(), 0);
-                }
                 area = CaptureArea.of(options, grabber.width(), grabber.height(), what);
                 grabber.configure(area, options.cursor());
                 var output = options.outputSize().orElse(new ScreenCaptureOptions.Size(area.width(), area.height()));
-                LimitChecks.checkPicture(MediaLimits.DEFAULT, area.width(), area.height());
-                LimitChecks.checkPicture(MediaLimits.DEFAULT, output.width(), output.height());
+                CaptureLimits.checkPicture("the captured area of " + what, area.width(), area.height());
+                CaptureLimits.checkPicture("the output of the capture", output.width(), output.height());
                 exchange = exchanges.create(output.width(), output.height());
                 start = System.nanoTime();
                 origin = start;
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 pump.failOpen(exception);
-                closeGrabber();
-                return;
-            } catch (RuntimeException exception) {
-                var message = "cannot capture " + what;
-                pump.failOpen(new MediaException.Io(message, new IOException(message, exception)));
                 closeGrabber();
                 return;
             } finally {
@@ -409,11 +400,8 @@ final class ScreenCapture<P extends Picture, F> {
                 if (!abandoned) {
                     capture(start);
                 }
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 exchange.fail(exception);
-            } catch (RuntimeException exception) {
-                var message = "the capture of " + what + " failed";
-                exchange.fail(new MediaException.Io(message, new IOException(message, exception)));
             } finally {
                 closeGrabber();
             }
@@ -423,21 +411,21 @@ final class ScreenCapture<P extends Picture, F> {
          * Opens the grabber of the source.
          *
          * @return the preferred grabber when it opens, otherwise the fallback
-         * @throws MediaException if the fallback cannot capture the source either, or the preferred grabber
+         * @throws CaptureException if the fallback cannot capture the source either, or the preferred grabber
          * fails without a fallback
          */
         private ScreenGrabber openGrabber() {
             if (primary != null) {
                 try {
-                    return primary.get();
-                } catch (MediaException exception) {
+                    return primary.run();
+                } catch (CaptureException exception) {
                     if (fallback == null) {
                         throw exception;
                     }
                     // The preferred API is unavailable for this source: the fallback captures it instead
                 }
             }
-            return fallback.get();
+            return fallback.run();
         }
 
         /**
@@ -453,11 +441,11 @@ final class ScreenCapture<P extends Picture, F> {
                 var result = grab.grab(grabber, picture);
                 if (result == ScreenGrabber.Result.FALLBACK) {
                     if (fallback == null) {
-                        throw new MediaException.Unsupported.Feature("screen capture", "the system stopped duplicating "
+                        throw new CaptureException.Unsupported("screen capture", "the system stopped duplicating "
                                 + what + " in a format this capture reads");
                     }
                     grabber.close();
-                    grabber = fallback.get();
+                    grabber = fallback.run();
                     grabber.configure(area, options.cursor());
                     result = grab.grab(grabber, picture);
                 }

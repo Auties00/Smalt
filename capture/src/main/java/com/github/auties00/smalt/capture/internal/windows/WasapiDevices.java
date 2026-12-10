@@ -3,9 +3,8 @@ package com.github.auties00.smalt.capture.internal.windows;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -43,7 +42,7 @@ final class WasapiDevices {
      * Lists the active input endpoints, probing the exclusive-mode formats of each.
      *
      * @return the inputs, the default one first
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static List<AudioDevice.Input> inputs() {
         return Apartment.call("smalt-audio-enumeration",
@@ -54,7 +53,7 @@ final class WasapiDevices {
      * Lists the active output endpoints, probing the exclusive-mode formats of each.
      *
      * @return the outputs, the default one first
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static List<AudioDevice.Output> outputs() {
         return Apartment.call("smalt-audio-enumeration",
@@ -66,7 +65,7 @@ final class WasapiDevices {
      *
      * @param id the identifier, or {@code null} for the default endpoint
      * @return the input, or empty when none matches
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static Optional<AudioDevice.Input> input(String id) {
         return Apartment.call("smalt-audio-enumeration",
@@ -78,7 +77,7 @@ final class WasapiDevices {
      *
      * @param id the identifier, or {@code null} for the default endpoint
      * @return the output, or empty when none matches
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static Optional<AudioDevice.Output> output(String id) {
         return Apartment.call("smalt-audio-enumeration",
@@ -169,7 +168,7 @@ final class WasapiDevices {
      * @param name the endpoint's label, reported in failures
      * @param arena the arena of the calling thread
      * @return the {@code IMMDevice}, which the caller releases
-     * @throws MediaException.Io if no active endpoint has the identifier
+     * @throws CaptureException if no active endpoint has the identifier
      */
     static MemorySegment open(String id, String name, Arena arena) {
         var enumerator = Wasapi.createEnumerator(arena);
@@ -177,15 +176,17 @@ final class WasapiDevices {
             var slot = arena.allocate(ADDRESS);
             var result = Com.call(enumerator, Wasapi.GET_DEVICE, Wasapi.wide(arena, id), slot);
             if (result < 0) {
-                throw Wasapi.failure("cannot open the audio device " + name + Wasapi.describe(result), result);
+                var message = "cannot open the audio device " + name + Wasapi.describe(result);
+                throw result == Wasapi.E_NOTFOUND ? new CaptureException.DeviceUnavailable(message)
+                        : Com.failure("IMMDeviceEnumerator::GetDevice", message, result);
             }
             var device = slot.get(ADDRESS, 0);
             var state = arena.allocate(JAVA_INT);
             var stateResult = Com.call(device, Wasapi.DEVICE_GET_STATE, state);
             if (stateResult < 0 || (state.get(JAVA_INT, 0) & Wasapi.DEVICE_STATE_ACTIVE) == 0) {
                 Com.release(device);
-                var message = "the audio device " + name + " is not active: it was unplugged or disabled";
-                throw new MediaException.Io(message, new IOException(message));
+                throw new CaptureException.DeviceUnavailable("the audio device " + name
+                        + " is not active: it was unplugged or disabled");
             }
             return device;
         } finally {
@@ -256,7 +257,7 @@ final class WasapiDevices {
         MemorySegment client;
         try {
             client = Wasapi.activate(device, Wasapi.IID_AUDIO_CLIENT, arena);
-        } catch (MediaException.Io exception) {
+        } catch (CaptureException exception) {
             return List.of();
         }
         try {
@@ -291,7 +292,7 @@ final class WasapiDevices {
      * @param client the {@code IAudioClient}
      * @param arena the arena of the calling thread
      * @return the format, or {@code null} when it is not linear PCM or float
-     * @throws MediaException.Io if the format cannot be read
+     * @throws CaptureException if the format cannot be read
      */
     static AudioDeviceFormat mixFormat(MemorySegment client, Arena arena) {
         var slot = arena.allocate(ADDRESS);

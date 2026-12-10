@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.Picture;
 
 import java.util.concurrent.locks.Condition;
@@ -24,7 +24,7 @@ import java.util.function.LongSupplier;
  * one microsecond.
  *
  * <p>The exchange ends with {@link #close()} (the reader is done: every waiting and later read
- * returns {@code null}), {@link #finish()} (the source stopped) or {@link #fail(MediaException)}
+ * returns {@code null}), {@link #finish()} (the source stopped) or {@link #fail(Throwable)}
  * (the source failed). Pictures published before the end are still delivered; a failure is then
  * thrown by one read, and every later read returns {@code null}. This class is thread-safe.
  *
@@ -110,7 +110,7 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
     /**
      * The failure the next read throws, or {@code null}.
      */
-    private MediaException failure;
+    private Throwable failure;
 
     /**
      * Constructs an exchange.
@@ -259,9 +259,10 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
     /**
      * Ends the exchange with a failure, unless it already ended.
      *
-     * @param error the failure one read throws
+     * @param error the failure one read throws: a {@link CaptureException}, or the unchecked exception or error of a
+     * defect
      */
-    public void fail(MediaException error) {
+    public void fail(Throwable error) {
         lock.lock();
         try {
             if (!closed && !finished) {
@@ -366,8 +367,8 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
      * Takes the newest frame, waiting until one is published or the exchange is done.
      *
      * @return the frame, valid until the next read, or {@code null} once the exchange is done
+     * @throws CaptureException the failure the source ended with, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException the failure the source ended with, once
      */
     public F take() throws InterruptedException {
         return poll(Long.MAX_VALUE);
@@ -382,8 +383,8 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
      * @param timeoutNanos the longest wait in nanoseconds; {@link Long#MAX_VALUE} waits without limit
      * @return the frame, valid until the next read, or {@code null} when the timeout elapses first or
      * the exchange is done
+     * @throws CaptureException the failure the source ended with, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException the failure the source ended with, once
      */
     public F poll(long timeoutNanos) throws InterruptedException {
         lock.lockInterruptibly();
@@ -405,7 +406,7 @@ public abstract sealed class PictureExchange<P extends Picture, F> permits Frame
                     var error = failure;
                     failure = null;
                     delivered = -1;
-                    throw error;
+                    throw Native.raise(error);
                 }
                 if (finished) {
                     delivered = -1;

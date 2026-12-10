@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +32,11 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT;
  * descriptor that no returned message claims is closed. Instances are used by one thread at a time.
  */
 final class DBusConnection implements PortalBus {
+    /**
+     * The longest {@code poll}, which an interrupt does not end, in milliseconds.
+     */
+    private static final int INTERRUPT_MILLIS = 100;
+
     /**
      * The bus daemon's name, path and interface.
      */
@@ -128,22 +132,23 @@ final class DBusConnection implements PortalBus {
      *
      * @param timeout how long the authentication and {@code Hello} may take
      * @return the connection
-     * @throws MediaException.Unsupported if no session bus address is set or none of its addresses
+     * @throws CaptureException.Unsupported if no session bus address is set or none of its addresses
      * is a Unix socket
-     * @throws MediaException.Io if the bus refuses the connection or descriptor passing
+     * @throws CaptureException if the bus refuses the connection or descriptor passing
+     * @throws InterruptedException if the thread is interrupted while it waits for the bus
      */
-    static DBusConnection session(Duration timeout) {
+    static DBusConnection session(Duration timeout) throws InterruptedException {
         var address = System.getenv("DBUS_SESSION_BUS_ADDRESS");
         if (address == null || address.isBlank()) {
             var runtime = System.getenv("XDG_RUNTIME_DIR");
             if (runtime == null || runtime.isBlank()) {
-                throw new MediaException.Unsupported.Feature("d-bus", "DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are not set");
+                throw new CaptureException.Unsupported("d-bus", "DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are not set");
             }
             address = "unix:path=" + runtime + "/bus";
         }
         var paths = socketPaths(address);
         if (paths.isEmpty()) {
-            throw new MediaException.Unsupported.Feature("d-bus", "the session bus address " + address + " names no Unix socket");
+            throw new CaptureException.Unsupported("d-bus", "the session bus address " + address + " names no Unix socket");
         }
         var posix = new Posix();
         var error = 0;
@@ -156,14 +161,15 @@ final class DBusConnection implements PortalBus {
                     var reply = connection.call(DBusMessage.call(BUS_NAME, BUS_PATH, BUS_NAME, "Hello", ""), timeout);
                     connection.uniqueName = (String) reply.body().getFirst();
                     return connection;
-                } catch (RuntimeException failure) {
+                } catch (Throwable failure) {
                     connection.close();
                     throw failure;
                 }
             }
             error = posix.errno();
         }
-        throw new MediaException.Io("cannot connect to the session bus", Posix.failure("connect " + address, error));
+        throw new CaptureException.DeviceFailure("connect", error, "cannot connect to the session bus " + address + ": "
+                + Posix.describe(error));
     }
 
     /**
@@ -232,7 +238,7 @@ final class DBusConnection implements PortalBus {
     /**
      * Authenticates with {@code EXTERNAL} and negotiates descriptor passing.
      */
-    private void authenticate(Duration timeout) {
+    private void authenticate(Duration timeout) throws InterruptedException {
         var uid = Long.toString(posix.uid());
         var hex = HexFormat.of().formatHex(uid.getBytes(StandardCharsets.US_ASCII));
         sendRaw(("\0AUTH EXTERNAL " + hex + "\r\n").getBytes(StandardCharsets.US_ASCII));
@@ -252,7 +258,7 @@ final class DBusConnection implements PortalBus {
     /**
      * Reads one line of the authentication exchange.
      */
-    private String readLine(long deadline) {
+    private String readLine(long deadline) throws InterruptedException {
         while (true) {
             for (var index = 0; index + 1 < pendingLength; index++) {
                 if (pending[index] == '\r' && pending[index + 1] == '\n') {
@@ -270,29 +276,17 @@ final class DBusConnection implements PortalBus {
         }
     }
 
-    /**
-     * Sends a method call and waits for its reply.
-     *
-     * @param call the method call, without a serial
-     * @param timeout how long to wait
-     * @return the method return
-     * @throws MediaException.Io if the reply is an error, the bus closes the connection or the reply
-     * does not arrive in time
-     */
     @Override
-    public DBusMessage call(DBusMessage call, Duration timeout) {
+    public DBusMessage exchange(DBusMessage call, Duration timeout) throws InterruptedException {
         var sent = send(call);
         var deadline = System.nanoTime() + timeout.toNanos();
         while (true) {
             var message = next(deadline);
             if (message == null) {
-                throw failure(call.iface() + "." + call.member() + " got no reply within " + timeout);
+                throw new CaptureException.DeviceFailure(call.iface() + "." + call.member(),
+                        call.iface() + "." + call.member() + " got no reply within " + timeout);
             }
             if (message.replySerial() == sent && (message.type() == DBusMessage.METHOD_RETURN || message.type() == DBusMessage.ERROR)) {
-                if (message.type() == DBusMessage.ERROR) {
-                    var detail = message.body().isEmpty() ? "" : ": " + message.body().getFirst();
-                    throw failure(call.iface() + "." + call.member() + " failed with " + message.errorName() + detail);
-                }
                 return message;
             }
             if (message.type() == DBusMessage.SIGNAL) {
@@ -322,7 +316,7 @@ final class DBusConnection implements PortalBus {
      * @param timeout how long the bus may take to accept it
      */
     @Override
-    public void addMatch(String rule, Duration timeout) {
+    public void addMatch(String rule, Duration timeout) throws InterruptedException {
         call(DBusMessage.call(BUS_NAME, BUS_PATH, BUS_NAME, "AddMatch", "s", rule), timeout);
     }
 
@@ -332,10 +326,10 @@ final class DBusConnection implements PortalBus {
      * @param wanted selects the signal; the others received meanwhile are dropped
      * @param timeout how long to wait
      * @return the signal, or empty when none arrived in time
-     * @throws MediaException.Io if the bus closes the connection
+     * @throws CaptureException if the bus closes the connection
      */
     @Override
-    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) {
+    public Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout) throws InterruptedException {
         while (!signals.isEmpty()) {
             var queued = signals.poll();
             if (wanted.test(queued)) {
@@ -415,7 +409,7 @@ final class DBusConnection implements PortalBus {
      * @param deadline the {@link System#nanoTime()} to give up at
      * @return the message, or {@code null} when none arrived before the deadline
      */
-    private DBusMessage next(long deadline) {
+    private DBusMessage next(long deadline) throws InterruptedException {
         while (true) {
             var length = DBusMessage.length(pending, 0, pendingLength);
             if (length >= 0 && pendingLength >= length) {
@@ -434,7 +428,7 @@ final class DBusConnection implements PortalBus {
      *
      * @param count the number of descriptors the header of the message names
      * @return the descriptors
-     * @throws MediaException.Io if fewer arrived
+     * @throws CaptureException if fewer arrived
      */
     private int[] takeDescriptors(int count) {
         if (count > pendingFds.size()) {
@@ -461,10 +455,13 @@ final class DBusConnection implements PortalBus {
      * @param deadline the {@link System#nanoTime()} to give up at
      * @return whether bytes arrived before the deadline
      */
-    private boolean fill(long deadline) {
+    private boolean fill(long deadline) throws InterruptedException {
         try (var scratch = Arena.ofConfined()) {
             var poll = scratch.allocate(Posix.POLLFD);
             while (true) {
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
                 var left = (deadline - System.nanoTime()) / 1_000_000;
                 if (left <= 0) {
                     return false;
@@ -472,9 +469,9 @@ final class DBusConnection implements PortalBus {
                 poll.set(JAVA_INT, 0, fd);
                 poll.set(JAVA_SHORT, Posix.POLLFD_EVENTS, Posix.POLLIN);
                 poll.set(JAVA_SHORT, Posix.POLLFD_REVENTS, (short) 0);
-                var ready = posix.poll(poll, 1, (int) Math.min(left, Integer.MAX_VALUE));
+                var ready = posix.poll(poll, 1, (int) Math.min(left, INTERRUPT_MILLIS));
                 if (ready < 0 && posix.errno() != Posix.EINTR) {
-                    throw new MediaException.Io("the session bus connection failed", Posix.failure("poll", posix.errno()));
+                    throw failure("poll", posix.errno());
                 }
                 if (ready > 0) {
                     break;
@@ -494,7 +491,7 @@ final class DBusConnection implements PortalBus {
             if (posix.errno() == Posix.EAGAIN) {
                 return true;
             }
-            throw new MediaException.Io("the session bus connection failed", Posix.failure("recvmsg", posix.errno()));
+            throw failure("recvmsg", posix.errno());
         }
         if (received == 0) {
             throw failure("the session bus closed the connection");
@@ -543,7 +540,7 @@ final class DBusConnection implements PortalBus {
             while (sent < bytes.length) {
                 var count = posix.send(fd, native_.asSlice(sent), bytes.length - sent);
                 if (count < 0) {
-                    throw new MediaException.Io("the session bus connection failed", Posix.failure("send", posix.errno()));
+                    throw failure("send", posix.errno());
                 }
                 sent += count;
             }
@@ -551,11 +548,18 @@ final class DBusConnection implements PortalBus {
     }
 
     /**
-     * Builds a failure of the connection.
+     * Builds the failure of the bus or of its protocol.
      */
-    private static MediaException.Io failure(String message) {
-        var cause = new IOException(message);
-        return new MediaException.Io(message, cause);
+    private static CaptureException.DeviceFailure failure(String message) {
+        return new CaptureException.DeviceFailure("d-bus", message);
+    }
+
+    /**
+     * Builds the failure of a call on the bus's socket.
+     */
+    private static CaptureException.DeviceFailure failure(String call, int errno) {
+        return new CaptureException.DeviceFailure(call, errno, "the session bus connection failed: " + call + ": "
+                + Posix.describe(errno));
     }
 
     @Override

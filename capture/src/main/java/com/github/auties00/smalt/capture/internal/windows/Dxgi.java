@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -367,11 +367,11 @@ final class Dxgi {
      *
      * @param result a pointer-sized slot receiving the factory
      * @return the {@code IDXGIFactory1} pointer
-     * @throws MediaException.Io if DXGI is unavailable or the factory cannot be created
+     * @throws CaptureException if DXGI is unavailable or the factory cannot be created
      */
     static MemorySegment createFactory(MemorySegment result) {
         if (FUNCTIONS == null) {
-            throw Com.failure("DXGI is not available", 0x80004005);
+            throw new CaptureException.Unsupported("dxgi", "DXGI is not available on this system");
         }
         int hr;
         try {
@@ -394,7 +394,7 @@ final class Dxgi {
      */
     static int createDefaultDevice(MemorySegment device, MemorySegment featureLevel, MemorySegment context) {
         if (FUNCTIONS == null) {
-            throw Com.failure("Direct3D 11 is not available", 0x80004005);
+            throw new CaptureException.Unsupported("direct3d 11", "Direct3D 11 is not available on this system");
         }
         var hr = 0;
         for (var driver : new int[]{DRIVER_TYPE_HARDWARE, DRIVER_TYPE_WARP}) {
@@ -421,7 +421,7 @@ final class Dxgi {
      */
     static int createDevice(MemorySegment adapter, MemorySegment device, MemorySegment featureLevel, MemorySegment context) {
         if (FUNCTIONS == null) {
-            throw Com.failure("Direct3D 11 is not available", 0x80004005);
+            throw new CaptureException.Unsupported("direct3d 11", "Direct3D 11 is not available on this system");
         }
         try {
             return (int) FUNCTIONS.createDevice().invokeExact(adapter, DRIVER_TYPE_UNKNOWN, MemorySegment.NULL, 0,

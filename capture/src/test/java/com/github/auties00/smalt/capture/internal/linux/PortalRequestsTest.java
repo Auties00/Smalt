@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,7 +57,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("a picked window is cast with a remembered share: types 2, persist_mode 2 and the old token, the new token returned")
-    void rememberedWindow() {
+    void rememberedWindow() throws InterruptedException {
         var bus = screenCast(5, 1 | 2, "token-2");
         var options = ScreenCaptureOptions.builder().cursor(false).persistence(ScreenCaptureOptions.Persistence.UNTIL_REVOKED)
                 .restoreToken("token-1").build();
@@ -91,7 +91,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("WHILE_RUNNING asks for persist_mode 1; a share not remembered sends neither option and has no token")
-    void persistModes() {
+    void persistModes() throws InterruptedException {
         var bus = screenCast(4, 1, "token");
         var transientShare = ScreenCaptureOptions.builder().persistence(ScreenCaptureOptions.Persistence.WHILE_RUNNING).build();
         try (var cast = ScreenCastPortal.start(bus, PortalScreenSession.selection(ScreenCastPortal.SOURCE_MONITOR, transientShare))) {
@@ -111,7 +111,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("a portal older than version 4 is sent no persist_mode or restore_token, and its cast has no token")
-    void oldPortal() {
+    void oldPortal() throws InterruptedException {
         var bus = screenCast(3, 1 | 2, "ignored");
         var options = ScreenCaptureOptions.builder().persistence(ScreenCaptureOptions.Persistence.UNTIL_REVOKED)
                 .restoreToken("token-1").build();
@@ -128,20 +128,20 @@ class PortalRequestsTest {
     void refusals() {
         var monitorsOnly = screenCast(5, 1, null);
         var window = PortalScreenSession.selection(ScreenCastPortal.SOURCE_WINDOW, ScreenCaptureOptions.defaults());
-        var unsupported = assertThrows(MediaException.Unsupported.class, () -> ScreenCastPortal.start(monitorsOnly, window));
+        var unsupported = assertThrows(CaptureException.Unsupported.class, () -> ScreenCastPortal.start(monitorsOnly, window));
         assertTrue(unsupported.getMessage().contains("windows"), unsupported.getMessage());
         assertEquals(List.of(), monitorsOnly.methods());
         assertTrue(monitorsOnly.closed);
 
         var cancelled = screenCast(5, 1 | 2, null);
         cancelled.responses.put("Start", options -> new ScriptedPortalBus.Response(1, Map.of()));
-        var failure = assertThrows(MediaException.Io.class, () -> ScreenCastPortal.start(cancelled, window));
+        var failure = assertThrows(CaptureException.AccessDenied.class, () -> ScreenCastPortal.start(cancelled, window));
         assertTrue(failure.getMessage().contains("cancelled by the user"), failure.getMessage());
         assertEquals(1, cancelled.calls("Close").size(), "the session created before the cancel is closed");
         assertTrue(cancelled.closed);
 
         var noPortal = new ScriptedPortalBus();
-        assertThrows(MediaException.Unsupported.class, () -> ScreenCastPortal.start(noPortal, window));
+        assertThrows(CaptureException.Unsupported.class, () -> ScreenCastPortal.start(noPortal, window));
     }
 
     @Test
@@ -164,7 +164,7 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("the camera portal is asked AccessCamera, then OpenPipeWireRemote with options only")
-    void cameraAccess() {
+    void cameraAccess() throws InterruptedException {
         var bus = camera(true);
         assertEquals(0, CameraPortal.open(bus));
         assertEquals(List.of("AccessCamera", "OpenPipeWireRemote"), bus.methods());
@@ -176,18 +176,18 @@ class PortalRequestsTest {
 
     @Test
     @DisplayName("no camera present asks nothing; a denied camera fails; a bus without the portal is unsupported")
-    void cameraRefusals() {
+    void cameraRefusals() throws InterruptedException {
         var absent = camera(false);
         assertEquals(-1, CameraPortal.open(absent));
         assertEquals(List.of(), absent.methods());
 
         var denied = camera(true);
         denied.responses.put("AccessCamera", options -> new ScriptedPortalBus.Response(1, Map.of()));
-        var failure = assertThrows(MediaException.Io.class, () -> CameraPortal.open(denied));
+        var failure = assertThrows(CaptureException.AccessDenied.class, () -> CameraPortal.open(denied));
         assertTrue(failure.getMessage().contains("AccessCamera was cancelled"), failure.getMessage());
         assertEquals(List.of("AccessCamera"), denied.methods());
         assertTrue(denied.closed);
 
-        assertThrows(MediaException.Unsupported.class, () -> CameraPortal.open(new ScriptedPortalBus()));
+        assertThrows(CaptureException.Unsupported.class, () -> CameraPortal.open(new ScriptedPortalBus()));
     }
 }

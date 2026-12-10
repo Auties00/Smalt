@@ -11,7 +11,7 @@ import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -343,7 +343,7 @@ class CoreAudioTapLiveTest {
         float volume;
         try {
             volume = AudioDevices.volume(device);
-        } catch (MediaException.Unsupported unsupported) {
+        } catch (CaptureException.Unsupported unsupported) {
             Skip.unlessDevice(false, "audio-volume", device.name() + " has no volume control: " + unsupported.getMessage());
             return;
         }
@@ -400,7 +400,7 @@ class CoreAudioTapLiveTest {
     }
 
     @Test
-    @DisplayName("is reported as unsupported, naming the permission, once the user has refused it")
+    @DisplayName("is reported as denied access, naming the permission, once the user has refused it")
     void refused() throws IOException, InterruptedException {
         var script = Skip.setting("smalt.test.tapPermissionScript", "SMALT_TEST_TAP_PERMISSION_SCRIPT");
         Skip.unless(!script.isEmpty(), "opt-in:capture-tap-refused",
@@ -409,7 +409,7 @@ class CoreAudioTapLiveTest {
         setPermission(script, 0);
         try {
             assertEquals(CoreAudio.TAP_PERMISSION_DENIED, CoreAudio.tapPermission());
-            var failure = assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openLoopback(device));
+            var failure = assertThrows(CaptureException.AccessDenied.class, () -> AudioDevices.openLoopback(device));
             assertTrue(failure.getMessage().contains("System Audio Recording"), failure.getMessage());
         } finally {
             setPermission(script, 2);
@@ -485,7 +485,7 @@ class CoreAudioTapLiveTest {
     @DisplayName("refuses the exclusive mode")
     void exclusive() {
         var options = AudioStreamOptions.builder().shareMode(AudioShareMode.EXCLUSIVE).build();
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openLoopback(output(), options));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openLoopback(output(), options));
     }
 
     @Test
@@ -493,7 +493,7 @@ class CoreAudioTapLiveTest {
     void missingDevice() {
         var ghost = new AudioDevice.Output("no-such-device-uid", "ghost", false,
                 List.of(new AudioDeviceFormat(48_000, 2, AudioSampleFormat.FLOAT32)));
-        assertThrows(MediaException.Io.class, () -> AudioDevices.openLoopback(ghost));
+        assertThrows(CaptureException.DeviceUnavailable.class, () -> AudioDevices.openLoopback(ghost));
     }
 
     @Test

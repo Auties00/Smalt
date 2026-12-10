@@ -2,6 +2,8 @@ package com.github.auties00.smalt.capture.internal.audio;
 
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 
 import java.time.Duration;
 import java.util.LinkedHashSet;
@@ -10,7 +12,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Reports device changes by listing the devices again and comparing the lists.
@@ -32,12 +33,12 @@ public final class PollingDeviceWatch implements AudioBackend.DeviceWatch {
     /**
      * Lists the inputs.
      */
-    private final Supplier<List<? extends AudioDevice>> inputs;
+    private final CaptureTask<List<? extends AudioDevice>, RuntimeException> inputs;
 
     /**
      * Lists the outputs.
      */
-    private final Supplier<List<? extends AudioDevice>> outputs;
+    private final CaptureTask<List<? extends AudioDevice>, RuntimeException> outputs;
 
     /**
      * Receives the events.
@@ -78,7 +79,7 @@ public final class PollingDeviceWatch implements AudioBackend.DeviceWatch {
      * @param sink receives the events
      * @param interval the interval between two listings without a poke
      */
-    public PollingDeviceWatch(Supplier<List<? extends AudioDevice>> inputs, Supplier<List<? extends AudioDevice>> outputs,
+    public PollingDeviceWatch(CaptureTask<List<? extends AudioDevice>, RuntimeException> inputs, CaptureTask<List<? extends AudioDevice>, RuntimeException> outputs,
                               Consumer<AudioDeviceEvent> sink, Duration interval) {
         this.inputs = Objects.requireNonNull(inputs, "inputs");
         this.outputs = Objects.requireNonNull(outputs, "outputs");
@@ -205,13 +206,13 @@ public final class PollingDeviceWatch implements AudioBackend.DeviceWatch {
      */
     private Snapshot snapshot() {
         try {
-            var in = inputs.get();
-            var out = outputs.get();
+            var in = inputs.run();
+            var out = outputs.run();
             var ids = new LinkedHashSet<String>();
             in.forEach(device -> ids.add(device.id()));
             out.forEach(device -> ids.add(device.id()));
             return new Snapshot(ids, defaultId(in), defaultId(out));
-        } catch (RuntimeException exception) {
+        } catch (CaptureException exception) {
             return null;
         }
     }

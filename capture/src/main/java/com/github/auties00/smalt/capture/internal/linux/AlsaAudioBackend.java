@@ -7,12 +7,11 @@ import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.PollingDeviceWatch;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -202,14 +201,14 @@ public final class AlsaAudioBackend implements AudioBackend {
      *
      * @implNote This implementation records, for a capture with voice processing, the sound server's
      * source the input is, as {@link PulseRecorder} describes.
-     * @throws MediaException.Unsupported if the options ask for the exclusive mode on a sound-server
+     * @throws CaptureException.Unsupported if the options ask for the exclusive mode on a sound-server
      * device, or for voice processing on an ALSA device the sound server does not stand behind
      */
     @Override
-    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
         if (options.voiceProcessing()) {
             checkShared(device, options);
-            var source = PulseDevices.serverTarget(device).orElseThrow(() -> new MediaException.Unsupported.Feature("voice processing",
+            var source = PulseDevices.serverTarget(device).orElseThrow(() -> new CaptureException.Unsupported("voice processing",
                     "voice processing needs a device of the PulseAudio or PipeWire sound server; the ALSA device "
                     + device.name() + " (" + device.id() + ") records without one"));
             var format = device.formats().isEmpty() ? null : device.formats().getFirst();
@@ -227,7 +226,7 @@ public final class AlsaAudioBackend implements AudioBackend {
     }
 
     @Override
-    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         if (PulseDevices.owns(device.id())) {
             checkShared(device, options);
             var format = device.formats().isEmpty() ? null : device.formats().getFirst();
@@ -243,19 +242,19 @@ public final class AlsaAudioBackend implements AudioBackend {
      *
      * @implNote This implementation records the monitor source of the sink the output plays to, at
      * the output's native format unless the options ask for another.
-     * @throws MediaException.Unsupported if no sound server answers, none of its sinks plays to the
+     * @throws CaptureException.Unsupported if no sound server answers, none of its sinks plays to the
      * output, or the options ask for the exclusive mode
      */
     @Override
-    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         checkShared(device, options);
         var server = server();
         if (server == null) {
-            throw new MediaException.Unsupported.Feature("loopback capture", "loopback capture needs a PulseAudio or PipeWire sound"
+            throw new CaptureException.Unsupported("loopback capture", "loopback capture needs a PulseAudio or PipeWire sound"
                     + " server, and none answers; bare ALSA has no loopback");
         }
         var monitor = PulseDevices.monitorOf(device.id(), server, PulseDevices::cardNumber).orElseThrow(
-                () -> new MediaException.Unsupported.Feature("loopback capture", "no sink of the sound server " + server.server()
+                () -> new CaptureException.Unsupported("loopback capture", "no sink of the sound server " + server.server()
                         + " plays to the audio device " + device.name() + " (" + device.id() + ")"));
         var format = device.formats().isEmpty() ? null : device.formats().getFirst();
         return PulseStream.openCapture(device, monitor, format == null ? 0 : format.sampleRate(),
@@ -267,11 +266,11 @@ public final class AlsaAudioBackend implements AudioBackend {
      *
      * @implNote This implementation records the sound server's playback streams of the processes, as
      * {@link PulseRecorder} describes.
-     * @throws MediaException.Unsupported if no sound server answers or {@code libpulse.so.0} lacks the
+     * @throws CaptureException.Unsupported if no sound server answers or {@code libpulse.so.0} lacks the
      * asynchronous stream API
      */
     @Override
-    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) {
+    public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {
         var include = mode == ProcessLoopbackMode.INCLUDE_TREE;
         return PulseRecorder.openProcesses(ProcessLoopbackDevice.of(processId, include), processId, include, options);
     }
@@ -286,7 +285,7 @@ public final class AlsaAudioBackend implements AudioBackend {
         var target = target(device);
         try (var server = connectForVolume(device)) {
             if (!server.setVolume(device.direction() == AudioDevice.Direction.INPUT, target, volume)) {
-                throw volumeFailure(device, "set the volume of");
+                throw volumeFailure(server, device, "set the volume of");
             }
         }
     }
@@ -301,7 +300,7 @@ public final class AlsaAudioBackend implements AudioBackend {
         var target = target(device);
         try (var server = connectForVolume(device)) {
             if (!server.setMute(device.direction() == AudioDevice.Direction.INPUT, target, muted)) {
-                throw volumeFailure(device, muted ? "mute" : "unmute");
+                throw volumeFailure(server, device, muted ? "mute" : "unmute");
             }
         }
     }
@@ -317,7 +316,7 @@ public final class AlsaAudioBackend implements AudioBackend {
         try (var server = connectForVolume(device)) {
             var level = server.level(device.direction() == AudioDevice.Direction.INPUT, target);
             if (level == null) {
-                throw volumeFailure(device, "read the volume of");
+                throw volumeFailure(server, device, "read the volume of");
             }
             return level;
         }
@@ -328,10 +327,10 @@ public final class AlsaAudioBackend implements AudioBackend {
      *
      * @param device the device to look up
      * @return the server's name of it
-     * @throws MediaException.Unsupported if the device is an ALSA device the server does not stand behind
+     * @throws CaptureException.Unsupported if the device is an ALSA device the server does not stand behind
      */
     private static String target(AudioDevice device) {
-        return PulseDevices.serverTarget(device).orElseThrow(() -> new MediaException.Unsupported.Feature(
+        return PulseDevices.serverTarget(device).orElseThrow(() -> new CaptureException.Unsupported(
                 "audio device volume",
                 "the ALSA device " + device.name() + " (" + device.id() + ") has no volume control of its own; its card's mixer"
                 + " controls are the driver's, and a device of the PulseAudio or PipeWire sound server has the volume"));
@@ -342,16 +341,16 @@ public final class AlsaAudioBackend implements AudioBackend {
      *
      * @param device the device the request is for
      * @return the connection, which the caller closes
-     * @throws MediaException.Unsupported if no server answers or the library lacks the volume API
+     * @throws CaptureException.Unsupported if no server answers or the library lacks the volume API
      */
     private static PulseServer connectForVolume(AudioDevice device) {
         if (!Pulse.streamsAvailable()) {
-            throw new MediaException.Unsupported.Feature("audio device volume", "the volume of " + device.name()
+            throw new CaptureException.Unsupported("audio device volume", "the volume of " + device.name()
                     + " needs libpulse.so.0 with its introspection API");
         }
         var server = PulseServer.connect();
         if (server == null) {
-            throw new MediaException.Unsupported.Feature("audio device volume", "the volume of " + device.name()
+            throw new CaptureException.Unsupported("audio device volume", "the volume of " + device.name()
                     + " is the sound server's, and no PulseAudio or PipeWire server answers");
         }
         return server;
@@ -360,14 +359,13 @@ public final class AlsaAudioBackend implements AudioBackend {
     /**
      * Builds the failure of a volume request the server did not carry out.
      *
+     * @param server the connection that carried the request
      * @param device the device the request was for
      * @param what what was asked, such as {@code read the volume of}
      * @return the exception
      */
-    private static MediaException.Io volumeFailure(AudioDevice device, String what) {
-        var message = "cannot " + what + " the audio device " + device.name() + ": the sound server has no such sink or source,"
-                      + " or refused the request";
-        return new MediaException.Io(message, new IOException(message));
+    private static CaptureException volumeFailure(PulseServer server, AudioDevice device, String what) {
+        return Pulse.failure("pa_context", "cannot " + what + " the audio device " + device.name(), server.error());
     }
 
     @Override
@@ -404,11 +402,11 @@ public final class AlsaAudioBackend implements AudioBackend {
      * Throws when the options ask for the exclusive mode, which the sound server's streams and the
      * loopback do not have.
      *
-     * @throws MediaException.Unsupported if the share mode is exclusive
+     * @throws CaptureException.Unsupported if the share mode is exclusive
      */
     private static void checkShared(AudioDevice device, AudioStreamOptions options) {
         if (options.shareMode() == AudioShareMode.EXCLUSIVE) {
-            throw new MediaException.Unsupported.Feature("audio share mode", "the sound server's streams of "
+            throw new CaptureException.Unsupported("audio share mode", "the sound server's streams of "
                     + device.name()
                     + " have no exclusive mode");
         }
@@ -417,11 +415,11 @@ public final class AlsaAudioBackend implements AudioBackend {
     /**
      * Throws when ALSA cannot be reached.
      *
-     * @throws MediaException.Unsupported if {@code libasound.so.2} is missing
+     * @throws CaptureException.Unsupported if {@code libasound.so.2} is missing
      */
     private static void checkAvailable() {
         if (!Alsa.available()) {
-            throw new MediaException.Unsupported.Feature("alsa", "libasound.so.2 is not installed");
+            throw new CaptureException.Unsupported("alsa", "libasound.so.2 is not installed");
         }
     }
 

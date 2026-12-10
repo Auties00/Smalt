@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -127,8 +126,8 @@ final class ProcessLoopback {
      * every process but that tree
      * @param arena the arena of the calling thread
      * @return the {@code IAudioClient}, which the caller releases
-     * @throws MediaException.Unsupported if the system has no process loopback
-     * @throws MediaException.Io if the activation fails
+     * @throws CaptureException.Unsupported if the system has no process loopback
+     * @throws CaptureException if the activation fails
      */
     static MemorySegment activate(long processId, boolean include, Arena arena) {
         if (ACTIVATE == null) {
@@ -153,7 +152,8 @@ final class ProcessLoopback {
         if (result < 0) {
             throw result == Wasapi.E_NOTFOUND || result == Com.E_NOTIMPL || result == Com.E_INVALIDARG
                     ? unsupported(String.format("the activation failed (0x%08X)", result))
-                    : Com.failure("cannot capture the sound of a process: ActivateAudioInterfaceAsync failed", result);
+                    : Com.failure("ActivateAudioInterfaceAsync",
+                            "cannot capture the sound of a process: ActivateAudioInterfaceAsync failed", result);
         }
         var operation = slot.get(ADDRESS, 0);
         try {
@@ -168,7 +168,7 @@ final class ProcessLoopback {
                 Com.release(client);
                 throw activated == Com.E_NOTIMPL || activated == Com.E_INVALIDARG || activated == Wasapi.E_NOTFOUND
                         ? unsupported(String.format("the activation failed (0x%08X)", activated))
-                        : Com.failure("cannot capture the sound of a process", activated);
+                        : Com.failure("ActivateAudioInterfaceAsync", "cannot capture the sound of a process", activated);
             }
             return client;
         } finally {
@@ -181,7 +181,7 @@ final class ProcessLoopback {
      * Waits until an activation completes.
      *
      * @param operation the {@code IActivateAudioInterfaceAsyncOperation}
-     * @throws MediaException.Io if it does not complete in time
+     * @throws CaptureException if it does not complete in time
      */
     private static void await(MemorySegment operation) {
         var latch = PENDING.computeIfAbsent(operation.address(), _ -> new CountDownLatch(1));
@@ -190,8 +190,8 @@ final class ProcessLoopback {
             while (true) {
                 try {
                     if (!latch.await(ACTIVATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                        var message = "timed out activating the sound capture of a process";
-                        throw new MediaException.Io(message, new IOException(message));
+                        throw new CaptureException.DeviceFailure("ActivateAudioInterfaceAsync",
+                                "timed out activating the sound capture of a process");
                     }
                     return;
                 } catch (InterruptedException exception) {
@@ -211,8 +211,8 @@ final class ProcessLoopback {
      * @param reason the detail
      * @return the exception
      */
-    private static MediaException.Unsupported unsupported(String reason) {
-        return new MediaException.Unsupported.Feature("process sound capture",
+    private static CaptureException.Unsupported unsupported(String reason) {
+        return new CaptureException.Unsupported("process sound capture",
                 "capturing the sound of one process needs the process loopback of Windows 10 build 20348 or later: "
                 + reason);
     }

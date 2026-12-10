@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -88,22 +87,35 @@ final class PortalClient implements AutoCloseable {
      *
      * @param name the property
      * @return its value, or {@code null} when the portal does not have it
-     * @throws MediaException.Unsupported if no portal answers on the bus
+     * @throws CaptureException.Unsupported if no portal answers on the bus
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    Object property(String name) {
+    Object property(String name) throws InterruptedException {
+        var call = DBusMessage.call(PORTAL, PORTAL_PATH, "org.freedesktop.DBus.Properties", "Get", "ss", iface, name);
         DBusMessage reply;
         try {
-            reply = bus.call(DBusMessage.call(PORTAL, PORTAL_PATH, "org.freedesktop.DBus.Properties", "Get", "ss",
-                    iface, name), CALL_TIMEOUT);
-        } catch (MediaException.Io failure) {
-            if (failure.getMessage() != null && failure.getMessage().contains("UnknownProperty")) {
+            reply = bus.exchange(call, CALL_TIMEOUT);
+        } catch (CaptureException failure) {
+            throw unanswered(failure);
+        }
+        if (reply.type() == DBusMessage.ERROR) {
+            if ("org.freedesktop.DBus.Error.UnknownProperty".equals(reply.errorName())) {
                 return null;
             }
-            throw new MediaException.Unsupported.Feature(feature, "no xdg-desktop-portal " + feature
-                    + " portal answers on the"
-                    + " session bus: " + failure.getMessage());
+            throw unanswered(PortalBus.failure(call, reply));
         }
         return !reply.body().isEmpty() && reply.body().getFirst() instanceof DBusMessage.Variant variant ? variant.value() : null;
+    }
+
+    /**
+     * Builds the failure of a bus on which the portal does not answer.
+     *
+     * @param cause why the property could not be read
+     * @return the failure
+     */
+    private CaptureException.Unsupported unanswered(CaptureException cause) {
+        return new CaptureException.Unsupported(feature, "no xdg-desktop-portal " + feature
+                + " portal answers on the session bus", cause);
     }
 
     /**
@@ -111,9 +123,10 @@ final class PortalClient implements AutoCloseable {
      *
      * @param name the property
      * @return its value, or {@code 0} when the portal does not have it
-     * @throws MediaException.Unsupported if no portal answers on the bus
+     * @throws CaptureException.Unsupported if no portal answers on the bus
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    long unsignedProperty(String name) {
+    long unsignedProperty(String name) throws InterruptedException {
         return property(name) instanceof Long number ? number : 0;
     }
 
@@ -127,9 +140,11 @@ final class PortalClient implements AutoCloseable {
      * ignored
      * @param options fills the options
      * @return the response's results
-     * @throws MediaException.Io if the response is not a success or does not arrive in time
+     * @throws CaptureException if the response is not a success or does not arrive in time
+     * @throws CaptureException.AccessDenied if the user refuses the request or dismisses its dialog
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    Map<?, ?> request(String method, String signature, String session, Options options) {
+    Map<?, ?> request(String method, String signature, String session, Options options) throws InterruptedException {
         var token = token();
         var expected = PORTAL_PATH + "/request/" + bus.uniqueName().substring(1).replace('.', '_') + "/" + token;
         bus.addMatch(responseRule(expected), CALL_TIMEOUT);
@@ -152,11 +167,13 @@ final class PortalClient implements AutoCloseable {
         }
         var response = bus.awaitSignal(signal -> handle.equals(signal.path()) && "Response".equals(signal.member())
                         && signal.signature().equals("ua{sv}"), RESPONSE_TIMEOUT)
-                .orElseThrow(() -> failure("the " + feature + " portal did not answer " + method + " within " + RESPONSE_TIMEOUT));
+                .orElseThrow(() -> new CaptureException.DeviceFailure(method, "the " + feature + " portal did not answer "
+                        + method + " within " + RESPONSE_TIMEOUT));
         var code = (Long) response.body().get(0);
         if (code != 0) {
-            throw failure(method + (code == 1 ? " was cancelled by the user"
-                    : " failed in the " + feature + " portal (response " + code + ")"));
+            throw code == 1 ? new CaptureException.AccessDenied(method + " was cancelled by the user")
+                    : new CaptureException.DeviceFailure(method, code.intValue(),
+                            method + " failed in the " + feature + " portal (response " + code + ")");
         }
         return (Map<?, ?>) response.body().get(1);
     }
@@ -169,9 +186,10 @@ final class PortalClient implements AutoCloseable {
      * @param signature its signature
      * @param arguments its arguments
      * @return the method return
-     * @throws MediaException.Io if the call fails
+     * @throws CaptureException if the call fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    DBusMessage call(String method, String signature, Object... arguments) {
+    DBusMessage call(String method, String signature, Object... arguments) throws InterruptedException {
         return bus.call(DBusMessage.call(PORTAL, PORTAL_PATH, iface, method, signature, arguments), CALL_TIMEOUT);
     }
 
@@ -181,14 +199,15 @@ final class PortalClient implements AutoCloseable {
      * @param session the session path for the screen cast portal, or {@code null} for the camera
      * portal, whose method takes only options
      * @return the descriptor, which the caller owns
-     * @throws MediaException.Io if the call fails or returns no descriptor
+     * @throws CaptureException if the call fails or returns no descriptor
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    int openPipeWireRemote(String session) {
+    int openPipeWireRemote(String session) throws InterruptedException {
         var options = new LinkedHashMap<String, DBusMessage.Variant>();
         var reply = session == null ? call("OpenPipeWireRemote", "a{sv}", options)
                 : call("OpenPipeWireRemote", "oa{sv}", session, options);
         if (!reply.signature().equals("h")) {
-            throw failure("OpenPipeWireRemote returned " + reply.signature());
+            throw new CaptureException.DeviceFailure("OpenPipeWireRemote", "OpenPipeWireRemote returned " + reply.signature());
         }
         return (Integer) reply.body().getFirst();
     }
@@ -197,8 +216,9 @@ final class PortalClient implements AutoCloseable {
      * Closes a portal session object.
      *
      * @param session the session's object path
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    void closeSession(String session) {
+    void closeSession(String session) throws InterruptedException {
         bus.call(DBusMessage.call(PORTAL, session, "org.freedesktop.portal.Session", "Close", ""), CALL_TIMEOUT);
     }
 
@@ -208,13 +228,13 @@ final class PortalClient implements AutoCloseable {
      * @param results the results of a response
      * @param key the result
      * @return the value
-     * @throws MediaException.Io if the result is missing
+     * @throws CaptureException if the result is missing
      */
     Object value(Map<?, ?> results, String key) {
         if (results.get(key) instanceof DBusMessage.Variant variant) {
             return variant.value();
         }
-        throw failure("the " + feature + " portal did not return " + key);
+        throw new CaptureException.DeviceFailure(iface, "the " + feature + " portal did not return " + key);
     }
 
     /**
@@ -251,16 +271,6 @@ final class PortalClient implements AutoCloseable {
      */
     static DBusMessage.Variant unsigned(long value) {
         return new DBusMessage.Variant("u", value);
-    }
-
-    /**
-     * Builds a failure of the portal.
-     *
-     * @param message the description
-     * @return the failure
-     */
-    static MediaException.Io failure(String message) {
-        return new MediaException.Io(message, new IOException(message));
     }
 
     /**

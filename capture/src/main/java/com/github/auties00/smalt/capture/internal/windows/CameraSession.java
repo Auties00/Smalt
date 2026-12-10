@@ -1,19 +1,18 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.FrameExchange;
 import com.github.auties00.smalt.capture.internal.PacketQueue;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.time.Duration;
@@ -106,11 +105,12 @@ final class CameraSession implements CameraCaptureSession {
      *
      * @param mode the requested mode, or {@code null} for the driver's default
      * @return the session
-     * @throws MediaException.Io if the camera cannot be opened
-     * @throws MediaException.Unsupported if Media Foundation is missing or the camera cannot
+     * @throws CaptureException if the camera cannot be opened
+     * @throws CaptureException.Unsupported if Media Foundation is missing or the camera cannot
      * capture in {@code mode}
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    static CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return start(camera, mode, false);
     }
 
@@ -119,11 +119,12 @@ final class CameraSession implements CameraCaptureSession {
      *
      * @param mode the requested mode, whose format is compressed
      * @return the session
-     * @throws MediaException.Io if the camera cannot be opened
-     * @throws MediaException.Unsupported if Media Foundation is missing or the camera cannot
+     * @throws CaptureException if the camera cannot be opened
+     * @throws CaptureException.Unsupported if Media Foundation is missing or the camera cannot
      * capture in {@code mode}
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static CompressedCameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    static CompressedCameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return new CompressedCameraSession(start(camera, mode, true));
     }
 
@@ -134,9 +135,9 @@ final class CameraSession implements CameraCaptureSession {
      * @param compressed whether the samples are passed through undecoded
      * @return the session
      */
-    private static CameraSession start(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) {
+    private static CameraSession start(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) throws InterruptedException {
         if (!MediaFoundation.available()) {
-            throw new MediaException.Unsupported.Feature("media foundation", "Media Foundation is not installed on this system");
+            throw new CaptureException.Unsupported("media foundation", "Media Foundation is not installed on this system");
         }
         var pump = new PumpThread("smalt-camera-capture", Thread.NORM_PRIORITY);
         var worker = new Worker(camera, mode, compressed, pump);
@@ -349,7 +350,7 @@ final class CameraSession implements CameraCaptureSession {
          *
          * @param failure the failure the readers receive
          */
-        private void fail(MediaException failure) {
+        private void fail(Throwable failure) {
             if (compressed) {
                 packets.fail(failure);
             } else {
@@ -387,12 +388,8 @@ final class CameraSession implements CameraCaptureSession {
                     MediaFoundation.startup();
                     started = true;
                     openCamera(arena);
-                } catch (MediaException exception) {
+                } catch (Throwable exception) {
                     pump.failOpen(exception);
-                    return;
-                } catch (RuntimeException exception) {
-                    var message = "cannot open the camera " + camera.name();
-                    pump.failOpen(new MediaException.Io(message, new IOException(message, exception)));
                     return;
                 } finally {
                     pump.markOpen();
@@ -401,11 +398,8 @@ final class CameraSession implements CameraCaptureSession {
                     return;
                 }
                 capture(arena);
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 fail(exception);
-            } catch (RuntimeException exception) {
-                var message = "the camera " + camera.name() + " failed";
-                fail(new MediaException.Io(message, new IOException(message, exception)));
             } finally {
                 releaseCamera();
                 if (started) {
@@ -421,8 +415,8 @@ final class CameraSession implements CameraCaptureSession {
          * Opens the camera, chooses its media type and creates the exchange.
          *
          * @param arena the arena of the capture thread
-         * @throws MediaException.Io if a Media Foundation call fails
-         * @throws MediaException.Unsupported if no media type serves the requested mode
+         * @throws CaptureException if a Media Foundation call fails
+         * @throws CaptureException.Unsupported if no media type serves the requested mode
          */
         private void openCamera(Arena arena) {
             source = CameraDevices.openSource(camera.id(), arena);
@@ -438,14 +432,14 @@ final class CameraSession implements CameraCaptureSession {
             var types = CameraDevices.nativeTypes(reader, arena);
             var chosen = NativeType.choose(types, mode, CameraDevices.currentType(reader, arena));
             if (chosen == null) {
-                throw new MediaException.Unsupported.Feature("capture mode", mode == null
+                throw new CaptureException.Unsupported("capture mode", mode == null
                         ? "the camera " + camera.name() + " offers no supported pixel format"
                         : "the camera " + camera.name() + " cannot capture " + mode.width() + "x" + mode.height()
                           + " at " + mode.frameRate() + " frames per second"
                           + (mode.format() == null ? "" : " in " + mode.format()));
             }
             if (chosen.width() < 2 || chosen.height() < 2) {
-                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name()
+                throw new CaptureException.Unsupported("capture mode", "the camera " + camera.name()
                         + " delivers "
                         + chosen.width() + "x" + chosen.height() + " frames");
             }
@@ -464,7 +458,7 @@ final class CameraSession implements CameraCaptureSession {
                 packets = new PacketQueue(chosen.format().family());
             } else {
                 converter = new CameraConverter(chosen);
-                LimitChecks.checkPicture(MediaLimits.DEFAULT, converter.width(), converter.height());
+                CaptureLimits.checkPicture("the frame of the camera " + camera.name(), converter.width(), converter.height());
                 exchange = new FrameExchange(converter.width(), converter.height(), chosen.color());
             }
             start = System.nanoTime();
@@ -494,7 +488,8 @@ final class CameraSession implements CameraCaptureSession {
                     Com.check(hr, "IMFSourceReader::ReadSample");
                     var status = flags.get(JAVA_INT, 0);
                     if ((status & MediaFoundation.READER_ERROR) != 0) {
-                        throw Com.failure("the camera " + camera.name() + " reported an error", hr);
+                        throw new CaptureException.DeviceFailure("IMFSourceReader::ReadSample",
+                                "the camera " + camera.name() + " reported an error");
                     }
                     if ((status & MediaFoundation.READER_CURRENT_TYPE_CHANGED) != 0 && !compressed) {
                         var current = CameraDevices.currentType(reader, arena);
@@ -528,7 +523,7 @@ final class CameraSession implements CameraCaptureSession {
          * @param sample the {@code IMFSample}
          * @param sampleTime the sample time in 100-nanosecond units
          * @param buffers the buffer access helper of the capture thread
-         * @throws MediaException.Io if too many consecutive frames failed to convert
+         * @throws CaptureException if too many consecutive frames failed to convert
          */
         private void deliver(MemorySegment sample, long sampleTime, Buffers buffers) {
             var out = exchange.acquire();
@@ -542,10 +537,15 @@ final class CameraSession implements CameraCaptureSession {
             }
             try {
                 buffers.convert(sample, converter, target);
+            } catch (CaptureException exception) {
+                if (++badFrames >= MAX_BAD_FRAMES) {
+                    throw exception;
+                }
+                return;
             } catch (MediaException | IndexOutOfBoundsException exception) {
                 if (++badFrames >= MAX_BAD_FRAMES) {
-                    var message = "the camera " + camera.name() + " delivers frames that cannot be converted";
-                    throw new MediaException.Io(message, new IOException(message, exception));
+                    throw new CaptureException.DeviceFailure("convert camera frame", "the camera " + camera.name()
+                            + " delivered " + MAX_BAD_FRAMES + " consecutive frames that cannot be converted");
                 }
                 return;
             }
@@ -662,7 +662,7 @@ final class CameraSession implements CameraCaptureSession {
          *
          * @param sample the {@code IMFSample}
          * @return the number of bytes copied
-         * @throws MediaException if the sample cannot be read or exceeds the default limits
+         * @throws CaptureException if the sample cannot be read or exceeds the default limits
          */
         int copy(MemorySegment sample) {
             Com.check(Com.call(sample, MediaFoundation.SAMPLE_CONVERT_TO_CONTIGUOUS_BUFFER, slot),
@@ -672,7 +672,7 @@ final class CameraSession implements CameraCaptureSession {
                 Com.check(Com.call(buffer, MediaFoundation.BUFFER_LOCK, scanline, count, length), "IMFMediaBuffer::Lock");
                 try {
                     var size = Integer.toUnsignedLong(length.get(JAVA_INT, 0));
-                    LimitChecks.checkAllocation(MediaLimits.DEFAULT, size);
+                    CaptureLimits.checkAllocation("a frame of the camera", size);
                     if (bytes.length < size) {
                         bytes = new byte[(int) size];
                     }
@@ -692,7 +692,8 @@ final class CameraSession implements CameraCaptureSession {
          * @param sample the {@code IMFSample}
          * @param converter the converter of the sample's media type
          * @param out the picture receiving the frame
-         * @throws MediaException if the sample cannot be read or decoded
+         * @throws CaptureException if the sample cannot be read
+         * @throws MediaException if a Motion-JPEG sample cannot be decoded
          * @throws IndexOutOfBoundsException if the buffer is smaller than its media type requires
          */
         void convert(MemorySegment sample, CameraConverter converter, YuvPicture out) {

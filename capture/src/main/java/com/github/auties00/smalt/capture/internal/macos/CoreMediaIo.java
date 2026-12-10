@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.lang.foreign.Arena;
@@ -255,6 +256,19 @@ final class CoreMediaIo {
      */
     private CoreMediaIo() {
         throw new AssertionError();
+    }
+
+    /**
+     * Builds the failure of a call on a virtual camera.
+     *
+     * @param operation the name of the failed call
+     * @param status the {@code OSStatus} or {@code CVReturn}
+     * @param camera the virtual camera, as named in the message
+     * @return the failure
+     */
+    static CaptureException failure(String operation, int status, String camera) {
+        return new CaptureException.DeviceFailure(operation, status, operation + " failed for " + camera
+                + " (status " + status + ")");
     }
 
     /**

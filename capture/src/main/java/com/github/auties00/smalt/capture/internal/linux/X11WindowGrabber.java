@@ -1,19 +1,17 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
@@ -140,22 +138,21 @@ final class X11WindowGrabber implements ScreenGrabber {
      * @param window the window to grab, as listed
      * @param options the region and pointer settings
      * @return the grabber
-     * @throws MediaException.Io if the X server cannot be reached or the window no longer exists
-     * @throws MediaException.Unsupported if the window or the part of the region on it is smaller than 2x2
+     * @throws CaptureException if the X server cannot be reached or the window no longer exists
+     * @throws CaptureException.Unsupported if the window or the part of the region on it is smaller than 2x2
      */
     static X11WindowGrabber open(X11Windowing windowing, CaptureDevice.Window window, ScreenCaptureOptions options) {
         long id;
         try {
             id = Long.parseUnsignedLong(window.id());
         } catch (NumberFormatException exception) {
-            throw new MediaException.Io("the window " + window.name() + " is not an X11 window",
-                    new IOException("invalid window id " + window.id()));
+            throw new CaptureException.DeviceUnavailable("the window " + window.name() + " is not an X11 window");
         }
         var x11 = windowing.x11();
         var display = x11.openDisplay();
         if (display.equals(MemorySegment.NULL)) {
-            throw new MediaException.Io("cannot connect to the X server",
-                    new IOException("XOpenDisplay(\"" + System.getenv("DISPLAY") + "\") failed"));
+            throw new CaptureException.DeviceFailure("XOpenDisplay", "cannot connect to the X server "
+                    + System.getenv("DISPLAY"));
         }
         X11ErrorTrap.register(x11, display);
         var arena = Arena.ofShared();
@@ -170,7 +167,7 @@ final class X11WindowGrabber implements ScreenGrabber {
             var width = attributes.get(JAVA_INT, X11Windowing.ATTRIBUTES_WIDTH);
             var height = attributes.get(JAVA_INT, X11Windowing.ATTRIBUTES_HEIGHT);
             var area = CaptureArea.of(options, width, height, "the window " + window.name());
-            LimitChecks.checkPicture(MediaLimits.DEFAULT, area.width(), area.height());
+            CaptureLimits.checkPicture("the captured area of the window " + window.name(), area.width(), area.height());
             var composite = windowing.hasComposite(display);
             if (composite) {
                 windowing.redirect(display, id);
@@ -184,7 +181,7 @@ final class X11WindowGrabber implements ScreenGrabber {
             var cursor = options.cursor() && windowing.hasFixes(display) ? new X11Cursor(windowing, display) : null;
             return new X11WindowGrabber(windowing, display, root, id, window.name(), options, composite, cursor, arena,
                     attributes, area);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (redirected) {
                 windowing.unredirect(display, id);
                 x11.sync(display);
@@ -199,8 +196,8 @@ final class X11WindowGrabber implements ScreenGrabber {
     /**
      * Returns the failure of a window that no longer exists.
      */
-    private static MediaException.Io gone(String name) {
-        return new MediaException.Io("the window " + name + " no longer exists", new IOException("BadWindow"));
+    private static CaptureException.DeviceUnavailable gone(String name) {
+        return new CaptureException.DeviceUnavailable("the window " + name + " no longer exists");
     }
 
     /**
@@ -286,16 +283,16 @@ final class X11WindowGrabber implements ScreenGrabber {
             bytesPerLine = header.get(JAVA_INT, X11.IMAGE_BYTES_PER_LINE);
             format = format(header);
             if (format == null) {
-                throw new MediaException.Unsupported.Feature("x11 visual", "the window's pixel format is not a TrueColor format of 16,"
+                throw new CaptureException.Unsupported("x11 visual", "the window's pixel format is not a TrueColor format of 16,"
                         + " 24 or 32 bits per pixel");
             }
             if (bytesPerLine < (long) format.bytesPerPixel() * areaWidth) {
-                throw new MediaException.Io("the X server returned a malformed image",
-                        new IOException("bytes_per_line " + bytesPerLine + " for " + areaWidth + " pixels"));
+                throw new CaptureException.DeviceFailure("XGetImage", "the X server returned an image of " + bytesPerLine
+                        + " bytes per line for " + areaWidth + " pixels");
             }
             var size = Math.multiplyExact(bytesPerLine, areaHeight);
             if (pixels.length < size) {
-                LimitChecks.checkAllocation(MediaLimits.DEFAULT, size);
+                CaptureLimits.checkAllocation("the image of the window", size);
                 pixels = new byte[size];
             }
             var data = MemorySegment.ofAddress(header.get(JAVA_LONG, X11.IMAGE_DATA)).reinterpret(size);
@@ -308,7 +305,7 @@ final class X11WindowGrabber implements ScreenGrabber {
         if (layout == null) {
             var size = Math.multiplyExact(4 * areaWidth, areaHeight);
             if (expanded.length < size) {
-                LimitChecks.checkAllocation(MediaLimits.DEFAULT, size);
+                CaptureLimits.checkAllocation("the image of the window", size);
                 expanded = new byte[size];
             }
             format.expand(pixels, bytesPerLine, areaWidth, areaHeight, expanded);

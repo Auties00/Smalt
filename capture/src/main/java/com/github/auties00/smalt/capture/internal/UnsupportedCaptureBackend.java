@@ -7,7 +7,7 @@ import com.github.auties00.smalt.capture.CompressedCaptureSession;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.VideoDeviceEvent;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -41,7 +41,7 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
     /**
      * Fails: capture is not available.
      *
-     * @throws MediaException.Unsupported always
+     * @throws CaptureException.Unsupported always
      */
     @Override
     public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) {
@@ -51,7 +51,7 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
     /**
      * Fails: capture is not available.
      *
-     * @throws MediaException.Unsupported always
+     * @throws CaptureException.Unsupported always
      */
     @Override
     public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
@@ -61,7 +61,7 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
     /**
      * Fails: capture is not available.
      *
-     * @throws MediaException.Unsupported always
+     * @throws CaptureException.Unsupported always
      */
     @Override
     public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
@@ -71,7 +71,7 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
     /**
      * Fails: capture is not available.
      *
-     * @throws MediaException.Unsupported always
+     * @throws CaptureException.Unsupported always
      */
     @Override
     public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
@@ -94,7 +94,7 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
      *
      * @return the failure
      */
-    private MediaException.Unsupported unsupported() {
-        return new MediaException.Unsupported.Feature("capture", "video capture is not available on " + platform);
+    private CaptureException.Unsupported unsupported() {
+        return new CaptureException.Unsupported("capture", "video capture is not available on " + platform);
     }
 }

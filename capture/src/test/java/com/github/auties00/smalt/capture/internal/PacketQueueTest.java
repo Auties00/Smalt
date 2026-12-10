@@ -1,12 +1,11 @@
 package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.CameraPixelFormat;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -84,11 +83,11 @@ class PacketQueueTest {
     void ends() throws Exception {
         var queue = queue(4);
         queue.offer(IDR, IDR.length, 0);
-        var failure = new MediaException.Io("gone", new IOException("gone"));
+        var failure = new CaptureException.DeviceUnavailable("gone");
         queue.fail(failure);
         assertTrue(queue.isStopped());
         assertTrue(queue.take().keyframe());
-        assertSame(failure, assertThrows(MediaException.Io.class, queue::take));
+        assertSame(failure, assertThrows(CaptureException.DeviceUnavailable.class, queue::take));
         assertNull(queue.take());
 
         var blocked = queue(4);

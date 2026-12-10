@@ -10,9 +10,9 @@ import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.VideoDeviceEvent;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
 import com.github.auties00.smalt.capture.internal.VideoDeviceWatch;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.time.Duration;
@@ -146,7 +146,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * seconds besides.
      */
     @Override
-    public AutoCloseable watch(Consumer<VideoDeviceEvent> sink) {
+    public AutoCloseable watch(Consumer<VideoDeviceEvent> sink) throws InterruptedException {
         var watch = new VideoDeviceWatch(this::cameraIds, this::screens, sink, Duration.ofSeconds(1), 5);
         var notifications = DeviceNotifications.start(watch::poke);
         return () -> {
@@ -168,12 +168,12 @@ public final class WindowsCaptureBackend implements CaptureBackend {
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported if Media Foundation is not installed, or the camera
+     * @throws CaptureException.Unsupported if Media Foundation is not installed, or the camera
      * offers no media type of the mode's size and frame rate
      * in a pixel format this backend converts
      */
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return CameraSession.open(camera, mode);
     }
 
@@ -184,12 +184,12 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * Media Foundation source reader and copies each sample as the camera sent it.
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return CameraSession.openCompressed(camera, mode);
     }
 
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         return ScreenSession.open(screen, options);
     }
 
@@ -201,14 +201,14 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * encoded the same way.
      */
     @Override
-    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         return HdrScreenSession.open(screen, options, false);
     }
 
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
         if (!TopWindows.available() || !Gdi.available()) {
-            throw new MediaException.Unsupported.Feature("window capture", "the window functions of user32.dll are not available");
+            throw new CaptureException.Unsupported("window capture", "the window functions of user32.dll are not available");
         }
         return ScreenSession.open(window, options, false);
     }
@@ -223,7 +223,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      */
     @Override
     public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
-        throw new MediaException.Unsupported.Feature("virtual camera",
+        throw new CaptureException.Unsupported("virtual camera",
                 "Windows virtual cameras (MFCreateVirtualCamera) need a"
                 + " media source registered as a COM library that the Frame Server service loads; Smalt bundles no"
                 + " native library");

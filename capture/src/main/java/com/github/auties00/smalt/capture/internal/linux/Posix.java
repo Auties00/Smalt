@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -48,6 +48,11 @@ final class Posix {
      * The {@code O_CLOEXEC} open flag, octal {@code 02000000}.
      */
     static final int O_CLOEXEC = 0x80000;
+
+    /**
+     * Operation not permitted.
+     */
+    static final int EPERM = 1;
 
     /**
      * The {@code ENOENT} error: no such file or directory.
@@ -669,6 +674,7 @@ final class Posix {
      */
     static String describe(int errno) {
         return switch (errno) {
+            case EPERM -> "EPERM (operation not permitted)";
             case ENOENT -> "ENOENT (no such file or directory)";
             case EINTR -> "EINTR (interrupted system call)";
             case EIO -> "EIO (input/output error)";
@@ -686,14 +692,22 @@ final class Posix {
     }
 
     /**
-     * Builds the I/O failure of a call.
+     * Builds the failure of a call on a device: the subtype the error number identifies, or a
+     * {@link CaptureException.DeviceFailure} carrying it.
      *
-     * @param what the operation that failed
+     * @param operation the name of the failed call
+     * @param message the description of the failure, to which the error is appended
      * @param errno the error number
      * @return the failure
      */
-    static IOException failure(String what, int errno) {
-        return new IOException(what + " failed: " + describe(errno));
+    static CaptureException failure(String operation, String message, int errno) {
+        var detail = message + ": " + describe(errno);
+        return switch (errno) {
+            case EBUSY -> new CaptureException.DeviceBusy(detail);
+            case EACCES, EPERM -> new CaptureException.AccessDenied(detail);
+            case ENOENT, ENODEV, ENXIO -> new CaptureException.DeviceUnavailable(detail);
+            default -> new CaptureException.DeviceFailure(operation, errno, detail);
+        };
     }
 
     /**

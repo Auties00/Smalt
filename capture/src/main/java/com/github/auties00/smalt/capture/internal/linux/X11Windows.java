@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -42,7 +42,7 @@ final class X11Windows {
      * Lists the windows of the display named by {@code DISPLAY}.
      *
      * @return the windows, front to back; empty without a display or Xlib
-     * @throws MediaException.Io if the X server cannot be reached
+     * @throws CaptureException if the X server cannot be reached
      */
     static List<CaptureDevice.Window> list() {
         var name = System.getenv("DISPLAY");
@@ -53,8 +53,7 @@ final class X11Windows {
         var x11 = windowing.x11();
         var display = x11.openDisplay();
         if (display.equals(MemorySegment.NULL)) {
-            throw new MediaException.Io("cannot connect to the X server " + name,
-                    new IOException("XOpenDisplay(\"" + name + "\") failed"));
+            throw new CaptureException.DeviceFailure("XOpenDisplay", "cannot connect to the X server " + name);
         }
         X11ErrorTrap.register(x11, display);
         try {
@@ -70,7 +69,7 @@ final class X11Windows {
      *
      * @param id the identifier
      * @return the window, or empty when it is not a listed window
-     * @throws MediaException.Io if the X server cannot be reached
+     * @throws CaptureException if the X server cannot be reached
      */
     static Optional<CaptureDevice.Window> find(String id) {
         return list().stream().filter(window -> window.id().equals(id)).findFirst();
@@ -204,7 +203,7 @@ final class X11Windows {
                 if (!command.isEmpty()) {
                     return command;
                 }
-            } catch (IOException | RuntimeException exception) {
+            } catch (IOException exception) {
                 // a process of another host or already gone: the window class names the application instead
             }
         }

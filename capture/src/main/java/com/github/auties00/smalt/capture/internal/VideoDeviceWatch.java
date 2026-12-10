@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.VideoDeviceEvent;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Reports camera and screen changes by listing the devices again and comparing the lists.
@@ -28,9 +28,9 @@ public final class VideoDeviceWatch implements AutoCloseable {
      */
     static final String THREAD_NAME = "smalt-video-watch";
 
-    private final Supplier<List<String>> cameras;
+    private final CaptureTask<List<String>, InterruptedException> cameras;
 
-    private final Supplier<List<CaptureDevice.Screen>> screens;
+    private final CaptureTask<List<CaptureDevice.Screen>, RuntimeException> screens;
 
     private final Consumer<VideoDeviceEvent> sink;
 
@@ -63,9 +63,11 @@ public final class VideoDeviceWatch implements AutoCloseable {
      * @param sink receives the events, on the watch thread
      * @param interval the interval between two screen listings without a poke
      * @param cameraEvery the number of intervals between two camera listings without a poke, at least 1
+     * @throws InterruptedException if the thread is interrupted while the first listing waits
      */
-    public VideoDeviceWatch(Supplier<List<String>> cameras, Supplier<List<CaptureDevice.Screen>> screens,
-                            Consumer<VideoDeviceEvent> sink, Duration interval, int cameraEvery) {
+    public VideoDeviceWatch(CaptureTask<List<String>, InterruptedException> cameras,
+                            CaptureTask<List<CaptureDevice.Screen>, RuntimeException> screens,
+                            Consumer<VideoDeviceEvent> sink, Duration interval, int cameraEvery) throws InterruptedException {
         this.cameras = Objects.requireNonNull(cameras, "cameras");
         this.screens = Objects.requireNonNull(screens, "screens");
         this.sink = Objects.requireNonNull(sink, "sink");
@@ -133,7 +135,12 @@ public final class VideoDeviceWatch implements AutoCloseable {
             List<String> cameraIds = previous.cameras();
             if (full || sinceCameras >= cameraEvery || previous.cameras() == null) {
                 sinceCameras = 0;
-                var listed = listCameras();
+                List<String> listed;
+                try {
+                    listed = listCameras();
+                } catch (InterruptedException exception) {
+                    return;
+                }
                 if (listed != null) {
                     cameraIds = listed;
                 }
@@ -164,10 +171,10 @@ public final class VideoDeviceWatch implements AutoCloseable {
      *
      * @return the identifiers, or {@code null} if the listing failed
      */
-    private List<String> listCameras() {
+    private List<String> listCameras() throws InterruptedException {
         try {
-            return List.copyOf(cameras.get());
-        } catch (RuntimeException exception) {
+            return List.copyOf(cameras.run());
+        } catch (CaptureException exception) {
             return null;
         }
     }
@@ -179,8 +186,8 @@ public final class VideoDeviceWatch implements AutoCloseable {
      */
     private List<CaptureDevice.Screen> listScreens() {
         try {
-            return List.copyOf(screens.get());
-        } catch (RuntimeException exception) {
+            return List.copyOf(screens.run());
+        } catch (CaptureException exception) {
             return null;
         }
     }

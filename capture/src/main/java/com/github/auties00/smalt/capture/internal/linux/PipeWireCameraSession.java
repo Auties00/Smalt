@@ -5,15 +5,14 @@ import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.capture.CompressedCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.NativeCameraControls;
 import com.github.auties00.smalt.capture.internal.PacketQueue;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.track.Packet;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -145,7 +144,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     /**
      * The failure that ended the stream before the first raw buffer, or {@code null}.
      */
-    private IOException endFailure;
+    private Throwable endFailure;
 
     /**
      * The scratch copy of a compressed frame; used by the loop's thread.
@@ -200,10 +199,11 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @param camera a camera {@link PipeWireCameras} listed
      * @param mode the mode, or {@code null} for the default
      * @return the session
-     * @throws MediaException.Unsupported if the camera cannot capture {@code mode}
-     * @throws MediaException.Io if the camera is gone or the stream fails
+     * @throws CaptureException.Unsupported if the camera cannot capture {@code mode}
+     * @throws CaptureException if the camera is gone or the stream fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return open(camera, mode, false);
     }
 
@@ -213,10 +213,11 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @param camera a camera {@link PipeWireCameras} listed
      * @param mode a mode of a compressed family
      * @return the session
-     * @throws MediaException.Unsupported if the camera cannot capture {@code mode}
-     * @throws MediaException.Io if the camera is gone or the stream fails
+     * @throws CaptureException.Unsupported if the camera cannot capture {@code mode}
+     * @throws CaptureException if the camera is gone or the stream fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    static CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         var session = open(camera, mode, true);
         return new CompressedCaptureSession() {
             @Override
@@ -254,28 +255,26 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     /**
      * Connects, chooses the offer and opens the stream.
      */
-    private static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) {
+    private static PipeWireCameraSession open(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) throws InterruptedException {
         var graph = PipeWireCameras.connect();
         if (graph == null) {
-            throw new MediaException.Io("the camera " + camera.name() + " is not connected",
-                    new IOException("no PipeWire connection reaches the cameras"));
+            throw new CaptureException.DeviceUnavailable("the camera " + camera.name() + " is not connected");
         }
         PipeWireCameraSession session = null;
         try {
             var node = PipeWireCameras.node(graph, camera.id());
             if (node == null) {
-                throw new MediaException.Io("the camera " + camera.name() + " is not connected",
-                        new IOException("no PipeWire node " + camera.id()));
+                throw new CaptureException.DeviceUnavailable("the camera " + camera.name() + " is not connected");
             }
             var offer = PipeWireCameraFormats.select(PipeWireCameraFormats.offers(graph.enumFormats(node.id())), mode, compressed);
             if (compressed != offer.offer().format().compressed()) {
-                throw new MediaException.Unsupported.Feature("pipewire camera mode", "the camera sends " + offer.offer().format()
+                throw new CaptureException.Unsupported("pipewire camera mode", "the camera sends " + offer.offer().format()
                         + (compressed ? ", which is not compressed" : ", which a picture session does not decode"));
             }
             session = new PipeWireCameraSession(camera, offer, graph, compressed);
             session.connect(node.id());
             return session;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (session != null) {
                 session.close();
             } else {
@@ -288,7 +287,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     /**
      * Connects the stream to the node and waits for the format.
      */
-    private void connect(int node) {
+    private void connect(int node) throws InterruptedException {
         var lookup = MethodHandles.lookup();
         MemorySegment events;
         try {
@@ -316,13 +315,13 @@ final class PipeWireCameraSession implements CameraCaptureSession {
         try {
             stream = PipeWire.streamNew(graph.core(), "smalt-camera", "media.type=Video media.category=Capture media.role=Camera");
             if (stream.equals(MemorySegment.NULL)) {
-                throw new MediaException.Io("cannot create a PipeWire stream", new IOException("pw_stream_new failed"));
+                throw new CaptureException.DeviceFailure("pw_stream_new", "cannot create a PipeWire stream");
             }
             PipeWire.addListener(stream, arena.allocate(PipeWire.HOOK), events);
             var connected = PipeWire.connectStream(stream, node, params, 1);
             if (connected < 0) {
-                throw new MediaException.Io("cannot connect to the camera " + camera.name(),
-                        new IOException("pw_stream_connect returned " + connected));
+                throw new CaptureException.DeviceFailure("pw_stream_connect", connected,
+                        "cannot connect to the camera " + camera.name() + " (" + connected + ")");
             }
             var deadline = System.nanoTime() + FORMAT_TIMEOUT_SECONDS * 1_000_000_000L;
             while (color == null && state != PipeWire.STATE_ERROR) {
@@ -330,11 +329,15 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                 if (left <= 0) {
                     break;
                 }
-                PipeWire.timedWait(loop, (int) Math.max(1, left));
+                PipeWire.timedWait(loop, 1);
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
             }
             if (color == null) {
-                throw new MediaException.Io("the camera " + camera.name() + " did not negotiate a format", new IOException(
-                        state == PipeWire.STATE_ERROR ? "the stream failed: " + error : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
+                throw new CaptureException.DeviceFailure("pw_stream_connect", "the camera " + camera.name() + " did not negotiate a format: "
+                        + (state == PipeWire.STATE_ERROR ? "the stream failed: " + error
+                        : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
             }
         } finally {
             PipeWire.unlock(loop);
@@ -349,7 +352,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
             state = current;
             if (current == PipeWire.STATE_ERROR) {
                 error = message.equals(MemorySegment.NULL) ? "unknown error" : message.reinterpret(4096).getString(0);
-                end(new IOException(error));
+                end(new CaptureException.DeviceFailure("pw_stream", "the camera " + camera.name() + " failed: " + error));
             } else if (current == PipeWire.STATE_STREAMING) {
                 streamed = true;
             } else if (current == PipeWire.STATE_UNCONNECTED && streamed) {
@@ -424,16 +427,16 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                 PipeWire.queue(stream, newest);
             }
         } catch (Throwable failure) {
-            end(failure instanceof IOException io ? io : new IOException("the camera frame could not be read", failure));
+            end(failure);
         }
     }
 
     /**
      * Copies a buffer into the exchange or the packet queue.
      *
-     * @throws IOException if the buffer's layout changed since the first buffer
+     * @throws CaptureException if the buffer's layout changed since the first buffer
      */
-    private void take(MemorySegment buffer) throws IOException {
+    private void take(MemorySegment buffer) {
         var spa = buffer.reinterpret(8).get(ADDRESS, 0).reinterpret(PipeWire.SPA_BUFFER.byteSize());
         var count = spa.get(JAVA_INT, PipeWire.BUFFER_N_DATAS);
         if (count < 1 || count > MAX_PLANES) {
@@ -477,7 +480,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
         if (current == null) {
             current = frames(count, strides, memory[0].byteSize());
         } else if (!Arrays.equals(current.strides(), strides) && !offer.offer().format().compressed()) {
-            throw new IOException("the camera changed the layout of its buffers");
+            throw new CaptureException.DeviceFailure("pw_stream_dequeue_buffer", "the camera changed the layout of its buffers");
         }
         var frame = current.exchange().producerFrame();
         var length = current.layout().copy(memory, offsets, used, false, frame.data());
@@ -494,12 +497,13 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @param strides their strides
      * @param maxSize the size of the first block, the capacity of a compressed frame
      * @return the frames
-     * @throws IOException if the buffer's planes do not match the format
+     * @throws CaptureException if the buffer's planes do not match the format
      */
-    private Frames frames(int planes, int[] strides, long maxSize) throws IOException {
+    private Frames frames(int planes, int[] strides, long maxSize) {
         var format = PipeWireCameraFormats.pixelFormat(offer.subtype(), offer.format(), planes);
         if (format == null || format.memoryPlanes() != planes) {
-            throw new IOException("the camera sends " + offer.offer().format() + " in " + planes + " planes");
+            throw new CaptureException.Unsupported("pipewire camera format", "the camera sends " + offer.offer().format() + " in "
+                    + planes + " planes");
         }
         var layout = new V4l2FrameLayout(format, offer.offer().width(), offer.offer().height(), V4l2.FIELD_NONE,
                 format.compressed() ? new int[]{0} : strides);
@@ -524,12 +528,12 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      *
      * @param failure the cause, or {@code null} when the camera simply stopped
      */
-    private void end(IOException failure) {
+    private void end(Throwable failure) {
         if (packets != null) {
             if (failure == null) {
                 packets.finish();
             } else {
-                packets.fail(new MediaException.Io(failure.getMessage(), failure));
+                packets.fail(failure);
             }
             return;
         }
@@ -597,8 +601,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                     return new Frame(picture, raw.timestampMicros());
                 }
                 if (++unusable >= MAX_UNUSABLE_FRAMES) {
-                    var cause = new IOException("the camera delivered " + unusable + " consecutive frames that could not be converted");
-                    throw new MediaException.Io(cause.getMessage(), cause);
+                    throw new CaptureException.DeviceFailure("convert camera frame", "the camera " + camera.name()
+                            + " delivered " + unusable + " consecutive frames that cannot be converted");
                 }
             }
         } finally {
@@ -610,7 +614,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * Waits until the first buffer fixed the layout of the frames.
      *
      * @return the frames, or {@code null} when the session closed or the stream ended first
-     * @throws MediaException.Io if the stream failed first
+     * @throws CaptureException if the stream failed first
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
     private Frames awaitFrames() throws InterruptedException {
         framesLock.lockInterruptibly();
@@ -622,7 +627,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                 return closed ? null : frames;
             }
             if (endFailure != null && !closed) {
-                throw new MediaException.Io(endFailure.getMessage(), endFailure);
+                throw Native.raise(endFailure);
             }
             return null;
         } finally {

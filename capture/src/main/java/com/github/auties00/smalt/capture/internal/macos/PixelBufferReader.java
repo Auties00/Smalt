@@ -1,16 +1,15 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.HdrCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
-import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 
 /**
@@ -47,7 +46,7 @@ final class PixelBufferReader {
      * @param target the picture to fill
      * @return the filled picture: {@code target}, or a picture wrapping its planes with the
      * buffer's color description; {@code null} when the buffer could not be locked
-     * @throws MediaException.Io if the buffer has a pixel format or layout this reader cannot read
+     * @throws CaptureException if the buffer has a pixel format or layout this reader cannot read
      */
     YuvPicture read(MemorySegment pixelBuffer, YuvPicture target) {
         if (!CoreVideo.lock(pixelBuffer)) {
@@ -84,8 +83,8 @@ final class PixelBufferReader {
             }
             return target.color().equals(color) ? target : relabel(target, color);
         } catch (IllegalArgumentException inconsistent) {
-            throw new MediaException.Io("the capture device delivered an inconsistent frame",
-                    new IOException(inconsistent.getMessage(), inconsistent));
+            throw new CaptureException.DeviceFailure("read CVPixelBuffer", "the capture device delivered an inconsistent frame",
+                    inconsistent);
         } finally {
             CoreVideo.unlock(pixelBuffer);
         }
@@ -100,7 +99,7 @@ final class PixelBufferReader {
      * @param pixelBuffer the {@code CVPixelBufferRef}
      * @param target the 10-bit picture to fill, in the color of {@link HdrCaptureSession#COLOR}
      * @return {@code target}, or {@code null} when the buffer could not be locked
-     * @throws MediaException.Io if the buffer is not a 10-bit biplanar buffer whose attachments describe
+     * @throws CaptureException if the buffer is not a 10-bit biplanar buffer whose attachments describe
      * BT.2020 primaries and matrix with the PQ transfer
      */
     Yuv16Picture readHdr(MemorySegment pixelBuffer, Yuv16Picture target) {
@@ -137,8 +136,8 @@ final class PixelBufferReader {
             }
             return target;
         } catch (IllegalArgumentException inconsistent) {
-            throw new MediaException.Io("the capture device delivered an inconsistent frame",
-                    new IOException(inconsistent.getMessage(), inconsistent));
+            throw new CaptureException.DeviceFailure("read CVPixelBuffer", "the capture device delivered an inconsistent frame",
+                    inconsistent);
         } finally {
             CoreVideo.unlock(pixelBuffer);
         }
@@ -163,8 +162,7 @@ final class PixelBufferReader {
      * @param what the unreadable feature
      * @return the failure
      */
-    private static MediaException.Io unreadable(String what) {
-        return new MediaException.Io("the capture device delivered " + what,
-                new IOException("unreadable CVPixelBuffer: " + what));
+    private static CaptureException.DeviceFailure unreadable(String what) {
+        return new CaptureException.DeviceFailure("read CVPixelBuffer", "the capture device delivered " + what);
     }
 }

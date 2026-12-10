@@ -2,7 +2,7 @@ package com.github.auties00.smalt.capture.audio;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 /**
  * Plays audio on an open output device.
@@ -28,7 +28,7 @@ import com.github.auties00.smalt.exception.MediaException;
  * }
  *
  * <p>When the device is unplugged or fails, the next write or {@link #drain()} throws a
- * {@link MediaException.Io} once, and every later write discards its audio.
+ * {@link CaptureException} once, and every later write discards its audio.
  *
  * <p>A session is written by one thread at a time; {@link #close()} may be called from any
  * thread, also while another thread is blocked in a write, and the other methods are safe from
@@ -95,9 +95,9 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * meanwhile
      * @throws IllegalArgumentException if the buffer's rate or channel count differs from the
      * session's
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting; the
      * frames queued so far stay queued
-     * @throws MediaException.Io if the device failed, once
      */
     int write(AudioBuffer buffer) throws InterruptedException;
 
@@ -111,9 +111,9 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * @return the number of frames queued, {@code frames} unless the session ended meanwhile
      * @throws IndexOutOfBoundsException if the frames do not fit in {@code samples} from
      * {@code offset}
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting; the
      * frames queued so far stay queued
-     * @throws MediaException.Io if the device failed, once
      */
     int write(float[] samples, int offset, int frames) throws InterruptedException;
 
@@ -128,9 +128,9 @@ public interface AudioPlaybackSession extends AutoCloseable {
      * @return the number of frames queued, {@code frames} unless the session ended meanwhile
      * @throws IndexOutOfBoundsException if the frames do not fit in {@code samples} from
      * {@code offset}
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting; the
      * frames queued so far stay queued
-     * @throws MediaException.Io if the device failed, once
      */
     int write(short[] samples, int offset, int frames) throws InterruptedException;
 
@@ -170,8 +170,8 @@ public interface AudioPlaybackSession extends AutoCloseable {
     /**
      * Waits until every queued frame has been handed to the device and played.
      *
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io if the device failed, once
      */
     void drain() throws InterruptedException;
 

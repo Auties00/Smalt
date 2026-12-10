@@ -2,7 +2,7 @@ package com.github.auties00.smalt.capture.audio;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 /**
  * Delivers the audio of an open input device, or of an output device's loopback.
@@ -26,7 +26,7 @@ import com.github.auties00.smalt.exception.MediaException;
  * }
  * }
  *
- * <p>When the device is unplugged or fails, the next read throws a {@link MediaException.Io}
+ * <p>When the device is unplugged or fails, the next read throws a {@link CaptureException}
  * once, after the audio captured before the failure, and every later read reports the end.
  *
  * <p>A session is read by one thread at a time; {@link #close()} may be called from any thread,
@@ -92,8 +92,8 @@ public interface AudioCaptureSession extends AutoCloseable {
      * @return planar float samples in {@code [-1, 1]} of {@link #periodFrames()} frames (fewer
      * only for the last chunk before the end), owned by the session and valid until the
      * next call; or {@code null} once the session is closed or the device stopped
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io if the device failed, once
      */
     AudioBuffer read() throws InterruptedException;
 
@@ -110,9 +110,9 @@ public interface AudioCaptureSession extends AutoCloseable {
      * is set); or {@code -1} when the session had already ended
      * @throws IndexOutOfBoundsException if the frames do not fit in {@code samples} from
      * {@code offset}
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted before any frame was
      * read; the queued audio stays queued
-     * @throws MediaException.Io if the device failed, once
      */
     int read(float[] samples, int offset, int frames) throws InterruptedException;
 
@@ -129,9 +129,9 @@ public interface AudioCaptureSession extends AutoCloseable {
      * is set); or {@code -1} when the session had already ended
      * @throws IndexOutOfBoundsException if the frames do not fit in {@code samples} from
      * {@code offset}
+     * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted before any frame was
      * read; the queued audio stays queued
-     * @throws MediaException.Io if the device failed, once
      */
     int read(short[] samples, int offset, int frames) throws InterruptedException;
 

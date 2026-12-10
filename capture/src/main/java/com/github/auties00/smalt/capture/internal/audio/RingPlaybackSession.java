@@ -4,7 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -146,9 +146,10 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
     /**
      * Reports that the device failed; the writer receives the failure once.
      *
-     * @param exception the failure
+     * @param exception the failure: a {@link CaptureException}, or the unchecked exception or error of a
+     * defect
      */
-    public void fail(MediaException exception) {
+    public void fail(Throwable exception) {
         ring.fail(exception);
     }
 

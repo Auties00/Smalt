@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * Runs Objective-C work on a platform thread inside an autorelease pool.
@@ -29,38 +29,65 @@ final class PlatformThreads {
     /**
      * Runs work and returns its result.
      *
-     * <p>A caller interrupted while waiting for a moved task keeps waiting, since the task owns
-     * native state, and has its interrupt status restored afterwards. The unchecked exception or
-     * error the work throws is rethrown as is.
+     * <p>A caller interrupted while waiting for a moved task interrupts the task's thread and keeps
+     * waiting, since the task owns native state: work that gives up its own wait ends the call with its
+     * {@link InterruptedException}, and work that completes leaves the caller's interrupt status set.
+     * Whatever else the work throws is rethrown as is.
      *
      * @param <T> the type of the result
+     * @param <X> what the work throws besides {@link CaptureException}
      * @return the result
+     * @throws CaptureException the capture failure of the work
+     * @throws X the other failure of the work
      */
-    static <T> T call(Supplier<T> work) {
-        return call(work, PlatformThreads::inPool);
+    static <T, X extends Exception> T call(CaptureTask<T, X> work) throws CaptureException, X {
+        return call(work, PlatformThreads::<T, X>inPool);
     }
 
     /**
      * Runs work through a runner on a platform thread and returns its result.
      *
-     * <p>This is {@link #call(Supplier)} with the autorelease pool replaced by {@code runner},
+     * <p>This is {@link #call(CaptureTask)} with the autorelease pool replaced by {@code runner},
      * which receives the work and runs it on the platform thread.
      *
      * @param runner runs the work on the platform thread
      * @param <T> the type of the result
+     * @param <X> what the work throws besides {@link CaptureException}
      * @return the result
+     * @throws CaptureException the capture failure of the work
+     * @throws X the other failure of the work
      */
-    static <T> T call(Supplier<T> work, Function<Supplier<T>, T> runner) {
+    static <T, X extends Exception> T call(CaptureTask<T, X> work, Runner<T, X> runner) throws CaptureException, X {
         Objects.requireNonNull(work, "work");
         Objects.requireNonNull(runner, "runner");
         if (!Thread.currentThread().isVirtual()) {
-            return runner.apply(work);
+            return runner.run(work);
         }
-        return Native.callOnPlatformThread(THREAD_NAME, () -> runner.apply(work));
+        CaptureTask<T, X> moved = () -> runner.run(work);
+        return Native.callOnPlatformThread(THREAD_NAME, moved);
     }
 
     /**
-     * Runs work that returns nothing, like {@link #call(Supplier)}.
+     * Runs work on the platform thread it is called on.
+     *
+     * @param <T> the type of the result
+     * @param <X> what the work throws besides {@link CaptureException}
+     */
+    @FunctionalInterface
+    interface Runner<T, X extends Exception> {
+        /**
+         * Runs the work.
+         *
+         * @param work the work
+         * @return the result
+         * @throws CaptureException the capture failure of the work
+         * @throws X the other failure of the work
+         */
+        T run(CaptureTask<T, X> work) throws CaptureException, X;
+    }
+
+    /**
+     * Runs work that returns nothing, like {@link #call(CaptureTask)}.
      */
     static void run(Runnable work) {
         Objects.requireNonNull(work, "work");
@@ -73,10 +100,10 @@ final class PlatformThreads {
     /**
      * Runs work on the calling platform thread inside an autorelease pool.
      */
-    private static <T> T inPool(Supplier<T> work) {
+    private static <T, X extends Exception> T inPool(CaptureTask<T, X> work) throws CaptureException, X {
         var pool = ObjC.pushPool();
         try {
-            return work.get();
+            return work.run();
         } finally {
             ObjC.popPool(pool);
         }

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -106,7 +106,7 @@ final class Displays {
      * (see {@link Gdi#usePhysicalPixels()}).
      *
      * @return the screens, the primary one first, then from left to right and top to bottom
-     * @throws MediaException.Io if both DXGI and GDI enumeration fail
+     * @throws CaptureException if both DXGI and GDI enumeration fail
      */
     static List<CaptureDevice.Screen> list() {
         try (var arena = Arena.ofConfined()) {
@@ -125,7 +125,7 @@ final class Displays {
                     } finally {
                         Com.release(factory);
                     }
-                } catch (MediaException exception) {
+                } catch (CaptureException exception) {
                     bounds.clear();
                 }
             }
@@ -166,7 +166,7 @@ final class Displays {
      * @param factory the {@code IDXGIFactory1}
      * @param arena   the arena of the temporary structures
      * @return the outputs, in adapter and output order
-     * @throws MediaException.Io if an enumeration call fails
+     * @throws CaptureException if an enumeration call fails
      */
     static List<Output> outputs(MemorySegment factory, Arena arena) {
         var outputs = new ArrayList<Output>();
@@ -208,7 +208,7 @@ final class Displays {
                 }
             }
             return outputs;
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             for (var output : outputs) {
                 output.close();
             }
@@ -224,7 +224,7 @@ final class Displays {
      * @param arena      the arena of the temporary structures
      * @return the output, which the caller closes, or {@code null} when no attached output has
      *         that name
-     * @throws MediaException.Io if an enumeration call fails
+     * @throws CaptureException if an enumeration call fails
      */
     static Output find(MemorySegment factory, String deviceName, Arena arena) {
         Output found = null;

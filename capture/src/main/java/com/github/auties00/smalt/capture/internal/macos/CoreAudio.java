@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -172,6 +171,11 @@ final class CoreAudio {
      * {@code kAudioDevicePermissionsError}: another process owns the device exclusively.
      */
     static final int PERMISSIONS_ERROR = FourCc.of("!hog");
+
+    /**
+     * {@code kAudioHardwareBadDeviceError}: the device no longer exists.
+     */
+    private static final int BAD_DEVICE_ERROR = FourCc.of("!dev");
 
     /**
      * {@code kAudioObjectPropertyScopeGlobal}.
@@ -969,7 +973,7 @@ final class CoreAudio {
      *
      * @param arena the arena to allocate in
      * @return the unit, which {@link #dispose(MemorySegment)} releases
-     * @throws MediaException.Io if the unit cannot be created
+     * @throws CaptureException if the unit cannot be created
      */
     static MemorySegment newHalOutputUnit(Arena arena) {
         return newOutputUnit(arena, UNIT_SUBTYPE_HAL_OUTPUT);
@@ -981,7 +985,7 @@ final class CoreAudio {
      * @param arena the arena to allocate in
      * @param subtype {@link #UNIT_SUBTYPE_HAL_OUTPUT} or {@link #UNIT_SUBTYPE_VOICE_PROCESSING}
      * @return the unit, which {@link #dispose(MemorySegment)} releases
-     * @throws MediaException.Io if the unit cannot be created
+     * @throws CaptureException if the unit cannot be created
      */
     static MemorySegment newOutputUnit(Arena arena, int subtype) {
         var description = arena.allocate(JAVA_INT, 5);
@@ -991,14 +995,14 @@ final class CoreAudio {
         try {
             var component = (MemorySegment) COMPONENT_FIND_NEXT.invokeExact(MemorySegment.NULL, description);
             if (ObjC.isNull(component)) {
-                throw failure("the " + (subtype == UNIT_SUBTYPE_HAL_OUTPUT ? "HAL output" : "voice processing")
-                              + " audio unit is missing", -1);
+                throw new CaptureException.Unsupported("audio unit", "the "
+                        + (subtype == UNIT_SUBTYPE_HAL_OUTPUT ? "HAL output" : "voice processing") + " audio unit is missing");
             }
             var slot = arena.allocate(ADDRESS);
             check((int) COMPONENT_INSTANCE_NEW.invokeExact(component, slot), "AudioComponentInstanceNew");
             return slot.get(ADDRESS, 0);
         } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
+            throw Native.raise(throwable);
         }
     }
 
@@ -1180,23 +1184,32 @@ final class CoreAudio {
      *
      * @param status the {@code OSStatus}
      * @param operation the name of the failed call
-     * @throws MediaException.Io if {@code status} is not zero
+     * @throws CaptureException if {@code status} is not zero
      */
     static void check(int status, String operation) {
         if (status != 0) {
-            throw failure(operation + " failed" + (status == PERMISSIONS_ERROR ? ": another application uses the device exclusively" : ""), status);
+            throw failure(operation, operation + " failed"
+                    + (status == PERMISSIONS_ERROR ? ": another application uses the device exclusively" : ""), status);
         }
     }
 
     /**
-     * Builds the failure raised for a failed call.
+     * Builds the failure raised for a failed call: the subtype the status identifies, or a
+     * {@link CaptureException.DeviceFailure} carrying it.
      *
-     * @param message the description of the failure
+     * @param operation the name of the failed call
+     * @param message the description of the failure, to which the status is appended
      * @param status the {@code OSStatus}
      * @return the exception
      */
-    static MediaException.Io failure(String message, int status) {
+    static CaptureException failure(String operation, String message, int status) {
         var detail = message + String.format(Locale.ROOT, " (OSStatus %d)", status);
-        return new MediaException.Io(detail, new IOException(detail));
+        if (status == PERMISSIONS_ERROR) {
+            return new CaptureException.DeviceBusy(detail);
+        }
+        if (status == BAD_DEVICE_ERROR || status == BAD_OBJECT_ERROR) {
+            return new CaptureException.DeviceUnavailable(detail);
+        }
+        return new CaptureException.DeviceFailure(operation, status, detail);
     }
 }

@@ -1,10 +1,9 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 import java.util.List;
@@ -25,7 +24,7 @@ public final class LinuxParsers {
      *
      * @param data the bytes received from the bus
      * @return the number of messages decoded
-     * @throws MediaException.Malformed if a message is malformed
+     * @throws CaptureException.DeviceFailure if a message is malformed
      */
     public static int dbus(byte[] data) {
         var offset = 0;
@@ -33,7 +32,7 @@ public final class LinuxParsers {
         while (offset < data.length) {
             var length = DBusMessage.length(data, offset, data.length - offset);
             if (length < 0 || length > data.length - offset) {
-                throw new MediaException.Malformed("a truncated D-Bus message");
+                throw new CaptureException.DeviceFailure("read D-Bus message", "a truncated D-Bus message");
             }
             var message = DBusMessage.decode(data, offset, length, fds -> new int[fds]);
             if (message.signature().equals("ua{sv}")) {
@@ -51,7 +50,7 @@ public final class LinuxParsers {
      *
      * @param data the pod
      * @return the format, or empty when the pod is not a raw video format
-     * @throws MediaException.Malformed if the pod is malformed
+     * @throws CaptureException.DeviceFailure if the pod is malformed
      */
     public static Optional<String> spa(byte[] data) {
         return Optional.ofNullable(SpaPod.readVideoFormat(data)).map(Object::toString);
@@ -62,7 +61,7 @@ public final class LinuxParsers {
      *
      * @param data the pod
      * @return the modes, or empty when the pod offers none this backend reads
-     * @throws MediaException.Malformed if the pod is malformed
+     * @throws CaptureException.DeviceFailure if the pod is malformed
      */
     public static Optional<String> cameraFormats(byte[] data) {
         var modes = PipeWireCameraFormats.modes(PipeWireCameraFormats.offers(List.of(data)));
@@ -98,14 +97,9 @@ public final class LinuxParsers {
      *
      * @param data the events
      * @return the screens
-     * @throws MediaException.Malformed if an event is malformed
-     * @throws MediaException.Io if the events end before the listing completes
+     * @throws CaptureException.DeviceFailure if an event is malformed or the events end before the listing completes
      */
     public static List<CaptureDevice.Screen> wayland(byte[] data) {
-        try {
-            return WaylandOutputs.replay(data);
-        } catch (IOException exception) {
-            throw new MediaException.Io(exception.getMessage(), exception);
-        }
+        return WaylandOutputs.replay(data);
     }
 }

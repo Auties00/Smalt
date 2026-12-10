@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.BayerDemosaic;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.MjpegReducer;
@@ -123,9 +124,8 @@ final class FrameConverter {
      * @param bytesPerLine the driver's row stride of the first plane, or 0 for a tight stride
      * @param color the color of the raw formats' samples
      * @param kernel the row kernel
-     * @throws MediaException.Unsupported if the size is smaller than 2x2 or the stride cannot hold a
-     * row
-     * @throws MediaException.LimitExceeded if the size exceeds the default limits
+     * @throws CaptureException.Unsupported if the size is smaller than 2x2 or exceeds the default limits, or the
+     * stride cannot hold a row
      */
     FrameConverter(V4l2PixelFormat format, int width, int height, int bytesPerLine, ColorInfo color, ConversionKernel kernel) {
         this(new V4l2FrameLayout(format, width, height, V4l2.FIELD_NONE, bytesPerLine), color, kernel);

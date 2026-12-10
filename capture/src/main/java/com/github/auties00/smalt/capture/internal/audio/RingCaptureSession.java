@@ -4,7 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -180,9 +180,10 @@ public final class RingCaptureSession implements AudioCaptureSession {
     /**
      * Reports that the device failed; the reader receives the queued audio, then the failure.
      *
-     * @param exception the failure
+     * @param exception the failure: a {@link CaptureException}, or the unchecked exception or error of a
+     * defect
      */
-    public void fail(MediaException exception) {
+    public void fail(Throwable exception) {
         ring.fail(exception);
     }
 

@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -12,7 +11,7 @@ import java.util.concurrent.TimeUnit;
  * hand-shake that lets the opener wait for the device to open.
  *
  * <p>The opener constructs the pump, starts it with the session's work and calls
- * {@link #awaitOpen(Duration, String, Runnable)}; the work calls {@link #failOpen(MediaException)}
+ * {@link #awaitOpen(Duration, String, Runnable)}; the work calls {@link #failOpen(Throwable)}
  * when the device cannot be opened and {@link #markOpen()} once opening ended either way. Closing
  * joins the thread for a bounded time with {@link #join(Duration)}. This class is thread-safe.
  */
@@ -20,7 +19,7 @@ public final class PumpThread {
     private final String name;
     private final int priority;
     private final CountDownLatch opened = new CountDownLatch(1);
-    private volatile MediaException openFailure;
+    private volatile Throwable openFailure;
     private volatile Thread thread;
 
     /**
@@ -51,9 +50,10 @@ public final class PumpThread {
     /**
      * Records why the device could not be opened; called by the work before {@link #markOpen()}.
      *
-     * @param failure the failure the opener throws
+     * @param failure the failure the opener throws: a {@link CaptureException}, or the unchecked exception or
+     * error of a defect
      */
-    public void failOpen(MediaException failure) {
+    public void failOpen(Throwable failure) {
         openFailure = failure;
     }
 
@@ -68,34 +68,31 @@ public final class PumpThread {
      * Waits until the work opened the device.
      *
      * <p>When the wait is interrupted, times out or the opening failed, {@code abandon} runs before
-     * the failure is thrown, so the work releases the device as soon as it gets it. The interrupt
-     * status of an interrupted caller is restored.
+     * the failure is thrown, so the work releases the device as soon as it gets it.
      *
      * @param timeout the longest wait
      * @param device the device, as named in failure messages (for example "the camera Front")
      * @param abandon makes the work give up and release the device
-     * @throws MediaException.Io if the wait is interrupted or times out
-     * @throws MediaException the failure the work recorded with {@link #failOpen(MediaException)}
+     * @throws CaptureException the failure the work recorded with {@link #failOpen(Throwable)}, or a
+     * {@link CaptureException.DeviceFailure} if the wait times out
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public void awaitOpen(Duration timeout, String device, Runnable abandon) {
+    public void awaitOpen(Duration timeout, String device, Runnable abandon) throws InterruptedException {
         boolean done;
         try {
             done = opened.await(timeout.toNanos(), TimeUnit.NANOSECONDS);
         } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
             abandon.run();
-            var message = "interrupted while opening " + device;
-            throw new MediaException.Io(message, new IOException(message, exception));
+            throw exception;
         }
         if (!done) {
             abandon.run();
-            var message = "timed out opening " + device;
-            throw new MediaException.Io(message, new IOException(message));
+            throw new CaptureException.DeviceFailure("open device", "timed out opening " + device);
         }
         var failure = openFailure;
         if (failure != null) {
             abandon.run();
-            throw failure;
+            throw Native.raise(failure);
         }
     }
 

@@ -4,7 +4,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.ChildJvm;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.BeforeAll;
@@ -124,7 +124,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("an exclusive playback takes the device and frees it on close")
-    void playback() {
+    void playback() throws InterruptedException {
         var device = pair().output();
         try (var session = AudioDevices.openPlayback(device, EXCLUSIVE)) {
             assertEquals(PID, owner(device));
@@ -188,10 +188,10 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("a second exclusive stream of one direction is refused and does not free the device")
-    void second() {
+    void second() throws InterruptedException {
         var device = pair().input();
         try (var ignored = AudioDevices.openCapture(device, EXCLUSIVE)) {
-            assertThrows(MediaException.Io.class, () -> AudioDevices.openCapture(device, EXCLUSIVE));
+            assertThrows(CaptureException.DeviceBusy.class, () -> AudioDevices.openCapture(device, EXCLUSIVE));
             assertEquals(PID, owner(device));
         }
         assertEquals(CoreAudioHog.NO_OWNER, owner(device));
@@ -223,7 +223,7 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("an exclusive playback runs the device at the asked rate and restores it on close")
-    void playbackRate() {
+    void playbackRate() throws InterruptedException {
         var device = pair().output();
         var previous = nominalRate(device);
         var wanted = otherRate(device);
@@ -236,13 +236,13 @@ class CoreAudioHogLiveTest {
 
     @Test
     @DisplayName("the second direction of a device must run at the first one's rate, and is refused without disturbing it")
-    void secondDirectionRate() {
+    void secondDirectionRate() throws InterruptedException {
         var pair = pair();
         var previous = nominalRate(pair.input());
         var wanted = otherRate(pair.input());
         try (var ignored = AudioDevices.openCapture(pair.input(), EXCLUSIVE.toBuilder().sampleRate(wanted).build())) {
             var other = EXCLUSIVE.toBuilder().sampleRate(previous).build();
-            assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openPlayback(pair.output(), other));
+            assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openPlayback(pair.output(), other));
             assertEquals(PID, owner(pair.input()));
             assertEquals(wanted, nominalRate(pair.input()));
         }
@@ -273,9 +273,9 @@ class CoreAudioHogLiveTest {
         var device = pair().input();
         var channels = device.formats().getFirst().channels();
         var rate = EXCLUSIVE.toBuilder().sampleRate(12_345).build();
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openCapture(device, rate));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openCapture(device, rate));
         var count = EXCLUSIVE.toBuilder().channels(channels + 1).build();
-        assertThrows(MediaException.Unsupported.class, () -> AudioDevices.openCapture(device, count));
+        assertThrows(CaptureException.Unsupported.class, () -> AudioDevices.openCapture(device, count));
         assertEquals(CoreAudioHog.NO_OWNER, owner(device));
     }
 
@@ -309,13 +309,13 @@ class CoreAudioHogLiveTest {
         try (var reader = new BufferedReader(new InputStreamReader(holder.getInputStream()))) {
             assertEquals("held 0", reader.readLine());
             assertEquals(holder.pid(), owner(device));
-            var failure = assertThrows(MediaException.Io.class, () -> AudioDevices.openCapture(device, EXCLUSIVE));
+            var failure = assertThrows(CaptureException.DeviceBusy.class, () -> AudioDevices.openCapture(device, EXCLUSIVE));
             assertTrue(failure.getMessage().contains("process " + holder.pid()), failure.getMessage());
             assertEquals(holder.pid(), owner(device), "the refused open does not touch the owner");
-            var shared = assertThrows(MediaException.Io.class, () -> AudioDevices.openCapture(device));
+            var shared = assertThrows(CaptureException.DeviceBusy.class, () -> AudioDevices.openCapture(device));
             assertTrue(shared.getMessage().contains("process " + holder.pid()), shared.getMessage());
             assertTrue(shared.getMessage().contains("uses the device exclusively"), shared.getMessage());
-            var playback = assertThrows(MediaException.Io.class, () -> AudioDevices.openPlayback(pair().output()));
+            var playback = assertThrows(CaptureException.DeviceBusy.class, () -> AudioDevices.openPlayback(pair().output()));
             assertTrue(playback.getMessage().contains("uses the device exclusively"), playback.getMessage());
             assertEquals(holder.pid(), owner(device));
         } finally {

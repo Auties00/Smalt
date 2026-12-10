@@ -6,15 +6,14 @@ import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.RingPlaybackSession;
 import com.github.auties00.smalt.capture.internal.audio.SampleCodec;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.time.Duration;
@@ -144,10 +143,11 @@ final class AlsaStream implements DeviceEngine, Runnable {
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the device accepts no encoding at the format
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the device accepts no encoding at the format
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
         return start(new AlsaStream(false, device, options)).captureSession;
     }
 
@@ -156,10 +156,11 @@ final class AlsaStream implements DeviceEngine, Runnable {
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the device accepts no encoding at the format
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the device accepts no encoding at the format
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         return start(new AlsaStream(true, device, options)).playbackSession;
     }
 
@@ -167,9 +168,10 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * Starts the stream thread and waits until it opened the PCM.
      *
      * @return the stream
-     * @throws MediaException if opening fails or times out
+     * @throws CaptureException if opening fails or times out
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    private static AlsaStream start(AlsaStream stream) {
+    private static AlsaStream start(AlsaStream stream) throws InterruptedException {
         stream.pump.start(stream);
         stream.pump.awaitOpen(OPEN_TIMEOUT, "the audio device " + stream.device.name(), stream::stop);
         return stream;
@@ -186,12 +188,8 @@ final class AlsaStream implements DeviceEngine, Runnable {
         try (var arena = Arena.ofConfined()) {
             try {
                 openPcm(arena);
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 pump.failOpen(exception);
-                return;
-            } catch (RuntimeException exception) {
-                var message = "cannot open the audio device " + device.name();
-                pump.failOpen(new MediaException.Io(message, new IOException(message, exception)));
                 return;
             } finally {
                 pump.markOpen();
@@ -205,11 +203,8 @@ final class AlsaStream implements DeviceEngine, Runnable {
                 } else {
                     capture(arena);
                 }
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 fail(exception);
-            } catch (RuntimeException exception) {
-                var message = "the audio device " + device.name() + " failed";
-                fail(new MediaException.Io(message, new IOException(message, exception)));
             }
         } finally {
             if (!pcm.equals(MemorySegment.NULL)) {
@@ -228,7 +223,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
      *
      * @param exception the failure
      */
-    private void fail(MediaException exception) {
+    private void fail(Throwable exception) {
         if (captureSession != null) {
             captureSession.fail(exception);
         }
@@ -241,8 +236,8 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * Opens and configures the PCM and creates the session.
      *
      * @param arena the arena of the stream thread
-     * @throws MediaException.Io if the PCM cannot be opened
-     * @throws MediaException.Unsupported if the PCM accepts no encoding at the format
+     * @throws CaptureException if the PCM cannot be opened
+     * @throws CaptureException.Unsupported if the PCM accepts no encoding at the format
      */
     private void openPcm(Arena arena) {
         var nativeFormat = device.formats().isEmpty() ? null : device.formats().getFirst();
@@ -251,7 +246,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
         var slot = arena.allocate(ADDRESS);
         var result = Alsa.open(device.id(), playback ? Alsa.STREAM_PLAYBACK : Alsa.STREAM_CAPTURE, Alsa.NONBLOCK, arena, slot);
         if (result < 0) {
-            throw Alsa.failure(result == Alsa.EBUSY ? "the audio device " + device.name() + " is used by another application"
+            throw Alsa.failure("snd_pcm_open", result == Alsa.EBUSY ? "the audio device " + device.name() + " is used by another application"
                     : "cannot open the audio device " + device.name(), result);
         }
         pcm = slot.get(ADDRESS, 0);
@@ -266,7 +261,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
             }
         }
         if (sampleFormat == null) {
-            throw new MediaException.Unsupported.Feature("audio device format", "the audio device " + device.name() + " cannot run at "
+            throw new CaptureException.Unsupported("audio device format", "the audio device " + device.name() + " cannot run at "
                     + plan.sampleRate() + " Hz with " + plan.channels() + " channels: " + Alsa.describe(last));
         }
         var sizes = arena.allocate(JAVA_LONG, 2);
@@ -368,18 +363,18 @@ final class AlsaStream implements DeviceEngine, Runnable {
      * Recovers from an error, or fails when the device is gone.
      *
      * @param error the negative error
-     * @throws MediaException.Io if the error cannot be recovered
+     * @throws CaptureException if the error cannot be recovered
      */
     private void recover(int error) {
         if (error == Alsa.EINTR || error == Alsa.EAGAIN) {
             return;
         }
         if (error == Alsa.ENODEV || error == Alsa.EBADFD) {
-            throw Alsa.failure("the audio device " + device.name() + " was removed", error);
+            throw new CaptureException.DeviceUnavailable("the audio device " + device.name() + " was removed: " + Alsa.describe(error));
         }
         var result = Alsa.recover(pcm, error);
         if (result < 0) {
-            throw Alsa.failure("the audio device " + device.name() + " failed", result);
+            throw Alsa.failure("snd_pcm_recover", "the audio device " + device.name() + " failed", result);
         }
         if (!playback) {
             Alsa.start(pcm);

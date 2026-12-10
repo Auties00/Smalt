@@ -2,7 +2,7 @@ package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import javax.sound.sampled.Mixer;
 import java.util.ArrayList;
@@ -49,7 +49,7 @@ final class CaptureMixers {
             for (var output : AudioDevices.outputs()) {
                 result.add(mixer(output, true).getMixerInfo());
             }
-        } catch (MediaException exception) {
+        } catch (CaptureException exception) {
             // a failing enumeration leaves the devices listed so far, as a platform without devices lists none
         }
         return result.toArray(Mixer.Info[]::new);
@@ -75,7 +75,7 @@ final class CaptureMixers {
      *
      * @param info the info of the device's mixer
      * @return the device, or empty when it is no longer listed
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     static Optional<? extends AudioDevice> device(CaptureMixerInfo info) {
         return info.loopback() ? AudioDevices.output(info.id()) : AudioDevices.input(info.id());

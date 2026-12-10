@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture;
 
 import com.github.auties00.smalt.capture.audio.AudioDevices;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.track.Rational;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,7 @@ class VideoDevicesTest {
     @DisplayName("Windows lists no virtual camera and refuses to open one, naming MFCreateVirtualCamera")
     void windowsVirtualCamera() {
         assertTrue(VideoDevices.virtualCameras().isEmpty());
-        var failure = assertThrows(MediaException.Unsupported.class, () -> VideoDevices.openVirtualCamera(
+        var failure = assertThrows(CaptureException.Unsupported.class, () -> VideoDevices.openVirtualCamera(
                 new VirtualCamera("camera", "Camera"), 64, 48, new Rational(30, 1)));
         assertTrue(failure.getMessage().contains("MFCreateVirtualCamera"), failure.getMessage());
     }
