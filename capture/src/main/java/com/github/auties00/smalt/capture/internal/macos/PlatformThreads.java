@@ -78,7 +78,7 @@ final class PlatformThreads {
         /**
          * Runs the work.
          *
-         * @param work the work
+         * @param work runs to its end before this method returns
          * @return the result
          * @throws CaptureException the capture failure of the work
          * @throws X the other failure of the work
