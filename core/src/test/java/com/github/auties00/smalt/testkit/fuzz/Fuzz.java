@@ -86,16 +86,14 @@ public final class Fuzz {
      * Fails when a {@link MediaException} only reports an internal failure of the entry point that threw it.
      *
      * <p>The entry points run their bodies under a guard that turns any other runtime exception into a
-     * {@link MediaException.Malformed} caused by it, and running out of memory or stack into a
-     * {@link MediaException.LimitExceeded}, so that a caller only ever sees {@code MediaException}s. For a fuzz
+     * {@link MediaException.Malformed} caused by it, so that a caller only ever sees {@code MediaException}s. For a fuzz
      * target such a rejection is a finding when its cause chain holds a failure no check of the input throws: an
      * {@link Error}, an {@link IndexOutOfBoundsException}, a {@link NegativeArraySizeException}, a
      * {@link NullPointerException}, a {@link ClassCastException}, an {@link ArrayStoreException}, a buffer underflow
      * or overflow, a {@link java.util.NoSuchElementException}, a
      * {@link java.util.ConcurrentModificationException}, an {@link UnsupportedOperationException} or a division by
-     * zero; running out of memory under {@link #LIMITS} or out of stack, which the guard reports as a
-     * {@link MediaException.LimitExceeded}, is one too (a {@link MediaException.Malformed} whose message only quotes
-     * such text from the input is not). An
+     * zero. Running out of memory under {@link #LIMITS} or out of stack is never translated, so it escapes the target
+     * as the {@link Error} it is and is a finding of its own. An
      * {@link IllegalArgumentException} or {@link IllegalStateException} in the chain is a rejection: Smalt throws
      * them on purpose, for example when a muxer refuses a packet the input timed wrongly, and its entry points
      * translate them knowingly.
@@ -105,12 +103,6 @@ public final class Fuzz {
      * @throws AssertionError if the exception hides an internal failure
      */
     public static void check(String step, MediaException exception) {
-        var message = exception.getMessage();
-        if (exception instanceof MediaException.LimitExceeded && message != null
-                && (message.endsWith(" needs more memory than is available")
-                || message.startsWith("out of memory") || message.endsWith(" nests too deeply"))) {
-            throw new AssertionError(step + " ran out of memory or stack: " + message, exception);
-        }
         var depth = 0;
         for (var cause = exception.getCause(); cause != null && depth < 16; cause = cause.getCause(), depth++) {
             if (internalFailure(cause)) {

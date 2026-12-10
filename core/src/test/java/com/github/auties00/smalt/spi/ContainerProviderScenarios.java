@@ -280,25 +280,25 @@ public final class ContainerProviderScenarios {
     private static void missingOperation() {
         var riff = concat("RIFF".getBytes(StandardCharsets.US_ASCII), new byte[4], "XYZW".getBytes(StandardCharsets.US_ASCII),
                 new byte[32]);
-        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openDemuxer(MediaSource.of(riff)));
-        assertEquals("riff-claimer", failure.feature());
-        assertInstanceOf(MediaException.Unsupported.Feature.class, failure);
-        var tags = assertThrows(MediaException.Unsupported.Feature.class, () -> TagEditor.read(MediaSource.of(riff)));
-        assertEquals("riff-claimer", tags.feature());
+        var failure = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Containers.openDemuxer(MediaSource.of(riff)));
+        assertEquals(ContainerFormat.OTHER, failure.format());
+        assertInstanceOf(MediaException.Unsupported.MissingProvider.class, failure);
+        var tags = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> TagEditor.read(MediaSource.of(riff)));
+        assertEquals(ContainerFormat.OTHER, tags.format());
         assertEquals("riff-claimer is not tag-editable by Smalt", tags.getMessage());
-        var probe = assertThrows(MediaException.Unsupported.Feature.class, () -> Media.probe(MediaSource.of(riff)));
-        assertEquals("riff-claimer", probe.feature());
-        var transcode = assertThrows(MediaException.Unsupported.Feature.class, () -> Transcoder.transcode(MediaSource.of(riff),
+        var probe = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Media.probe(MediaSource.of(riff)));
+        assertEquals(ContainerFormat.OTHER, probe.format());
+        var transcode = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Transcoder.transcode(MediaSource.of(riff),
                 MediaSink.memory(), TranscodeOptions.of(OutputContainer.WAV)));
-        assertEquals("riff-claimer", transcode.feature());
-        var writer = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openMuxer("riff-claimer",
+        assertEquals(ContainerFormat.OTHER, transcode.format());
+        var writer = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Containers.openMuxer("riff-claimer",
                 MediaSink.memory()));
-        assertEquals("riff-claimer", writer.feature());
+        assertEquals(ContainerFormat.OTHER, writer.format());
         assertFalse(Containers.isMuxable("riff-claimer", Codec.PCM_S16LE));
         assertFalse(TagEditor.isSupported("riff-claimer"));
-        var absent = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openMuxer("absent",
+        var absent = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Containers.openMuxer("absent",
                 MediaSink.memory()));
-        assertEquals("absent", absent.feature());
+        assertEquals(ContainerFormat.OTHER, absent.format());
     }
 
     private static void malformed() {

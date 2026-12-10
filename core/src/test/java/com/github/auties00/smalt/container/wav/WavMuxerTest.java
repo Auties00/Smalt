@@ -5,7 +5,6 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.PcmPackets;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -114,7 +113,7 @@ class WavMuxerTest {
             assertEquals("RF64", new String(output, 0, 4, StandardCharsets.US_ASCII));
             assertArrayEquals(input.bytes(), PcmPackets.concatenate(MuxSupport.demux(output).order()));
             MuxSupport.assertFfmpegClean("rf64-always.wav", output);
-            assertThrows(MediaException.Unsupported.class,
+            assertThrows(IllegalArgumentException.class,
                     () -> new WavMuxer(MediaSink.of(new ByteArrayOutputStream()), WavMuxerOptions.rf64()));
         }
 

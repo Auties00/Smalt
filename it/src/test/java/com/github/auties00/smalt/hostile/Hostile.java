@@ -128,18 +128,13 @@ final class Hostile {
     }
 
     /**
-     * Fails when a {@code MediaException} only reports that the decoder ran out of memory or stack, which the
-     * entry-point guard translates, instead of a check of the input.
+     * Fails when a {@code MediaException} hides an {@link Error}, such as running out of memory or stack, instead of
+     * reporting a check of the input.
      *
      * @param what the input, for messages
      * @param exception the exception
      */
     static void assertNoHiddenFailure(String what, MediaException exception) {
-        var message = String.valueOf(exception.getMessage());
-        if (message.endsWith(" needs more memory than is available") || message.endsWith(" nests too deeply")) {
-            throw new AssertionError(what + " ran out of memory or stack instead of checking its input: " + message,
-                    exception);
-        }
         for (var cause = exception.getCause(); cause != null; cause = cause.getCause()) {
             if (cause instanceof Error) {
                 throw new AssertionError(what + " hid " + cause, exception);

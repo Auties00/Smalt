@@ -380,7 +380,7 @@ class FragmentedMp4CodecCoverageTest {
             assertEquals(5, long_.group().count);
             var huge = new FragmentedMp4Muxer.IndexLevel(1, false);
             huge.sizes[0] = 0x7FFFFFFFL;
-            assertThrows(MediaException.Unsupported.class, huge::group);
+            assertThrows(MediaException.CapacityExceeded.class, huge::group);
         }
 
         @Test
@@ -401,7 +401,7 @@ class FragmentedMp4CodecCoverageTest {
             var tooLong = new FragmentedMp4Muxer.IndexLevel(FRAGMENTS, false);
             Arrays.fill(tooLong.durations, 2_200_000_000L);
             Arrays.fill(tooLong.sizes, 1000);
-            assertThrows(MediaException.Unsupported.class, () -> FragmentedMp4Muxer.IndexLevel.tree(tooLong));
+            assertThrows(MediaException.CapacityExceeded.class, () -> FragmentedMp4Muxer.IndexLevel.tree(tooLong));
         }
     }
 }

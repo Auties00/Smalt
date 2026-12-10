@@ -461,7 +461,7 @@ class CafTest {
             var aac = demux("adts/aac.aac", AdtsDemuxer::new).tracks().getFirst();
             var stream = MediaSink.of(new ByteArrayOutputStream());
             try (var muxer = new CafMuxer(stream)) {
-                assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(aac));
+                assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(aac));
             }
             var bare = ((AudioTrack) aac).toBuilder().codecConfig(null).build();
             assertThrows(IllegalArgumentException.class, () -> new CafMuxer(MediaSink.memory()).addTrack(bare));

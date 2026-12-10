@@ -150,7 +150,7 @@ class DashContentProtectionTest {
             assertEquals(null, reference.read());
         }
         var none = DemuxerOptions.builder().dataReferences(resolver).build();
-        assertThrows(MediaException.Unsupported.class, () -> new DashDemuxer(MediaSource.of(
+        assertThrows(MediaException.MissingKey.class, () -> new DashDemuxer(MediaSource.of(
                 manifest.getBytes(StandardCharsets.UTF_8)), none));
     }
 

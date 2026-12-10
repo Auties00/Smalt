@@ -11,7 +11,7 @@
 - **You rarely add it yourself.** Every other Smalt artifact depends on core; add core alone only for probing, tags, remuxing or PCM.
 - **Every container lives here.** Demuxing, muxing, remuxing, probing and tag editing need no codec artifact.
 - **Codecs plug in.** Add a codec artifact and the registries (`Images`, `AudioDecoders`, ...) find it. Core itself codes only PCM and raw video.
-- **A missing codec throws `MediaException.Unsupported.MissingCodec`.** Its `artifact()` names the artifact to add, when Smalt has one.
+- **A missing codec, image format or container provider throws `MediaException.Unsupported.MissingProvider`.** Its `format()` names what is missing and its `artifact()` the artifact to add, when Smalt has one.
 - **Encoders declare what they code.** `VideoEncoderOptions` asks any codec for a chroma format, a constant quality (0 to 100), a profile (ffmpeg's `-profile:v` names) and alpha; `VideoEncoders.chromaFormats`, `encodesQuality`, `profiles`, `encodesAlpha` and `encodesAlphaInBand` list what each codec honors, and a request it cannot honor throws `MediaException.Unsupported` instead of being ignored.
 - **Also inside:** [transcoding](#api-map), [HLS and DASH](#streaming), [subtitles](#subtitles-and-captions), [tags](#tag-editing), subtitle burn-in, thumbnails, and picture, color and audio processing.
 - **No dependencies and no JVM flag.** `--add-modules jdk.incubator.vector` turns on the vectorized (SIMD) kernels; see [JVM flags](../README.md#jvm-flags).

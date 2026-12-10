@@ -207,10 +207,10 @@ class ContainerProviderTest {
                     .orElseThrow());
             var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openDemuxer(toy));
             assertEquals("unknown container", failure.feature());
-            var writer = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openMuxer("toy",
+            var writer = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Containers.openMuxer("toy",
                     MediaSink.memory()));
-            assertEquals("toy", writer.feature());
-            assertInstanceOf(MediaException.Unsupported.Feature.class, writer);
+            assertEquals(ContainerFormat.OTHER, writer.format());
+            assertInstanceOf(MediaException.Unsupported.MissingProvider.class, writer);
             assertFalse(Containers.isMuxable("toy", Codec.PCM_S16LE));
             assertFalse(TagEditor.isSupported("toy"));
             assertThrows(IllegalArgumentException.class, () -> Subtitles.write(List.of(SubtitleCue.of(0, 1, "a")),
@@ -244,9 +244,9 @@ class ContainerProviderTest {
             assertFalse(TagEditor.isSupported(ContainerFormat.WEBVTT));
             assertFalse(TagEditor.isSupported("webvtt"));
             var webVtt = MediaSource.of(ContainerProviderScenarios.webVttFile());
-            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> TagEditor.read(webVtt));
-            assertEquals("webvtt", failure.feature());
-            assertInstanceOf(MediaException.Unsupported.Feature.class, failure);
+            var failure = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> TagEditor.read(webVtt));
+            assertEquals(ContainerFormat.WEBVTT, failure.format());
+            assertInstanceOf(MediaException.Unsupported.MissingProvider.class, failure);
             assertEquals("webvtt is not tag-editable by Smalt", failure.getMessage());
             try (var demuxer = Containers.openDemuxer(webVtt)) {
                 assertEquals("webvtt", demuxer.formatName());

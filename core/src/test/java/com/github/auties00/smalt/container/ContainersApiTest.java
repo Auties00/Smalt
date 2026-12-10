@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Optional;
@@ -117,38 +116,6 @@ class ContainersApiTest {
         @DisplayName("rejects content that is not a container")
         void unknown() {
             assertThrows(MediaException.Unsupported.class, () -> Containers.openDemuxer(MediaSource.of(new byte[300])));
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @ValueSource(booleans = {true, false})
-        @DisplayName("reports running out of stack or memory while reading the structure as a limit")
-        void resources(boolean stack) {
-            var data = MediaSource.of(wav());
-            // every read after the first fails the way a parser recursing without bound, or allocating without
-            // bound, fails inside the demuxer
-            var source = new MediaSource() {
-                private int reads;
-
-                @Override
-                public long size() {
-                    return data.size();
-                }
-
-                @Override
-                public int read(long position, byte[] buffer, int offset, int length) {
-                    if (reads++ > 0) {
-                        throw stack ? new StackOverflowError() : new OutOfMemoryError();
-                    }
-                    return data.read(position, buffer, offset, length);
-                }
-
-                @Override
-                public void close() {
-                }
-            };
-            var exception = assertThrows(MediaException.LimitExceeded.class, () -> Containers.openDemuxer(source));
-            assertEquals(stack ? "container nests too deeply" : "container needs more memory than is available",
-                    exception.getMessage());
         }
     }
 
