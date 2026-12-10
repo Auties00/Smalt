@@ -389,8 +389,8 @@ public final class AudioRing {
     /**
      * Marks the device as failed and stopped.
      *
-     * @param exception the failure, thrown once by a read or write: a {@link CaptureException}, or the unchecked exception or error of a
-     * defect
+     * @param exception the failure, thrown once by a read or write: a {@link CaptureException}, or the unchecked
+     * exception or error of a defect
      */
     public void fail(Throwable exception) {
         lock.lock();

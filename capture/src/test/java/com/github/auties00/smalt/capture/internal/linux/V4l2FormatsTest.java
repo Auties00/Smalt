@@ -16,9 +16,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,6 +128,20 @@ class V4l2FormatsTest {
             camera.endlessFormats = true;
             assertEquals(List.of(V4l2PixelFormat.YUYV), V4l2Formats.pixelFormats(camera));
             assertEquals(V4l2Formats.MAX_ENTRIES + 0L, camera.requests.stream().filter(r -> r == V4l2.VIDIOC_ENUM_FMT).count());
+        }
+
+        @Test
+        @DisplayName("an error number names a busy, missing or forbidden device, else it is the code of a failure")
+        void errnoClasses() {
+            assertInstanceOf(CaptureException.DeviceBusy.class, V4l2Formats.failure("VIDIOC_REQBUFS", Posix.EBUSY));
+            assertInstanceOf(CaptureException.AccessDenied.class, V4l2Formats.failure("open", Posix.EACCES));
+            assertInstanceOf(CaptureException.AccessDenied.class, V4l2Formats.failure("open", Posix.EPERM));
+            for (var gone : new int[]{Posix.ENOENT, Posix.ENODEV, Posix.ENXIO}) {
+                assertInstanceOf(CaptureException.DeviceUnavailable.class, V4l2Formats.failure("open", gone));
+            }
+            var other = assertInstanceOf(CaptureException.DeviceFailure.class, V4l2Formats.failure("VIDIOC_QBUF", Posix.EIO));
+            assertEquals("VIDIOC_QBUF", other.operation());
+            assertEquals(OptionalInt.of(Posix.EIO), other.code());
         }
 
         @Test

@@ -1148,7 +1148,7 @@ final class Pulse {
     /**
      * Calls {@code pa_context_errno}; called with the loop's lock held.
      *
-     * @param context the context
+     * @param context the context whose request failed
      * @return the error code of the context's last failed request
      */
     static int error(MemorySegment context) {
