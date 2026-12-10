@@ -12,7 +12,7 @@ import java.util.Objects;
  * produce floats that equal their integers scaled that way, rounded to the nearest float above 24 bits. Unsigned
  * sources are offset to signed values ({@code 0x80} of unsigned 8-bit samples is zero). A buffer does not check
  * that its samples fit the sample size; producers guarantee it. Decoders reuse one buffer across calls, so a buffer
- * handed to a consumer is valid only until the consumer returns; {@link #copy()} keeps its samples.
+ * a decoder returns is valid only until the next call on that decoder; {@link #copy()} keeps its samples.
  *
  * <p>Instances are not thread-safe.
  */

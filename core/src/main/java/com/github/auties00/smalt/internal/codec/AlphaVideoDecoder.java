@@ -12,7 +12,6 @@ import com.github.auties00.smalt.video.VideoFrame;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes a track that carries transparency as a second coded stream
@@ -51,15 +50,17 @@ public final class AlphaVideoDecoder implements VideoDecoder {
      */
     private final ArrayDeque<AlphaPlane> free = new ArrayDeque<>();
 
-    /**
-     * The receiver of the alpha decoder's frames.
-     */
-    private final Consumer<VideoFrame> alphaSink = this::keep;
+    private final PendingOutput output = new PendingOutput();
 
     /**
-     * The receiver of the color decoder's frames.
+     * The alpha plane of the frame returned last, or {@code null}.
      */
-    private final Consumer<VideoFrame> colorSink = this::merge;
+    private AlphaPlane lent;
+
+    /**
+     * Whether the stream ended, so that the alpha planes left once the output is drained belong to no frame.
+     */
+    private boolean finishing;
 
     /**
      * The decoded pictures the entries of {@link #wrappedPictures} were made from, by identity.
@@ -80,11 +81,6 @@ public final class AlphaVideoDecoder implements VideoDecoder {
      * The next entry of {@link #wrappedPictures} to replace.
      */
     private int nextWrapped;
-
-    /**
-     * The receiver of the frames of the current call.
-     */
-    private Consumer<VideoFrame> output;
 
     /**
      * An opaque 8-bit plane, or {@code null} until needed.
@@ -123,40 +119,77 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void decode(Packet packet) throws MediaException {
+        output.requireDrained();
+        release();
+        finishing = false;
         var coded = packet.sideData().alphaFrame().orElse(null);
         if (coded != null) {
             try {
                 alpha.decode(new Packet(packet.trackId(), coded, packet.pts(), packet.dts(), packet.duration(),
-                        packet.flags(), PacketSideData.NONE), alphaSink);
+                        packet.flags(), PacketSideData.NONE));
+                keepAlpha();
             } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
                 // the frame is shown opaque, as players show a frame whose alpha is lost
             }
         }
-        this.output = output;
+        color.decode(packet);
+        output.open();
+    }
+
+    @Override
+    public VideoFrame poll() throws MediaException {
+        release();
+        if (!output.take()) {
+            return null;
+        }
+        VideoFrame merged = null;
         try {
-            color.decode(packet, colorSink);
+            var frame = color.poll();
+            if (frame != null) {
+                merged = merge(frame);
+                output.open();
+            }
+            return merged;
         } finally {
-            this.output = null;
+            if (merged == null && finishing) {
+                free.addAll(pending);
+                pending.clear();
+            }
         }
     }
 
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() throws MediaException {
+        output.requireDrained();
+        release();
+        finishing = true;
         try {
-            alpha.flush(alphaSink);
+            alpha.finish();
+            keepAlpha();
         } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
             // the frames still held are shown opaque
         }
-        this.output = output;
-        try {
-            color.flush(colorSink);
-        } finally {
-            this.output = null;
-            free.addAll(pending);
-            pending.clear();
+        color.finish();
+        output.open();
+    }
+
+    /**
+     * Frees the alpha plane of the frame returned last, which the call in progress ends the validity of.
+     */
+    private void release() {
+        if (lent != null) {
+            free.add(lent);
+            lent = null;
+        }
+    }
+
+    /**
+     * Keeps the luma plane of every frame the alpha decoder has due.
+     */
+    private void keepAlpha() throws MediaException {
+        for (var frame = alpha.poll(); frame != null; frame = alpha.poll()) {
+            keep(frame);
         }
     }
 
@@ -172,7 +205,7 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     /**
      * Copies the luma plane of a decoded alpha frame until the frame of its timestamp arrives.
      *
-     * @param frame the alpha decoder's frame, valid only during the call
+     * @param frame the alpha decoder's frame
      */
     private void keep(VideoFrame frame) {
         var picture = frame.picture();
@@ -191,15 +224,15 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     }
 
     /**
-     * Passes on a decoded frame with the alpha plane of its timestamp.
+     * Returns a decoded frame with the alpha plane of its timestamp, which stays lent until the next call.
      *
-     * @param frame the color decoder's frame, valid only during the call
+     * @param frame the color decoder's frame
+     * @return the frame with alpha, or {@code frame} itself when its picture is not YUV
      */
-    private void merge(VideoFrame frame) {
+    private VideoFrame merge(VideoFrame frame) {
         var picture = frame.picture();
         if (!(picture instanceof YuvPicture) && !(picture instanceof Yuv16Picture)) {
-            output.accept(frame);
-            return;
+            return frame;
         }
         AlphaPlane plane = null;
         while (!pending.isEmpty() && frame.pts() != Packet.NO_TIMESTAMP) {
@@ -217,22 +250,17 @@ public final class AlphaVideoDecoder implements VideoDecoder {
         }
         if (plane != null) {
             pending.remove(plane);
+            lent = plane;
         }
-        try {
-            var usable = plane != null && plane.width == picture.width() && plane.height == picture.height();
-            var samples = switch (picture) {
-                case YuvPicture yuv -> usable ? plane.eightBit(this) : opaque8(yuv.width() * yuv.height());
-                case Yuv16Picture yuv -> usable ? plane.deep(this, yuv.bitDepth())
-                        : opaque16(yuv.width() * yuv.height(), yuv.bitDepth());
-                default -> throw new AssertionError();
-            };
-            output.accept(new VideoFrame(wrap(picture, samples), frame.pts(), frame.duration(), frame.keyframe(),
-                    frame.sideData()));
-        } finally {
-            if (plane != null) {
-                free.add(plane);
-            }
-        }
+        var usable = plane != null && plane.width == picture.width() && plane.height == picture.height();
+        var samples = switch (picture) {
+            case YuvPicture yuv -> usable ? plane.eightBit(this) : opaque8(yuv.width() * yuv.height());
+            case Yuv16Picture yuv -> usable ? plane.deep(this, yuv.bitDepth())
+                    : opaque16(yuv.width() * yuv.height(), yuv.bitDepth());
+            default -> throw new AssertionError();
+        };
+        return new VideoFrame(wrap(picture, samples), frame.pts(), frame.duration(), frame.keyframe(),
+                frame.sideData(), frame.damaged());
     }
 
     /**

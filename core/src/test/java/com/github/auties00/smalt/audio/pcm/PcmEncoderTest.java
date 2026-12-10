@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -72,10 +73,10 @@ class PcmEncoderTest {
             for (var channel = 0; channel < planes.length; channel++) {
                 System.arraycopy(planes[channel], offset, slice[channel], 0, count);
             }
-            encoder.encode(new AudioBuffer(layout, encoder.sampleRate(), slice, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(layout, encoder.sampleRate(), slice, count), packets::add);
             offset += count;
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -105,7 +106,7 @@ class PcmEncoderTest {
             assertEquals(expectedPts, packet.pts());
             assertTrue(packet.keyframe());
             expectedPts += packet.duration();
-            decoder.decode(packet, buffer -> {
+            Codecs.decode(decoder, packet, buffer -> {
                 for (var channel = 0; channel < 2; channel++) {
                     System.arraycopy(buffer.plane(channel), 0, decoded[channel], position[0], buffer.frames());
                 }
@@ -134,7 +135,7 @@ class PcmEncoderTest {
 
     private static float decodeOne(PcmDecoder decoder, byte code) {
         var value = new float[1];
-        decoder.decode(new Packet(0, new byte[]{code}, 0, 0, 1, true), buffer -> value[0] = buffer.plane(0)[0]);
+        Codecs.decode(decoder, new Packet(0, new byte[]{code}, 0, 0, 1, true), buffer -> value[0] = buffer.plane(0)[0]);
         return value[0];
     }
 
@@ -158,7 +159,7 @@ class PcmEncoderTest {
                     .skipSamples(0)
                     .build());
             var out = new float[4];
-            decoder.decode(packets.getFirst(), buffer -> System.arraycopy(buffer.plane(0), 0, out, 0, 4));
+            Codecs.decode(decoder, packets.getFirst(), buffer -> System.arraycopy(buffer.plane(0), 0, out, 0, 4));
             var top = codec.name().startsWith("PCM_F") ? 1f : 1f - (float) Math.pow(2, -(bits(codec) - 1));
             assertEquals(top, out[0], 1e-9);
             assertEquals(-1f, out[1]);
@@ -182,7 +183,7 @@ class PcmEncoderTest {
         assertEquals(0, pcm.delay());
         assertTrue(pcm.codecConfig().isEmpty());
         assertThrows(IllegalArgumentException.class,
-                () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 96_000, 16), packet -> {
+                () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 96_000, 16), packet -> {
                 }));
         assertThrows(IllegalArgumentException.class, () -> PcmEncoderOptions.of(Codec.AAC, 48_000, ChannelLayout.MONO));
         assertThrows(IllegalArgumentException.class, () -> PcmEncoderOptions.builder().framesPerPacket(0).build());

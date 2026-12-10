@@ -24,13 +24,11 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -486,85 +484,31 @@ class SharedCodecTest {
     }
 
     @Nested
-    @DisplayName("ConsumerFailure")
-    class Handoff {
-        @Test
-        @DisplayName("rethrows the consumer's own exception unchanged")
-        void consumerFailure() {
-            var failure = new IllegalStateException("consumer");
-            Consumer<String> output = value -> {
-                throw failure;
-            };
-            var thrown = assertThrows(IllegalStateException.class,
-                    () -> ConsumerFailure.<String>run("AAC packet", output, emit -> emit.accept("frame")));
-            assertSame(failure, thrown);
-        }
-
-        @Test
-        @DisplayName("reports the engine's own runtime failure as a corrupt input and passes media exceptions through")
-        void engineFailure() {
-            var malformed = assertThrows(MediaException.Malformed.class,
-                    () -> ConsumerFailure.<String>run("AAC packet", value -> { }, emit -> {
-                        throw new ArrayIndexOutOfBoundsException();
-                    }));
-            assertEquals("corrupt AAC packet", malformed.getMessage());
-            var media = new MediaException.Unsupported.Feature("aac", "SSR");
-            assertSame(media, assertThrows(MediaException.Unsupported.class,
-                    () -> ConsumerFailure.<String>run("AAC packet", value -> { }, emit -> {
-                        throw media;
-                    })));
-        }
-
-        @Test
-        @DisplayName("tells the consumer's failure apart in a caller's own catch block")
-        void wrap() {
-            var received = new ArrayList<String>();
-            var handoff = ConsumerFailure.<String>wrap(received::add);
-            handoff.accept("a");
-            assertEquals(List.of("a"), received);
-            var failure = new IllegalArgumentException();
-            var throwing = ConsumerFailure.<String>wrap(value -> {
-                throw failure;
-            });
-            assertThrows(IllegalArgumentException.class, () -> throwing.accept("b"));
-            assertTrue(throwing.isConsumerFailure(failure));
-            assertFalse(throwing.isConsumerFailure(new IllegalArgumentException()));
-            assertSame(failure, throwing.translate("frame", failure));
-        }
-    }
-
-    @Nested
     @DisplayName("EncoderTail")
     class Tail {
         @Test
         @DisplayName("passes packets one behind with the track identifier and trims the last to the input's end")
         void holdAndTrim() {
-            var written = new ArrayList<Packet>();
-            var tail = new EncoderTail(3, written::add);
-            tail.accept(new Packet(0, new byte[1], 0, 0, 960, true));
-            assertTrue(written.isEmpty());
-            tail.accept(new Packet(0, new byte[1], 960, 960, 960, true));
-            assertEquals(1, written.size());
-            assertEquals(3, written.getFirst().trackId());
-            tail.finish(960 + 100);
-            assertEquals(2, written.size());
-            assertEquals(100, written.get(1).duration());
-            assertEquals(3, written.get(1).trackId());
-            tail.finish(5000);
-            assertEquals(2, written.size());
+            var tail = new EncoderTail(3);
+            assertNull(tail.hold(new Packet(0, new byte[1], 0, 0, 960, true)));
+            var first = tail.hold(new Packet(0, new byte[1], 960, 960, 960, true));
+            assertEquals(0, first.pts());
+            assertEquals(3, first.trackId());
+            var last = tail.finish(960 + 100);
+            assertEquals(960, last.pts());
+            assertEquals(100, last.duration());
+            assertEquals(3, last.trackId());
+            assertNull(tail.finish(5000));
         }
 
         @Test
         @DisplayName("keeps a trimmed duration between 1 and the coded duration")
         void clamp() {
-            var written = new ArrayList<Packet>();
-            var tail = new EncoderTail(0, written::add);
-            tail.accept(new Packet(0, new byte[1], 1000, 1000, 960, true));
-            tail.finish(900);
-            assertEquals(1, written.getFirst().duration());
-            tail.accept(new Packet(0, new byte[1], 2000, 2000, 960, true));
-            tail.finish(10_000);
-            assertEquals(960, written.get(1).duration());
+            var tail = new EncoderTail(0);
+            assertNull(tail.hold(new Packet(0, new byte[1], 1000, 1000, 960, true)));
+            assertEquals(1, tail.finish(900).duration());
+            assertNull(tail.hold(new Packet(0, new byte[1], 2000, 2000, 960, true)));
+            assertEquals(960, tail.finish(10_000).duration());
         }
 
         @ParameterizedTest(name = "fixed rate {0}, fixed layout {1}")

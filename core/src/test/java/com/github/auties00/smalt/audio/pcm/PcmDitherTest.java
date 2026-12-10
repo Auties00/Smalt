@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -54,10 +55,10 @@ class PcmDitherTest {
             var count = Math.min(blocks[index++ % blocks.length], samples.length - offset);
             var buffer = new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{Arrays.copyOfRange(samples, offset,
                     offset + count)}, count);
-            encoder.encode(buffer, packet -> bytes.writeBytes(packet.data()));
+            Codecs.encode(encoder, buffer, packet -> bytes.writeBytes(packet.data()));
             offset += count;
         }
-        encoder.flush(packet -> bytes.writeBytes(packet.data()));
+        Codecs.finish(encoder, packet -> bytes.writeBytes(packet.data()));
         return bytes.toByteArray();
     }
 
@@ -323,9 +324,9 @@ class PcmDitherTest {
         }
         var bytes = new ByteArrayOutputStream();
         var encoder = encoder(Codec.PCM_S16LE, PcmDither.TRIANGULAR);
-        encoder.encode(new IntegerAudioBuffer(ChannelLayout.MONO, RATE, 24, new int[][]{integers}, frames),
+        Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.MONO, RATE, 24, new int[][]{integers}, frames),
                 packet -> bytes.writeBytes(packet.data()));
-        encoder.flush(packet -> bytes.writeBytes(packet.data()));
+        Codecs.finish(encoder, packet -> bytes.writeBytes(packet.data()));
         var fromIntegers = s16(bytes.toByteArray());
         var errors = new double[frames];
         for (var i = 0; i < frames; i++) {
@@ -334,17 +335,17 @@ class PcmDitherTest {
         assertEquals(0.25, variance(errors), 0.01);
         var doubleBytes = new ByteArrayOutputStream();
         var other = encoder(Codec.PCM_S16LE, PcmDither.TRIANGULAR);
-        other.encode(new DoubleAudioBuffer(ChannelLayout.MONO, RATE, new double[][]{doubles}, frames),
+        Codecs.encode(other, new DoubleAudioBuffer(ChannelLayout.MONO, RATE, new double[][]{doubles}, frames),
                 packet -> doubleBytes.writeBytes(packet.data()));
-        other.flush(packet -> doubleBytes.writeBytes(packet.data()));
+        Codecs.finish(other, packet -> doubleBytes.writeBytes(packet.data()));
         assertArrayEquals(bytes.toByteArray(), doubleBytes.toByteArray(), "the same scaled values and dither");
         // integers that fit the format are coded exactly
         var exact = new ByteArrayOutputStream();
         var narrow = encoder(Codec.PCM_S16LE, PcmDither.TRIANGULAR);
         var small = new int[]{-32768, -1, 0, 1, 32767};
-        narrow.encode(new IntegerAudioBuffer(ChannelLayout.MONO, RATE, 16, new int[][]{small}, small.length),
+        Codecs.encode(narrow, new IntegerAudioBuffer(ChannelLayout.MONO, RATE, 16, new int[][]{small}, small.length),
                 packet -> exact.writeBytes(packet.data()));
-        narrow.flush(packet -> exact.writeBytes(packet.data()));
+        Codecs.finish(narrow, packet -> exact.writeBytes(packet.data()));
         assertArrayEquals(small, s16(exact.toByteArray()));
     }
 

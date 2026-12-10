@@ -9,10 +9,10 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes planar float samples into uncompressed PCM packets.
@@ -20,9 +20,10 @@ import java.util.function.Consumer;
  * <p>Every {@code PCM_*} {@link Codec} is produced: unsigned and signed 8-bit, signed 16, 24
  * (three packed bytes), 32 and 64-bit integers, 32 and 64-bit IEEE floats, each in the byte order
  * the codec names; G.711 A-law and mu-law are not encoded. A packet holds
- * {@link PcmEncoderOptions#framesPerPacket()} interleaved frames, except the last one emitted by
- * {@link #flush(Consumer)}, which holds the frames left over and is not padded: PCM has no frame
- * structure, so padding would only lengthen the output.
+ * {@link PcmEncoderOptions#framesPerPacket()} interleaved frames, except the one that
+ * {@link #finish()} completes, which holds the frames left over and is not padded: PCM has no frame
+ * structure, so padding would only lengthen the output. The encoder goes on after {@code finish}: later
+ * samples start a new packet.
  *
  * <p>Samples are clipped to {@code [-1, 1]} and NaN encodes as zero. An integer format of
  * {@code n} bits scales by {@code 2^(n-1)} and rounds to nearest (ties up), so {@code -1.0} maps
@@ -33,12 +34,12 @@ import java.util.function.Consumer;
  * format adds that dither (and its noise shaping) to the scaled sample before rounding, and codes
  * {@code -1.0} and {@code +1.0} like any other sample, clipped to the code range.
  *
- * <p>The encoder also takes integer samples ({@link #encode(IntegerAudioBuffer, Consumer)}), which
+ * <p>The encoder also takes integer samples ({@link #encode(IntegerAudioBuffer)}), which
  * an integer format of {@code n} bits codes after shifting them left to {@code n} bits when they
  * are narrower, and after rounding them to nearest (ties up) and clamping when they are wider; a
  * float format codes them scaled by {@code 2^-(bits-1)}, exactly in 64-bit floats and rounded to
  * nearest in 32-bit floats above 24 bits. It takes 64-bit floats too
- * ({@link #encode(DoubleAudioBuffer, Consumer)}), clipped and quantized as floats are but at
+ * ({@link #encode(DoubleAudioBuffer)}), clipped and quantized as floats are but at
  * double precision, so a 64-bit float format codes them unchanged.
  *
  * <p>Packets are timestamped in samples ({@code 1 / sampleRate()}), start at zero, are all key
@@ -120,7 +121,12 @@ public final class PcmEncoder implements AudioEncoder {
     private int pendingFrames;
 
     /**
-     * The number of frames emitted in packets so far.
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * The number of frames in complete packets so far.
      */
     private long emitted;
 
@@ -246,11 +252,10 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
         checkFormat(input.sampleRate(), input.layout());
-        encodePlanes(input.planes(), null, null, 0, input.frames(), output);
+        encodePlanes(input.planes(), null, null, 0, input.frames());
     }
 
     /**
@@ -264,11 +269,10 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public void encode(IntegerAudioBuffer input, Consumer<Packet> output) {
+    public void encode(IntegerAudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
         checkFormat(input.sampleRate(), input.layout());
-        encodePlanes(null, input.planes(), null, input.bitsPerSample(), input.frames(), output);
+        encodePlanes(null, input.planes(), null, input.bitsPerSample(), input.frames());
     }
 
     /**
@@ -282,11 +286,10 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public void encode(DoubleAudioBuffer input, Consumer<Packet> output) {
+    public void encode(DoubleAudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
         checkFormat(input.sampleRate(), input.layout());
-        encodePlanes(null, null, input.planes(), 0, input.frames(), output);
+        encodePlanes(null, null, input.planes(), 0, input.frames());
     }
 
     /**
@@ -304,18 +307,16 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     /**
-     * Buffers the samples of one block, given in exactly one of three forms, emitting every packet
-     * they complete.
+     * Buffers the samples of one block, given in exactly one of three forms, completing every packet
+     * they fill.
      *
      * @param floats the float planes, or {@code null}
      * @param integers the integer planes, or {@code null}
      * @param doubles the double planes, or {@code null}
      * @param bits the sample size of {@code integers}
      * @param frames the number of samples per channel
-     * @param output the packet consumer
      */
-    private void encodePlanes(float[][] floats, int[][] integers, double[][] doubles, int bits, int frames,
-                              Consumer<Packet> output) {
+    private void encodePlanes(float[][] floats, int[][] integers, double[][] doubles, int bits, int frames) {
         var consumed = 0;
         var packetFrames = options.framesPerPacket();
         while (consumed < frames) {
@@ -346,7 +347,7 @@ public final class PcmEncoder implements AudioEncoder {
             pendingFrames += count;
             consumed += count;
             if (pendingFrames == packetFrames) {
-                emit(pending, output);
+                emit(pending);
             }
         }
     }
@@ -607,33 +608,35 @@ public final class PcmEncoder implements AudioEncoder {
         }
     }
 
-    /**
-     * Emits the frames left over in a final packet that is not padded.
-     *
-     * @param output receives zero or one packet
-     */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (pendingFrames == 0) {
-            return;
-        }
-        emit(Arrays.copyOf(pending, pendingFrames * frameBytes), output);
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
-     * Emits the pending frames as one packet and starts a new one.
+     * {@inheritDoc}
+     *
+     * <p>The frames left over become a final packet that is not padded.
+     */
+    @Override
+    public void finish() {
+        if (pendingFrames > 0) {
+            emit(Arrays.copyOf(pending, pendingFrames * frameBytes));
+        }
+    }
+
+    /**
+     * Completes the pending frames as one packet and starts a new one.
      *
      * @param data the packet payload, exactly {@link #pendingFrames} frames long
-     * @param output the consumer
      */
-    private void emit(byte[] data, Consumer<Packet> output) {
+    private void emit(byte[] data) {
         var frames = pendingFrames;
         var pts = emitted;
         pending = null;
         pendingFrames = 0;
         emitted += frames;
-        output.accept(new Packet(0, data, pts, pts, frames, true));
+        packets.add(new Packet(0, data, pts, pts, frames, true));
     }
 
     /**

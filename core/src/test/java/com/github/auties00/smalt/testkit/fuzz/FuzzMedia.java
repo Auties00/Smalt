@@ -34,6 +34,7 @@ import com.github.auties00.smalt.metadata.TagReadOptions;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.metadata.TrackTags;
 import com.github.auties00.smalt.probe.ProbeOptions;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -329,9 +330,9 @@ public final class FuzzMedia {
         try (var opened = decoder.get()) {
             for (var index = 0; index < packets.size(); index++) {
                 var packet = packets.get(index);
-                run.step("packet " + index, () -> opened.decode(packet, sink));
+                run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
             }
-            run.step("flush", () -> opened.flush(sink));
+            run.step("flush", () -> Codecs.finish(opened, sink));
         }
     }
 
@@ -391,18 +392,18 @@ public final class FuzzMedia {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = packet(input.packets().get(index), index);
                 floats.clear();
-                var accepted = run.step("packet " + index, () -> opened.decode(packet, sink));
+                var accepted = run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
                 if (exact != null) {
                     exactPacket(run, exact, packet, index, accepted ? floats : null, integers, doubles);
                 }
             }
-            run.step("flush", () -> opened.flush(sink));
+            run.step("flush", () -> Codecs.finish(opened, sink));
             if (exact != null) {
                 var last = exact;
                 if (last.supportsIntegerOutput()) {
-                    run.step("flush integers", () -> last.flushIntegers(block -> touch(block)));
+                    run.step("flush integers", () -> Codecs.finishIntegers(last, block -> touch(block)));
                 } else {
-                    run.step("flush doubles", () -> last.flushDoubles(DoubleAudioBuffer::copy));
+                    run.step("flush doubles", () -> Codecs.finishDoubles(last, DoubleAudioBuffer::copy));
                 }
             }
         } finally {
@@ -445,14 +446,14 @@ public final class FuzzMedia {
                     var span = 1 + Math.floorMod((packet == null ? 0 : packet.size()) * 37 + index * 101, 4096);
                     run.step("conceal " + index, () -> {
                         handed[0] = 0;
-                        var produced = opened.conceal(span, sink);
+                        var produced = Codecs.conceal(opened, span, sink);
                         if (produced < 0 || produced != handed[0]) {
                             throw new IllegalStateException("concealment of " + span + " samples reported " + produced
                                     + " and handed over " + handed[0]);
                         }
                     });
                 } else {
-                    run.step("decode " + index, () -> opened.decode(packet, sink));
+                    run.step("decode " + index, () -> Codecs.decode(opened, packet, sink));
                 }
             }
         }
@@ -476,9 +477,9 @@ public final class FuzzMedia {
         doubles.clear();
         boolean accepted;
         if (exact.supportsIntegerOutput()) {
-            accepted = run.step("integers " + index, () -> exact.decodeIntegers(packet, block -> integers.add(touch(block))));
+            accepted = run.step("integers " + index, () -> Codecs.decodeIntegers(exact, packet, block -> integers.add(touch(block))));
         } else {
-            accepted = run.step("doubles " + index, () -> exact.decodeDoubles(packet, block -> doubles.add(block.copy())));
+            accepted = run.step("doubles " + index, () -> Codecs.decodeDoubles(exact, packet, block -> doubles.add(block.copy())));
         }
         if (!accepted || floats == null) {
             return;

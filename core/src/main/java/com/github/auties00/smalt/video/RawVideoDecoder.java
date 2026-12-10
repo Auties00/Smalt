@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -14,7 +15,6 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes the packets of a {@link Codec#RAW_VIDEO} track, one uncompressed frame each, into pictures.
@@ -33,8 +33,8 @@ import java.util.function.Consumer;
  *       (its 10-bit components widened the same way) to an {@link Rgba16Picture};
  *       the alpha of formats without one is opaque.</li>
  * </ul>
- * Decoding is a copy of the samples; the output never depends on anything but the packet. Instances are not
- * thread-safe.
+ * Decoding is a copy of the samples; the output never depends on anything but the packet, and packets may follow
+ * {@link #finish()}. Instances are not thread-safe.
  */
 public final class RawVideoDecoder implements VideoDecoder {
     private final RawVideoFormat format;
@@ -61,6 +61,13 @@ public final class RawVideoDecoder implements VideoDecoder {
      * The palette of a palette format, or {@code null}.
      */
     private final int[] palette;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The packet whose frame is due, or {@code null}.
+     */
+    private Packet coded;
 
     /**
      * Constructs a decoder for a track.
@@ -130,14 +137,26 @@ public final class RawVideoDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the packet is shorter than one frame
      */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        var data = packet.data();
-        if (data.length < frameSize) {
-            throw new MediaException.Malformed("a raw video packet of " + data.length + " bytes is shorter than its "
+        output.requireDrained();
+        var length = packet.data().length;
+        if (length < frameSize) {
+            throw new MediaException.Malformed("a raw video packet of " + length + " bytes is shorter than its "
                     + frameSize + " byte frame");
         }
+        coded = packet;
+        output.open();
+    }
+
+    @Override
+    public VideoFrame poll() {
+        if (!output.take() || coded == null) {
+            return null;
+        }
+        var packet = coded;
+        coded = null;
+        var data = packet.data();
         switch (format.pixelFormat().kind()) {
             case PLANAR -> planar(data);
             case SEMI_PLANAR -> semiPlanar(data);
@@ -146,16 +165,20 @@ public final class RawVideoDecoder implements VideoDecoder {
             case RGB -> rgb(data);
             case PALETTE -> palette(data);
         }
-        output.accept(new VideoFrame(picture, packet.pts(), packet.duration() >= 0 ? packet.duration()
-                : Track.UNKNOWN_DURATION, packet.keyframe()));
+        output.open();
+        return new VideoFrame(picture, packet.pts(), packet.duration() >= 0 ? packet.duration()
+                : Track.UNKNOWN_DURATION, packet.keyframe());
     }
 
     /**
-     * Holds no frames; does nothing.
+     * {@inheritDoc}
+     *
+     * <p>No frame is ever held back, so this makes none due.
      */
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        output.requireDrained();
+        output.open();
     }
 
     /**

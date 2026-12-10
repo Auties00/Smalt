@@ -19,7 +19,6 @@ import com.github.auties00.smalt.video.VideoFrame;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Codes the alpha planes of a video stream as a second stream of the same codec, attached to the
@@ -62,22 +61,6 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * The alpha planes free for reuse.
      */
     private final ArrayDeque<Pending> free = new ArrayDeque<>();
-
-    /**
-     * The receiver of the engine's packets.
-     */
-    private final Consumer<Packet> sink = this::take;
-
-    /**
-     * The payload of the shown packet the engine produced in the current call for {@link #expected}, or
-     * {@code null}.
-     */
-    private byte[] coded;
-
-    /**
-     * The timestamp of the alpha picture of the current call.
-     */
-    private long expected;
 
     /**
      * Constructs an alpha stream over an engine, which it owns.
@@ -140,11 +123,13 @@ public final class AlphaStreamEncoder implements AutoCloseable {
             if (packet.keyframe()) {
                 engine.requestKeyframe();
             }
-            coded = null;
-            expected = entry.pts;
-            engine.encode(new VideoFrame(entry.picture(this), entry.pts, entry.duration, false), sink);
-            var alpha = coded;
-            coded = null;
+            engine.encode(new VideoFrame(entry.picture(this), entry.pts, entry.duration, false));
+            byte[] alpha = null;
+            for (var coded = engine.poll(); coded != null; coded = engine.poll()) {
+                if (!coded.flags().contains(PacketFlag.DISCARD) && coded.pts() == entry.pts) {
+                    alpha = coded.data();
+                }
+            }
             if (alpha == null) {
                 return packet;
             }
@@ -160,17 +145,6 @@ public final class AlphaStreamEncoder implements AutoCloseable {
     @Override
     public void close() {
         engine.close();
-    }
-
-    /**
-     * Keeps the payload of the engine's shown packet of the picture of the current call.
-     *
-     * @param packet a packet of the engine
-     */
-    private void take(Packet packet) {
-        if (!packet.flags().contains(PacketFlag.DISCARD) && packet.pts() == expected) {
-            coded = packet.data();
-        }
     }
 
     /**

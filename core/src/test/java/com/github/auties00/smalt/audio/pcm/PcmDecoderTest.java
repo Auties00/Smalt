@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.pcm;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -37,8 +38,8 @@ class PcmDecoderTest {
     static float[][] decode(Codec codec, ChannelLayout layout, byte[] data) {
         var result = new ArrayList<float[][]>();
         try (var decoder = new PcmDecoder(track(codec, layout))) {
-            decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> result.add(copy(buffer)));
-            decoder.flush(buffer -> fail("PCM holds nothing back"));
+            Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> result.add(copy(buffer)));
+            Codecs.finish(decoder, buffer -> fail("PCM holds nothing back"));
         }
         return result.isEmpty() ? new float[layout.channels()][0] : result.getFirst();
     }
@@ -169,9 +170,9 @@ class PcmDecoderTest {
         void buffers() {
             var blocks = new ArrayList<AudioBuffer>();
             try (var decoder = new PcmDecoder(track(Codec.PCM_S16LE, ChannelLayout.MONO))) {
-                decoder.decode(new Packet(0, new byte[20], 0, 0, 0, true), blocks::add);
-                decoder.decode(new Packet(0, new byte[10], 0, 0, 0, true), blocks::add);
-                decoder.decode(new Packet(0, new byte[200], 0, 0, 0, true), blocks::add);
+                Codecs.decode(decoder, new Packet(0, new byte[20], 0, 0, 0, true), blocks::add);
+                Codecs.decode(decoder, new Packet(0, new byte[10], 0, 0, 0, true), blocks::add);
+                Codecs.decode(decoder, new Packet(0, new byte[200], 0, 0, 0, true), blocks::add);
                 assertEquals(8000, decoder.sampleRate());
                 assertEquals(ChannelLayout.MONO, decoder.layout());
             }
@@ -205,7 +206,7 @@ class PcmDecoderTest {
                         for (var i = 0; i < 20; i++) {
                             var data = new byte[random.nextInt(0, 3000)];
                             random.nextBytes(data);
-                            decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> {
+                            Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> {
                                 for (var c = 0; c < buffer.channels(); c++) {
                                     for (var s = 0; s < buffer.frames(); s++) {
                                         assertTrue(Float.isFinite(buffer.plane(c)[s]));

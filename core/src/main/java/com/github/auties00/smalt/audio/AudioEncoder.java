@@ -5,22 +5,31 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes planar float samples into the packets of one audio track.
  *
- * <p>{@link #encode(AudioBuffer, Consumer)} accepts blocks of any length: the encoder buffers
- * samples internally and emits one packet per complete codec frame of {@link #frameSize()}
- * samples, so callers never have to align their input to the codec's frame size.
- * {@link #flush(Consumer)} pads and encodes the final partial frame and drains every delayed
- * packet. Packet timestamps are in units of {@code 1 / sampleRate()} and start at zero for the
- * first input sample; the {@link #delay()} priming samples at the start of the decoded output
- * are signaled to the container rather than subtracted from the timestamps.
+ * <p>{@link #encode(AudioBuffer)} accepts blocks of any length: the encoder buffers samples internally and produces
+ * one packet per complete codec frame of {@link #frameSize()} samples, so callers never have to align their input to
+ * the codec's frame size. {@link #poll()} returns the packets in order, and {@link #finish()} pads and encodes the
+ * final partial frame and completes every delayed packet:
+ * {@snippet :
+ * encoder.encode(block);
+ * for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+ *     muxer.writePacket(packet);
+ * }
+ * }
+ *
+ * <p>The caller owns the packets it polls: the encoder never changes or reuses them. Packets not polled yet wait in
+ * the encoder, in order, while more input is encoded.
+ *
+ * <p>Packet timestamps are in units of {@code 1 / sampleRate()} and start at zero for the first input sample; the
+ * {@link #delay()} priming samples at the start of the decoded output are signaled to the container rather than
+ * subtracted from the timestamps.
  *
  * <p>Encoders of codecs that code integer samples (FLAC, integer PCM) also take integer samples
- * ({@link #encode(IntegerAudioBuffer, Consumer)}), which they code without the rounding of a float, and encoders
- * that keep more than single precision (PCM) take 64-bit floats ({@link #encode(DoubleAudioBuffer, Consumer)}).
+ * ({@link #encode(IntegerAudioBuffer)}), which they code without the rounding of a float, and encoders that keep more
+ * than single precision (PCM) take 64-bit floats ({@link #encode(DoubleAudioBuffer)}).
  *
  * @implSpec
  * Implementations must accept blocks whose layout and rate match {@link #layout()} and
@@ -86,17 +95,24 @@ public interface AudioEncoder extends AutoCloseable {
     Optional<byte[]> codecConfig();
 
     /**
-     * Buffers {@code input} and emits a packet for every coded frame it completes.
+     * Buffers {@code input} and codes every frame it completes into a packet that {@link #poll()} returns.
      *
-     * @param input  the samples to encode, of any length
-     * @param output receives zero or more packets
+     * @param input the samples to encode, of any length
      * @throws IllegalArgumentException if the input layout or rate differs from the encoder's
+     * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
      */
-    void encode(AudioBuffer input, Consumer<Packet> output);
+    void encode(AudioBuffer input);
+
+    /**
+     * Returns the next packet that is complete.
+     *
+     * @return the packet, which the caller owns, or {@code null} when the encoder needs more input
+     */
+    Packet poll();
 
     /**
      * Returns whether the encoder also takes integer samples through
-     * {@link #encode(IntegerAudioBuffer, Consumer)}.
+     * {@link #encode(IntegerAudioBuffer)}.
      *
      * @implSpec The default implementation returns {@code false}.
      * @return {@code true} for encoders of codecs that code integer samples
@@ -106,7 +122,7 @@ public interface AudioEncoder extends AutoCloseable {
     }
 
     /**
-     * Buffers integer samples and emits a packet for every coded frame they complete.
+     * Buffers integer samples and codes every frame they complete into a packet that {@link #poll()} returns.
      *
      * <p>Samples of the encoder's own sample size are coded unchanged. Samples of a smaller size are shifted left to
      * it, which keeps every value; samples of a larger size are rounded to it, to nearest with ties toward positive
@@ -114,17 +130,17 @@ public interface AudioEncoder extends AutoCloseable {
      *
      * @implSpec The default implementation throws {@link UnsupportedOperationException}.
      * @param input the samples to encode, of any length
-     * @param output receives zero or more packets
-     * @throws UnsupportedOperationException if {@link #supportsIntegerInput()} is {@code false}
      * @throws IllegalArgumentException if the input layout or rate differs from the encoder's
+     * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
+     * @throws UnsupportedOperationException if {@link #supportsIntegerInput()} is {@code false}
      */
-    default void encode(IntegerAudioBuffer input, Consumer<Packet> output) {
+    default void encode(IntegerAudioBuffer input) {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " takes no integer input");
     }
 
     /**
      * Returns whether the encoder also takes 64-bit float samples through
-     * {@link #encode(DoubleAudioBuffer, Consumer)}, coding them at more than single precision.
+     * {@link #encode(DoubleAudioBuffer)}, coding them at more than single precision.
      *
      * @implSpec The default implementation returns {@code false}.
      * @return {@code true} for encoders that keep more precision than a float carries
@@ -134,33 +150,32 @@ public interface AudioEncoder extends AutoCloseable {
     }
 
     /**
-     * Buffers 64-bit float samples and emits a packet for every coded frame they complete.
+     * Buffers 64-bit float samples and codes every frame they complete into a packet that {@link #poll()} returns.
      *
-     * <p>Samples are clipped and quantized as {@link #encode(AudioBuffer, Consumer)} does, from their double value.
+     * <p>Samples are clipped and quantized as {@link #encode(AudioBuffer)} does, from their double value.
      * Double and float blocks may be mixed in one stream.
      *
      * @implSpec The default implementation throws {@link UnsupportedOperationException}.
      * @param input the samples to encode, of any length
-     * @param output receives zero or more packets
-     * @throws UnsupportedOperationException if {@link #supportsDoubleInput()} is {@code false}
      * @throws IllegalArgumentException if the input layout or rate differs from the encoder's
+     * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
+     * @throws UnsupportedOperationException if {@link #supportsDoubleInput()} is {@code false}
      */
-    default void encode(DoubleAudioBuffer input, Consumer<Packet> output) {
+    default void encode(DoubleAudioBuffer input) {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " takes no double input");
     }
 
     /**
-     * Encodes the buffered partial frame, padded with silence, and emits every remaining packet.
-     *
-     * @param output receives zero or more packets
+     * Ends the stream: encodes the buffered partial frame, padded with silence, and completes every remaining packet,
+     * which {@link #poll()} then returns.
      */
-    void flush(Consumer<Packet> output);
+    void finish();
 
     /**
      * Changes the target bitrate of the frames coded from now on, without restarting the stream.
      *
      * <p>The new target governs every frame the encoder codes after the call, including frames of samples already
-     * passed to {@link #encode(AudioBuffer, Consumer)} and still buffered. How quickly the coded rate follows it
+     * passed to {@link #encode(AudioBuffer)} and still buffered. How quickly the coded rate follows it
      * depends on the codec's rate control; a codec of fixed bitrate steps takes the step each encoder documents.
      *
      * @implSpec The default implementation throws {@link MediaException.Unsupported}; an implementation that can

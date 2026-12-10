@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -72,7 +73,7 @@ class RawVideoContainersTest {
         var frames = new ArrayList<byte[]>();
         try (var decoder = VideoDecoders.create(track)) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                decoder.decode(packet, frame -> frames.add(samples(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> frames.add(samples(frame.picture())));
             }
         }
         return frames;
@@ -263,11 +264,11 @@ class RawVideoContainersTest {
                 for (var i = 0; i < packets.size(); i++) {
                     var index = i;
                     var packet = packets.get(i);
-                    decoder.decode(packet, frame -> {
+                    Codecs.decode(decoder, packet, frame -> {
                         var picture = (Rgba16Picture) frame.picture();
                         assertArrayEquals(Arrays.copyOfRange(reference, index * frameSize, (index + 1) * frameSize),
                                 gbrp10(picture), "frame " + index + " against ffmpeg's gbrp10le");
-                        encoder.encode(new VideoFrame(picture, packet.pts(), 1, true), encoded::add);
+                        Codecs.encode(encoder, new VideoFrame(picture, packet.pts(), 1, true), encoded::add);
                     });
                     assertArrayEquals(packet.data(), encoded.get(i).data(), "frame " + i + " against ffmpeg's encoder");
                 }
@@ -500,7 +501,7 @@ class RawVideoContainersTest {
                     .height(1).codecConfig(format.toCodecConfig()).build();
             try (var decoder = new RawVideoDecoder(track)) {
                 // indices 0, 1, 2, 3 then 2: index 3 is past the three entries and decodes to opaque black
-                decoder.decode(new Packet(1, new byte[]{0b00_01_10_11, (byte) 0b10_000000}, 0, 0, 1, true),
+                Codecs.decode(decoder, new Packet(1, new byte[]{0b00_01_10_11, (byte) 0b10_000000}, 0, 0, 1, true),
                         frame -> assertArrayEquals(new byte[]{0, 0, 1, -1, 0, 0, 2, -1, 0, 0, 3, -1, 0, 0, 0, -1,
                                 0, 0, 3, -1}, samples(frame.picture())));
             }
@@ -519,7 +520,7 @@ class RawVideoContainersTest {
 
     @Nested
     @DisplayName("format, decoder and encoder")
-    class Codecs {
+    class RawCodecs {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = RawPixelFormat.class, names = {"PAL8", "PAL4", "PAL2", "PAL1"},
                 mode = EnumSource.Mode.EXCLUDE)
@@ -547,9 +548,9 @@ class RawVideoContainersTest {
                     assertEquals(format.toCodecConfig().length, encoder.codecConfig().orElseThrow().length);
                     var output = new ArrayList<Packet>();
                     try (var decoder = new RawVideoDecoder(track)) {
-                        decoder.decode(new Packet(1, frame, 4, 4, 1, true), decoded -> {
+                        Codecs.decode(decoder, new Packet(1, frame, 4, 4, 1, true), decoded -> {
                             assertEquals(4, decoded.pts());
-                            encoder.encode(new VideoFrame(decoded.picture(), decoded.pts(), 1, true), output::add);
+                            Codecs.encode(encoder, new VideoFrame(decoded.picture(), decoded.pts(), 1, true), output::add);
                         });
                     }
                     assertEquals(1, output.size());
@@ -645,7 +646,7 @@ class RawVideoContainersTest {
             var track = VideoTrack.builder().id(1).codec(Codec.RAW_VIDEO).timeBase(new Rational(1, 25)).width(4)
                     .height(4).codecConfig(RawVideoFormat.of(RawPixelFormat.YUV420P).toCodecConfig()).build();
             try (var decoder = new RawVideoDecoder(track)) {
-                assertThrows(MediaException.Malformed.class, () -> decoder.decode(new Packet(1, new byte[23], 0, 0,
+                assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, new Packet(1, new byte[23], 0, 0,
                         1, true), frame -> { }));
             }
             assertThrows(MediaException.Malformed.class, () -> new RawVideoDecoder(track.toBuilder().width(0)
@@ -655,7 +656,7 @@ class RawVideoContainersTest {
             var palette = RawVideoFormat.of(RawPixelFormat.PAL8).withPalette(new int[]{0x80102030, 0xFF405060});
             var paletted = track.toBuilder().width(2).height(1).codecConfig(palette.toCodecConfig()).build();
             try (var decoder = new RawVideoDecoder(paletted)) {
-                decoder.decode(new Packet(1, new byte[]{1, 7}, 0, 0, 1, true), frame -> assertArrayEquals(
+                Codecs.decode(decoder, new Packet(1, new byte[]{1, 7}, 0, 0, 1, true), frame -> assertArrayEquals(
                         new byte[]{0x40, 0x50, 0x60, (byte) 0xFF, 0, 0, 0, (byte) 0xFF}, samples(frame.picture())));
             }
         }
@@ -672,7 +673,7 @@ class RawVideoContainersTest {
                 var picture = RgbaPicture.allocate(8, 6, false);
                 Arrays.fill(picture.pixels(), (byte) 0xFF);
                 var packets = new ArrayList<Packet>();
-                encoder.encode(new VideoFrame(picture, 0, 1, true), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, 0, 1, true), packets::add);
                 assertEquals(1, packets.size());
                 assertEquals(8 * 6 * 3 / 2, packets.getFirst().size());
                 assertEquals(235, packets.getFirst().data()[0] & 0xFF, "white is luma 235 in limited range");

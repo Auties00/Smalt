@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.pcm;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -61,11 +62,11 @@ class PcmConcealmentTest {
         var decoder = new PcmDecoder(encoded.track());
         var history = 12;
         for (var i = 0; i < history; i++) {
-            decoder.decode(encoded.packets().get(i), buffer -> { });
+            Codecs.decode(decoder, encoded.packets().get(i), buffer -> { });
         }
         var concealed = new float[rate / 10];
         var at = new int[1];
-        var produced = decoder.conceal(concealed.length, buffer -> {
+        var produced = Codecs.conceal(decoder, concealed.length, buffer -> {
             System.arraycopy(buffer.plane(0), 0, concealed, at[0], buffer.frames());
             at[0] += buffer.frames();
         });
@@ -116,14 +117,14 @@ class PcmConcealmentTest {
         var encoded = encode(Codec.PCM_S16LE, 8000, ChannelLayout.STEREO, PacketLoss.signal(8000, 2, 0.2));
         var decoder = new PcmDecoder(encoded.track());
         var blocks = new ArrayList<float[]>();
-        assertEquals(1000, decoder.conceal(1000, buffer -> blocks.add(buffer.plane(1).clone())));
+        assertEquals(1000, Codecs.conceal(decoder, 1000, buffer -> blocks.add(buffer.plane(1).clone())));
         for (var block : blocks) {
             for (var sample : block) {
                 assertEquals(0, sample);
             }
         }
-        assertThrows(IllegalArgumentException.class, () -> decoder.conceal(0, buffer -> { }));
-        assertThrows(IllegalArgumentException.class, () -> decoder.conceal(-5, buffer -> { }));
+        assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(decoder, 0, buffer -> { }));
+        assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(decoder, -5, buffer -> { }));
         assertTrue(decoder.supportsConcealment());
     }
 
@@ -132,10 +133,10 @@ class PcmConcealmentTest {
     void spans() {
         var encoded = encode(Codec.PCM_S16LE, 48000, ChannelLayout.STEREO, PacketLoss.signal(48000, 2, 0.5));
         var decoder = new PcmDecoder(encoded.track());
-        decoder.decode(encoded.packets().getFirst(), buffer -> { });
+        Codecs.decode(decoder, encoded.packets().getFirst(), buffer -> { });
         for (var span : new int[]{1, 7, 960, 48000}) {
             var total = new int[1];
-            assertEquals(span, decoder.conceal(span, buffer -> {
+            assertEquals(span, Codecs.conceal(decoder, span, buffer -> {
                 assertEquals(ChannelLayout.STEREO, buffer.layout());
                 assertEquals(48000, buffer.sampleRate());
                 total[0] += buffer.frames();
@@ -143,7 +144,7 @@ class PcmConcealmentTest {
             assertEquals(span, total[0]);
         }
         var block = new AudioBuffer[1];
-        decoder.decode(new Packet(1, new byte[]{1, 0, 2, 0}, 0, 0, 1, true), buffer -> block[0] = buffer);
+        Codecs.decode(decoder, new Packet(1, new byte[]{1, 0, 2, 0}, 0, 0, 1, true), buffer -> block[0] = buffer);
         var first = block[0].plane(0)[0];
         assertTrue(first > 0 && first < 0x1p-15f, "a one-frame packet after a muted loss fades in from silence: "
                 + first);
@@ -172,14 +173,14 @@ class PcmConcealmentTest {
                     }
                 };
                 if (flags[index % flags.length] == 0x6B20) {
-                    decoder.conceal(frame, sink);
+                    Codecs.conceal(decoder, frame, sink);
                 } else {
                     var bytes = new byte[frame * 2];
                     for (var at = 0; at < frame; at++) {
                         bytes[2 * at] = (byte) input[index * frame + at];
                         bytes[2 * at + 1] = (byte) (input[index * frame + at] >> 8);
                     }
-                    decoder.decode(new com.github.auties00.smalt.track.Packet(0, bytes, (long) index * frame,
+                    Codecs.decode(decoder, new com.github.auties00.smalt.track.Packet(0, bytes, (long) index * frame,
                             (long) index * frame, frame, true), sink);
                 }
             }

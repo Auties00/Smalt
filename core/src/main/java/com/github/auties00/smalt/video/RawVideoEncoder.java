@@ -13,10 +13,10 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into the uncompressed frames of a {@link Codec#RAW_VIDEO} track in one {@link RawVideoFormat}.
@@ -29,7 +29,8 @@ import java.util.function.Consumer;
  * {@link ImageOps#toYuv16(Picture, ChromaFormat, ColorInfo, int)}; RGB formats convert with
  * {@link ImageOps#toRgba(Picture)} or {@link ImageOps#toRgba16(Picture)}, the 5- and 6-bit components and the 10-bit
  * components of {@link RawPixelFormat#AVRP} keeping the high bits. A picture decoded by {@link RawVideoDecoder} from a
- * frame of the same format encodes back to the same frame, padding aside. Instances are not thread-safe.
+ * frame of the same format encodes back to the same frame, padding aside. Frames may follow {@link #finish()}.
+ * Instances are not thread-safe.
  */
 public final class RawVideoEncoder implements VideoEncoder {
     private final RawVideoFormat format;
@@ -48,6 +49,11 @@ public final class RawVideoEncoder implements VideoEncoder {
      * The twelve components of one {@code v210} group of six pixels.
      */
     private final int[] groupComponents = new int[12];
+
+    /**
+     * The packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * Constructs an encoder.
@@ -122,12 +128,11 @@ public final class RawVideoEncoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Every frame is coded at once, so this method emits exactly one packet.
+     * <p>Every frame is coded at once, so each call completes exactly one packet.
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
+    public void encode(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
-        Objects.requireNonNull(output, "output");
         var picture = frame.picture();
         if (picture.width() != width || picture.height() != height) {
             throw new IllegalArgumentException("a " + picture.width() + "x" + picture.height()
@@ -158,15 +163,21 @@ public final class RawVideoEncoder implements VideoEncoder {
             case PALETTE -> throw new IllegalStateException("palette frames cannot be encoded");
         }
         var duration = frame.duration() >= 0 ? frame.duration() : Track.UNKNOWN_DURATION;
-        output.accept(new Packet(0, data, frame.pts(), frame.pts(), duration, true));
+        packets.add(new Packet(0, data, frame.pts(), frame.pts(), duration, true));
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
-     * Holds no frames; does nothing.
+     * {@inheritDoc}
+     *
+     * <p>No frame is ever held back, so this completes no packet.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
     }
 
     /**

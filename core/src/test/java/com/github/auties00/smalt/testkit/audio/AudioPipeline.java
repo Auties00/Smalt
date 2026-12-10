@@ -2,6 +2,7 @@ package com.github.auties00.smalt.testkit.audio;
 
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -87,10 +88,10 @@ public final class AudioPipeline {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
                 if (packet.trackId() == track.id()) {
-                    decoder.decode(packet, buffer -> append(buffer, samples, format));
+                    Codecs.decode(decoder, packet, buffer -> append(buffer, samples, format));
                 }
             }
-            decoder.flush(buffer -> append(buffer, samples, format));
+            Codecs.finish(decoder, buffer -> append(buffer, samples, format));
         }
         return new Decoded(track, format[0], Math.max(1, format[1]), samples.toArray());
     }
@@ -102,9 +103,9 @@ public final class AudioPipeline {
         var samples = new FloatList();
         var format = new int[2];
         for (var packet : packets) {
-            decoder.decode(packet, buffer -> append(buffer, samples, format));
+            Codecs.decode(decoder, packet, buffer -> append(buffer, samples, format));
         }
-        decoder.flush(buffer -> append(buffer, samples, format));
+        Codecs.finish(decoder, buffer -> append(buffer, samples, format));
         return new Decoded(track, format[0], Math.max(1, format[1]), samples.toArray());
     }
 

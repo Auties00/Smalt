@@ -13,20 +13,18 @@ import com.github.auties00.smalt.track.Rational;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
 
 /**
- * Wraps the output of an audio encoder that writes a whole stream: holds back its last packet so
- * that the packet can be trimmed to the real end of the input once the stream ends.
+ * Holds back the last packet of an audio encoder that codes a whole stream, so that the packet can be trimmed to the
+ * real end of the input once the stream ends.
  *
- * <p>Packets pass through one behind, with their track identifier replaced; {@link #finish(long)}
- * writes the held packet with its duration cut to the samples the input really had. The static
- * methods open the encoder with the usual fallbacks and declare its track. Instances are not
+ * <p>Packets pass through one behind, with their track identifier replaced: {@link #hold(Packet)} exchanges a packet
+ * for the one before it, and {@link #finish(long)} returns the last one with its duration cut to the samples the input
+ * really had. The static methods open the encoder with the usual fallbacks and declare its track. Instances are not
  * thread-safe.
  */
-public final class EncoderTail implements Consumer<Packet> {
+public final class EncoderTail {
     /**
      * The sampling rate tried when the requested one is not supported.
      */
@@ -38,24 +36,17 @@ public final class EncoderTail implements Consumer<Packet> {
     private final int trackId;
 
     /**
-     * The receiver of the packets.
-     */
-    private final Consumer<Packet> output;
-
-    /**
-     * The last packet, not yet written, or {@code null}.
+     * The last packet, not yet returned, or {@code null}.
      */
     private Packet held;
 
     /**
      * Constructs the tail of a stream.
      *
-     * @param trackId the identifier the written packets carry
-     * @param output receives the packets, one behind the encoder
+     * @param trackId the identifier the returned packets carry
      */
-    public EncoderTail(int trackId, Consumer<Packet> output) {
+    public EncoderTail(int trackId) {
         this.trackId = trackId;
-        this.output = Objects.requireNonNull(output, "output");
     }
 
     /**
@@ -161,33 +152,34 @@ public final class EncoderTail implements Consumer<Packet> {
     }
 
     /**
-     * Holds an encoded packet and writes the one held before it.
+     * Holds a packet of the encoder and releases the one held before it.
      *
-     * @param packet the packet the encoder produced
+     * @param packet the packet the encoder completed
+     * @return the packet to write now, or {@code null} for the first
      */
-    @Override
-    public void accept(Packet packet) {
-        if (held != null) {
-            output.accept(held);
-        }
+    public Packet hold(Packet packet) {
+        var released = held;
         held = packet.withTrackId(trackId);
+        return released;
     }
 
     /**
-     * Writes the held packet, trimmed to the end of the input.
+     * Releases the held packet, trimmed to the end of the input.
      *
      * <p>The duration of the last packet becomes {@code end - pts}, kept between 1 and its coded
-     * duration. Nothing is written when no packet is held.
+     * duration.
      *
      * @param end the end of the input in samples of the output rate, counting the encoder's delay:
      * the number of input samples plus {@link AudioEncoder#delay()}
+     * @return the last packet of the stream, or {@code null} when the encoder completed none
      */
-    public void finish(long end) {
+    public Packet finish(long end) {
         if (held == null) {
-            return;
+            return null;
         }
         var duration = Math.clamp(end - held.pts(), 1, Math.max(held.duration(), 1));
-        output.accept(held.withTiming(held.pts(), held.dts(), duration));
+        var last = held.withTiming(held.pts(), held.dts(), duration);
         held = null;
+        return last;
     }
 }

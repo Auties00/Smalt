@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -36,6 +37,7 @@ import java.util.SplittableRandom;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -172,9 +174,9 @@ class ExactSampleOutputTest {
                 var integers = new IntegerAudioBuffer[1];
                 var doubles = new DoubleAudioBuffer[1];
                 var floats = new AudioBuffer[1];
-                decoder.decodeIntegers(packet, block -> integers[0] = block.copy());
-                decoder.decodeDoubles(packet, block -> doubles[0] = block.copy());
-                decoder.decode(packet, block -> floats[0] = block.copy());
+                Codecs.decodeIntegers(decoder, packet, block -> integers[0] = block.copy());
+                Codecs.decodeDoubles(decoder, packet, block -> doubles[0] = block.copy());
+                Codecs.decode(decoder, packet, block -> floats[0] = block.copy());
                 assertEquals(997, integers[0].frames());
                 assertEquals(bits, integers[0].bitsPerSample());
                 var scale = Math.scalb(1.0, 1 - bits);
@@ -186,7 +188,7 @@ class ExactSampleOutputTest {
                         assertEquals((float) (expected * scale), floats[0].plane(c)[i]);
                     }
                 }
-                decoder.flushIntegers(block -> {
+                Codecs.finishIntegers(decoder, block -> {
                     throw new AssertionError("PCM buffers nothing");
                 });
             }
@@ -200,11 +202,9 @@ class ExactSampleOutputTest {
             try (var decoder = new PcmDecoder(pcmTrack(codec, ChannelLayout.MONO))) {
                 assertFalse(decoder.supportsIntegerOutput());
                 assertEquals(0, decoder.bitsPerSample());
-                assertThrows(UnsupportedOperationException.class,
-                        () -> decoder.decodeIntegers(new Packet(0, new byte[8], 0, 0, 1, true), block -> {
-                        }));
-                assertThrows(UnsupportedOperationException.class, () -> decoder.flushIntegers(block -> {
-                }));
+                decoder.decode(new Packet(0, new byte[8], 0, 0, 1, true));
+                assertThrows(UnsupportedOperationException.class, decoder::pollIntegers);
+                assertNotNull(decoder.poll(), "the rejected form leaves the block due");
             }
         }
 
@@ -232,7 +232,7 @@ class ExactSampleOutputTest {
             }
             try (var decoder = new PcmDecoder(pcmTrack(codec, ChannelLayout.MONO))) {
                 var decoded = new double[values.length];
-                decoder.decodeDoubles(new Packet(0, data.array(), 0, 0, values.length, true),
+                Codecs.decodeDoubles(decoder, new Packet(0, data.array(), 0, 0, values.length, true),
                         block -> System.arraycopy(block.plane(0), 0, decoded, 0, values.length));
                 for (var i = 0; i < values.length; i++) {
                     var expected = switch (i) {
@@ -261,7 +261,7 @@ class ExactSampleOutputTest {
             }
             try (var decoder = new PcmDecoder(pcmTrack(codec, ChannelLayout.MONO))) {
                 var decoded = new double[500];
-                decoder.decodeDoubles(new Packet(0, data, 0, 0, 500, true),
+                Codecs.decodeDoubles(decoder, new Packet(0, data, 0, 0, 500, true),
                         block -> System.arraycopy(block.plane(0), 0, decoded, 0, 500));
                 var order = codec.name().endsWith("LE") ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN;
                 var buffer = ByteBuffer.wrap(data).order(order);
@@ -281,8 +281,8 @@ class ExactSampleOutputTest {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, layout));
             assertTrue(encoder.supportsIntegerInput());
             var packets = new ArrayList<Packet>();
-            encoder.encode(new IntegerAudioBuffer(layout, RATE, bits, planes, planes[0].length), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new IntegerAudioBuffer(layout, RATE, bits, planes, planes[0].length), packets::add);
+            Codecs.finish(encoder, packets::add);
             var out = new java.io.ByteArrayOutputStream();
             packets.forEach(packet -> out.writeBytes(packet.data()));
             return out.toByteArray();
@@ -292,9 +292,9 @@ class ExactSampleOutputTest {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, ChannelLayout.MONO));
             assertTrue(encoder.supportsDoubleInput());
             var packets = new ArrayList<Packet>();
-            encoder.encode(new DoubleAudioBuffer(ChannelLayout.MONO, RATE, new double[][]{samples}, samples.length),
+            Codecs.encode(encoder, new DoubleAudioBuffer(ChannelLayout.MONO, RATE, new double[][]{samples}, samples.length),
                     packets::add);
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var out = new java.io.ByteArrayOutputStream();
             packets.forEach(packet -> out.writeBytes(packet.data()));
             return out.toByteArray();
@@ -310,7 +310,7 @@ class ExactSampleOutputTest {
             var data = encodeIntegers(codec, samples, bits);
             try (var decoder = new PcmDecoder(pcmTrack(codec, ChannelLayout.STEREO))) {
                 var decoded = new int[2][];
-                decoder.decodeIntegers(new Packet(0, data, 0, 0, 3000, true), block -> {
+                Codecs.decodeIntegers(decoder, new Packet(0, data, 0, 0, 3000, true), block -> {
                     decoded[0] = Arrays.copyOf(block.plane(0), 3000);
                     decoded[1] = Arrays.copyOf(block.plane(1), 3000);
                 });
@@ -420,9 +420,9 @@ class ExactSampleOutputTest {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, ChannelLayout.STEREO).toBuilder()
                     .framesPerPacket(1 << 20).build());
             var out = new java.io.ByteArrayOutputStream();
-            encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, RATE, codec.pcmBitsPerSample().orElseThrow(),
+            Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, RATE, codec.pcmBitsPerSample().orElseThrow(),
                     samples, samples[0].length), packet -> out.writeBytes(packet.data()));
-            encoder.flush(packet -> out.writeBytes(packet.data()));
+            Codecs.finish(encoder, packet -> out.writeBytes(packet.data()));
             return out.toByteArray();
         }
 
@@ -574,8 +574,8 @@ class ExactSampleOutputTest {
             var packets = new ArrayList<Packet>();
             var encoder = new PcmEncoder(PcmEncoderOptions.of(Codec.PCM_S32LE, RATE, ChannelLayout.STEREO).toBuilder()
                     .framesPerPacket(4096).build());
-            encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, RATE, 32, samples, samples[0].length), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, RATE, 32, samples, samples[0].length), packets::add);
+            Codecs.finish(encoder, packets::add);
             return packets;
         }
 
@@ -635,8 +635,8 @@ class ExactSampleOutputTest {
             }
             var encoder = new PcmEncoder(PcmEncoderOptions.of(Codec.PCM_F64LE, RATE, ChannelLayout.STEREO));
             var packets = new ArrayList<Packet>();
-            encoder.encode(new DoubleAudioBuffer(ChannelLayout.STEREO, RATE, values, values[0].length), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new DoubleAudioBuffer(ChannelLayout.STEREO, RATE, values, values[0].length), packets::add);
+            Codecs.finish(encoder, packets::add);
             var file = wav(Codec.PCM_F64LE, packets);
             var options = AudioReaderOptions.builder().sampleFormat(SampleFormat.DOUBLE).build();
             try (var reader = AudioReader.open(MediaSource.of(file), options)) {
@@ -706,8 +706,8 @@ class ExactSampleOutputTest {
             }
             var encoder = new PcmEncoder(PcmEncoderOptions.of(Codec.PCM_F64LE, RATE, ChannelLayout.STEREO));
             var packets = new ArrayList<Packet>();
-            encoder.encode(new DoubleAudioBuffer(ChannelLayout.STEREO, RATE, values, values[0].length), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new DoubleAudioBuffer(ChannelLayout.STEREO, RATE, values, values[0].length), packets::add);
+            Codecs.finish(encoder, packets::add);
             var file = wav(Codec.PCM_F64LE, packets);
             var exact = ByteBuffer.wrap(pcmData(transcode(file, OutputContainer.WAV,
                     AudioTranscodeOptions.encode(Codec.PCM_F64LE), 0, -1))).order(ByteOrder.LITTLE_ENDIAN);

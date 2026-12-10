@@ -147,7 +147,7 @@ public final class MatroskaTags {
      * @param simple the {@code SimpleTag} element
      * @param depth the nesting of the tag
      * @param limits the bounds of the elements
-     * @return {@code true} when one does, within {@value #MAX_DEPTH} levels
+     * @return {@code true} when one does
      */
     private static boolean holdsBinary(byte[] data, Ebml.Element simple, int depth, MediaLimits limits) {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
@@ -168,7 +168,7 @@ public final class MatroskaTags {
      * @param simple the {@code SimpleTag} element
      * @param depth the nesting of the tag
      * @param limits the bounds of the elements
-     * @return {@code true} when they can, within {@value #MAX_DEPTH} levels
+     * @return {@code true} when they can
      */
     private static boolean flat(byte[] data, Ebml.Element simple, int depth, MediaLimits limits) {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
@@ -202,8 +202,8 @@ public final class MatroskaTags {
     }
 
     /**
-     * Decodes a {@code SimpleTag} element and the tags nested in it; one without a name, or nested deeper than
-     * {@value #MAX_DEPTH} levels, is skipped.
+     * Decodes a {@code SimpleTag} element and the tags nested in it; one without a name is
+     * skipped.
      *
      * @param data the bytes
      * @param simple the {@code SimpleTag} element
@@ -329,13 +329,12 @@ public final class MatroskaTags {
     }
 
     /**
-     * Encodes a simple tag and the tags nested in it, within {@value #MAX_DEPTH} levels: its language as
+     * Encodes a simple tag and the tags nested in it: its language as
      * {@code TagLanguage} when it is an ISO 639-2 code, otherwise as {@code TagLanguageBCP47} after a
      * {@code TagLanguage} of {@code und}, and a {@code TagDefault} of 0 when it is not the default version.
      *
      * @param out the destination
      * @param simple the tag
-     * @param depth the nesting of the tag
      */
     private static void encodeSimple(ByteWriter out, MatroskaTag.SimpleTag simple) {
         var body = new ByteWriter(64);
@@ -362,8 +361,8 @@ public final class MatroskaTags {
 
     /**
      * Returns the {@code SimpleTag} elements of {@code Tag} elements that hold a {@code TagBinary}, themselves or in
-     * a nested tag, which {@link #decodeSimpleTags(byte[], Ebml.Element)} leaves out, so that a rewrite of the tags
-     * keeps them.
+     * a nested tag, which {@link #decodeSimpleTags(byte[], Ebml.Element, MediaLimits)} leaves out, so that a
+     * rewrite of the tags keeps them.
      *
      * @param tags the complete {@code Tag} elements
      * @param limits the bounds of the elements
@@ -563,7 +562,7 @@ public final class MatroskaTags {
     /**
      * Decodes the {@code SimpleTag} elements of a {@code Tag}, a nested tag named by its parent's name and its own
      * separated by {@code /}. A {@code SimpleTag} holding a {@code TagBinary}, itself or in a nested tag, is left
-     * out; {@link #binarySimpleTags(List)} keeps it.
+     * out; {@link #binarySimpleTags(List, MediaLimits)} keeps it.
      *
      * @param data the bytes
      * @param tag the {@code Tag} element
@@ -586,7 +585,7 @@ public final class MatroskaTags {
      * @param trackUid the {@code TrackUID} of the track
      * @param entries the tags of the track
      * @param kept complete {@code SimpleTag} elements written after the entries unchanged, such as those of
-     * {@link #binarySimpleTags(List)}; may be empty
+     * {@link #binarySimpleTags(List, MediaLimits)}; may be empty
      * @return the complete element
      */
     public static byte[] encodeTrackTag(long trackUid, List<MediaTags.Entry> entries, byte[] kept) {
@@ -713,8 +712,7 @@ public final class MatroskaTags {
      * ({@code eng} when it has none); a chapter whose only title is in the undetermined language {@code und} has
      * that title and no localized titles. Editions without visible chapters are skipped. A chapter without valid
      * end time ends where the next chapter of the same
-     * level starts, or at the end of its parent (of the segment for a top-level chapter). Chapters nested deeper
-     * than {@value #MAX_CHAPTER_DEPTH} levels are dropped, and at most {@value #MAX_CHAPTERS} chapters are kept.
+     * level starts, or at the end of its parent (of the segment for a top-level chapter).
      *
      * @param data the bytes
      * @param chapters the {@code Chapters} element
@@ -867,8 +865,7 @@ public final class MatroskaTags {
      * Decodes every edition of a {@code Chapters} element, hidden editions and chapters included, with the elements
      * that ordered editions and segment linking use (RFC 9559 sections 17 and 20).
      *
-     * <p>Titles follow {@link #decodeEditions}. Chapters nested deeper than {@value #MAX_CHAPTER_DEPTH} levels are
-     * dropped, and at most {@value #MAX_CHAPTERS} chapters are kept.
+     * <p>Titles follow {@link #decodeEditions}.
      *
      * @param data the bytes
      * @param chapters the {@code Chapters} element
@@ -1063,11 +1060,9 @@ public final class MatroskaTags {
     }
 
     /**
-     * Returns whether a chapter of a level, or a chapter nested in one within {@value #MAX_CHAPTER_DEPTH} levels,
-     * has a skip type.
+     * Returns whether a chapter of a level, or a chapter nested in one, has a skip type.
      *
      * @param chapters the chapters of the level
-     * @param depth the nesting level
      * @return {@code true} when one has
      */
     private static boolean skips(List<Chapter> chapters) {
@@ -1180,7 +1175,6 @@ public final class MatroskaTags {
      * @param out the destination
      * @param chapter the chapter to encode
      * @param uid the next chapter identifier, in its first element
-     * @param depth the nesting level; deeper chapters than {@value #MAX_CHAPTER_DEPTH} levels are dropped
      */
     private static void encodeAtom(ByteWriter out, Chapter chapter, long[] uid) {
         var atom = new ByteWriter(64);

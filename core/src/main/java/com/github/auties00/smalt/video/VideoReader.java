@@ -8,7 +8,6 @@ import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.DiscardedFrames;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.codec.DecodeOrderTimestamps;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.io.MediaSource;
@@ -16,7 +15,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 
-import java.util.ArrayDeque;
 import java.util.Objects;
 
 /**
@@ -40,11 +38,8 @@ import java.util.Objects;
  * {@link #read()} returns the frame displayed at the requested time.
  *
  * <p>A reader is not thread-safe, and the picture of a returned frame is valid only until the
- * next call to {@link #read()}, {@link #seek(long)} or {@link #close()}.
- *
- * @implNote This implementation copies every frame the decoder hands out into a picture owned by the reader, recycled
- * once the caller moves past it: a codec decoder may reuse the buffer of a frame as soon as its consumer returns, even
- * for the next frame of the same packet, so a frame must leave the decoder's buffers before the reader can hold it.
+ * next call to {@link #read()}, {@link #seek(long)} or {@link #close()}. The caller must not modify it:
+ * it belongs to the codec decoder, which may predict later pictures from it.
  */
 public final class VideoReader implements AutoCloseable {
     /**
@@ -68,16 +63,6 @@ public final class VideoReader implements AutoCloseable {
     private final VideoDecoderOptions options;
 
     /**
-     * The frames decoded but not returned yet, in presentation order.
-     */
-    private final ArrayDeque<VideoFrame> ready;
-
-    /**
-     * The pictures of returned frames, free for reuse.
-     */
-    private final ArrayDeque<Picture> spare;
-
-    /**
      * The decoder of {@link #track}, replaced by every seek and every codec configuration change.
      */
     private VideoDecoder decoder;
@@ -99,9 +84,24 @@ public final class VideoReader implements AutoCloseable {
     private final DecodeOrderTimestamps reordered;
 
     /**
-     * The picture of the frame returned last, recycled by the next call.
+     * The packet whose frames are being polled, or {@code null}.
      */
-    private Picture lent;
+    private Packet decoding;
+
+    /**
+     * The packet that changes the codec configuration, waiting for {@link #decoder} to drain, or {@code null}.
+     */
+    private Packet switching;
+
+    /**
+     * Whether {@link #decoder} was finished, at the end of the input or for {@link #switching}.
+     */
+    private boolean finishing;
+
+    /**
+     * The frame polled after {@link #candidate}, returned by the next read, or {@code null}.
+     */
+    private VideoFrame following;
 
     /**
      * The presentation timestamp before which frames are dropped after a seek, in track time base
@@ -110,8 +110,8 @@ public final class VideoReader implements AutoCloseable {
     private long dropBefore;
 
     /**
-     * The last frame without a duration that starts at or before the seek target, held until the
-     * next frame shows whether it is the one displayed at the target, or {@code null}.
+     * A copy of the last frame without a duration that starts at or before the seek target, held until
+     * the next frame shows whether it is the one displayed at the target, or {@code null}.
      */
     private VideoFrame candidate;
 
@@ -131,7 +131,7 @@ public final class VideoReader implements AutoCloseable {
     private long observedInterval;
 
     /**
-     * Whether the input ended and the decoder was flushed.
+     * Whether the input ended and the decoder is drained.
      */
     private boolean ended;
 
@@ -148,8 +148,6 @@ public final class VideoReader implements AutoCloseable {
         this.track = track;
         this.decoder = decoder;
         this.options = options;
-        this.ready = new ArrayDeque<>();
-        this.spare = new ArrayDeque<>();
         this.dropBefore = Long.MIN_VALUE;
         this.config = track.codecConfig().orElse(null);
         this.reordered = DecodeOrderTimestamps.of(track.codec());
@@ -250,18 +248,28 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Io if reading the source fails
      */
     public VideoFrame read() {
-        if (lent != null) {
-            spare.add(lent);
-            lent = null;
+        if (following != null) {
+            var frame = following;
+            following = null;
+            return frame;
         }
-        while (ready.isEmpty() && !ended) {
-            pump();
+        while (!ended) {
+            var frame = poll();
+            if (frame != null) {
+                var shown = select(frame);
+                if (shown != null) {
+                    return shown;
+                }
+            } else if (!finishing) {
+                advance();
+            } else if (switching != null) {
+                replaceDecoder();
+            } else {
+                ended = true;
+                return lastCandidate();
+            }
         }
-        var frame = ready.poll();
-        if (frame != null) {
-            lent = frame.picture();
-        }
-        return frame;
+        return null;
     }
 
     /**
@@ -297,18 +305,11 @@ public final class VideoReader implements AutoCloseable {
         if (reordered != null) {
             reordered.clear();
         }
-        if (lent != null) {
-            spare.add(lent);
-            lent = null;
-        }
-        for (var frame : ready) {
-            spare.add(frame.picture());
-        }
-        ready.clear();
-        if (candidate != null) {
-            spare.add(candidate.picture());
-            candidate = null;
-        }
+        decoding = null;
+        switching = null;
+        finishing = false;
+        following = null;
+        candidate = null;
         failures = 0;
         ended = false;
         previousPts = Long.MIN_VALUE;
@@ -316,89 +317,156 @@ public final class VideoReader implements AutoCloseable {
     }
 
     /**
-     * Reads the next packet of the track and decodes it, or flushes the decoder at the end of the
-     * input.
+     * Polls the decoder, skipping the rest of a corrupt packet.
+     *
+     * @return the next frame that is due, or {@code null} when none is
+     * @throws MediaException.Malformed if too many consecutive packets are corrupt, or the frames left at the end of
+     * a stream are
      */
-    private void pump() {
+    private VideoFrame poll() {
+        try {
+            var frame = decoder.poll();
+            if (frame == null && decoding != null) {
+                decoding = null;
+                failures = 0;
+            }
+            return frame;
+        } catch (MediaException.Malformed exception) {
+            if (decoding == null) {
+                throw exception;
+            }
+            reject(exception);
+            return null;
+        }
+    }
+
+    /**
+     * Reads the next packet and passes it to the decoder when it is one of the track, or finishes the decoder when the
+     * input ended or the packet changes the codec configuration.
+     */
+    private void advance() {
         var packet = demuxer.read();
         if (packet == null) {
-            decoder.flush(this::accept);
-            if (candidate != null && dropBefore != Long.MIN_VALUE && candidate.pts() + frameInterval() > dropBefore) {
-                ready.add(candidate);
-            } else if (candidate != null) {
-                spare.add(candidate.picture());
-            }
-            candidate = null;
-            dropBefore = Long.MIN_VALUE;
-            ended = true;
+            finishing = true;
+            decoder.finish();
             return;
         }
         if (packet.trackId() != track.id()) {
             return;
         }
-        var newConfig = ConfigChanges.changed(packet, config);
-        if (newConfig != null) {
-            decoder.flush(this::accept);
-            var replacement = VideoDecoders.create(track.toBuilder().codecConfig(newConfig).build(), options);
-            decoder.close();
-            decoder = replacement;
-            config = newConfig;
+        if (ConfigChanges.changed(packet, config) != null) {
+            switching = packet;
+            finishing = true;
+            decoder.finish();
+            return;
         }
+        submit(packet);
+    }
+
+    /**
+     * Continues with a decoder of the configuration {@link #switching} carries, starting with that packet; when none
+     * can be created, the drained decoder leaves nothing more to read.
+     */
+    private void replaceDecoder() {
+        var packet = switching;
+        switching = null;
+        var newConfig = ConfigChanges.changed(packet, config);
+        var replacement = VideoDecoders.create(track.toBuilder().codecConfig(newConfig).build(), options);
+        decoder.close();
+        decoder = replacement;
+        config = newConfig;
+        finishing = false;
+        submit(packet);
+    }
+
+    /**
+     * Passes a packet to the decoder.
+     *
+     * @param packet the next packet of the track
+     */
+    private void submit(Packet packet) {
         discarded.note(packet);
         if (reordered != null) {
             reordered.note(packet);
         }
+        decoding = packet;
         try {
-            decoder.decode(packet, this::accept);
-            failures = 0;
+            decoder.decode(packet);
         } catch (MediaException.Malformed exception) {
-            if (reordered != null) {
-                reordered.discard(packet.pts());
-            }
-            if (++failures >= MAX_CONSECUTIVE_FAILURES) {
-                throw new MediaException.Malformed(failures + " consecutive corrupt video packets", exception);
-            }
+            reject(exception);
         }
     }
 
     /**
-     * Queues a copy of a decoded frame unless it precedes the presentation or the seek target.
+     * Skips {@link #decoding}, which the decoder rejected as corrupt.
      *
-     * @param frame the decoded frame, valid only during the call
+     * @param exception the decoder's failure
+     * @throws MediaException.Malformed if too many consecutive packets were corrupt
      */
-    private void accept(VideoFrame frame) {
-        var pts = reordered != null ? reordered.presentation(frame.pts()) : frame.pts();
-        if (pts != Packet.NO_TIMESTAMP) {
-            if (previousPts != Long.MIN_VALUE && pts > previousPts) {
-                observedInterval = pts - previousPts;
-            }
-            previousPts = pts;
-            if (discarded.drop(pts) || pts < 0) {
-                return;
-            }
-            if (dropBefore != Long.MIN_VALUE) {
-                if (frame.duration() > 0 && pts + frame.duration() <= dropBefore) {
-                    return;
-                }
-                if (frame.duration() <= 0 && pts <= dropBefore) {
-                    var recycle = candidate != null ? candidate.picture() : spare.poll();
-                    var held = PictureCopy.copy(frame.picture(), recycle);
-                    candidate = new VideoFrame(held, pts, frame.duration(), frame.keyframe(), frame.sideData());
-                    return;
-                }
-                if (candidate != null) {
-                    if (pts > dropBefore) {
-                        ready.add(candidate);
-                    } else {
-                        spare.add(candidate.picture());
-                    }
-                    candidate = null;
-                }
-                dropBefore = Long.MIN_VALUE;
-            }
+    private void reject(MediaException.Malformed exception) {
+        if (reordered != null) {
+            reordered.discard(decoding.pts());
         }
-        var copy = PictureCopy.copy(frame.picture(), spare.poll());
-        ready.add(new VideoFrame(copy, pts, frame.duration(), frame.keyframe(), frame.sideData()));
+        decoding = null;
+        if (++failures >= MAX_CONSECUTIVE_FAILURES) {
+            throw new MediaException.Malformed(failures + " consecutive corrupt video packets", exception);
+        }
+    }
+
+    /**
+     * Drops a decoded frame that precedes the presentation or the seek target, and returns the frame to show.
+     *
+     * @param frame the decoded frame
+     * @return {@code frame} with its presentation timestamp, the {@link #candidate} before it, which makes
+     * {@code frame} the {@link #following} one, or {@code null} when neither is shown yet
+     */
+    private VideoFrame select(VideoFrame frame) {
+        var pts = reordered != null ? reordered.presentation(frame.pts()) : frame.pts();
+        var shown = pts == frame.pts() ? frame : new VideoFrame(frame.picture(), pts, frame.duration(),
+                frame.keyframe(), frame.sideData(), frame.damaged());
+        if (pts == Packet.NO_TIMESTAMP) {
+            return shown;
+        }
+        if (previousPts != Long.MIN_VALUE && pts > previousPts) {
+            observedInterval = pts - previousPts;
+        }
+        previousPts = pts;
+        if (discarded.drop(pts) || pts < 0) {
+            return null;
+        }
+        if (dropBefore == Long.MIN_VALUE) {
+            return shown;
+        }
+        if (frame.duration() > 0 && pts + frame.duration() <= dropBefore) {
+            return null;
+        }
+        if (frame.duration() <= 0 && pts <= dropBefore) {
+            // the next poll recycles the frame, which may be the one displayed at the target
+            var held = PictureCopy.copy(frame.picture(), candidate != null ? candidate.picture() : null);
+            candidate = new VideoFrame(held, pts, frame.duration(), frame.keyframe(), frame.sideData(),
+                    frame.damaged());
+            return null;
+        }
+        var previous = candidate;
+        candidate = null;
+        var target = dropBefore;
+        dropBefore = Long.MIN_VALUE;
+        if (previous != null && pts > target) {
+            following = shown;
+            return previous;
+        }
+        return shown;
+    }
+
+    /**
+     * {@return the candidate left at the end of the input when it lasts past the seek target, or {@code null}}
+     */
+    private VideoFrame lastCandidate() {
+        var last = candidate;
+        candidate = null;
+        var target = dropBefore;
+        dropBefore = Long.MIN_VALUE;
+        return last != null && target != Long.MIN_VALUE && last.pts() + frameInterval() > target ? last : null;
     }
 
     /**

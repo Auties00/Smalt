@@ -21,12 +21,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +48,7 @@ class AlphaStreamEncoderTest {
     /** Codes a picture as a copy of its luma plane, recording the frames and key frame requests it receives. */
     private static final class LumaEngine implements VideoEncoder {
         final List<VideoFrame> frames = new ArrayList<>();
+        final ArrayDeque<Packet> packets = new ArrayDeque<>();
         final List<Boolean> keyRequested = new ArrayList<>();
         boolean pendingKey;
         boolean dropAll;
@@ -80,7 +81,7 @@ class AlphaStreamEncoderTest {
         }
 
         @Override
-        public void encode(VideoFrame frame, Consumer<Packet> output) {
+        public void encode(VideoFrame frame) {
             var yuv = (YuvPicture) frame.picture();
             assertEquals(ChromaFormat.YUV420, yuv.chromaFormat());
             assertEquals(ColorInfo.BT601_LIMITED, yuv.color());
@@ -98,13 +99,18 @@ class AlphaStreamEncoderTest {
             for (var row = 0; row < HEIGHT; row++) {
                 System.arraycopy(yuv.y(), row * yuv.yStride(), data, row * WIDTH, WIDTH);
             }
-            output.accept(new Packet(0, new byte[]{1}, frame.pts(), frame.pts(), 0, Set.of(PacketFlag.DISCARD),
+            packets.add(new Packet(0, new byte[]{1}, frame.pts(), frame.pts(), 0, Set.of(PacketFlag.DISCARD),
                     PacketSideData.NONE));
-            output.accept(new Packet(0, data, frame.pts() + shift, frame.pts() + shift, frame.duration(), false));
+            packets.add(new Packet(0, data, frame.pts() + shift, frame.pts() + shift, frame.duration(), false));
         }
 
         @Override
-        public void flush(Consumer<Packet> output) {
+        public Packet poll() {
+            return packets.poll();
+        }
+
+        @Override
+        public void finish() {
         }
 
         @Override

@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Turns the packets of one audio track into exactly the samples a player outputs, in a chosen
@@ -208,26 +207,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * Scratch planes holding converted float samples quantized or widened for {@link #exact}.
      */
     private Object[] quantized;
-
-    /**
-     * The consumer of the codec's float blocks.
-     */
-    private final Consumer<AudioBuffer> floatSink = this::accept;
-
-    /**
-     * The consumer of the codec's integer blocks.
-     */
-    private final Consumer<IntegerAudioBuffer> integerSink = this::acceptIntegers;
-
-    /**
-     * The consumer of the codec's double blocks.
-     */
-    private final Consumer<DoubleAudioBuffer> doubleSink = this::acceptDoubles;
-
-    /**
-     * The consumer widening the codec's float blocks to doubles.
-     */
-    private final Consumer<AudioBuffer> wideningSink = this::widen;
 
     /**
      * The number of decoded samples still to drop as encoder priming.
@@ -1127,7 +1106,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
         packetDiscarded = false;
         packetSkip = 0;
         current = null;
-        flushCodec();
+        decoder.finish();
+        receive();
         if (aligning) {
             align(heldStart);
         }
@@ -1220,39 +1200,50 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
-     * Decodes a packet in the codec's output form for {@link #format}.
+     * Receives every block the codec has due: notes the first samples of each packet, for
+     * {@link #origin()} and the alignment after a seek, then trims, mixes and resamples it.
      *
-     * @param packet the next packet of the track
+     * <p>Trimming applies, in order, the declared duration of the track's last packet, the
+     * stream's leading priming, and the stream's declared duration.
+     *
+     * @throws MediaException.LimitExceeded if the silence filling a gap exceeds the byte limit; the codec's
+     * remaining blocks are then dropped, so that it takes the next packet
      */
-    private void decodeCodec(Packet packet) {
-        switch (format) {
-            case FLOAT -> decoder.decode(packet, floatSink);
-            case INTEGER -> decoder.decodeIntegers(packet, integerSink);
-            case DOUBLE -> {
-                if (decoder.supportsDoubleOutput()) {
-                    decoder.decodeDoubles(packet, doubleSink);
-                } else {
-                    decoder.decode(packet, wideningSink);
-                }
+    private void receive() throws MediaException {
+        try {
+            for (var block = pollCodec(); block != null; block = pollCodec()) {
+                produce(block, switch (block) {
+                    case AudioBuffer floats -> floats.frames();
+                    case IntegerAudioBuffer integers -> integers.frames();
+                    case DoubleAudioBuffer doubles -> doubles.frames();
+                    default -> throw new AssertionError();
+                });
+                trim(block, true);
             }
+        } catch (MediaException.LimitExceeded exception) {
+            try {
+                while (pollCodec() != null) {
+                    // dropped
+                }
+            } catch (MediaException suppressed) {
+                exception.addSuppressed(suppressed);
+            }
+            throw exception;
         }
     }
 
     /**
-     * Drains the codec in its output form for {@link #format}.
+     * Polls the codec in its output form for {@link #format}.
+     *
+     * @return the next {@link AudioBuffer}, {@link IntegerAudioBuffer} or {@link DoubleAudioBuffer}, valid until the
+     * next call on the codec, or {@code null} when none is due
      */
-    private void flushCodec() {
-        switch (format) {
-            case FLOAT -> decoder.flush(floatSink);
-            case INTEGER -> decoder.flushIntegers(integerSink);
-            case DOUBLE -> {
-                if (decoder.supportsDoubleOutput()) {
-                    decoder.flushDoubles(doubleSink);
-                } else {
-                    decoder.flush(wideningSink);
-                }
-            }
-        }
+    private Object pollCodec() throws MediaException {
+        return switch (format) {
+            case FLOAT -> decoder.poll();
+            case INTEGER -> decoder.pollIntegers();
+            case DOUBLE -> decoder.supportsDoubleOutput() ? decoder.pollDoubles() : widen(decoder.poll());
+        };
     }
 
     /**
@@ -1280,7 +1271,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
         current = packet;
         currentProduced = false;
         try {
-            decodeCodec(packet);
+            decoder.decode(packet);
+            receive();
             consecutiveFailures = 0;
         } catch (MediaException.Malformed exception) {
             if (++consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
@@ -1292,7 +1284,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
     /**
      * Drains the codec and replaces it with one created from a new codec configuration, keeping
      * the remaining priming and duration counts in step with a change of sampling rate and starting
-     * the timeline that gaps are measured on afresh.
+     * the timeline that gaps are measured on afresh. When the new codec cannot be created, the one in
+     * use goes on.
      *
      * @param newConfig the configuration of the packets from the one being decoded on
      * @throws MediaException.Unsupported if the codec cannot be created for the configuration, or
@@ -1300,11 +1293,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the configuration is corrupt
      */
     private void reconfigure(byte[] newConfig) {
-        packetLimit = Long.MAX_VALUE;
-        packetDiscarded = false;
-        packetSkip = 0;
-        current = null;
-        flushCodec();
         var builder = track.toBuilder().codecConfig(newConfig);
         if (track.codec() == Codec.AAC) {
             try {
@@ -1319,12 +1307,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
                 // the codec rejects the configuration itself
             }
         }
-        presentedEnd = UNKNOWN;
-        presentedIndex = UNKNOWN;
-        presentedDeclared = -1;
-        contiguous = false;
-        exactTransitions = 0;
-        inexact = false;
         var replacement = AudioDecoders.create(builder.build(), decoderOptions);
         try {
             requireIntegers(replacement);
@@ -1332,6 +1314,31 @@ public final class AudioStreamDecoder implements AutoCloseable {
             replacement.close();
             throw exception;
         }
+        packetLimit = Long.MAX_VALUE;
+        packetDiscarded = false;
+        packetSkip = 0;
+        current = null;
+        try {
+            decoder.finish();
+            receive();
+        } finally {
+            replace(replacement, newConfig);
+        }
+    }
+
+    /**
+     * Replaces the codec, whether it drained or failed to.
+     *
+     * @param replacement the codec to go on with
+     * @param newConfig its configuration
+     */
+    private void replace(AudioDecoder replacement, byte[] newConfig) {
+        presentedEnd = UNKNOWN;
+        presentedIndex = UNKNOWN;
+        presentedDeclared = -1;
+        contiguous = false;
+        exactTransitions = 0;
+        inexact = false;
         var oldRate = decoder.sampleRate();
         decoder.close();
         decoder = replacement;
@@ -1349,47 +1356,15 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
-     * Receives one decoded block from the codec: notes the first samples of each packet, for
-     * {@link #origin()} and the alignment after a seek, then trims, mixes and resamples it.
+     * Widens a float block of a codec without double output to doubles.
      *
-     * <p>Trimming applies, in order, the declared duration of the track's last packet, the
-     * stream's leading priming, and the stream's declared duration.
-     *
-     * @param buffer the decoded block, valid only during the call
+     * @param buffer the decoded block, or {@code null}
+     * @return the recycled block holding the samples as doubles, or {@code null} for {@code null}
      */
-    private void accept(AudioBuffer buffer) {
-        produce(buffer, buffer.frames());
-        trim(buffer, true);
-    }
-
-    /**
-     * Receives one decoded integer block from the codec, as {@link #accept(AudioBuffer)} receives a
-     * float block.
-     *
-     * @param buffer the decoded block, valid only during the call
-     */
-    private void acceptIntegers(IntegerAudioBuffer buffer) {
-        produce(buffer, buffer.frames());
-        trim(buffer, true);
-    }
-
-    /**
-     * Receives one decoded double block from the codec, as {@link #accept(AudioBuffer)} receives a
-     * float block.
-     *
-     * @param buffer the decoded block, valid only during the call
-     */
-    private void acceptDoubles(DoubleAudioBuffer buffer) {
-        produce(buffer, buffer.frames());
-        trim(buffer, true);
-    }
-
-    /**
-     * Receives one decoded float block from a codec without double output, widened to doubles.
-     *
-     * @param buffer the decoded block, valid only during the call
-     */
-    private void widen(AudioBuffer buffer) {
+    private DoubleAudioBuffer widen(AudioBuffer buffer) {
+        if (buffer == null) {
+            return null;
+        }
         var frames = buffer.frames();
         if (widened == null || widened.capacity() < frames || widened.sampleRate() != buffer.sampleRate()
                 || !widened.layout().equals(buffer.layout())) {
@@ -1403,7 +1378,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
             }
         }
         widened.setFrames(frames);
-        acceptDoubles(widened);
+        return widened;
     }
 
     /**
