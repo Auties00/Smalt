@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -478,7 +479,7 @@ class FileFormatConformanceTest {
                 try (var decoder = VideoDecoders.create(video)) {
                     var frames = new int[1];
                     for (var packet : packets) {
-                        decoder.decode(packet, frame -> {
+                        Codecs.decode(decoder, packet, frame -> {
                             var picture = assertInstanceOf(YuvPicture.class, frame.picture());
                             assertEquals(176, picture.width());
                             assertEquals(144, picture.height());

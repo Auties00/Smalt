@@ -16,7 +16,6 @@ import com.github.auties00.smalt.transcode.OutputContainer;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into the video track of a new media file, the writing counterpart of
@@ -151,11 +150,6 @@ public final class VideoWriter implements AutoCloseable {
      * Whether a call failed after it started encoding, which leaves the output unusable.
      */
     private boolean failed;
-
-    /**
-     * Receives the encoder's packets and writes them to the track.
-     */
-    private final Consumer<Packet> packets = this::writePacket;
 
     /**
      * Constructs a writer, creating the encoder and declaring the track when the size is known.
@@ -519,13 +513,14 @@ public final class VideoWriter implements AutoCloseable {
     private void encode(Picture picture, long pts, long frameEnd) {
         try {
             if (step == 0) {
-                encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false), packets);
+                encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false));
             } else {
                 var frame = framesFed++;
                 starts[(int) (frame % TIMING_WINDOW)] = pts;
                 ends[(int) (frame % TIMING_WINDOW)] = frameEnd;
-                encoder.encode(new VideoFrame(picture, frame * step, step, false), packets);
+                encoder.encode(new VideoFrame(picture, frame * step, step, false));
             }
+            writePackets();
         } catch (RuntimeException exception) {
             failed = true;
             throw exception;
@@ -533,6 +528,15 @@ public final class VideoWriter implements AutoCloseable {
         lastPts = pts;
         end = frameEnd;
         framesWritten++;
+    }
+
+    /**
+     * Writes the packets the encoder completed to the track.
+     */
+    private void writePackets() {
+        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+            writePacket(packet);
+        }
     }
 
     /**
@@ -615,7 +619,8 @@ public final class VideoWriter implements AutoCloseable {
             throw new IllegalStateException("no picture was written, so the coded size is unknown");
         }
         try {
-            encoder.flush(packets);
+            encoder.finish();
+            writePackets();
             var config = encoder.codecConfig();
             if (config.isPresent() && !Arrays.equals(config.get(), track.codecConfig().orElse(null))) {
                 muxer.updateCodecConfig(TRACK_ID, config.get());

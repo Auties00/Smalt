@@ -495,7 +495,7 @@ final class AvTranscode {
             }
             for (var fanOut : fanOuts) {
                 cancellation.check();
-                fanOut.flush();
+                fanOut.finish();
             }
             var results = new ArrayList<TranscodeResult>();
             for (var index = 0; index < outputs.size(); index++) {

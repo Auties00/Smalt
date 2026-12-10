@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.pcm.PcmEncoder;
 import com.github.auties00.smalt.audio.pcm.PcmEncoderOptions;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -26,8 +27,8 @@ public record PcmPackets(AudioTrack track, List<Packet> packets) {
             }
         }
         var packets = new ArrayList<Packet>();
-        encoder.encode(new AudioBuffer(layout, sampleRate, planes, frames), packets::add);
-        encoder.flush(packets::add);
+        Codecs.encode(encoder, new AudioBuffer(layout, sampleRate, planes, frames), packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioTrack.builder()
                 .id(0)
                 .codec(codec)

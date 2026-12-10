@@ -7,17 +7,15 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
-import com.github.auties00.smalt.video.VideoFrame;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Decodes one video track once for several {@link VideoEncodeStage}s, the encodes of a job with several outputs.
  *
  * <p>Each packet is first noted by every stage, then decoded, and every frame goes to each stage still running, in
  * order. A packet that changes the codec configuration, and the start of a later file of a concatenation, drain
- * the decoder and continue with a new one. {@link #flush()} drains the decoder at the end of the input, before the
+ * the decoder and continue with a new one. {@link #finish()} drains the decoder at the end of the input, before the
  * stages finish. An instance is not thread-safe.
  */
 final class VideoFanOut implements TrackReceiver, AutoCloseable {
@@ -30,11 +28,6 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * The codec configuration of {@link #decoder}, or {@code null} when it has none.
      */
     private byte[] config;
-
-    /**
-     * Hands every decoded frame to the stages, created once so that no packet allocates one.
-     */
-    private final Consumer<VideoFrame> delivery = this::deliver;
 
     /**
      * Constructs a fan-out.
@@ -63,13 +56,14 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
         }
         var newConfig = ConfigChanges.changed(packet, config);
         if (newConfig != null) {
-            decoder.flush(delivery);
+            drain();
             replace(source.toBuilder().codecConfig(newConfig).build(), newConfig);
         }
         for (var stage : stages) {
             stage.notePacket(packet);
         }
-        decoder.decode(packet, delivery);
+        decoder.decode(packet);
+        deliverFrames();
     }
 
     @Override
@@ -77,7 +71,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
         if (done()) {
             return;
         }
-        decoder.flush(delivery);
+        drain();
         replace(track, track.codecConfig().orElse(null));
         for (var stage : stages) {
             stage.restartTimestamps(track.codec());
@@ -98,24 +92,37 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
     }
 
     /**
-     * Hands a decoded frame to every stage still running.
-     *
-     * @param frame the decoded frame
+     * Hands every frame the decoder has due to each stage still running; the rest are left once all are done, as
+     * nothing more is decoded.
      */
-    private void deliver(VideoFrame frame) {
-        for (var stage : stages) {
-            if (!stage.done()) {
-                stage.acceptFrame(frame);
+    private void deliverFrames() {
+        while (!done()) {
+            var frame = decoder.poll();
+            if (frame == null) {
+                return;
+            }
+            for (var stage : stages) {
+                if (!stage.done()) {
+                    stage.acceptFrame(frame);
+                }
             }
         }
     }
 
     /**
+     * Ends the stream of the decoder and hands the frames it held to the stages.
+     */
+    private void drain() {
+        decoder.finish();
+        deliverFrames();
+    }
+
+    /**
      * Drains the decoder into the stages at the end of the input.
      */
-    void flush() {
+    void finish() {
         if (!done()) {
-            decoder.flush(delivery);
+            drain();
         }
     }
 

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
 import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -82,7 +83,7 @@ public class AudioContainerBenchmark {
              var decoder = new PcmDecoder((AudioTrack) demuxer.tracks().getFirst())) {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
-                decoder.decode(packet, blackhole::consume);
+                Codecs.decode(decoder, packet, blackhole::consume);
             }
         }
     }

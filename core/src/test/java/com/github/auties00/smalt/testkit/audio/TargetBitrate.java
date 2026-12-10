@@ -2,6 +2,7 @@ package com.github.auties00.smalt.testkit.audio;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayList;
@@ -58,12 +59,12 @@ public final class TargetBitrate {
                     System.arraycopy(planes[c], offset, buffer.plane(c), 0, frames);
                 }
                 buffer.setFrames(frames);
-                encoder.encode(buffer, packets::add);
+                Codecs.encode(encoder, buffer, packets::add);
                 offset += frames;
             }
         }
         boundaries[phases.length] = offset;
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var measured = new double[phases.length];
         var report = new StringBuilder();
         for (var p = 0; p < phases.length; p++) {

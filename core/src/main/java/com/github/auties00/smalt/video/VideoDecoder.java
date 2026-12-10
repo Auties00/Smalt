@@ -3,42 +3,81 @@ package com.github.auties00.smalt.video;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
-import java.util.function.Consumer;
-
 /**
  * Decodes the packets of one video track into pictures, in presentation order.
  *
- * <p>Packets are fed in decoding order through {@link #decode(Packet, Consumer)}. Codecs with
- * frame reordering (B-frames) hold pictures back until they are due, so a packet may yield no
- * frame or several; {@link #flush(Consumer)} drains the held pictures once the input ends. Frames
- * reach the consumer in presentation order with the timestamps of the packets they were coded in.
- * The picture of each {@link VideoFrame} is recycled by the decoder and valid only until the
- * consumer returns.
+ * <p>Packets are passed in decoding order to {@link #decode(Packet)}, and the frames that became due are taken with
+ * {@link #poll()} until it returns {@code null}. Codecs with frame reordering (B-frames) hold pictures back until they
+ * are due, so a packet may yield no frame or several. After the last packet, {@link #finish()} makes the held pictures
+ * due:
+ * {@snippet :
+ * for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+ *     decoder.decode(packet);
+ *     for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+ *         show(frame);
+ *     }
+ * }
+ * decoder.finish();
+ * for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+ *     show(frame);
+ * }
+ * }
+ *
+ * <p>The output of one call to {@code decode} or {@code finish} is <em>drained</em> once a poll returns {@code null} or
+ * throws a {@link MediaException}. Calling either before that is an error even when no frame is left, so that a loop
+ * that polls too little fails on its first packets. The frames a corrupt packet still makes due are returned first, and
+ * the poll that follows them throws. A poll that throws ends the output of its packet, and the next poll returns
+ * {@code null}; pictures held back for reordering stay held.
+ *
+ * <p>Frames come in presentation order with the timestamps of the packets they were coded in. The picture of each
+ * {@link VideoFrame} is recycled by the decoder and valid only until the next call to {@code poll}, {@code decode},
+ * {@code finish} or {@code close}. The caller must not modify it: the decoder may predict later pictures from it.
+ *
+ * <p>After {@link MediaException.Malformed} the decoder stays usable and goes on with the next packet it can decode;
+ * after any other {@code MediaException} its later output is unspecified.
  *
  * @implSpec
- * Implementations must raise {@link MediaException.Malformed} for a corrupt packet rather than
- * any unchecked runtime exception, must check every coded picture size against the limits they
- * were created with before allocating, and must not retain the packet's array after
- * {@link #decode(Packet, Consumer)} returns unless they copied it.
+ * Implementations must raise {@link MediaException.Malformed} for a corrupt packet rather than any unchecked runtime
+ * exception, from {@code decode} or from the poll that reaches the damage, and must check every coded picture size
+ * against the limits they were created with before allocating. They may read the packet's array until its output is
+ * drained, and must not retain it longer unless they copied it.
  */
 public interface VideoDecoder extends AutoCloseable {
     /**
-     * Decodes one packet and hands every frame that became due to {@code output}.
+     * Takes the next packet, whose frames {@link #poll()} then returns.
+     *
+     * <p>The packet's data must stay unchanged until its output is drained. A packet this method rejects with an
+     * exception makes no frame due.
      *
      * @param packet the next packet in decoding order
-     * @param output receives zero or more frames, each valid only during the call
-     * @throws MediaException.Malformed     if the packet is corrupt
-     * @throws MediaException.Unsupported   if the packet uses a coding tool this decoder lacks
+     * @throws IllegalStateException if the output of the previous call is not drained, or {@link #finish()} ran and
+     * the decoder does not document that it takes another stream
+     * @throws MediaException.Malformed if the packet is corrupt
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws MediaException if the packet cannot be decoded
      */
-    void decode(Packet packet, Consumer<VideoFrame> output);
+    void decode(Packet packet) throws MediaException;
 
     /**
-     * Hands every picture the decoder still holds to {@code output} after the last packet.
+     * Returns the next frame that is due, decoding it first when it is not decoded yet.
      *
-     * @param output receives zero or more frames, each valid only during the call
+     * @return the frame, its picture valid until the next call on this decoder that decodes, finishes, polls or
+     * closes, or {@code null} when nothing is due until the next packet
+     * @throws MediaException.Malformed if the packet is corrupt
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws MediaException if the packet cannot be decoded
      */
-    void flush(Consumer<VideoFrame> output);
+    VideoFrame poll() throws MediaException;
+
+    /**
+     * Ends the stream after the last packet, which makes every picture the decoder still holds due.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained
+     * @throws MediaException if the held pictures cannot be decoded
+     */
+    void finish() throws MediaException;
 
     /**
      * Releases the decoder's resources, including any worker threads.

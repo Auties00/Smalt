@@ -82,11 +82,16 @@ class AmbisonicStreamOrderTest {
             }
 
             @Override
-            public void decode(com.github.auties00.smalt.track.Packet packet, java.util.function.Consumer<AudioBuffer> output) {
+            public void decode(com.github.auties00.smalt.track.Packet packet) {
             }
 
             @Override
-            public void flush(java.util.function.Consumer<AudioBuffer> output) {
+            public AudioBuffer poll() {
+                return null;
+            }
+
+            @Override
+            public void finish() {
             }
         };
         assertEquals(List.of(0, 1, 2, 3, 4, 5), java.util.Arrays.stream(decoder.codedChannelOrder()).boxed().toList());

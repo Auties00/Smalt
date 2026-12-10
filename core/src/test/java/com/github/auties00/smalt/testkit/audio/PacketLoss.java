@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -149,9 +150,9 @@ public final class PacketLoss {
                 System.arraycopy(planes[c], offset, chunk.plane(c), 0, frames);
             }
             chunk.setFrames(frames);
-            encoder.encode(chunk, packets::add);
+            Codecs.encode(encoder, chunk, packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioTrack.builder().id(1).codec(encoder.codec()).timeBase(Rational.timeBaseOf(rate))
                 .sampleRate(rate).layout(layout);
         encoder.codecConfig().ifPresent(track::codecConfig);
@@ -201,7 +202,7 @@ public final class PacketLoss {
         for (var i = 0; i < packets.size(); i++) {
             starts[i] = position[0];
             if (!lost.contains(i)) {
-                decoder.decode(packets.get(i), sink);
+                Codecs.decode(decoder, packets.get(i), sink);
                 lengths[i] = position[0] - starts[i];
                 continue;
             }
@@ -214,7 +215,7 @@ public final class PacketLoss {
                 requested += reference.lengths()[k];
             }
             var from = position[0];
-            var returned = requested > 0 ? decoder.conceal(requested, sink) : 0;
+            var returned = requested > 0 ? Codecs.conceal(decoder, requested, sink) : 0;
             lengths[i] = position[0] - from;
             for (var k = i + 1; k <= last; k++) {
                 starts[k] = position[0];
@@ -222,7 +223,7 @@ public final class PacketLoss {
             runs.add(new Run(i, last, from, position[0], requested, returned));
             i = last;
         }
-        decoder.flush(sink);
+        Codecs.finish(decoder, sink);
         var channels = collected.isEmpty() ? decoder.layout().channels() : collected.getFirst().length;
         var planes = new float[channels][position[0]];
         var at = 0;

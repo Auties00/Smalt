@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -16,7 +17,6 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes uncompressed PCM packets into planar float samples.
@@ -24,8 +24,9 @@ import java.util.function.Consumer;
  * <p>Every {@code PCM_*} {@link Codec} is supported: unsigned and signed 8-bit, signed 16, 24
  * (three packed bytes), 32 and 64-bit integers, 32 and 64-bit IEEE floats, each in the byte order
  * the codec names; G.711 A-law and mu-law are not decoded. A packet holds whole interleaved frames of
- * {@code channels * bytesPerSample} bytes; trailing bytes that do not complete a frame are
- * ignored.
+ * {@code channels * bytesPerSample} bytes, which decode to a single block; trailing bytes that do not
+ * complete a frame are ignored, and a packet shorter than a frame yields no block. Nothing is held back
+ * between packets, and packets may follow {@link #finish()}.
  *
  * <p>Integers of {@code n} bits are scaled by {@code 2^-(n-1)}, so the most negative value maps
  * to exactly {@code -1.0}; unsigned 8-bit samples are first offset by 128, and 64-bit samples are
@@ -34,20 +35,20 @@ import java.util.function.Consumer;
  * hostile file cannot poison later processing.
  *
  * <p>Integer formats of up to 32 bits also decode to their integers bit for bit
- * ({@link #decodeIntegers(Packet, Consumer)}): unsigned 8-bit samples offset by 128 as 8-bit
+ * ({@link #pollIntegers()}): unsigned 8-bit samples offset by 128 as 8-bit
  * samples. Every format also decodes to 64-bit
- * floats ({@link #decodeDoubles(Packet, Consumer)}), scaled as above but at double precision: exact
+ * floats ({@link #pollDoubles()}), scaled as above but at double precision: exact
  * for 64-bit floats and every integer format but 64-bit integers, which are rounded to the nearest
  * double.
  *
  * <p>The track must declare its sample rate and channel layout (or at least a channel count
  * through its layout), because raw PCM carries neither.
  *
- * <p>A lost span ({@link #conceal(int, Consumer)}) is produced exactly, its concealment unit being one sample: it
+ * <p>A lost span ({@link #conceal(int)}) is produced exactly, its concealment unit being one sample: it
  * repeats the last pitch period of the decoded signal, from 10 ms on the last two and from 20 ms the last three,
  * fading linearly to silence between 10 and 60 ms, and the blocks that follow it are overlapped with the
  * repetition over 4 to 10 ms, as ITU-T G.711 Appendix I conceals G.711 frames. Concealment continues the float
- * output of {@link #decode(Packet, Consumer)} only: a decoder driven through its integer or double output keeps no
+ * output of {@link #poll()} only: a decoder driven through its integer or double output keeps no
  * history, so it conceals with silence and does not overlap the blocks after the loss.
  *
  * <p>Instances are not thread-safe.
@@ -104,7 +105,7 @@ public final class PcmDecoder implements AudioDecoder {
     private final int frameSize;
 
     /**
-     * The buffer handed to consumers, reallocated when a packet exceeds its capacity.
+     * The float block, reallocated when a packet exceeds its capacity.
      */
     private AudioBuffer buffer;
 
@@ -114,12 +115,12 @@ public final class PcmDecoder implements AudioDecoder {
     private final int integerBits;
 
     /**
-     * The integer buffer handed to consumers, or {@code null} before the first integer decode.
+     * The integer block, or {@code null} before the first integer decode.
      */
     private IntegerAudioBuffer integers;
 
     /**
-     * The double buffer handed to consumers, or {@code null} before the first double decode.
+     * The double block, or {@code null} before the first double decode.
      */
     private DoubleAudioBuffer doubles;
 
@@ -127,6 +128,18 @@ public final class PcmDecoder implements AudioDecoder {
      * The concealment of lost spans, fed with every float block.
      */
     private final WaveformConcealer concealer;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The data of the packet whose block is due, or {@code null}.
+     */
+    private byte[] coded;
+
+    /**
+     * The number of concealed samples per channel still due.
+     */
+    private int concealing;
 
     /**
      * Constructs a decoder for a PCM track under the default limits.
@@ -232,35 +245,67 @@ public final class PcmDecoder implements AudioDecoder {
         return true;
     }
 
-    /**
-     * Decodes one packet of interleaved frames into a single block.
-     *
-     * <p>An empty packet, or one shorter than a frame, produces no block.
-     *
-     * @param packet the next packet
-     * @param output receives the decoded block
-     */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        var data = packet.data();
-        var frames = data.length / frameSize;
-        if (frames == 0) {
-            return;
-        }
-        if (buffer.capacity() < frames) {
-            buffer = new AudioBuffer(layout, sampleRate, frames);
+        output.requireDrained();
+        coded = packet.data();
+        output.open();
+    }
+
+    @Override
+    public AudioBuffer poll() {
+        if (!output.take()) {
+            return null;
         }
         var planes = buffer.planes();
-        var channels = planes.length;
-        for (var c = 0; c < channels; c++) {
-            convert(data, c * bytesPerSample, frameSize, planes[c], frames);
+        int frames;
+        if (concealing > 0) {
+            frames = Math.min(concealing, buffer.capacity());
+            concealer.synthesize(planes, 0, frames);
+            concealing -= frames;
+        } else {
+            var data = takeCoded();
+            if (data == null) {
+                return null;
+            }
+            frames = data.length / frameSize;
+            if (buffer.capacity() < frames) {
+                buffer = new AudioBuffer(layout, sampleRate, frames);
+                planes = buffer.planes();
+            }
+            for (var c = 0; c < planes.length; c++) {
+                convert(data, c * bytesPerSample, frameSize, planes[c], frames);
+            }
+            concealer.recover(planes, frames);
+            concealer.record(planes, frames);
         }
-        concealer.recover(planes, frames);
-        concealer.record(planes, frames);
         buffer.setFrames(frames);
-        output.accept(buffer);
+        output.open();
+        return buffer;
+    }
+
+    /**
+     * {@return the data of the packet whose block is due, which is then no longer due, or {@code null} when no block
+     * is}
+     */
+    private byte[] takeCoded() {
+        var data = coded;
+        coded = null;
+        return data == null || data.length < frameSize ? null : data;
+    }
+
+    /**
+     * Starts a poll of an exact form.
+     *
+     * @return the data of the packet to decode, or {@code null} when no block is due
+     * @throws IllegalStateException if concealed blocks are due
+     */
+    private byte[] takeExact() {
+        if (concealing > 0) {
+            throw new IllegalStateException("concealed blocks are due, which only poll() returns");
+        }
+        return output.take() ? takeCoded() : null;
     }
 
     /**
@@ -280,45 +325,29 @@ public final class PcmDecoder implements AudioDecoder {
      * @throws IllegalArgumentException {@inheritDoc}
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
-        var chunk = Math.max(buffer.capacity(), Math.max(1, sampleRate / 50));
-        if (buffer.capacity() < chunk) {
-            buffer = new AudioBuffer(layout, sampleRate, chunk);
+        output.requireDrained();
+        var block = Math.max(1, sampleRate / 50);
+        if (buffer.capacity() < block) {
+            buffer = new AudioBuffer(layout, sampleRate, block);
         }
-        var planes = buffer.planes();
-        for (var remaining = samples; remaining > 0; ) {
-            var frames = Math.min(remaining, chunk);
-            concealer.synthesize(planes, 0, frames);
-            buffer.setFrames(frames);
-            output.accept(buffer);
-            remaining -= frames;
-        }
+        concealing = samples;
+        output.open();
         return samples;
     }
 
-    /**
-     * Decodes one packet of interleaved frames into a single block of integers.
-     *
-     * <p>An empty packet, or one shorter than a frame, produces no block.
-     *
-     * @param packet the next packet
-     * @param output receives the decoded block
-     * @throws UnsupportedOperationException if the format has no integer output
-     */
+    /** @throws UnsupportedOperationException if the format has no integer output */
     @Override
-    public void decodeIntegers(Packet packet, Consumer<IntegerAudioBuffer> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
+    public IntegerAudioBuffer pollIntegers() {
         if (integerBits == 0) {
             throw new UnsupportedOperationException(codec + " has no integer output");
         }
-        var data = packet.data();
-        var frames = data.length / frameSize;
-        if (frames == 0) {
-            return;
+        var data = takeExact();
+        if (data == null) {
+            return null;
         }
+        var frames = data.length / frameSize;
         if (integers == null || integers.capacity() < frames) {
             integers = new IntegerAudioBuffer(layout, sampleRate, integerBits, frames);
         }
@@ -331,39 +360,17 @@ public final class PcmDecoder implements AudioDecoder {
             }
         }
         integers.setFrames(frames);
-        output.accept(integers);
+        output.open();
+        return integers;
     }
 
-    /**
-     * Does nothing: PCM decoding keeps no state between packets.
-     *
-     * @param output never called
-     * @throws UnsupportedOperationException if the format has no integer output
-     */
     @Override
-    public void flushIntegers(Consumer<IntegerAudioBuffer> output) {
-        if (integerBits == 0) {
-            throw new UnsupportedOperationException(codec + " has no integer output");
+    public DoubleAudioBuffer pollDoubles() {
+        var data = takeExact();
+        if (data == null) {
+            return null;
         }
-    }
-
-    /**
-     * Decodes one packet of interleaved frames into a single block of doubles.
-     *
-     * <p>An empty packet, or one shorter than a frame, produces no block.
-     *
-     * @param packet the next packet
-     * @param output receives the decoded block
-     */
-    @Override
-    public void decodeDoubles(Packet packet, Consumer<DoubleAudioBuffer> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        var data = packet.data();
         var frames = data.length / frameSize;
-        if (frames == 0) {
-            return;
-        }
         if (doubles == null || doubles.capacity() < frames) {
             doubles = new DoubleAudioBuffer(layout, sampleRate, frames);
         }
@@ -372,16 +379,19 @@ public final class PcmDecoder implements AudioDecoder {
             convertDoubles(data, c * bytesPerSample, frameSize, planes[c], frames);
         }
         doubles.setFrames(frames);
-        output.accept(doubles);
+        output.open();
+        return doubles;
     }
 
     /**
-     * Does nothing: PCM decoding keeps no state between packets.
+     * {@inheritDoc}
      *
-     * @param output never called
+     * <p>No block is ever held back, so this makes none due.
      */
     @Override
-    public void flushDoubles(Consumer<DoubleAudioBuffer> output) {
+    public void finish() {
+        output.requireDrained();
+        output.open();
     }
 
     /**
@@ -568,14 +578,5 @@ public final class PcmDecoder implements AudioDecoder {
             return value;
         }
         return Double.isNaN(value) ? 0 : Math.copySign(1.0, value);
-    }
-
-    /**
-     * Does nothing: PCM decoding keeps no state between packets.
-     *
-     * @param output never called
-     */
-    @Override
-    public void flush(Consumer<AudioBuffer> output) {
     }
 }

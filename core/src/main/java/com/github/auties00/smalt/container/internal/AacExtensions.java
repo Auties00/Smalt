@@ -141,24 +141,21 @@ public final class AacExtensions {
      *
      * @param track the AAC track
      * @param packet the payload of its first packet
-     * @return the format, or {@code null} when no AAC decoder is registered or the packet does not decode
+     * @return the format, or {@code null} when no AAC decoder is registered or the packet decodes to
+     * no buffer
      */
     public static Format decodeFormat(AudioTrack track, byte[] packet) {
         if (!AudioDecoders.isSupported(Codec.AAC)) {
             return null;
         }
         var probe = track.toBuilder().sampleRate(0).skipSamples(0).build();
-        var format = new Format[1];
         try (var decoder = AudioDecoders.create(probe, AudioDecoderOptions.defaults())) {
-            decoder.decode(new Packet(probe.id(), packet, 0, 0, Packet.UNKNOWN_DURATION, true), buffer -> {
-                if (format[0] == null) {
-                    format[0] = new Format(buffer.sampleRate(), buffer.layout());
-                }
-            });
+            decoder.decode(new Packet(probe.id(), packet, 0, 0, Packet.UNKNOWN_DURATION, true));
+            var buffer = decoder.poll();
+            return buffer == null ? null : new Format(buffer.sampleRate(), buffer.layout());
         } catch (RuntimeException exception) {
             return null;
         }
-        return format[0];
     }
 
     /**

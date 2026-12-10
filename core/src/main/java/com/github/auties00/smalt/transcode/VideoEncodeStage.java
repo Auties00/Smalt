@@ -363,14 +363,29 @@ final class VideoEncodeStage implements Stage {
         }
         var newConfig = ConfigChanges.changed(packet, config);
         if (newConfig != null) {
-            decoder.flush(this::acceptFrame);
+            decoder.finish();
+            acceptFrames();
             var replacement = VideoDecoders.create(source.toBuilder().codecConfig(newConfig).build(), decoderOptions);
             decoder.close();
             decoder = replacement;
             config = newConfig;
         }
         notePacket(packet);
-        decoder.decode(packet, this::acceptFrame);
+        decoder.decode(packet);
+        acceptFrames();
+    }
+
+    /**
+     * Processes the frames the decoder has due; the rest are left once the stage is done, as it decodes nothing more.
+     */
+    private void acceptFrames() {
+        while (!done) {
+            var frame = decoder.poll();
+            if (frame == null) {
+                return;
+            }
+            acceptFrame(frame);
+        }
     }
 
     /**
@@ -390,7 +405,8 @@ final class VideoEncodeStage implements Stage {
         if (done || decoder == null) {
             return;
         }
-        decoder.flush(this::acceptFrame);
+        decoder.finish();
+        acceptFrames();
         var replacement = VideoDecoders.create((VideoTrack) track, decoderOptions);
         decoder.close();
         decoder = replacement;
@@ -638,18 +654,19 @@ final class VideoEncodeStage implements Stage {
     }
 
     /**
-     * Writes one encoder packet to the output track.
-     *
-     * @param packet an encoded packet
+     * Writes the packets the encoder completed to the output track.
      */
-    private void write(Packet packet) {
-        output.write(packet.withTrackId(outputId));
+    private void writePackets() {
+        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+            output.write(packet.withTrackId(outputId));
+        }
     }
 
     @Override
     public void finish() {
         if (decoder != null && !done) {
-            decoder.flush(this::acceptFrame);
+            decoder.finish();
+            acceptFrames();
         }
         if (pending != null) {
             var duration = end >= 0 ? end - start : nominalDuration;
@@ -759,7 +776,8 @@ final class VideoEncodeStage implements Stage {
                 sideData = FrameSideData.builder().closedCaptions(captions.toByteArray()).build();
                 captions.reset();
             }
-            encoder.encode(new VideoFrame(picture, pts, length, false, sideData), VideoEncodeStage.this::write);
+            encoder.encode(new VideoFrame(picture, pts, length, false, sideData));
+            writePackets();
         }
 
         /**
@@ -827,7 +845,8 @@ final class VideoEncodeStage implements Stage {
 
         @Override
         public void finish(long end) {
-            encoder.flush(VideoEncodeStage.this::write);
+            encoder.finish();
+            writePackets();
         }
     }
 }

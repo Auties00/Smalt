@@ -7,6 +7,8 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.video.VideoDecoder;
@@ -51,6 +53,8 @@ class AlphaVideoDecoderTest {
         private final int depth;
         private final int delay;
         private final ArrayDeque<Packet> held = new ArrayDeque<>();
+        private final PendingOutput output = new PendingOutput();
+        private int due;
         private final Picture[] pool = new Picture[2];
         private int next;
         private boolean closed;
@@ -63,7 +67,8 @@ class AlphaVideoDecoderTest {
         }
 
         @Override
-        public void decode(Packet packet, Consumer<VideoFrame> output) {
+        public void decode(Packet packet) {
+            output.requireDrained();
             if ((packet.data()[0] & 0xFF) == 0xEE) {
                 throw new MediaException.Malformed("corrupt test packet");
             }
@@ -75,19 +80,28 @@ class AlphaVideoDecoderTest {
                         "test packet over the limits");
             }
             held.add(packet);
-            while (held.size() > delay) {
-                emit(held.removeFirst(), output);
-            }
+            due = Math.max(0, held.size() - delay);
+            output.open();
         }
 
         @Override
-        public void flush(Consumer<VideoFrame> output) {
-            while (!held.isEmpty()) {
-                emit(held.removeFirst(), output);
+        public VideoFrame poll() {
+            if (!output.take() || due == 0) {
+                return null;
             }
+            due--;
+            output.open();
+            return emit(held.removeFirst());
         }
 
-        private void emit(Packet packet, Consumer<VideoFrame> output) {
+        @Override
+        public void finish() {
+            output.requireDrained();
+            due = held.size();
+            output.open();
+        }
+
+        private VideoFrame emit(Packet packet) {
             var index = next++ & 1;
             if (depth == 8) {
                 var picture = pool[index] instanceof YuvPicture yuv ? yuv
@@ -103,7 +117,7 @@ class AlphaVideoDecoderTest {
                             | (packet.data()[2 * sample + 1] & 0xFF));
                 }
             }
-            output.accept(new VideoFrame(pool[index], packet.pts(), packet.duration(), packet.keyframe()));
+            return new VideoFrame(pool[index], packet.pts(), packet.duration(), packet.keyframe());
         }
 
         @Override
@@ -172,9 +186,9 @@ class AlphaVideoDecoderTest {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             for (var index = 0; index < 5; index++) {
-                decoder.decode(packet(index * 10, plane(index), plane(100 + index)), frames);
+                Codecs.decode(decoder, packet(index * 10, plane(index), plane(100 + index)), frames);
             }
-            decoder.flush(frames);
+            Codecs.finish(decoder, frames);
             assertEquals(List.of(0L, 10L, 20L, 30L, 40L), frames.pts);
             for (var index = 0; index < 5; index++) {
                 assertArrayEquals(plane(100 + index), frames.alpha.get(index), "frame " + index);
@@ -187,12 +201,12 @@ class AlphaVideoDecoderTest {
         void opaqueFallbacks() {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
-            decoder.decode(packet(0, plane(1), plane(2)), frames);
-            decoder.decode(packet(1, plane(3), null), frames);
+            Codecs.decode(decoder, packet(0, plane(1), plane(2)), frames);
+            Codecs.decode(decoder, packet(1, plane(3), null), frames);
             var corrupt = plane(4);
             corrupt[0] = (byte) 0xEE;
-            decoder.decode(packet(2, plane(5), corrupt), frames);
-            decoder.decode(packet(3, plane(6), plane(7)), frames);
+            Codecs.decode(decoder, packet(2, plane(5), corrupt), frames);
+            Codecs.decode(decoder, packet(3, plane(6), plane(7)), frames);
             assertArrayEquals(plane(2), frames.alpha.get(0));
             assertArrayEquals(opaque(), frames.alpha.get(1));
             assertArrayEquals(opaque(), frames.alpha.get(2));
@@ -208,9 +222,9 @@ class AlphaVideoDecoderTest {
             unsupported[0] = (byte) 0xEF;
             var huge = plane(5);
             huge[0] = (byte) 0xED;
-            decoder.decode(packet(0, plane(1), unsupported), frames);
-            decoder.decode(packet(1, plane(2), huge), frames);
-            decoder.decode(packet(2, plane(3), plane(6)), frames);
+            Codecs.decode(decoder, packet(0, plane(1), unsupported), frames);
+            Codecs.decode(decoder, packet(1, plane(2), huge), frames);
+            Codecs.decode(decoder, packet(2, plane(3), plane(6)), frames);
             assertArrayEquals(opaque(), frames.alpha.get(0));
             assertArrayEquals(opaque(), frames.alpha.get(1));
             assertArrayEquals(plane(6), frames.alpha.get(2));
@@ -225,12 +239,12 @@ class AlphaVideoDecoderTest {
             corrupt[0] = (byte) 0xEE;
             for (var index = 0; index < 40; index++) {
                 var pts = index;
-                assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(pts, corrupt, plane(pts)),
+                assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(pts, corrupt, plane(pts)),
                         frame -> {
                         }));
             }
-            decoder.decode(packet(40, plane(2), null), frames);
-            decoder.decode(packet(39, plane(3), null), frames);
+            Codecs.decode(decoder, packet(40, plane(2), null), frames);
+            Codecs.decode(decoder, packet(39, plane(3), null), frames);
             assertArrayEquals(opaque(), frames.alpha.get(0));
             assertArrayEquals(opaque(), frames.alpha.get(1), "the alpha plane of 39 was discarded at 40");
         }
@@ -240,7 +254,7 @@ class AlphaVideoDecoderTest {
         void otherSize() {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(2, 2, 8, 0));
             var frames = new Frames();
-            decoder.decode(packet(0, plane(1), plane(2)), frames);
+            Codecs.decode(decoder, packet(0, plane(1), plane(2)), frames);
             assertArrayEquals(opaque(), frames.alpha.getFirst());
         }
 
@@ -250,10 +264,10 @@ class AlphaVideoDecoderTest {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 2), new LumaDecoder(WIDTH, HEIGHT, 8, 1));
             var frames = new Frames();
             for (var index = 0; index < 6; index++) {
-                decoder.decode(packet(index, plane(index), plane(50 + index)), frames);
+                Codecs.decode(decoder, packet(index, plane(index), plane(50 + index)), frames);
             }
             assertEquals(4, frames.pts.size());
-            decoder.flush(frames);
+            Codecs.finish(decoder, frames);
             assertEquals(List.of(0L, 1L, 2L, 3L, 4L, 5L), frames.pts);
             for (var index = 0; index < 6; index++) {
                 assertArrayEquals(plane(50 + index), frames.alpha.get(index), "frame " + index);
@@ -266,10 +280,10 @@ class AlphaVideoDecoderTest {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var corrupt = plane(1);
             corrupt[0] = (byte) 0xEE;
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(0, corrupt, plane(2)), frame -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(0, corrupt, plane(2)), frame -> {
             }));
             var frames = new Frames();
-            decoder.decode(packet(1, plane(3), plane(4)), frames);
+            Codecs.decode(decoder, packet(1, plane(3), plane(4)), frames);
             assertArrayEquals(plane(4), frames.alpha.getFirst());
         }
 
@@ -279,7 +293,7 @@ class AlphaVideoDecoderTest {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             for (var index = 0; index < 8; index++) {
-                decoder.decode(packet(index, plane(index), index % 2 == 0 ? plane(index + 9) : null), frames);
+                Codecs.decode(decoder, packet(index, plane(index), index % 2 == 0 ? plane(index + 9) : null), frames);
             }
             assertSame(frames.pictures.get(2), frames.pictures.get(6));
             assertArrayEquals(plane(6 + 9), frames.alpha.get(6));
@@ -314,7 +328,7 @@ class AlphaVideoDecoderTest {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 10, 0), new LumaDecoder(WIDTH, HEIGHT, 8, 0));
             var frames = new Frames();
             var alpha = new byte[]{0, 1, (byte) 127, (byte) 128, (byte) 200, (byte) 254, (byte) 255, 64};
-            decoder.decode(packet(0, deep(0, 1, 2, 3, 4, 5, 6, 7), alpha), frames);
+            Codecs.decode(decoder, packet(0, deep(0, 1, 2, 3, 4, 5, 6, 7), alpha), frames);
             var expected = new short[alpha.length];
             for (var index = 0; index < alpha.length; index++) {
                 expected[index] = (short) Math.round((alpha[index] & 0xFF) * 1023 / 255.0);
@@ -329,9 +343,9 @@ class AlphaVideoDecoderTest {
             var samples = new int[]{0, 1, 2, 511, 512, 1021, 1022, 1023};
             var narrow = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 8, 0), new LumaDecoder(WIDTH, HEIGHT, 10, 0));
             var frames = new Frames();
-            narrow.decode(packet(0, plane(1), deep(samples)), frames);
+            Codecs.decode(narrow, packet(0, plane(1), deep(samples)), frames);
             var wide = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 12, 0), new LumaDecoder(WIDTH, HEIGHT, 10, 0));
-            wide.decode(packet(0, deep(0, 0, 0, 0, 0, 0, 0, 0), deep(samples)), frames);
+            Codecs.decode(wide, packet(0, deep(0, 0, 0, 0, 0, 0, 0, 0), deep(samples)), frames);
             for (var index = 0; index < samples.length; index++) {
                 assertEquals(Math.round(samples[index] * 255 / 1023.0), frames.alpha.getFirst()[index] & 0xFF);
                 assertEquals(Math.round(samples[index] * 4095 / 1023.0), frames.deepAlpha.getFirst()[index]);
@@ -344,8 +358,8 @@ class AlphaVideoDecoderTest {
             var decoder = new AlphaVideoDecoder(new LumaDecoder(WIDTH, HEIGHT, 10, 0), new LumaDecoder(WIDTH, HEIGHT, 10, 0));
             var frames = new Frames();
             var samples = new int[]{0, 5, 9, 300, 600, 900, 1000, 1023};
-            decoder.decode(packet(0, deep(0, 0, 0, 0, 0, 0, 0, 0), deep(samples)), frames);
-            decoder.decode(packet(1, deep(0, 0, 0, 0, 0, 0, 0, 0), null), frames);
+            Codecs.decode(decoder, packet(0, deep(0, 0, 0, 0, 0, 0, 0, 0), deep(samples)), frames);
+            Codecs.decode(decoder, packet(1, deep(0, 0, 0, 0, 0, 0, 0, 0), null), frames);
             for (var index = 0; index < samples.length; index++) {
                 assertEquals(samples[index], frames.deepAlpha.get(0)[index]);
                 assertEquals(1023, frames.deepAlpha.get(1)[index]);
@@ -357,19 +371,15 @@ class AlphaVideoDecoderTest {
     @DisplayName("a frame of another picture type is passed on unchanged")
     void otherPictures() {
         var rgba = RgbaPicture.allocate(WIDTH, HEIGHT, false);
-        VideoDecoder color = new VideoDecoder() {
+        VideoDecoder color = new ScriptedVideoDecoder() {
             @Override
-            public void decode(Packet packet, Consumer<VideoFrame> output) {
+            protected void script(Packet packet, Consumer<VideoFrame> output) {
                 output.accept(new VideoFrame(rgba, packet.pts(), 1, true));
-            }
-
-            @Override
-            public void flush(Consumer<VideoFrame> output) {
             }
         };
         var decoder = new AlphaVideoDecoder(color, new LumaDecoder(WIDTH, HEIGHT, 8, 0));
         var frames = new Frames();
-        decoder.decode(packet(0, plane(1), plane(2)), frames);
+        Codecs.decode(decoder, packet(0, plane(1), plane(2)), frames);
         assertSame(rgba, frames.pictures.getFirst());
         assertFalse(frames.pictures.getFirst().hasAlpha());
     }

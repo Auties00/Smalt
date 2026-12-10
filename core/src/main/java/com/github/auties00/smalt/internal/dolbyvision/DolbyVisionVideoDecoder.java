@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.track.Codec;
@@ -18,7 +19,7 @@ import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoFrame;
 
-import java.util.function.Consumer;
+import java.util.Arrays;
 import java.util.function.Function;
 
 /**
@@ -28,7 +29,7 @@ import java.util.function.Function;
  *
  * <p>An RPU belongs to the frames of its packet's timestamp. A packet without a valid RPU takes the mapping and the
  * display management data of the one before it in decoding order, as does an RPU whose mapping regresses the luma
- * component, which ETSI GS CCM 001 forbids; that packet still decodes, then fails with
+ * component, which ETSI GS CCM 001 forbids; that packet still decodes, and the poll after its last frame fails with
  * {@link MediaException.Malformed}. A frame output before the first valid RPU, which only happens at the start of a
  * stream, is dropped and the packet that held it fails the same way, so the base layer decoder keeps its state.
  *
@@ -37,7 +38,8 @@ import java.util.function.Function;
  *
  * <p>A track that declares no Dolby Vision configuration starts as plain video, and reconstruction starts at the
  * first key frame from its first valid RPU on when that RPU is of profile 5 and the stream has a single layer. Any
- * other first RPU ends the check.
+ * other first RPU ends the check. The frames the plain decoder still held come before those of the key frame; when
+ * they fail to decode, the key frame is still decoded and the failure follows its frames.
  *
  * @implNote This implementation holds the mappings of the pictures the base layer decoder has not output yet; a
  * decoder holds a bounded number, and {@link #PENDING} bounds them in case one drops pictures.
@@ -134,15 +136,27 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      */
     private boolean first = true;
 
-    /**
-     * The consumer of the call in progress.
-     */
-    private Consumer<VideoFrame> output;
+    private final PendingOutput output = new PendingOutput();
 
     /**
-     * Reconstructs the frames of the base layer decoder.
+     * Whether {@link #decoder} still is the plain decoder that a decoder of the base layer replaces once drained.
      */
-    private final Consumer<VideoFrame> reconstructor = this::reconstruct;
+    private boolean replacing;
+
+    /**
+     * The packet that waits for the replacement of {@link #decoder}, or {@code null}.
+     */
+    private Packet deferred;
+
+    /**
+     * What the poll after the last frame of the packet in progress throws, or {@code null}.
+     */
+    private MediaException failure;
+
+    /**
+     * Whether the stream ended, so that the mappings left once the output is drained belong to no frame.
+     */
+    private boolean finishing;
 
     /**
      * The reconstructed luma plane.
@@ -217,46 +231,122 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
+    public void decode(Packet packet) throws MediaException {
+        output.requireDrained();
+        finishing = false;
+        failure = null;
+        deferred = null;
         if (checking) {
-            check(packet, output);
+            check(packet);
         }
         first = false;
-        if (!reconstructing) {
-            decoder.decode(packet, output);
-            return;
+        if (reconstructing) {
+            if (!enqueue(packet)) {
+                failure = new MediaException.Malformed(
+                        "Dolby Vision access unit without an RPU at the start of the stream");
+            } else if (rejected) {
+                failure = new MediaException.Malformed("Dolby Vision regression mapping of the luma component");
+            }
         }
-        var missing = !enqueue(packet);
-        this.output = output;
-        try {
-            decoder.decode(packet, reconstructor);
-        } finally {
-            this.output = null;
+        if (replacing) {
+            deferred = packet;
+            try {
+                decoder.finish();
+            } catch (MediaException exception) {
+                fail(exception);
+            }
+        } else {
+            decoder.decode(packet);
         }
-        if (missing) {
-            throw new MediaException.Malformed("Dolby Vision access unit without an RPU at the start of the stream");
-        }
-        if (rejected) {
-            throw new MediaException.Malformed("Dolby Vision regression mapping of the luma component");
-        }
+        output.open();
     }
 
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        if (!reconstructing) {
-            decoder.flush(output);
-            return;
+    public VideoFrame poll() throws MediaException {
+        if (!output.take()) {
+            return null;
         }
-        this.output = output;
+        VideoFrame result = null;
         try {
-            decoder.flush(reconstructor);
-        } finally {
-            this.output = null;
-            for (var index = 0; index < pendingCount; index++) {
-                pendingWork[index] = null;
+            result = replacing ? pollReplaced() : null;
+            if (result == null) {
+                result = pollDecoder();
             }
-            pendingCount = 0;
+            if (result != null) {
+                output.open();
+            } else if (failure != null) {
+                throw failure;
+            }
+            return result;
+        } finally {
+            if (result == null && finishing) {
+                Arrays.fill(pendingWork, 0, pendingCount, null);
+                pendingCount = 0;
+            }
         }
+    }
+
+    /**
+     * Returns the next frame of the decoder being replaced, or replaces it once it has none and passes the new one the
+     * packet that waits.
+     *
+     * @return the frame, or {@code null} when the decoder was replaced or the stream ends with it
+     */
+    private VideoFrame pollReplaced() throws MediaException {
+        try {
+            var frame = decoder.poll();
+            if (frame != null) {
+                return frame;
+            }
+        } catch (MediaException exception) {
+            fail(exception);
+        }
+        if (deferred != null) {
+            var replacement = factory.apply(baseLayerOptions());
+            decoder.close();
+            decoder = replacement;
+            replacing = false;
+            var packet = deferred;
+            deferred = null;
+            decoder.decode(packet);
+        }
+        return null;
+    }
+
+    /**
+     * {@return the next frame of the decoder, reconstructed when it is a base layer picture, or {@code null} when none
+     * is due}
+     */
+    private VideoFrame pollDecoder() throws MediaException {
+        for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+            var result = reconstructing && !replacing ? reconstruct(frame) : frame;
+            if (result != null) {
+                return result;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Makes the failure of the replaced decoder the one the packet in progress ends with.
+     *
+     * @param exception the failure
+     */
+    private void fail(MediaException exception) {
+        if (failure != null) {
+            exception.addSuppressed(failure);
+        }
+        failure = exception;
+    }
+
+    @Override
+    public void finish() throws MediaException {
+        output.requireDrained();
+        finishing = true;
+        failure = null;
+        deferred = null;
+        decoder.finish();
+        output.open();
     }
 
     @Override
@@ -268,9 +358,8 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * Checks a packet of a track that declares nothing, and starts reconstructing once its RPUs ask for it.
      *
      * @param packet the next packet in decoding order
-     * @param output the consumer of the frames of the replaced decoder
      */
-    private void check(Packet packet, Consumer<VideoFrame> output) {
+    private void check(Packet packet) {
         var rpu = reader.read(packet.data());
         if (rpu != null) {
             if (!switchPending) {
@@ -282,9 +371,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
             }
         }
         if (switchPending && (first || packet.keyframe())) {
-            decoder.flush(output);
-            decoder.close();
-            decoder = factory.apply(baseLayerOptions());
+            replacing = true;
             reconstructing = true;
             checking = false;
             switchPending = false;
@@ -368,11 +455,12 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     /**
-     * Reconstructs one frame and hands it to the consumer of the call in progress.
+     * Reconstructs one frame.
      *
      * @param frame the base layer frame
+     * @return the reconstructed frame, or {@code null} for a frame before the first valid RPU
      */
-    private void reconstruct(VideoFrame frame) {
+    private VideoFrame reconstruct(VideoFrame frame) {
         if (!(frame.picture() instanceof Yuv16Picture base) || base.bitDepth() != DolbyVisionComposer.BASE_DEPTH
                 || base.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("dolby vision reconstruction",
@@ -380,7 +468,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         }
         var work = takeWork(frame.pts());
         if (work == null) {
-            return;
+            return null;
         }
         var width = base.width();
         var height = base.height();
@@ -396,7 +484,8 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         composer.compose(base, y, cb, cr, options.threads());
         var target = target(base, work.depth());
         color.convert(y, cb, cr, work.depth(), work.matrices(), target, options.threads());
-        output.accept(new VideoFrame(target, frame.pts(), frame.duration(), frame.keyframe(), frame.sideData()));
+        return new VideoFrame(target, frame.pts(), frame.duration(), frame.keyframe(), frame.sideData(),
+                frame.damaged());
     }
 
     /**

@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * Parses HLS playlists (RFC 8216 clause 4 and its revision draft-pantos-hls-rfc8216bis): the variants, renditions,
  * session keys and start of a master playlist, and the segments of a media playlist with their byte ranges,
  * initialization sections and keys, its partial segments and preload hint, its server control, start and date
- * ranges. Variables ({@code EXT-X-DEFINE}) are substituted by {@link #define(List, String, Map)} before a playlist is
- * parsed.
+ * ranges. Variables ({@code EXT-X-DEFINE}) are substituted by {@link #define(List, String, Map, MediaLimits)}
+ * before a playlist is parsed.
  */
 final class HlsPlaylist {
     /**

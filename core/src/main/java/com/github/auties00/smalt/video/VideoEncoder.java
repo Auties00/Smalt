@@ -6,20 +6,29 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into the packets of one video track.
  *
- * <p>Frames are fed in presentation order through {@link #encode(VideoFrame, Consumer)} with
- * timestamps in {@link #timeBase()} units; packets come out in decoding order carrying both
- * timestamps. {@link #flush(Consumer)} drains every delayed packet once the input ends.
+ * <p>Frames are passed in presentation order to {@link #encode(VideoFrame)} with timestamps in {@link #timeBase()}
+ * units; {@link #poll()} returns the packets in decoding order, carrying both timestamps. An encoder that looks ahead
+ * or reorders holds frames back, so a frame may complete no packet or several. {@link #finish()} completes every
+ * delayed packet once the input ends:
+ * {@snippet :
+ * encoder.encode(frame);
+ * for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+ *     muxer.writePacket(packet);
+ * }
+ * }
+ *
+ * <p>The caller owns the packets it polls: the encoder never changes or reuses them. Packets not polled yet wait in
+ * the encoder, in order, while more frames are encoded.
  *
  * @implSpec
  * Implementations must accept pictures of exactly {@link #width()} by {@link #height()} pixels in
  * any {@link com.github.auties00.smalt.image.Picture} representation, converting color as
- * needed, and must not retain the frame after {@link #encode(VideoFrame, Consumer)} returns unless
- * they copied it.
+ * needed, and must not retain the frame after {@link #encode(VideoFrame)} returns unless they
+ * copied it.
  */
 public interface VideoEncoder extends AutoCloseable {
     /**
@@ -60,23 +69,29 @@ public interface VideoEncoder extends AutoCloseable {
     Optional<byte[]> codecConfig();
 
     /**
-     * Encodes one frame and emits every packet that became ready.
+     * Encodes one frame; {@link #poll()} then returns the packets that became complete.
      *
-     * @param frame  the next frame in presentation order
-     * @param output receives zero or more packets
+     * @param frame the next frame in presentation order
      * @throws IllegalArgumentException if the picture size differs from the encoder's
+     * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
      */
-    void encode(VideoFrame frame, Consumer<Packet> output);
+    void encode(VideoFrame frame);
 
     /**
-     * Emits every packet the encoder still holds after the last frame.
+     * Returns the next packet that is complete, in decoding order.
      *
-     * @param output receives zero or more packets
+     * @return the packet, which the caller owns, or {@code null} when the encoder needs more frames
      */
-    void flush(Consumer<Packet> output);
+    Packet poll();
 
     /**
-     * Requests that the next frame passed to {@link #encode(VideoFrame, Consumer)} be coded as a
+     * Ends the stream after the last frame: completes every packet the encoder still holds, which {@link #poll()} then
+     * returns.
+     */
+    void finish();
+
+    /**
+     * Requests that the next frame passed to {@link #encode(VideoFrame)} be coded as a
      * keyframe, from which a decoder can start without any earlier packet.
      *
      * <p>Requests made before that frame is encoded collapse into one keyframe. An encoder whose

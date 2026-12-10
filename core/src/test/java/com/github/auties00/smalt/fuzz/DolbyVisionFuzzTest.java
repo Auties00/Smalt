@@ -8,12 +8,13 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
 import com.github.auties00.smalt.internal.dolbyvision.DolbyVisionVideoDecoder;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
+import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
-import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoFrame;
 
@@ -29,9 +30,9 @@ import java.util.function.Consumer;
  */
 class DolbyVisionFuzzTest {
     /** Decodes a packet into one 10-bit picture of noise whose content follows the packet. */
-    private static final class ScriptedBase implements VideoDecoder {
+    private static final class ScriptedBase extends ScriptedVideoDecoder {
         @Override
-        public void decode(Packet packet, Consumer<VideoFrame> output) {
+        protected void script(Packet packet, Consumer<VideoFrame> output) {
             var seed = Arrays.hashCode(packet.data());
             var picture = Yuv16Picture.allocate(18, 10, ChromaFormat.YUV420, 10, false, ColorInfo.BT709_LIMITED);
             var random = new SplittableRandom(seed);
@@ -41,10 +42,6 @@ class DolbyVisionFuzzTest {
                 }
             }
             output.accept(new VideoFrame(picture, packet.pts(), packet.duration(), packet.keyframe()));
-        }
-
-        @Override
-        public void flush(Consumer<VideoFrame> output) {
         }
     }
 
@@ -83,9 +80,9 @@ class DolbyVisionFuzzTest {
                 }
                 run.output();
             };
-            decoder.decode(new Packet(0, data, 0, 0, 1, true), sink);
-            decoder.decode(new Packet(0, data, 1, 1, 1, false), sink);
-            decoder.flush(sink);
+            Codecs.decode(decoder, new Packet(0, data, 0, 0, 1, true), sink);
+            Codecs.decode(decoder, new Packet(0, data, 1, 1, 1, false), sink);
+            Codecs.finish(decoder, sink);
         }
     }
 

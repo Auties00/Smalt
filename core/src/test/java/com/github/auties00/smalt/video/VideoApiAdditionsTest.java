@@ -13,7 +13,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,11 +104,16 @@ class VideoApiAdditionsTest {
             }
 
             @Override
-            public void encode(VideoFrame frame, Consumer<Packet> output) {
+            public void encode(VideoFrame frame) {
             }
 
             @Override
-            public void flush(Consumer<Packet> output) {
+            public Packet poll() {
+                return null;
+            }
+
+            @Override
+            public void finish() {
             }
         }
 
@@ -157,11 +161,16 @@ class VideoApiAdditionsTest {
                 }
 
                 @Override
-                public void encode(VideoFrame frame, Consumer<Packet> output) {
+                public void encode(VideoFrame frame) {
                 }
 
                 @Override
-                public void flush(Consumer<Packet> output) {
+                public Packet poll() {
+                    return null;
+                }
+
+                @Override
+                public void finish() {
                 }
 
                 @Override

@@ -13,7 +13,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 /**
  * Copies pictures out of the buffers a decoder recycles.
  *
- * <p>A decoder hands out frames whose pictures are valid only until its consumer returns; a
+ * <p>A decoder returns frames whose pictures are valid only until the next call on it; a
  * reader or a pipeline stage that keeps a frame longer copies it first, into a picture of its own
  * that it recycles from one frame to the next. This class is thread-safe.
  */

@@ -101,7 +101,7 @@ final class AudioEncodeStage implements Stage {
     private final Timing timing;
 
     /**
-     * Writes the encoder packets to the muxer one behind, trimming the last.
+     * Holds the encoder's last packet back, so that it can be trimmed.
      */
     private final EncoderTail tail;
 
@@ -317,7 +317,7 @@ final class AudioEncodeStage implements Stage {
                 .language(source.language().orElse(null))
                 .duration(outputFrames)
                 .build();
-        this.tail = new EncoderTail(outputId, output::write);
+        this.tail = new EncoderTail(outputId);
         output.declare(declared);
     }
 
@@ -586,7 +586,8 @@ final class AudioEncodeStage implements Stage {
         }
         if (processed == null) {
             buffer.setFrames(frames);
-            encoder.encode(buffer, tail);
+            encoder.encode(buffer);
+            writePackets();
             written += frames;
         } else if (normalizer != null) {
             encodeProcessed(normalizer.process(planes, 0, frames, processed.planes(), 0));
@@ -603,8 +604,29 @@ final class AudioEncodeStage implements Stage {
     private void encodeProcessed(int frames) {
         if (frames > 0) {
             processed.setFrames(frames);
-            encoder.encode(processed, tail);
+            encoder.encode(processed);
+            writePackets();
             written += frames;
+        }
+    }
+
+    /**
+     * Writes the packets the encoder completed to the output, one behind.
+     */
+    private void writePackets() {
+        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+            write(tail.hold(packet));
+        }
+    }
+
+    /**
+     * Writes a packet to the output.
+     *
+     * @param packet the packet, or {@code null} for none
+     */
+    private void write(Packet packet) {
+        if (packet != null) {
+            output.write(packet);
         }
     }
 
@@ -641,10 +663,12 @@ final class AudioEncodeStage implements Stage {
                     integerBlock = new IntegerAudioBuffer(encoder.layout(), encoder.sampleRate(), bits, integerPlanes, 0);
                 }
                 integerBlock.setFrames(frames);
-                encoder.encode(integerBlock, tail);
+                encoder.encode(integerBlock);
+                writePackets();
             } else {
                 doubleBlock.setFrames(frames);
-                encoder.encode(doubleBlock, tail);
+                encoder.encode(doubleBlock);
+                writePackets();
             }
             written += frames;
         }
@@ -664,8 +688,9 @@ final class AudioEncodeStage implements Stage {
         } else if (limiter != null) {
             encodeProcessed(limiter.flush(processed.planes(), 0));
         }
-        encoder.flush(tail);
-        tail.finish(written + encoder.delay());
+        encoder.finish();
+        writePackets();
+        write(tail.finish(written + encoder.delay()));
         encoder.codecConfig().ifPresent(config -> output.updateCodecConfig(declared.id(), config));
         done = true;
     }

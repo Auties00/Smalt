@@ -8,17 +8,15 @@ import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.function.Consumer;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Covers the codec-neutral real-time additions to the audio codec interfaces: a decoder that does not override
- * {@link AudioDecoder#conceal(int, Consumer)} reports no concealment and rejects the call as unsupported, and an
- * encoder that does not override {@link AudioEncoder#setTargetBitrate(long)} rejects a bitrate change the same way,
- * as {@code VideoEncoder} does.
+ * {@link AudioDecoder#conceal(int)} reports no concealment and rejects the call as an unsupported operation, as it does
+ * a poll of an exact form it lacks, and an encoder that does not override {@link AudioEncoder#setTargetBitrate(long)}
+ * rejects a bitrate change as unsupported, as {@code VideoEncoder} does.
  */
 class RealtimeAudioApiTest {
     /** A decoder that implements only the abstract methods. */
@@ -34,11 +32,16 @@ class RealtimeAudioApiTest {
         }
 
         @Override
-        public void decode(Packet packet, Consumer<AudioBuffer> output) {
+        public void decode(Packet packet) {
         }
 
         @Override
-        public void flush(Consumer<AudioBuffer> output) {
+        public AudioBuffer poll() {
+            return null;
+        }
+
+        @Override
+        public void finish() {
         }
     }
 
@@ -47,8 +50,9 @@ class RealtimeAudioApiTest {
     void decoderDefault() {
         var decoder = new PlainDecoder();
         assertFalse(decoder.supportsConcealment());
-        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> decoder.conceal(160, buffer -> { }));
-        assertEquals("packet loss concealment", failure.feature());
+        assertThrows(UnsupportedOperationException.class, () -> decoder.conceal(160));
+        assertThrows(UnsupportedOperationException.class, decoder::pollIntegers);
+        assertThrows(UnsupportedOperationException.class, decoder::pollDoubles);
     }
 
     @Test

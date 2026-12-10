@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.codec.WriterSupport;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
@@ -57,7 +58,7 @@ public final class AudioWriter implements AutoCloseable {
     private final AudioTrack track;
 
     /**
-     * Writes the encoder's packets one behind, so the last one can end at the last sample.
+     * Holds the encoder's last packet back, so that it can end at the last sample.
      */
     private final EncoderTail tail;
 
@@ -135,7 +136,7 @@ public final class AudioWriter implements AutoCloseable {
         this.resampler = encoder.sampleRate() == sampleRate ? null : new Resampler(sampleRate, encoder.sampleRate(),
                 mixFirst ? codedLayout.channels() : layout.channels(), Resampler.Quality.STANDARD);
         this.track = EncoderTail.track(encoder, TRACK_ID).language(options.language().orElse(null)).build();
-        this.tail = new EncoderTail(TRACK_ID, muxer::writePacket);
+        this.tail = new EncoderTail(TRACK_ID);
         WriterSupport.requireTags(muxer, options.tags());
         muxer.addTrack(track);
         WriterSupport.writeTags(muxer, options.tags());
@@ -311,7 +312,8 @@ public final class AudioWriter implements AutoCloseable {
         try {
             if (mixer == null && resampler == null) {
                 if (input.frames() > 0) {
-                    encoder.encode(input, tail);
+                    encoder.encode(input);
+                    writePackets();
                     encodedFrames += input.frames();
                 }
             } else {
@@ -327,9 +329,9 @@ public final class AudioWriter implements AutoCloseable {
     /**
      * Encodes a block of integer samples, of {@link IntegerAudioBuffer#bitsPerSample()} bits.
      *
-     * <p>An encoder that codes integers receives them as {@link AudioEncoder#encode(IntegerAudioBuffer,
-     * java.util.function.Consumer)} describes when the input needs no mixing or resampling; otherwise each sample
-     * becomes the float {@code sample * 2^-(bitsPerSample - 1)}. The block is not retained.
+     * <p>An encoder that codes integers receives them as {@link AudioEncoder#encode(IntegerAudioBuffer)} describes
+     * when the input needs no mixing or resampling; otherwise each sample becomes the float
+     * {@code sample * 2^-(bitsPerSample - 1)}. The block is not retained.
      *
      * @param input the samples, of any length, in the input rate and layout
      * @throws IllegalArgumentException if the block's rate or layout differs from the input format
@@ -343,7 +345,8 @@ public final class AudioWriter implements AutoCloseable {
         try {
             var frames = input.frames();
             if (mixer == null && resampler == null && encoder.supportsIntegerInput()) {
-                encoder.encode(input, tail);
+                encoder.encode(input);
+                writePackets();
                 encodedFrames += frames;
             } else {
                 var scale = (float) Math.scalb(1.0, 1 - input.bitsPerSample());
@@ -382,7 +385,8 @@ public final class AudioWriter implements AutoCloseable {
         try {
             var frames = input.frames();
             if (mixer == null && resampler == null && encoder.supportsDoubleInput()) {
-                encoder.encode(input, tail);
+                encoder.encode(input);
+                writePackets();
                 encodedFrames += frames;
             } else {
                 var target = convertedPlanes(frames);
@@ -484,8 +488,29 @@ public final class AudioWriter implements AutoCloseable {
         } else {
             block.setFrames(frames);
         }
-        encoder.encode(block, tail);
+        encoder.encode(block);
+        writePackets();
         encodedFrames += frames;
+    }
+
+    /**
+     * Writes the packets the encoder completed, one behind.
+     */
+    private void writePackets() {
+        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+            write(tail.hold(packet));
+        }
+    }
+
+    /**
+     * Writes a packet to the muxer.
+     *
+     * @param packet the packet, or {@code null} for none
+     */
+    private void write(Packet packet) {
+        if (packet != null) {
+            muxer.writePacket(packet);
+        }
     }
 
     /**
@@ -537,8 +562,9 @@ public final class AudioWriter implements AutoCloseable {
                 }
                 encode(current, count);
             }
-            encoder.flush(tail);
-            tail.finish(encodedFrames + encoder.delay());
+            encoder.finish();
+            writePackets();
+            write(tail.finish(encodedFrames + encoder.delay()));
             encoder.codecConfig().ifPresent(config -> muxer.updateCodecConfig(TRACK_ID, config));
             muxer.finish();
             finished = true;

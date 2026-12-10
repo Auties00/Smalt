@@ -13,9 +13,11 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus.Kind;
+import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -37,6 +39,7 @@ import java.util.function.IntFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,7 +55,7 @@ class DolbyVisionVideoDecoderTest {
             ColorPrimaries.BT2020, TransferCharacteristics.PQ);
 
     /** Holds pictures back like a decoder with reordering, and makes each picture from its timestamp. */
-    private static final class ScriptedDecoder implements VideoDecoder {
+    private static final class ScriptedDecoder extends ScriptedVideoDecoder {
         private final int delay;
         private final IntFunction<Picture> pictures;
         private final PriorityQueue<VideoFrame> held = new PriorityQueue<>(Comparator.comparingLong(VideoFrame::pts));
@@ -66,7 +69,7 @@ class DolbyVisionVideoDecoderTest {
         }
 
         @Override
-        public void decode(Packet packet, Consumer<VideoFrame> output) {
+        protected void script(Packet packet, Consumer<VideoFrame> output) {
             held.add(new VideoFrame(pictures.apply((int) packet.pts()), packet.pts(), packet.duration(), packet.keyframe()));
             while (held.size() > delay) {
                 output.accept(held.poll());
@@ -74,7 +77,7 @@ class DolbyVisionVideoDecoderTest {
         }
 
         @Override
-        public void flush(Consumer<VideoFrame> output) {
+        protected void scriptEnd(Consumer<VideoFrame> output) {
             while (!held.isEmpty()) {
                 output.accept(held.poll());
             }
@@ -174,9 +177,9 @@ class DolbyVisionVideoDecoderTest {
         var outputs = new ArrayList<Output>();
         Consumer<VideoFrame> sink = frame -> outputs.add(copy(frame));
         for (var packet : packets) {
-            decoder.decode(packet, sink);
+            Codecs.decode(decoder, packet, sink);
         }
-        decoder.flush(sink);
+        Codecs.finish(decoder, sink);
         return outputs;
     }
 
@@ -241,7 +244,7 @@ class DolbyVisionVideoDecoderTest {
             var decoder = decoder(true, 0, highBitDepth());
             var frames = new ArrayList<Output>();
             var refused = assertThrows(MediaException.Malformed.class,
-                    () -> decoder.decode(packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> frames.add(copy(frame))));
+                    () -> Codecs.decode(decoder, packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> frames.add(copy(frame))));
             assertTrue(refused.getMessage().contains("RPU"));
             assertEquals(List.of(), frames);
             var outputs = run(decoder, packet(1, unit(profile5(0, 0.9)), true),
@@ -253,15 +256,11 @@ class DolbyVisionVideoDecoderTest {
         @Test
         @DisplayName("reconstructs every frame of a packet that yields several, none of them dropped")
         void severalFrames() {
-            var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(), options -> new VideoDecoder() {
+            var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(), options -> new ScriptedVideoDecoder() {
                 @Override
-                public void decode(Packet packet, Consumer<VideoFrame> output) {
+                protected void script(Packet packet, Consumer<VideoFrame> output) {
                     output.accept(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
                     output.accept(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
-                }
-
-                @Override
-                public void flush(Consumer<VideoFrame> output) {
                 }
             });
             var outputs = run(decoder, packet(0, unit(profile5(0, 0.9)), true));
@@ -273,19 +272,15 @@ class DolbyVisionVideoDecoderTest {
         @Test
         @DisplayName("forgets at a flush the RPUs of pictures the base layer decoder never output")
         void flushForgets() {
-            var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(), options -> new VideoDecoder() {
+            var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(), options -> new ScriptedVideoDecoder() {
                 private boolean dropped;
 
                 @Override
-                public void decode(Packet packet, Consumer<VideoFrame> output) {
+                protected void script(Packet packet, Consumer<VideoFrame> output) {
                     if (dropped) {
                         output.accept(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
                     }
                     dropped = true;
-                }
-
-                @Override
-                public void flush(Consumer<VideoFrame> output) {
                 }
             });
             assertEquals(List.of(), run(decoder, packet(5, unit(profile5(0, 0.8)), true)));
@@ -300,17 +295,17 @@ class DolbyVisionVideoDecoderTest {
             var decoder = decoder(true, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
             Consumer<VideoFrame> sink = frame -> outputs.add(copy(frame));
-            decoder.decode(packet(0, unit(profile5(0, 0.9)), true), sink);
+            Codecs.decode(decoder, packet(0, unit(profile5(0, 0.9)), true), sink);
             var good = mapping(1, 1.0);
             var curves = good.curves().clone();
             curves[0] = new DolbyVisionRpu.Curve(new int[]{0, 1023}, new DolbyVisionRpu.Piece[]{
                     new DolbyVisionRpu.Piece(true, 1, new long[8])});
             var bad = new DolbyVisionRpu.Mapping(1, 23, false, curves);
             var data = unit(DolbyVisionRpus.of(Kind.PROFILE_5).mapping(DolbyVisionReconstructionTest.reference(bad)).iptPqC2());
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(1, data, false), sink));
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(1, data, false), sink));
             assertEquals(2, outputs.size());
             assertIpt(outputs.get(1), mapping(0, 0.9));
-            decoder.decode(packet(2, unit(profile5(2, 1.1)), false), sink);
+            Codecs.decode(decoder, packet(2, unit(profile5(2, 1.1)), false), sink);
             assertIpt(outputs.get(2), mapping(2, 1.1));
         }
 
@@ -321,12 +316,12 @@ class DolbyVisionVideoDecoderTest {
             var declared = decoder(true, 0, highBitDepth());
             var frames = new ArrayList<Output>();
             var refused = assertThrows(MediaException.Unsupported.Feature.class,
-                    () -> declared.decode(packet(0, layer, true), frame -> frames.add(copy(frame))));
+                    () -> Codecs.decode(declared, packet(0, layer, true), frame -> frames.add(copy(frame))));
             assertEquals("dolby vision reconstruction", refused.feature());
             assertEquals(List.of(), frames);
             var undeclared = decoder(false, 0, highBitDepth());
             assertThrows(MediaException.Unsupported.class,
-                    () -> undeclared.decode(packet(0, layer, true), frame -> frames.add(copy(frame))));
+                    () -> Codecs.decode(undeclared, packet(0, layer, true), frame -> frames.add(copy(frame))));
             assertEquals(List.of(), frames);
         }
 
@@ -461,9 +456,9 @@ class DolbyVisionVideoDecoderTest {
                     options -> new ScriptedDecoder(0, pts -> DolbyVisionReconstructionTest.randomBase(
                             new SplittableRandom(pts), pts == 0 ? 16 : 34, pts == 0 ? 8 : 18), options));
             var frames = new ArrayDeque<int[]>();
-            decoder.decode(packet(0, unit(profile5(0, 1.0)), true),
+            Codecs.decode(decoder, packet(0, unit(profile5(0, 1.0)), true),
                     frame -> frames.add(new int[]{frame.picture().width(), frame.picture().height()}));
-            decoder.decode(packet(1, unit(profile5(0, 1.0)), true),
+            Codecs.decode(decoder, packet(1, unit(profile5(0, 1.0)), true),
                     frame -> frames.add(new int[]{frame.picture().width(), frame.picture().height()}));
             assertEquals(16, frames.peekFirst()[0]);
             assertEquals(18, frames.peekLast()[1]);
@@ -508,8 +503,8 @@ class DolbyVisionVideoDecoderTest {
         void none() {
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
-            decoder.decode(packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
-            decoder.decode(packet(1, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(1, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
             assertPlain(outputs.get(0));
             assertPlain(outputs.get(1));
             assertEquals(1, created.size());
@@ -535,13 +530,13 @@ class DolbyVisionVideoDecoderTest {
                 depths.add(frame.picture().bitDepth());
             };
             var empty = new byte[]{0, 0, 0, 1, 0x40};
-            decoder.decode(packet(0, empty, true), sink);
-            decoder.decode(packet(1, empty, false), sink);
-            decoder.decode(packet(2, unit(profile5(0, 0.9)), false), sink);
-            decoder.decode(packet(3, unit(profile5(0, 0.9)), false), sink);
-            decoder.decode(packet(4, unit(profile5(1, 1.0)), true), sink);
-            decoder.decode(packet(5, unit(profile5(1, 1.0)), false), sink);
-            decoder.flush(sink);
+            Codecs.decode(decoder, packet(0, empty, true), sink);
+            Codecs.decode(decoder, packet(1, empty, false), sink);
+            Codecs.decode(decoder, packet(2, unit(profile5(0, 0.9)), false), sink);
+            Codecs.decode(decoder, packet(3, unit(profile5(0, 0.9)), false), sink);
+            Codecs.decode(decoder, packet(4, unit(profile5(1, 1.0)), true), sink);
+            Codecs.decode(decoder, packet(5, unit(profile5(1, 1.0)), false), sink);
+            Codecs.finish(decoder, sink);
             assertEquals(List.of(0L, 1L, 2L, 3L, 4L, 5L), pts);
             assertEquals(List.of(10, 10, 10, 10, 12, 12), depths);
             assertEquals(2, created.size());
@@ -549,13 +544,52 @@ class DolbyVisionVideoDecoderTest {
         }
 
         @Test
+        @DisplayName("still decodes the key frame it switches at when the plain pictures before it fail, then fails it")
+        void failingTail() {
+            var plain = new boolean[]{true};
+            var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, false, highBitDepth(), options -> {
+                var fails = plain[0];
+                plain[0] = false;
+                return new ScriptedVideoDecoder() {
+                    private final ArrayList<VideoFrame> held = new ArrayList<>();
+
+                    @Override
+                    protected void script(Packet packet, Consumer<VideoFrame> output) {
+                        held.add(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
+                        if (!fails || held.size() > 1) {
+                            output.accept(held.removeFirst());
+                        }
+                    }
+
+                    @Override
+                    protected void scriptEnd(Consumer<VideoFrame> output) {
+                        held.forEach(output);
+                        if (fails) {
+                            throw new MediaException.Malformed("the tail is corrupt");
+                        }
+                    }
+                };
+            });
+            decoder.decode(packet(0, new byte[]{0, 0, 0, 1, 0x40}, true));
+            assertNull(decoder.poll());
+            decoder.decode(packet(1, unit(profile5(0, 0.9)), true));
+            assertPlain(plain(decoder.poll()));
+            assertIpt(copy(decoder.poll()), mapping(0, 0.9));
+            assertThrows(IllegalStateException.class, () -> decoder.decode(packet(2, unit(profile5(1, 1.0)), false)));
+            assertEquals("the tail is corrupt", assertThrows(MediaException.Malformed.class, decoder::poll).getMessage());
+            assertNull(decoder.poll());
+            decoder.decode(packet(2, unit(profile5(1, 1.0)), false));
+            assertIpt(copy(decoder.poll()), mapping(1, 1.0));
+        }
+
+        @Test
         @DisplayName("gives a key frame without an RPU the first RPU seen while waiting for it")
         void rpuBeforeKeyFrame() {
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
-            decoder.decode(packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
-            decoder.decode(packet(1, unit(profile5(0, 0.9)), false), frame -> outputs.add(plain(frame)));
-            decoder.decode(packet(2, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(copy(frame)));
+            Codecs.decode(decoder, packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(1, unit(profile5(0, 0.9)), false), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(2, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(copy(frame)));
             assertEquals(12, outputs.getLast().depth());
             assertIpt(outputs.getLast(), mapping(0, 0.9));
         }
@@ -565,8 +599,8 @@ class DolbyVisionVideoDecoderTest {
         void compatibleFirst() {
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
-            decoder.decode(packet(0, unit(DolbyVisionRpus.of(Kind.PROFILE_8)), true), frame -> outputs.add(plain(frame)));
-            decoder.decode(packet(1, unit(profile5(0, 1.0)), true), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(0, unit(DolbyVisionRpus.of(Kind.PROFILE_8)), true), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(1, unit(profile5(0, 1.0)), true), frame -> outputs.add(plain(frame)));
             assertEquals(1, created.size());
             assertPlain(outputs.get(1));
         }
@@ -577,7 +611,7 @@ class DolbyVisionVideoDecoderTest {
             var vps = DolbyVisionRpus.appendNal(new byte[0], new byte[]{0x40, 0x01, 0x0C, 0x11, (byte) 0xFF});
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
-            decoder.decode(packet(0, DolbyVisionRpus.appendNal(vps, profile5(0, 1.0).hevcNal()), true),
+            Codecs.decode(decoder, packet(0, DolbyVisionRpus.appendNal(vps, profile5(0, 1.0).hevcNal()), true),
                     frame -> outputs.add(plain(frame)));
             assertPlain(outputs.getFirst());
             assertEquals(1, created.size());
@@ -590,7 +624,7 @@ class DolbyVisionVideoDecoderTest {
             data[data.length - 2] ^= 0x41;
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
-            decoder.decode(packet(0, data, true), frame -> outputs.add(plain(frame)));
+            Codecs.decode(decoder, packet(0, data, true), frame -> outputs.add(plain(frame)));
             assertPlain(outputs.getFirst());
             assertEquals(1, created.size());
         }
@@ -602,7 +636,7 @@ class DolbyVisionVideoDecoderTest {
             var decoder = new DolbyVisionVideoDecoder(Codec.AV1, null, false, highBitDepth(),
                     options -> new ScriptedDecoder(0, pts -> picture, options));
             var seen = new ArrayList<Picture>();
-            decoder.decode(packet(0, new byte[]{0x12, 0}, true), frame -> seen.add(frame.picture()));
+            Codecs.decode(decoder, packet(0, new byte[]{0x12, 0}, true), frame -> seen.add(frame.picture()));
             assertSame(picture, seen.getFirst());
         }
     }

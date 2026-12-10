@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -72,8 +73,8 @@ final class TranscodeFixtures {
         var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, rate, layout).toBuilder().framesPerPacket(1024).build());
         var packets = new ArrayList<Packet>();
         var frames = planes[0].length;
-        encoder.encode(new AudioBuffer(layout, rate, planes, frames), packets::add);
-        encoder.flush(packets::add);
+        Codecs.encode(encoder, new AudioBuffer(layout, rate, planes, frames), packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioTrack.builder()
                 .id(id)
                 .codec(codec)
@@ -117,9 +118,9 @@ final class TranscodeFixtures {
                 ColorInfo.BT709_LIMITED);
         var packets = new ArrayList<Packet>();
         for (var index = 0; index < frames; index++) {
-            encoder.encode(new VideoFrame(pictures.apply(index), index, 1, true), packet -> packets.add(packet.withTrackId(id)));
+            Codecs.encode(encoder, new VideoFrame(pictures.apply(index), index, 1, true), packet -> packets.add(packet.withTrackId(id)));
         }
-        encoder.flush(packet -> packets.add(packet.withTrackId(id)));
+        Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(id)));
         var track = VideoTrack.builder()
                 .id(id)
                 .codec(Codec.RAW_VIDEO)
