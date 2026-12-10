@@ -463,7 +463,7 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @throws IllegalStateException if the decoder is closed
      * @throws MediaException.Malformed if the packet is damaged beyond what concealment absorbs
-     * @throws MediaException.LimitExceeded {@inheritDoc}
+     * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
      */
     @Override
     public AudioBuffer poll() throws MediaException {

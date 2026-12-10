@@ -215,7 +215,9 @@ public final class VorbisDecoder implements AudioDecoder {
         output.open();
     }
 
-    /** @throws MediaException.Malformed {@inheritDoc} */
+    /**
+     * @throws MediaException.Malformed if the packet is corrupt; the decoder stays usable
+     */
     @Override
     public AudioBuffer poll() throws MediaException {
         if (!output.take()) {

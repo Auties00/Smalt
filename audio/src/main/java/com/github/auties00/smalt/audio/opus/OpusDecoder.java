@@ -420,7 +420,8 @@ public final class OpusDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the decoder was closed
-     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link com.github.auties00.smalt.audio.AudioDecoderOptions#verifyIntegrity()} requested
      */
     @Override
     public AudioBuffer poll() throws MediaException {

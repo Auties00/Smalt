@@ -573,9 +573,9 @@ public final class HevcDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
-     * @throws MediaException.LimitExceeded {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
      */
     @Override
     public VideoFrame poll() throws MediaException {

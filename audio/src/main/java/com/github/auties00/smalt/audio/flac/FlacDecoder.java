@@ -430,9 +430,10 @@ public final class FlacDecoder implements AudioDecoder {
     }
 
     /**
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
-     * @throws MediaException.LimitExceeded {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
      */
     @Override
     public AudioBuffer poll() throws MediaException {
@@ -530,7 +531,8 @@ public final class FlacDecoder implements AudioDecoder {
      * <p>No block is ever held back, so this makes none due; it only checks the {@code STREAMINFO} signature when
      * requested.
      *
-     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Malformed if the stream fails the integrity check that
+     * {@link AudioDecoderOptions#verifyIntegrity()} requested
      */
     @Override
     public void finish() throws MediaException {
@@ -603,8 +605,9 @@ public final class FlacDecoder implements AudioDecoder {
     }
 
     /**
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      */
     @Override
     public DoubleAudioBuffer pollDoubles() throws MediaException {

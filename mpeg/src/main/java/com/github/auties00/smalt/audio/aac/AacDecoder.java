@@ -415,9 +415,10 @@ public final class AacDecoder implements AudioDecoder {
     }
 
     /**
-     * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Unsupported {@inheritDoc}
-     * @throws MediaException.LimitExceeded {@inheritDoc}
+     * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
+     * check that {@link com.github.auties00.smalt.audio.AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
      */
     @Override
     public AudioBuffer poll() throws MediaException {
