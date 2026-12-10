@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 
@@ -88,11 +90,6 @@ public final class ApeTag {
      * The read-only bit of the tag and item flags.
      */
     private static final int READ_ONLY = 1;
-
-    /**
-     * The largest number of items read.
-     */
-    private static final int MAX_ITEMS = 1 << 16;
 
     /**
      * The largest key length, in characters.
@@ -216,10 +213,11 @@ public final class ApeTag {
      * NUL-terminated within 255 characters; the items before it are kept.
      *
      * @param tag the bytes of the tag, the footer last
+     * @param limits the bounds of the tag
      * @return the tag
      * @throws MediaException.Malformed if the footer is missing or declares a size larger than {@code tag}
      */
-    public static ApeTag parse(byte[] tag) {
+    public static ApeTag parse(byte[] tag, MediaLimits limits) {
         var footer = tag.length - FOOTER_SIZE;
         if (!isFooter(tag, footer)) {
             throw new MediaException.Malformed("APE tag footer missing");
@@ -234,7 +232,8 @@ public final class ApeTag {
         var legacy = version < VERSION_2;
         var position = (int) (tag.length - size);
         var parsed = new ArrayList<Item>();
-        while (parsed.size() < Math.min(count, MAX_ITEMS) && footer - position >= 9) {
+        while (parsed.size() < count && footer - position >= 9) {
+            LimitChecks.checkEntries(limits, parsed.size() + 1L, "items of an APE tag");
             var valueSize = ByteArrays.u32le(tag, position);
             var itemFlags = (int) ByteArrays.u32le(tag, position + 4);
             var keyStart = position + 8;

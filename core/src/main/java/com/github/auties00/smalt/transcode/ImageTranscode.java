@@ -156,7 +156,7 @@ final class ImageTranscode {
         if (options.color() == ColorMode.CONVERT_TO_SRGB) {
             decoded = ImageOps.toSrgb(decoded);
         }
-        var metadata = TranscodeMetadata.of(decoded, options.metadata(), options.color());
+        var metadata = TranscodeMetadata.of(decoded, options.metadata(), options.color(), options.limits());
         var picture = decoded.picture();
         var decodedOrientation = decoded.orientation();
         var decodedSwaps = decodedOrientation.swapsDimensions();
@@ -479,7 +479,7 @@ final class ImageTranscode {
      */
     private AnimationMetadata animationMetadata() {
         var first = Images.decode(input, ImageDecoderOptions.builder().limits(options.limits()).build());
-        var kept = TranscodeMetadata.of(first, options.metadata(), ColorMode.KEEP_PROFILE);
+        var kept = TranscodeMetadata.of(first, options.metadata(), ColorMode.KEEP_PROFILE, options.limits());
         if (options.color() != ColorMode.CONVERT_TO_SRGB) {
             return new AnimationMetadata(kept, null);
         }
@@ -491,8 +491,8 @@ final class ImageTranscode {
                 // a profile that cannot convert the frames leaves them as decoded, as ImageOps.toSrgb does
             }
         }
-        return new AnimationMetadata(TranscodeMetadata.of(first, options.metadata(), ColorMode.CONVERT_TO_SRGB),
-                transform);
+        return new AnimationMetadata(TranscodeMetadata.of(first, options.metadata(), ColorMode.CONVERT_TO_SRGB,
+                options.limits()), transform);
     }
 
     /**

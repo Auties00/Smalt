@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
@@ -49,7 +50,7 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      *
      * @param source the input
      * @throws MediaException.Malformed if the file is not a well-formed TTML document
-     * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public TtmlDemuxer(MediaSource source) {
@@ -62,20 +63,21 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * @param source the input, not closed by this demuxer
      * @param options the limits; the document's encoding comes from the document
      * @throws MediaException.Malformed if the file is not a well-formed TTML document
-     * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public TtmlDemuxer(MediaSource source, DemuxerOptions options) {
-        this(readBytes(source, options));
+        this(readBytes(source, options), options.limits());
     }
 
     /**
      * Constructs a demuxer over a document.
      *
      * @param data the document bytes
+     * @param limits the bounds of the document
      */
-    private TtmlDemuxer(byte[] data) {
-        this(data, TtmlDocument.parse(data));
+    private TtmlDemuxer(byte[] data, MediaLimits limits) {
+        this(data, TtmlDocument.parse(data, limits));
     }
 
     /**

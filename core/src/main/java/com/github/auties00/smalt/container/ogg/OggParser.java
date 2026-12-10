@@ -48,9 +48,11 @@ import java.util.Map;
  */
 final class OggParser {
     /**
-     * The largest number of logical streams accepted in one physical stream.
+     * The largest number of Skeleton descriptions kept for one link.
      */
-    private static final int MAX_STREAMS = 1024;
+    private static final int MAX_FISBONES = 1024;
+
+    private static final byte[] EMPTY = {};
 
     /**
      * The page reader.
@@ -71,6 +73,11 @@ final class OggParser {
      * Every logical stream seen, in beginning-of-stream order.
      */
     final List<Stream> streams = new ArrayList<>();
+
+    /**
+     * The number of {@link #streams}, from the first, {@link #streamsReady()} found ready; a ready stream stays so.
+     */
+    private int readyStreams;
 
     /**
      * The stream currently bound to each serial number.
@@ -346,9 +353,7 @@ final class OggParser {
                 startLink();
             }
             linkHeadersDone = false;
-            if (streams.size() >= MAX_STREAMS) {
-                throw new MediaException.Malformed("Ogg file with more than " + MAX_STREAMS + " logical streams");
-            }
+            LimitChecks.checkEntries(limits, streams.size() + 1L, "logical streams of an Ogg file");
             stream = new Stream(nextIndex++, serial, links.getLast());
             if (links.getLast().planned) {
                 unplannedIndex = Math.max(unplannedIndex, nextIndex);
@@ -366,6 +371,24 @@ final class OggParser {
             }
         }
         stream.consume();
+        return true;
+    }
+
+    /**
+     * Returns whether the headers of every stream met so far are complete, with a granule for each timestamped one
+     * that has not ended.
+     *
+     * @return {@code true} when no stream is waiting for pages
+     */
+    boolean streamsReady() {
+        while (readyStreams < streams.size()) {
+            var stream = streams.get(readyStreams);
+            if (stream.mapping == null ? !stream.ended : !stream.headersDone
+                    || stream.mapping.timestamped() && !stream.anchored && !stream.ended) {
+                return false;
+            }
+            readyStreams++;
+        }
         return true;
     }
 
@@ -461,12 +484,19 @@ final class OggParser {
          * @return the tags; modifiable
          */
         Map<String, String> metadata() {
-            var merged = new LinkedHashMap<String, String>();
+            var joined = new LinkedHashMap<String, StringBuilder>();
             for (var stream : streams) {
                 for (var entry : stream.tags.entrySet()) {
-                    merged.merge(entry.getKey(), entry.getValue(), (previous, next) -> previous + "; " + next);
+                    var value = joined.get(entry.getKey());
+                    if (value == null) {
+                        joined.put(entry.getKey(), new StringBuilder(entry.getValue()));
+                    } else {
+                        value.append("; ").append(entry.getValue());
+                    }
                 }
             }
+            var merged = new LinkedHashMap<String, String>();
+            joined.forEach((key, value) -> merged.put(key, value.toString()));
             return merged;
         }
 
@@ -530,7 +560,7 @@ final class OggParser {
         /**
          * The bytes of the packet in progress.
          */
-        private byte[] partial = new byte[256];
+        private byte[] partial = EMPTY;
 
         /**
          * The number of valid bytes in {@link #partial}.
@@ -760,7 +790,7 @@ final class OggParser {
         private void reserve(long needed) {
             if (needed > partial.length) {
                 LimitChecks.checkAllocation(limits, needed);
-                partial = Arrays.copyOf(partial, (int) Math.min(Integer.MAX_VALUE - 16, Math.max(needed, 2L * partial.length)));
+                partial = Arrays.copyOf(partial, (int) Math.min(Integer.MAX_VALUE - 16, Math.max(256, Math.max(needed, 2L * partial.length))));
             }
         }
 
@@ -828,7 +858,7 @@ final class OggParser {
         private void describeStreams(SkeletonMapping skeleton) {
             SkeletonMapping.Fisbone fisbone;
             while ((fisbone = skeleton.poll()) != null) {
-                if (owner.fisbones.size() >= MAX_STREAMS || owner.fisbones.putIfAbsent(fisbone.serial(), fisbone) != null) {
+                if (owner.fisbones.size() >= MAX_FISBONES || owner.fisbones.putIfAbsent(fisbone.serial(), fisbone) != null) {
                     continue;
                 }
                 for (var described : owner.streams) {

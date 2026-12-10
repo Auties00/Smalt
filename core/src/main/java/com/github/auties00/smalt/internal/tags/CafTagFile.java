@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
@@ -62,11 +63,6 @@ final class CafTagFile implements TagFile {
     private static final int MAX_ZEROED_FREE = 1 << 24;
 
     /**
-     * The largest number of chunks read.
-     */
-    private static final int MAX_CHUNKS = 65_536;
-
-    /**
      * The source.
      */
     private final MediaSource source;
@@ -121,9 +117,7 @@ final class CafTagFile implements TagFile {
         byte[] strings = null;
         var position = (long) FILE_HEADER;
         while (size - position >= CHUNK_HEADER) {
-            if (parsed.size() >= MAX_CHUNKS) {
-                throw new MediaException.Malformed("more than " + MAX_CHUNKS + " CAF chunks");
-            }
+            LimitChecks.checkEntries(limits, parsed.size() + 1L, "CAF chunks");
             var chunkHeader = TagIo.read(source, position, CHUNK_HEADER, limits);
             var type = new String(chunkHeader, 0, 4, StandardCharsets.ISO_8859_1);
             var bodySize = ByteArrays.i64be(chunkHeader, 4);

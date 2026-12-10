@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.caption.CaptionStream;
 import com.github.auties00.smalt.internal.caption.CaptionTimeline;
@@ -122,6 +123,8 @@ public final class SubtitleDecoder {
      */
     private final CaptionService service;
 
+    private final MediaLimits limits;
+
     /**
      * The caption cues completed by the packet decoded.
      */
@@ -157,6 +160,23 @@ public final class SubtitleDecoder {
      * cannot be read from it, or if a service is given for another track
      */
     public SubtitleDecoder(Track track, CaptionService service) {
+        this(track, service, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Constructs a decoder under limits, for one service of a caption track.
+     *
+     * @param track the track; its codec must be a text subtitle codec, {@link Codec#TTML} or a caption codec, or it
+     * must be a plain text track
+     * @param service the caption service decoded, or {@code null} for a track that is not a caption track
+     * @param limits the bounds of a TTML document: {@link MediaLimits#maxEntries()} of its elements and of its cues,
+     * {@link MediaLimits#maxDepth()} of the nesting of its elements
+     * @throws IllegalArgumentException if the track's codec is none of these, if the track is an {@code stxt} or
+     * {@code sbtt} track whose samples are not plain text, if {@code service} is {@code null} for a caption track or
+     * cannot be read from it, or if a service is given for another track
+     */
+    public SubtitleDecoder(Track track, CaptionService service, MediaLimits limits) {
+        this.limits = Objects.requireNonNull(limits, "limits");
         this.track = Objects.requireNonNull(track, "track");
         var codec = track.codec();
         this.plainText = SimpleText.isEntry(track);
@@ -277,6 +297,7 @@ public final class SubtitleDecoder {
      * @return the cues in start order: none or one for a text subtitle codec or a plain text track, every cue of
      * the document, cut to the packet's span, for TTML, the cues that end at the packet for a caption track
      * @throws MediaException.Malformed if a TTML packet is not a well-formed document
+     * @throws MediaException.LimitExceeded if a TTML packet is a document above the limits
      */
     public List<SubtitleCue> decodeAll(Packet packet) {
         return decodeAll(packet, markup());
@@ -289,6 +310,7 @@ public final class SubtitleDecoder {
      * @param markup the markup of the returned cues
      * @return the cues in start order; in ASS, two for a 3GPP sample that scrolls in and out with a scroll delay
      * @throws MediaException.Malformed if a TTML packet is not a well-formed document
+     * @throws MediaException.LimitExceeded if a TTML packet is a document above the limits
      */
     public List<SubtitleCue> decodeAll(Packet packet, SubtitleMarkup markup) {
         Objects.requireNonNull(packet, "packet");
@@ -321,7 +343,7 @@ public final class SubtitleDecoder {
             case TTML -> {
                 var result = new ArrayList<SubtitleCue>();
                 var span = packet.duration() > 0 ? end : Long.MAX_VALUE;
-                for (var cue : TtmlDocument.parse(packet.data()).cues()) {
+                for (var cue : TtmlDocument.parse(packet.data(), limits).cues()) {
                     var cueStart = Math.max(cue.startMicros(), start);
                     var cueEnd = Math.min(cue.endMicros(), span);
                     if (cueEnd <= cueStart || cue.text().plain().isBlank()) {

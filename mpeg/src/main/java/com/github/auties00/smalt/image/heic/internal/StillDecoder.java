@@ -37,8 +37,10 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -86,7 +88,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * divided back into a straight-alpha RGBA picture. The other auxiliary images (depth maps, mattes, gain
  * maps) are not merged; they reconstruct as items of their own.
  *
- * <p>Derived images nest at most {@value #MAX_DEPTH} deep, and the coded pictures decoded for one
+ * <p>Derived images nest at most {@link MediaLimits#maxDepth()} deep, and the coded pictures decoded for one
  * image total at most four times the pixel limit; a file that goes beyond either is rejected, so a
  * small file cannot make the decoder loop or decode the same picture without end. An AV1-coded input
  * of a derived image is reconstructed by the AVIF {@link HeifImageCodec}, its nesting counted on from
@@ -110,11 +112,6 @@ public final class StillDecoder {
      * The item reference types this decoder follows when an {@code rref} property requires them.
      */
     private static final Set<String> SUPPORTED_REFERENCES = Set.of("pred", "dimg", "exbl");
-
-    /**
-     * The deepest nesting of derived images followed.
-     */
-    static final int MAX_DEPTH = 8;
 
     /**
      * The format name, for messages.
@@ -155,6 +152,11 @@ public final class StillDecoder {
      * The items being reconstructed, to reject a derivation that references itself.
      */
     private final Set<Integer> inProgress = new HashSet<>();
+
+    /**
+     * Whether each item asked about reconstructs as packed RGBA, by item identifier.
+     */
+    private final Map<Integer, Boolean> packed = new HashMap<>();
 
     /**
      * Constructs the reconstruction of one image.
@@ -248,7 +250,7 @@ public final class StillDecoder {
      * @return the picture: planar, or packed RGBA for an overlay, a premultiplied image and an image that
      * reconstructs to a channel picture (converted with {@link ImageOps#toRgba16(Picture)} when
      * {@code highBitDepth} is set and it is deeper than 8 bits, {@link ImageOps#toRgba(Picture)} otherwise)
-     * @throws MediaException.Malformed if the item is corrupt or nested deeper than {@value #MAX_DEPTH}
+     * @throws MediaException.Malformed if the item is corrupt
      * @throws MediaException.Unsupported if the item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
@@ -424,9 +426,7 @@ public final class StillDecoder {
      * @return the picture: planar, RGBA for an overlay and for premultiplied alpha, or a channel picture
      */
     private Picture reconstruct(HeifItem item, boolean wide, int depth) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("heic: derived images are nested deeper than " + MAX_DEPTH);
-        }
+        LimitChecks.checkDepth(limits, depth, "derived HEIC images");
         if (!inProgress.add(item.id())) {
             throw new MediaException.Malformed("heic: item " + item.id() + " is derived from itself");
         }
@@ -691,14 +691,12 @@ public final class StillDecoder {
      * @param chain receives the items
      * @param visited the items already listed or being listed
      * @param depth the length of the prediction chain so far
-     * @throws MediaException.Malformed if the chain is too deep, cyclic or names an item that is
-     * not coded with the codec of {@code item}
+     * @throws MediaException.Malformed if the chain is cyclic or names an item that is not coded with the codec of
+     * {@code item}
+     * @throws MediaException.LimitExceeded if the chain is longer than {@link MediaLimits#maxDepth()}
      */
     private void collectChain(HeifItem item, List<HeifItem> chain, Set<Integer> visited, int depth) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("heic: item " + item.id() + " is predicted through more than "
-                    + MAX_DEPTH + " items");
-        }
+        LimitChecks.checkDepth(limits, depth, "predicted HEIC items");
         if (!visited.add(item.id())) {
             throw new MediaException.Malformed("heic: item " + item.id() + " is predicted from itself");
         }
@@ -1366,10 +1364,16 @@ public final class StillDecoder {
      * item and beyond the nesting limit, where reconstruction fails anyway
      */
     private boolean reconstructsPacked(HeifItem item, int depth) {
-        if (item == null || depth > MAX_DEPTH) {
+        if (item == null || depth > limits.maxDepth()) {
             return false;
         }
-        return switch (item.type()) {
+        var known = packed.get(item.id());
+        if (known != null) {
+            return known;
+        }
+        // an item derived from itself fails in reconstruction
+        packed.put(item.id(), false);
+        var result = switch (item.type()) {
             case "iovl" -> true;
             case "hvc1", "lhv1", "avc1", "jpeg", "j2k1", "unci" -> premultiplied(item);
             case "iden" -> {
@@ -1389,6 +1393,8 @@ public final class StillDecoder {
             }
             default -> false;
         };
+        packed.put(item.id(), result);
+        return result;
     }
 
     /**

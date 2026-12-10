@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
@@ -27,7 +28,7 @@ class TtmlDocumentTest {
             + "xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\"";
 
     private static TtmlDocument parse(String document) {
-        return TtmlDocument.parse(document.getBytes(StandardCharsets.UTF_8));
+        return TtmlDocument.parse(document.getBytes(StandardCharsets.UTF_8), MediaLimits.DEFAULT);
     }
 
     /** Describes each cue as {@code start-end:text} in microseconds. */
@@ -202,7 +203,7 @@ class TtmlDocumentTest {
             assertEquals(StyledText.BOLD, draft.cues().getFirst().text().runs().getFirst().style());
             var latin = ("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"0s\" end=\"1s\">caf\u00E9</p></div></body></tt>").getBytes(StandardCharsets.ISO_8859_1);
-            assertEquals("caf\u00E9", TtmlDocument.parse(latin).cues().getFirst().text().plain());
+            assertEquals("caf\u00E9", TtmlDocument.parse(latin, MediaLimits.DEFAULT).cues().getFirst().text().plain());
             var prefixed = parse("<t:tt xmlns:t=\"http://www.w3.org/ns/ttml\"><t:body><t:div><t:p begin=\"0s\" end=\"1s\">"
                     + "p</t:p></t:div></t:body></t:tt>");
             assertEquals("p", prefixed.cues().getFirst().text().plain());
@@ -230,7 +231,7 @@ class TtmlDocumentTest {
                     SubtitleCue.of(4_000_000, 5_000_000, "<s>s</s><u>u</u> <font face=\"Courier New\">c</font>"),
                     SubtitleCue.of(6_000_000, 7_000_000, "{\\an1\\pos(96,72)}anchored"));
             var bytes = TtmlWriter.write(cues, SubtitleMarkup.SUBRIP);
-            var document = TtmlDocument.parse(bytes);
+            var document = TtmlDocument.parse(bytes, MediaLimits.DEFAULT);
             assertEquals(cues.size(), document.cues().size());
             for (var index = 0; index < cues.size(); index++) {
                 var expected = Markup.parseCue(cues.get(index), SubtitleMarkup.SUBRIP, Markup.Context.of(cues.get(index)));
@@ -243,7 +244,7 @@ class TtmlDocumentTest {
                 assertEquals(expected.y(), actual.text().y(), 1e-9);
             }
             assertEquals(List.of(TtmlDocument.TT, TtmlDocument.TTM, TtmlDocument.TTP, TtmlDocument.TTS), document.namespaces());
-            var empty = TtmlDocument.parse(TtmlWriter.write(List.of(), SubtitleMarkup.SUBRIP));
+            var empty = TtmlDocument.parse(TtmlWriter.write(List.of(), SubtitleMarkup.SUBRIP), MediaLimits.DEFAULT);
             assertTrue(empty.cues().isEmpty());
         }
     }
@@ -328,7 +329,7 @@ class TtmlDocumentTest {
             System.arraycopy(new byte[]{(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 0}, 0, sample,
                     document.length, 12);
             assertEquals(document.length, TtmlDocument.documentLength(sample));
-            assertEquals(List.of("0-1000000:text"), timeline(TtmlDocument.parse(sample)));
+            assertEquals(List.of("0-1000000:text"), timeline(TtmlDocument.parse(sample, MediaLimits.DEFAULT)));
         }
 
         @Test

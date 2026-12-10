@@ -167,7 +167,7 @@ public final class JpegEncoding {
             XmpPacket packet;
             try {
                 packet = XmpPacket.parse(xmp);
-            } catch (MediaException.Malformed exception) {
+            } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
                 throw new IllegalArgumentException("an XMP packet of " + xmp.length + " bytes needs Extended XMP"
                         + " segments, but it does not parse: " + exception.getMessage(), exception);
             }

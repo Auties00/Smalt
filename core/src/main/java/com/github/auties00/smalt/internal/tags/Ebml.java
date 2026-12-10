@@ -1,6 +1,9 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -19,10 +22,6 @@ public final class Ebml {
      */
     public static final long UNKNOWN = -1;
 
-    /**
-     * The largest number of children listed for one element.
-     */
-    private static final int MAX_CHILDREN = 1 << 18;
     private Ebml() {
         throw new AssertionError();
     }
@@ -79,16 +78,19 @@ public final class Ebml {
      * @param data the bytes
      * @param start the index of the first child
      * @param end the end of the parent's data
+     * @param limits the bounds of the number of children
      * @return the children in order
+     * @throws MediaException.LimitExceeded if the element has more than {@link MediaLimits#maxEntries()} children
      */
-    public static List<Element> children(byte[] data, int start, int end) {
+    public static List<Element> children(byte[] data, int start, int end, MediaLimits limits) {
         var result = new ArrayList<Element>();
         var position = start;
-        while (position < end && result.size() < MAX_CHILDREN) {
+        while (position < end) {
             var header = header(data, position, end);
             if (header == null || header.size() == UNKNOWN || header.size() > end - position - header.length()) {
                 break;
             }
+            LimitChecks.checkEntries(limits, result.size() + 1L, "children of a Matroska element");
             result.add(new Element(header.id(), position, header.length(), (int) header.size()));
             position += header.length() + (int) header.size();
         }

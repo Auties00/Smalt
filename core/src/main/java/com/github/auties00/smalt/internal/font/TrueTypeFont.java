@@ -3,7 +3,9 @@
  * this file is written from the OpenType specification. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -28,26 +30,13 @@ import java.util.List;
  */
 public final class TrueTypeFont {
     /**
-     * The deepest nesting of composite glyphs followed.
+     * The most points a glyph may expand to: what the 16-bit {@code maxPoints} and {@code maxCompositePoints} of the
+     * {@code maxp} table can declare (ISO/IEC 14496-22).
      */
-    private static final int MAX_COMPOSITE_DEPTH = 8;
-
-    /**
-     * The most points a composite glyph may expand to.
-     */
-    private static final int MAX_POINTS = 1 << 16;
-
-    /**
-     * The most components a composite glyph may expand to, nested ones included.
-     */
-    private static final int MAX_COMPONENTS = 4096;
-
-    /**
-     * The most fonts of a collection read.
-     */
-    private static final int MAX_FACES = 1024;
+    private static final int MAX_POINTS = 0xFFFF;
 
     private final byte[] data;
+    private final MediaLimits limits;
     private final int unitsPerEm;
     private final int ascender;
     private final int descender;
@@ -135,12 +124,13 @@ public final class TrueTypeFont {
     private record Names(List<String> families, List<String> fullNames, String postScript, String fallbackFamily) {
     }
 
-    private TrueTypeFont(byte[] data, int unitsPerEm, int ascender, int descender, int lineGap, int yMin, int yMax,
+    private TrueTypeFont(byte[] data, MediaLimits limits, int unitsPerEm, int ascender, int descender, int lineGap, int yMin, int yMax,
                          int underlinePosition, int underlineThickness, int numGlyphs, int numberOfHMetrics, int hmtx,
                          int hmtxLength, int glyf, int glyfLength, int loca, boolean longLoca, CffOutlines cff,
                          int cmap, int cmapFormat, int cmapEnd, boolean symbol, int variations, Metrics metrics,
                          Names names, int[] layout, int[] vertical) {
         this.data = data;
+        this.limits = limits;
         this.unitsPerEm = unitsPerEm;
         this.ascender = ascender;
         this.descender = descender;
@@ -173,30 +163,35 @@ public final class TrueTypeFont {
      * Reads the first font of a file.
      *
      * @param data the font file, which the font keeps; not modified
+     * @param limits the bounds of the collection and of the glyphs outlined and shaped
      * @return the font
      * @throws MediaException.Malformed if the file is not a font or is damaged
      * @throws MediaException.Unsupported if the PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the collection holds too many fonts
      */
-    public static TrueTypeFont read(byte[] data) {
-        return read(data, 0);
+    public static TrueTypeFont read(byte[] data, MediaLimits limits) {
+        return read(data, 0, limits);
     }
 
     /**
      * Returns the number of fonts in a file.
      *
      * @param data the font file
+     * @param limits the bounds of the collection
      * @return the number of fonts of a collection, or 1 for a single font
      * @throws MediaException.Malformed if the collection header is damaged
+     * @throws MediaException.LimitExceeded if the collection holds more than {@link MediaLimits#maxEntries()} fonts
      */
-    public static int count(byte[] data) {
+    public static int count(byte[] data, MediaLimits limits) {
         if (u32(data, 0) != tag("ttcf")) {
             return 1;
         }
         var count = u32(data, 8);
-        if (count <= 0 || count > MAX_FACES) {
+        if (count <= 0 || count > (data.length - 12) / 4) {
             throw new MediaException.Malformed("the font collection holds " + Integer.toUnsignedString(count)
                     + " fonts");
         }
+        LimitChecks.checkEntries(limits, count, "fonts of a collection");
         return count;
     }
 
@@ -205,15 +200,17 @@ public final class TrueTypeFont {
      *
      * @param data the font file, which the font keeps; not modified
      * @param face the index of the font in a collection, 0 for a single font
+     * @param limits the bounds of the collection and of the glyphs outlined and shaped
      * @return the font
      * @throws MediaException.Malformed if the file is not a font, is damaged or has no such font
      * @throws MediaException.Unsupported if the PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the collection holds too many fonts
      */
-    public static TrueTypeFont read(byte[] data, int face) {
+    public static TrueTypeFont read(byte[] data, int face, MediaLimits limits) {
         var start = 0;
         var tag = u32(data, 0);
         if (tag == tag("ttcf")) {
-            var count = count(data);
+            var count = count(data, limits);
             if (face < 0 || face >= count) {
                 throw new MediaException.Malformed("the font collection has no font " + face);
             }
@@ -319,8 +316,8 @@ public final class TrueTypeFont {
         CffOutlines cff = null;
         if (hasCff && (postScript || loca < 0 || glyf < 0)) {
             cff = cff2Table >= 0 && cffTable < 0
-                    ? CffOutlines.read(data, cff2Table, cff2Length, true, numGlyphs, unitsPerEm)
-                    : CffOutlines.read(data, cffTable, cffLength, false, numGlyphs, unitsPerEm);
+                    ? CffOutlines.read(data, cff2Table, cff2Length, true, numGlyphs, unitsPerEm, limits)
+                    : CffOutlines.read(data, cffTable, cffLength, false, numGlyphs, unitsPerEm, limits);
         } else if ((long) (numGlyphs + 1) * (longLoca ? 4 : 2) > locaLength) {
             throw new MediaException.Malformed("the loca table is truncated");
         }
@@ -395,7 +392,7 @@ public final class TrueTypeFont {
                 vertical = new int[]{vmtx, vmtxLength, numberOfVMetrics};
             }
         }
-        return new TrueTypeFont(data, unitsPerEm, s16(data, hhea + 4), s16(data, hhea + 6), s16(data, hhea + 8),
+        return new TrueTypeFont(data, limits, unitsPerEm, s16(data, hhea + 4), s16(data, hhea + 6), s16(data, hhea + 8),
                 s16(data, head + 38), s16(data, head + 42), underlinePosition, underlineThickness, numGlyphs,
                 numberOfHMetrics, hmtx, hmtxLength, glyf, glyfLength, loca, longLoca, cff, best, bestFormat, cmapEnd,
                 bestSymbol, variations, metrics, names, layout, vertical);
@@ -1038,6 +1035,20 @@ public final class TrueTypeFont {
     }
 
     /**
+     * {@return the bounds the font is read, outlined and shaped under}
+     */
+    MediaLimits limits() {
+        return limits;
+    }
+
+    /**
+     * {@return an upper estimate of the memory the font holds besides the file, in bytes}
+     */
+    public long footprint() {
+        return 4096 + (cff == null ? 0 : cff.footprint());
+    }
+
+    /**
      * {@return the xMin of a glyph's header, 0 for a glyph without contours}
      *
      * @param glyph the glyph index
@@ -1079,9 +1090,7 @@ public final class TrueTypeFont {
         if (contours >= 0) {
             simple(offset, limit, contours, builder, a, b, c, d, dx, dy);
         } else {
-            if (depth >= MAX_COMPOSITE_DEPTH) {
-                throw new MediaException.Malformed("composite glyphs nest more than " + MAX_COMPOSITE_DEPTH + " deep");
-            }
+            LimitChecks.checkDepth(limits, depth + 1, "composite glyphs");
             composite(offset + 10, limit, builder, a, b, c, d, dx, dy, depth);
         }
     }
@@ -1254,9 +1263,7 @@ public final class TrueTypeFont {
             var nd = b * sc + d * sd;
             var nx = a * offsetX + c * offsetY + dx;
             var ny = b * offsetX + d * offsetY + dy;
-            if (++builder.components > MAX_COMPONENTS) {
-                throw new MediaException.Malformed("the composite glyph has more than " + MAX_COMPONENTS + " components");
-            }
+            LimitChecks.checkEntries(limits, ++builder.components, "components of a composite glyph");
             var first = builder.points();
             append(component, builder, na, nb, nc, nd, nx, ny, depth + 1);
             if (matched) {

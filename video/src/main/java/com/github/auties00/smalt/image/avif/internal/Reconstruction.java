@@ -60,7 +60,7 @@ import java.util.Set;
  * plane from its alpha auxiliary image, resampled to its size and rescaled to its depth; color
  * premultiplied by that alpha ({@code prem} reference) is divided back into straight-alpha RGBA.
  *
- * <p>Derived images nest at most {@value #MAX_DEPTH} deep, and the pictures decoded and composed
+ * <p>Derived images nest at most {@link MediaLimits#maxDepth()} deep, and the pictures decoded and composed
  * for one image total at most four times the pixel limit; a file that goes beyond either is
  * rejected, so a small file cannot make the decoder loop or decode the same picture without end. An
  * input coded with HEVC, AVC, JPEG, JPEG 2000 or as uncompressed samples is reconstructed by the HEIC
@@ -69,11 +69,6 @@ import java.util.Set;
  * Instances are not thread-safe; each reconstructs one image.
  */
 final class Reconstruction {
-    /**
-     * The deepest nesting of derived images followed.
-     */
-    static final int MAX_DEPTH = 8;
-
     /**
      * The format name of failure messages.
      */
@@ -190,7 +185,7 @@ final class Reconstruction {
      * @param highBitDepth whether a source of more than 8 bits keeps its depth
      * @param depth the number of derived images reconstructed on the way to the item
      * @return the picture
-     * @throws MediaException.Malformed if an item is corrupt or nested deeper than {@value #MAX_DEPTH}
+     * @throws MediaException.Malformed if an item is corrupt
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
@@ -230,9 +225,7 @@ final class Reconstruction {
      */
     private static void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
                                          int depth, Set<Integer> path, Set<Integer> checked) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("avif: derived images are nested deeper than " + MAX_DEPTH);
-        }
+        LimitChecks.checkDepth(limits, depth, "derived AVIF images");
         if (!path.add(item.id())) {
             throw new MediaException.Malformed("avif: item " + item.id() + " is derived from itself");
         }
@@ -277,10 +270,12 @@ final class Reconstruction {
      * @param limits the bounds of the payloads read
      * @return the width and the height
      * @throws MediaException.Malformed if the item declares no valid size
+     * @throws MediaException.LimitExceeded if the images it is derived from nest too deeply
      */
     static int[] declaredSize(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
         var current = item;
-        for (var depth = 0; depth <= MAX_DEPTH; depth++) {
+        for (var depth = 0; ; depth++) {
+            LimitChecks.checkDepth(limits, depth, "derived AVIF images");
             long width;
             long height;
             var extent = current.property(HeifProperty.SpatialExtent.class);
@@ -308,7 +303,6 @@ final class Reconstruction {
             }
             return new int[]{(int) width, (int) height};
         }
-        throw new MediaException.Malformed("avif: derived images are nested deeper than " + MAX_DEPTH);
     }
 
     /**
@@ -338,13 +332,15 @@ final class Reconstruction {
      */
     private static boolean hasAlpha(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits, int depth,
                                     Map<Integer, Boolean> known) {
-        if (item == null || depth > MAX_DEPTH) {
+        if (item == null || depth > limits.maxDepth()) {
             return false;
         }
         var answer = known.get(item.id());
         if (answer != null) {
             return answer;
         }
+        // an item derived from itself, which reconstruction rejects, has no alpha of its own
+        known.put(item.id(), false);
         boolean result;
         var inputs = item.references("dimg");
         if (StillPlan.isCoded(file, item)) {
@@ -383,9 +379,7 @@ final class Reconstruction {
      * grid of such images
      */
     private Picture reconstruct(HeifItem item, boolean wide, int depth) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("avif: derived images are nested deeper than " + MAX_DEPTH);
-        }
+        LimitChecks.checkDepth(limits, depth, "derived AVIF images");
         if (!inProgress.add(item.id())) {
             throw new MediaException.Malformed("avif: item " + item.id() + " is derived from itself");
         }

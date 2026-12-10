@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +43,7 @@ class FontConformanceTest {
     static synchronized TrueTypeFont font(String name) {
         return FONTS.computeIfAbsent(name, key -> {
             try {
-                return TrueTypeFont.read(Files.readAllBytes(Conformance.vector(key)));
+                return TrueTypeFont.read(Files.readAllBytes(Conformance.vector(key)), MediaLimits.DEFAULT);
             } catch (IOException exception) {
                 throw new java.io.UncheckedIOException(exception);
             }
@@ -161,7 +162,7 @@ class FontConformanceTest {
         assertTrue(bold.isBold());
         assertEquals(List.of("Smalt Cff"), font("smalt-cff.otf").familyNames());
         assertEquals(2048, font("smalt-cff.otf").unitsPerEm());
-        assertEquals(1, TrueTypeFont.count(new byte[64]));
+        assertEquals(1, TrueTypeFont.count(new byte[64], MediaLimits.DEFAULT));
     }
 
     @Test
@@ -286,7 +287,7 @@ class FontConformanceTest {
                     copy[table[0] + random.nextInt(table[1])] = (byte) random.nextInt(256);
                 }
                 try {
-                    var font = TrueTypeFont.read(copy);
+                    var font = TrueTypeFont.read(copy, MediaLimits.DEFAULT);
                     Shaper.shape(font, OpenTypeLayout.of(font), codePoints, 0, script, false, true, true,
                             font::advance);
                 } catch (MediaException expected) {
@@ -321,7 +322,7 @@ class FontConformanceTest {
                     copy[table[0] + random.nextInt(table[1])] = (byte) random.nextInt(256);
                 }
                 try {
-                    var font = TrueTypeFont.read(copy);
+                    var font = TrueTypeFont.read(copy, MediaLimits.DEFAULT);
                     Shaper.shape(font, OpenTypeLayout.of(font), codePoints, 0, script, (boolean) entry[2], true,
                             true, font::advance);
                 } catch (MediaException expected) {
@@ -366,7 +367,7 @@ class FontConformanceTest {
     static void exercise(byte[] data) {
         TrueTypeFont font;
         try {
-            font = TrueTypeFont.read(data);
+            font = TrueTypeFont.read(data, MediaLimits.DEFAULT);
         } catch (MediaException expected) {
             return;
         }

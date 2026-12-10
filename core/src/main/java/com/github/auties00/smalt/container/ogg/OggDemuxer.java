@@ -794,15 +794,7 @@ public final class OggDemuxer implements Demuxer {
         if (!reader.linkHeadersDone) {
             return false;
         }
-        for (var stream : reader.streams) {
-            if (stream.mapping == null && !stream.ended) {
-                return false;
-            }
-            if (stream.mapping != null && (!stream.headersDone || stream.mapping.timestamped() && !stream.anchored && !stream.ended)) {
-                return false;
-            }
-        }
-        return true;
+        return reader.streamsReady();
     }
 
     /**

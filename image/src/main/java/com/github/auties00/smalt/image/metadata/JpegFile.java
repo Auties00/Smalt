@@ -91,11 +91,6 @@ final class JpegFile implements ImageFile {
     private static final int C2PA_INSTANCE = 0x0211;
 
     /**
-     * The largest number of segments read.
-     */
-    private static final int MAX_SEGMENTS = 1 << 16;
-
-    /**
      * The kinds of segment the editor tells apart.
      */
     enum Kind {
@@ -212,9 +207,7 @@ final class JpegFile implements ImageFile {
         var total = 0L;
         long scan = size;
         while (position < size) {
-            if (list.size() >= MAX_SEGMENTS) {
-                throw new MediaException.Malformed("more than " + MAX_SEGMENTS + " JPEG segments before the scan");
-            }
+            LimitChecks.checkEntries(limits, list.size() + 1L, "JPEG segments before the scan");
             var start = position;
             var bytes = ImageFiles.readAvailable(source, position, 2);
             if (bytes.length < 2 || (bytes[0] & 0xFF) != 0xFF) {
@@ -259,7 +252,7 @@ final class JpegFile implements ImageFile {
         this.jumbf = joinJumbf(list);
         var store = -1;
         for (var entry : jumbf.entrySet()) {
-            var box = ImageFiles.jumbf(entry.getValue(), 0, entry.getValue().length);
+            var box = ImageFiles.jumbf(entry.getValue(), 0, entry.getValue().length, limits);
             if (box != null && box.type().equals(C2paManifestStore.TYPE)) {
                 store = entry.getKey();
                 break;
@@ -470,7 +463,7 @@ final class JpegFile implements ImageFile {
         var iptc = resources.isEmpty() ? null : PhotoshopResources.iptc(resources);
         var boxes = new ArrayList<JumbfBox>();
         for (var box : jumbf.values()) {
-            var parsed = ImageFiles.jumbf(box, 0, box.length);
+            var parsed = ImageFiles.jumbf(box, 0, box.length, limits);
             if (parsed != null) {
                 boxes.add(parsed);
             }

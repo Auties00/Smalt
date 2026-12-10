@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -40,7 +41,7 @@ class TrueTypeFontTest {
     }
 
     static TrueTypeFont font() {
-        return TrueTypeFont.read(fontBytes());
+        return TrueTypeFont.read(fontBytes(), MediaLimits.DEFAULT);
     }
 
     /** The coverage of an outline at a scale, in pixels of full coverage. */
@@ -103,7 +104,7 @@ class TrueTypeFontTest {
         // drop the format 12 record: the cmap table then lists only its format 4 subtable
         var cmap = tableOffset(data, "cmap");
         ByteBuffer.wrap(data).putShort(cmap + 2, (short) 1);
-        var font = TrueTypeFont.read(data);
+        var font = TrueTypeFont.read(data, MediaLimits.DEFAULT);
         assertEquals(2, font.glyph('#'));
         assertEquals(8, font.glyph('q'));
         assertEquals(0, font.glyph(0x1F600));
@@ -215,7 +216,7 @@ class TrueTypeFontTest {
                 var at = shift + 12 + 16 * index + 8;
                 ByteBuffer.wrap(data).putInt(at, ByteBuffer.wrap(data).getInt(at) + shift);
             }
-            var read = TrueTypeFont.read(data);
+            var read = TrueTypeFont.read(data, MediaLimits.DEFAULT);
             assertEquals(2, read.glyph('#'));
             assertArrayEquals(font().outline(6).xs(), read.outline(6).xs());
         }
@@ -228,11 +229,11 @@ class TrueTypeFontTest {
             data[1] = 'T';
             data[2] = 'T';
             data[3] = 'O';
-            var tagged = TrueTypeFont.read(data);
+            var tagged = TrueTypeFont.read(data, MediaLimits.DEFAULT);
             assertEquals(2, tagged.glyph('#'));
             assertFalse(tagged.isPostScript());
-            assertThrows(MediaException.Malformed.class, () -> TrueTypeFont.read(new byte[]{1, 2, 3}));
-            assertThrows(MediaException.Malformed.class, () -> TrueTypeFont.read("not a font at all".getBytes()));
+            assertThrows(MediaException.Malformed.class, () -> TrueTypeFont.read(new byte[]{1, 2, 3}, MediaLimits.DEFAULT));
+            assertThrows(MediaException.Malformed.class, () -> TrueTypeFont.read("not a font at all".getBytes(), MediaLimits.DEFAULT));
         }
 
         @Test
@@ -255,7 +256,7 @@ class TrueTypeFontTest {
         static void exercise(byte[] data) {
             TrueTypeFont font;
             try {
-                font = TrueTypeFont.read(data);
+                font = TrueTypeFont.read(data, MediaLimits.DEFAULT);
             } catch (MediaException expected) {
                 return;
             }

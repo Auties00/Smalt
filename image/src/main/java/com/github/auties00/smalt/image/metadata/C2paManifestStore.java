@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
@@ -96,9 +97,26 @@ public final class C2paManifestStore {
      * @return the store
      * @throws MediaException.Malformed if the bytes are not a JUMBF superbox of type
      * {@link #TYPE}
+     * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
     public static C2paManifestStore parse(byte[] jumbf) {
-        return of(JumbfBox.parse(jumbf));
+        return parse(jumbf, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Parses a manifest store under limits.
+     *
+     * @param jumbf the bytes of the store's {@code jumb} superbox, header included, as a
+     * {@code .c2pa} sidecar file holds them
+     * @param limits the bounds of the superbox
+     * @return the store
+     * @throws MediaException.Malformed if the bytes are not a JUMBF superbox of type
+     * {@link #TYPE}
+     * @throws MediaException.LimitExceeded if superboxes nest deeper than {@link MediaLimits#maxDepth()}, or the
+     * superbox holds more than {@link MediaLimits#maxEntries()} boxes in all
+     */
+    public static C2paManifestStore parse(byte[] jumbf, MediaLimits limits) {
+        return of(JumbfBox.parse(jumbf, limits));
     }
 
     /**

@@ -44,7 +44,7 @@ final class EncoderMetadata {
     static XmpPacket xmp(byte[] xmp) {
         try {
             return XmpPacket.parse(xmp);
-        } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return null;
         }
     }

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -114,10 +115,11 @@ final class Mp4KeyedMetadata {
      *
      * @param data the bytes holding the box
      * @param meta the box
+     * @param limits the bounds of the boxes
      * @return {@code true} for keyed metadata
      */
-    static boolean isKeyed(byte[] data, Mp4Boxes.Box meta) {
-        var hdlr = Mp4Boxes.find(Mp4Boxes.children(data, childrenStart(data, meta), meta.end()), "hdlr");
+    static boolean isKeyed(byte[] data, Mp4Boxes.Box meta, MediaLimits limits) {
+        var hdlr = Mp4Boxes.find(Mp4Boxes.children(data, childrenStart(data, meta), meta.end(), limits), "hdlr");
         return hdlr != null && hdlr.size() >= hdlr.header() + 12 && Mp4Boxes.type(data, hdlr.payload() + 8)
                 .equals(HANDLER);
     }
@@ -143,10 +145,11 @@ final class Mp4KeyedMetadata {
      *
      * @param data the bytes holding the box
      * @param meta the box, whose handler is {@code mdta}
+     * @param limits the bounds of the boxes
      * @return the metadata; items naming a key the {@code keys} box lacks are left out
      */
-    static Mp4KeyedMetadata parse(byte[] data, Mp4Boxes.Box meta) {
-        var children = Mp4Boxes.children(data, childrenStart(data, meta), meta.end());
+    static Mp4KeyedMetadata parse(byte[] data, Mp4Boxes.Box meta, MediaLimits limits) {
+        var children = Mp4Boxes.children(data, childrenStart(data, meta), meta.end(), limits);
         var keysBox = Mp4Boxes.find(children, "keys");
         var ilst = Mp4Boxes.find(children, "ilst");
         var names = new ArrayList<String>();
@@ -166,7 +169,7 @@ final class Mp4KeyedMetadata {
         }
         var items = new ArrayList<Item>();
         if (ilst != null) {
-            for (var item : Mp4Boxes.children(data, ilst.payload(), ilst.end())) {
+            for (var item : Mp4Boxes.children(data, ilst.payload(), ilst.end(), limits)) {
                 var index = ByteArrays.u32be(data, item.offset() + 4);
                 if (index < 1 || index > names.size()) {
                     continue;
@@ -174,7 +177,7 @@ final class Mp4KeyedMetadata {
                 var key = names.get((int) index - 1);
                 var namespace = namespaces.get((int) index - 1);
                 var body = Arrays.copyOfRange(data, item.payload(), item.end());
-                var decoded = namespace == MDTA ? decode(body, key) : null;
+                var decoded = namespace == MDTA ? decode(body, key, limits) : null;
                 items.add(new Item(key, namespace, body, decoded == null ? null : decoded.values(),
                         decoded == null ? null : decoded.form()));
             }
@@ -194,9 +197,10 @@ final class Mp4KeyedMetadata {
      *
      * @param body the children of the item
      * @param key the key of the item
+     * @param limits the bounds of the boxes
      * @return the values and the form of the first atom, or {@code null} when the item is opaque
      */
-    private static Decoded decode(byte[] body, String key) {
+    private static Decoded decode(byte[] body, String key, MediaLimits limits) {
         try {
             new MediaTags.Entry(key, "-");
         } catch (IllegalArgumentException exception) {
@@ -204,7 +208,7 @@ final class Mp4KeyedMetadata {
         }
         var values = new ArrayList<String>();
         Form form = null;
-        for (var atom : Mp4Boxes.children(body, 0, body.length)) {
+        for (var atom : Mp4Boxes.children(body, 0, body.length, limits)) {
             if (!atom.type().equals("data") || atom.end() - atom.payload() < 8) {
                 return null;
             }
@@ -319,10 +323,12 @@ final class Mp4KeyedMetadata {
      * @param meta the box
      * @param values the values of the keys the box stores, by key in order; keys compared ignoring case
      * @param keepOpaque whether opaque items are kept
+     * @param limits the bounds of the boxes
      * @return the box unchanged when every item stays as it is, the new box, or an empty array when the box ends
      * without items and other children
      */
-    byte[] rebuild(byte[] data, Mp4Boxes.Box meta, Map<String, List<String>> values, boolean keepOpaque) {
+    byte[] rebuild(byte[] data, Mp4Boxes.Box meta, Map<String, List<String>> values, boolean keepOpaque,
+            MediaLimits limits) {
         var wanted = new LinkedHashMap<String, Map.Entry<String, List<String>>>();
         for (var entry : values.entrySet()) {
             wanted.put(entry.getKey().toLowerCase(Locale.ROOT), entry);
@@ -370,7 +376,7 @@ final class Mp4KeyedMetadata {
         out.bytes(data, meta.payload(), start - meta.payload());
         var others = false;
         var placed = false;
-        for (var child : Mp4Boxes.children(data, start, meta.end())) {
+        for (var child : Mp4Boxes.children(data, start, meta.end(), limits)) {
             switch (child.type()) {
                 case "keys", "free", "skip" -> {
                 }

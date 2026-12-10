@@ -1,7 +1,9 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -67,16 +69,6 @@ public final class JumbfBox {
      * The length of a signature, a SHA-256 hash.
      */
     private static final int SIGNATURE_LENGTH = 32;
-
-    /**
-     * The deepest nesting of superboxes parsed.
-     */
-    private static final int MAX_DEPTH = 32;
-
-    /**
-     * The largest number of boxes a superbox and its descendants may hold.
-     */
-    private static final int MAX_BOXES = 1 << 16;
 
     /**
      * The bytes of the whole superbox, header included.
@@ -148,15 +140,31 @@ public final class JumbfBox {
      * @param box the bytes of the {@code jumb} box, header included; the box must fill them
      * @return the superbox
      * @throws MediaException.Malformed if the bytes are not one well-formed JUMBF superbox
+     * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
     public static JumbfBox parse(byte[] box) {
+        return parse(box, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Parses a superbox under limits.
+     *
+     * @param box the bytes of the {@code jumb} box, header included; the box must fill them
+     * @param limits the bounds of the superbox
+     * @return the superbox
+     * @throws MediaException.Malformed if the bytes are not one well-formed JUMBF superbox
+     * @throws MediaException.LimitExceeded if superboxes nest deeper than {@link MediaLimits#maxDepth()}, or the
+     * superbox holds more than {@link MediaLimits#maxEntries()} boxes in all
+     */
+    public static JumbfBox parse(byte[] box, MediaLimits limits) {
+        Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(box, "box");
         var bytes = box.clone();
         var header = header(bytes, 0, bytes.length);
         if (header.size() != bytes.length) {
             throw new MediaException.Malformed("JUMBF superbox of " + header.size() + " bytes in " + bytes.length + " bytes");
         }
-        return parse(bytes, header, 0, new int[1]);
+        return parse(bytes, header, 1, new int[1], limits);
     }
 
     /**
@@ -188,14 +196,13 @@ public final class JumbfBox {
      *
      * @param data the bytes
      * @param header the header of the superbox
-     * @param depth the nesting depth
+     * @param depth the nesting depth, 1 for the outermost superbox
      * @param count the number of boxes parsed so far, updated
+     * @param limits the bounds of the superbox
      * @return the superbox
      */
-    private static JumbfBox parse(byte[] data, Header header, int depth, int[] count) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("JUMBF superboxes nested more than " + MAX_DEPTH + " deep");
-        }
+    private static JumbfBox parse(byte[] data, Header header, int depth, int[] count, MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth, "JUMBF superboxes");
         if (!header.type().equals(SUPERBOX)) {
             throw new MediaException.Malformed("JUMBF superbox of type " + header.type());
         }
@@ -252,11 +259,10 @@ public final class JumbfBox {
         var children = new ArrayList<>();
         at = descriptionEnd;
         while (at < end) {
-            if (++count[0] > MAX_BOXES) {
-                throw new MediaException.Malformed("JUMBF superbox of more than " + MAX_BOXES + " boxes");
-            }
+            LimitChecks.checkEntries(limits, ++count[0], "boxes of a JUMBF superbox");
             var child = header(data, at, end);
-            children.add(child.type().equals(SUPERBOX) ? parse(data, child, depth + 1, count) : content(data, child));
+            children.add(child.type().equals(SUPERBOX) ? parse(data, child, depth + 1, count, limits)
+                    : content(data, child));
             at = (int) (child.offset() + child.size());
         }
         var bytes = header.offset() == 0 && header.size() == data.length ? data

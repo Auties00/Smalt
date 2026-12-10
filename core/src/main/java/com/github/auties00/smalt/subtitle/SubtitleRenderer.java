@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -7,6 +8,7 @@ import com.github.auties00.smalt.internal.font.OpenTypeLayout;
 import com.github.auties00.smalt.internal.font.Rasterizer;
 import com.github.auties00.smalt.internal.font.Shaper;
 import com.github.auties00.smalt.internal.limits.Guards;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.subtitle.AssEvents;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.StyledText;
@@ -117,13 +119,16 @@ public final class SubtitleRenderer {
     private final SubtitleMarkup markup;
     private final AssRenderer ass;
     private final WebVttText.Layout webVtt;
+    private final MediaLimits limits;
     private final IdentityHashMap<SubtitleCue, Long> order = new IdentityHashMap<>();
 
-    private SubtitleRenderer(SubtitleStyle style, SubtitleMarkup markup, AssRenderer ass, WebVttText.Layout webVtt) {
+    private SubtitleRenderer(SubtitleStyle style, SubtitleMarkup markup, AssRenderer ass, WebVttText.Layout webVtt,
+                             MediaLimits limits) {
         this.style = style;
         this.markup = markup;
         this.ass = ass;
         this.webVtt = webVtt;
+        this.limits = limits;
     }
 
     /**
@@ -147,13 +152,34 @@ public final class SubtitleRenderer {
      * its styles and resolution, or the header of a WebVTT track, with its style sheets and regions; empty
      * for none
      * @param attachedFonts the fonts the track's file attaches, which ASS scripts name
-     * @return the renderer
+     * @return the renderer, which draws under the {@linkplain MediaLimits#defaults() default limits}
      */
     public static SubtitleRenderer create(SubtitleStyle style, SubtitleMarkup markup, byte[] header,
                                           List<SubtitleFont> attachedFonts) {
+        return create(style, markup, header, attachedFonts, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Returns a renderer of the cues of a track that draws under limits.
+     *
+     * <p>{@link MediaLimits#maxPixels()} bounds each mask drawn, which may exceed the picture by what its blur, its
+     * shadow and the placement of the cue can bring into it, and {@link MediaLimits#maxEntries()} the points of an ASS
+     * drawing and the line segments of an outline. The fonts keep the limits they were read with.
+     *
+     * @param style the font, size, colors and placement of cues the track does not style itself; for an
+     * ASS track, the fonts a script does not find among the attached fonts
+     * @param markup the markup of the cue text
+     * @param header the track header, as {@link #create(SubtitleStyle, SubtitleMarkup, byte[], List)} takes it
+     * @param attachedFonts the fonts the track's file attaches, which ASS scripts name
+     * @param limits the bounds of what is drawn
+     * @return the renderer
+     */
+    public static SubtitleRenderer create(SubtitleStyle style, SubtitleMarkup markup, byte[] header,
+                                          List<SubtitleFont> attachedFonts, MediaLimits limits) {
         Objects.requireNonNull(style, "style");
         Objects.requireNonNull(markup, "markup");
         Objects.requireNonNull(header, "header");
+        Objects.requireNonNull(limits, "limits");
         var fonts = List.copyOf(attachedFonts);
         var text = header.length == 0 ? "" : TextFiles.decode(header);
         if (markup == SubtitleMarkup.ASS) {
@@ -163,11 +189,11 @@ public final class SubtitleRenderer {
             }
             faces.addAll(fontSet(style).faces());
             return new SubtitleRenderer(style, markup, new AssRenderer(text.isBlank() ? defaultScript(style, 0, 0)
-                    : text, new FontSet(faces, style.font().familyName())), WebVttText.Layout.EMPTY);
+                    : text, new FontSet(faces, style.font().familyName()), limits), WebVttText.Layout.EMPTY, limits);
         }
         var layout = markup == SubtitleMarkup.WEBVTT && !text.isEmpty() ? WebVttText.layout(text)
                 : WebVttText.Layout.EMPTY;
-        return new SubtitleRenderer(style, markup, null, layout);
+        return new SubtitleRenderer(style, markup, null, layout, limits);
     }
 
     /**
@@ -206,6 +232,8 @@ public final class SubtitleRenderer {
      * @return the drawn cues in drawing order, with their positions on the picture
      * @throws IllegalArgumentException if the width or the height is not positive
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a font is damaged
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a mask, a drawing or an outline
+     * exceeds the limits of the renderer, or a glyph those of its font
      */
     public List<SubtitleBitmap> render(List<SubtitleCue> cues, long timeMicros, int width, int height) {
         Objects.requireNonNull(cues, "cues");
@@ -234,7 +262,7 @@ public final class SubtitleRenderer {
             var result = new ArrayList<SubtitleBitmap>();
             var regions = new LinkedHashMap<WebVttRegion, List<Drawn>>();
             for (var cue : shown) {
-                var drawn = drawStyled(cue, markup, style, width, height, webVtt, timeMicros);
+                var drawn = drawStyled(cue, markup, style, width, height, webVtt, timeMicros, limits);
                 if (drawn == null) {
                     continue;
                 }
@@ -306,6 +334,8 @@ public final class SubtitleRenderer {
      * @return the drawn cue, or empty when its text shows nothing (no characters, or only spaces)
      * @throws IllegalArgumentException if the width or the height is not positive
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a glyph of the font is damaged
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if what is drawn exceeds the
+     * {@linkplain MediaLimits#defaults() default limits}, or a glyph the limits of its font
      */
     public static Optional<SubtitleBitmap> render(SubtitleCue cue, SubtitleMarkup markup, SubtitleStyle style,
                                                   int width, int height) {
@@ -315,14 +345,15 @@ public final class SubtitleRenderer {
         checkSize(width, height);
         return Guards.malformed("subtitle cue", () -> {
             if (markup == SubtitleMarkup.ASS) {
-                var renderer = new AssRenderer(defaultScript(style, width, height), fontSet(style));
+                var renderer = new AssRenderer(defaultScript(style, width, height), fontSet(style),
+                        MediaLimits.DEFAULT);
                 var event = assEvent(cue, 0);
                 var drawn = renderer.render(List.of(new AssEvent(event.key(), 0, Long.MAX_VALUE / 2, event.layer(),
                         0, event.style(), event.marginL(), event.marginR(), event.marginV(), event.effect(),
                         event.text())), 0, width, height);
                 return drawn.isEmpty() ? Optional.<SubtitleBitmap>empty() : Optional.of(merge(drawn));
             }
-            var drawn = drawStyled(cue, markup, style, width, height, WebVttText.Layout.EMPTY, -1);
+            var drawn = drawStyled(cue, markup, style, width, height, WebVttText.Layout.EMPTY, -1, MediaLimits.DEFAULT);
             return drawn == null ? Optional.<SubtitleBitmap>empty() : Optional.of(drawn.bitmap);
         });
     }
@@ -508,7 +539,7 @@ public final class SubtitleRenderer {
     }
 
     private static Drawn drawStyled(SubtitleCue cue, SubtitleMarkup markup, SubtitleStyle style, int width,
-                                    int height, WebVttText.Layout webVtt, long now) {
+                                    int height, WebVttText.Layout webVtt, long now, MediaLimits limits) {
         var fonts = fontSet(style);
         var primary = style.font().font();
         var em = style.size() * height;
@@ -572,6 +603,7 @@ public final class SubtitleRenderer {
         // text past four picture sizes is clipped by the target anyway, so the block is bounded
         var blockWidth = (int) Math.ceil(Math.min(widest, 4.0 * width)) + 2 * padX;
         var blockHeight = (int) Math.ceil(Math.min(linesHeight, 4.0 * height)) + padTop + padBottom;
+        LimitChecks.checkArea(limits, blockWidth, blockHeight, "a subtitle block");
         var groups = new LinkedHashMap<Integer, Rasterizer[]>();
         var backgrounds = new LinkedHashMap<Long, Rasterizer>();
         var anyBold = false;

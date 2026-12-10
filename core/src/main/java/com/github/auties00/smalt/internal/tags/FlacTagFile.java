@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
@@ -76,11 +77,6 @@ final class FlacTagFile implements TagFile {
      * The largest block body, bounded by its 24-bit length field.
      */
     private static final int MAX_BLOCK = (1 << 24) - 1;
-
-    /**
-     * The largest number of metadata blocks read.
-     */
-    private static final int MAX_BLOCKS = 4096;
 
     /**
      * The offset of the {@code fLaC} marker.
@@ -175,9 +171,7 @@ final class FlacTagFile implements TagFile {
         var parsed = new ArrayList<Block>();
         var last = false;
         while (!last) {
-            if (parsed.size() >= MAX_BLOCKS) {
-                throw new MediaException.Malformed("more than " + MAX_BLOCKS + " FLAC metadata blocks");
-            }
+            LimitChecks.checkEntries(limits, parsed.size() + 1L, "FLAC metadata blocks");
             if (size - position < 4) {
                 throw new MediaException.Malformed("FLAC metadata block header truncated at offset " + position);
             }
@@ -215,7 +209,7 @@ final class FlacTagFile implements TagFile {
                 case ID3V2 -> addId3v2(leading, TagIo.read(source, region.offset(), region.length(), limits), limits);
                 case APE -> {
                     if (apeTag == null) {
-                        apeTag = ApeTag.parse(TagIo.read(source, region.offset(), region.length(), limits));
+                        apeTag = ApeTag.parse(TagIo.read(source, region.offset(), region.length(), limits), limits);
                     }
                 }
             }

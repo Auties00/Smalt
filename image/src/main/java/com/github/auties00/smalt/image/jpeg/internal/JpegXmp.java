@@ -109,7 +109,7 @@ public final class JpegXmp {
     public static XmpPacket merge(byte[] main, List<byte[]> chunks, MediaLimits limits) {
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(main);
+            packet = XmpPacket.parse(main, limits);
         } catch (MediaException exception) {
             return null;
         }
@@ -132,7 +132,7 @@ public final class JpegXmp {
         }
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(main);
+            packet = XmpPacket.parse(main, limits);
         } catch (MediaException exception) {
             return main;
         }
@@ -185,7 +185,7 @@ public final class JpegXmp {
             return packet;
         }
         try {
-            var properties = XmpPacket.parse(extended);
+            var properties = XmpPacket.parse(extended, limits);
             var merged = packet.without(XmpPacket.XMP_NOTE, HAS_EXTENDED);
             for (var property : properties.properties()) {
                 if (merged.get(property.namespace(), property.name()).isEmpty()) {

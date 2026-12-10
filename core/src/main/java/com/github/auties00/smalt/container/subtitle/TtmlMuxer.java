@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
@@ -180,6 +181,8 @@ public final class TtmlMuxer implements Muxer {
      *
      * @throws MediaException.Malformed if the track has several documents and one is not a well-formed TTML
      * document
+     * @throws MediaException.LimitExceeded if a document parsed exceeds the {@linkplain MediaLimits#defaults() default
+     * limits}
      * @throws MediaException.Io {@inheritDoc}
      */
     @Override
@@ -195,7 +198,7 @@ public final class TtmlMuxer implements Muxer {
         }
         var cues = new ArrayList<TtmlDocument.Cue>();
         for (var document : documents) {
-            for (var cue : TtmlDocument.parse(document.data()).cues()) {
+            for (var cue : TtmlDocument.parse(document.data(), MediaLimits.DEFAULT).cues()) {
                 var start = Math.max(cue.startMicros(), document.startMicros());
                 var end = Math.min(cue.endMicros(), document.endMicros());
                 if (end > start) {
@@ -236,7 +239,7 @@ public final class TtmlMuxer implements Muxer {
         tags.get(StandardTag.TITLE).ifPresent(value -> values.put("title", value));
         tags.get(StandardTag.DESCRIPTION).ifPresent(value -> values.put("desc", value));
         tags.get(StandardTag.COPYRIGHT).ifPresent(value -> values.put("copyright", value));
-        return TtmlMetadata.apply(document, values);
+        return TtmlMetadata.apply(document, values, MediaLimits.DEFAULT);
     }
 
     @Override

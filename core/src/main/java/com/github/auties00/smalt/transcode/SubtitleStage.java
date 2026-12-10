@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.subtitle.CueMerger;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
 import com.github.auties00.smalt.subtitle.CaptionService;
@@ -138,9 +139,10 @@ final class SubtitleStage implements Stage {
      * @param output the muxer receiving the packets
      * @param startMicros the start of the kept range, in microseconds
      * @param endMicros the end of the kept range in microseconds, or {@code -1} for the end of the track
+     * @param limits the bounds of the documents decoded
      */
     SubtitleStage(Track source, Codec codec, boolean convert, CaptionService service, int outputId,
-                  OutputMuxer output, long startMicros, long endMicros) {
+                  OutputMuxer output, long startMicros, long endMicros, MediaLimits limits) {
         this.source = source;
         this.copy = !convert && codec == source.codec();
         this.output = output;
@@ -162,7 +164,7 @@ final class SubtitleStage implements Stage {
                 source.codecConfig().ifPresent(created::codecConfig);
             }
             this.declared = created.build();
-            this.decoder = new SubtitleDecoder(source, service);
+            this.decoder = new SubtitleDecoder(source, service, limits);
             this.encoder = codec == Codec.TTML ? null : new SubtitleEncoder(declared);
             this.merger = new CueMerger(this::writeCue, source.codec() == Codec.TTML);
             this.markup = Subtitles.markupOf(codec);

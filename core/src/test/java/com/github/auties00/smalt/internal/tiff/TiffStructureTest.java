@@ -131,7 +131,7 @@ class TiffStructureTest {
                     .build(6);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
-            var ifd = Ifd.read(input, 0, header, header.firstIfd(), Ifd.Policy.STRICT);
+            var ifd = Ifd.read(input, 0, header, header.firstIfd(), Ifd.Policy.STRICT, MediaLimits.DEFAULT);
             assertEquals(6, ifd.count());
             assertEquals(0, ifd.next());
             assertEquals(640, ifd.firstInteger(ifd.find(256), -1));
@@ -155,11 +155,11 @@ class TiffStructureTest {
             var bytes = new Builder(true).entry(700, 99, 3, 0x00030201L).build(1);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
-            var strict = Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT);
+            var strict = Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT);
             assertEquals(-1, strict.find(700));
             assertEquals(-1, strict.byteLength(0));
             assertThrows(MediaException.Malformed.class, () -> strict.value(0, MediaLimits.DEFAULT));
-            var lenient = Ifd.read(input, 0, header, 8, Ifd.Policy.LENIENT);
+            var lenient = Ifd.read(input, 0, header, 8, Ifd.Policy.LENIENT, MediaLimits.DEFAULT);
             assertEquals(0, lenient.find(700));
             assertArrayEquals(new byte[]{1, 2, 3}, lenient.value(0, MediaLimits.DEFAULT));
         }
@@ -172,22 +172,27 @@ class TiffStructureTest {
             var cut = Arrays.copyOf(bytes, 8 + 2 + 12 * 2 + 5);
             var input = TiffInput.of(cut);
             var header = TiffHeader.read(input, 0);
-            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT));
-            var lenient = Ifd.read(input, 0, header, 8, Ifd.Policy.LENIENT);
+            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT));
+            var lenient = Ifd.read(input, 0, header, 8, Ifd.Policy.LENIENT, MediaLimits.DEFAULT);
             assertEquals(2, lenient.count());
             assertEquals(0, lenient.next());
-            var whole = Ifd.read(TiffInput.of(bytes), 0, header, 8, Ifd.Policy.STRICT);
+            var whole = Ifd.read(TiffInput.of(bytes), 0, header, 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT);
             assertEquals(8, whole.next());
         }
 
         @Test
-        @DisplayName("caps the declared entry count by policy")
+        @DisplayName("bounds the declared entry count by the limits")
         void entryCap() {
             var bytes = new Builder(true).build(5000);
             var input = TiffInput.of(Arrays.copyOf(bytes, bytes.length + 5000 * 12));
             var header = TiffHeader.read(input, 0);
-            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, 8, Ifd.Policy.LENIENT));
-            assertEquals(5000, Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT).count());
+            var exceeded = assertThrows(MediaException.LimitExceeded.class, () -> Ifd.read(input, 0, header, 8,
+                    Ifd.Policy.LENIENT, MediaLimits.builder().maxEntries(4999).build()));
+            assertEquals(MediaException.LimitExceeded.Limit.ENTRIES, exceeded.limit());
+            assertEquals(5000, exceeded.requested());
+            assertEquals(Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT).next(),
+                    Ifd.next(input, 0, header, 8, MediaLimits.DEFAULT));
+            assertEquals(5000, Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT).count());
         }
 
         @Test
@@ -196,23 +201,23 @@ class TiffStructureTest {
             var bytes = new Builder(false).entry(1, TiffTypes.BYTE, 100, 4000).build(1);
             var input = TiffInput.of(bytes);
             var header = TiffHeader.read(input, 0);
-            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, bytes.length, Ifd.Policy.STRICT));
-            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, -1, Ifd.Policy.STRICT));
-            var ifd = Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT);
+            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, bytes.length, Ifd.Policy.STRICT, MediaLimits.DEFAULT));
+            assertThrows(MediaException.Malformed.class, () -> Ifd.read(input, 0, header, -1, Ifd.Policy.STRICT, MediaLimits.DEFAULT));
+            var ifd = Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT);
             assertThrows(MediaException.Malformed.class, () -> ifd.value(0, MediaLimits.DEFAULT));
             var large = new Builder(false).entry(1, TiffTypes.BYTE, 64, new byte[64]).build(1);
-            var limited = Ifd.read(TiffInput.of(large), 0, header, 8, new Ifd.Policy(16, true, 1));
+            var limited = Ifd.read(TiffInput.of(large), 0, header, 8, Ifd.Policy.LENIENT, MediaLimits.DEFAULT);
             assertThrows(MediaException.LimitExceeded.class,
                     () -> limited.value(0, MediaLimits.builder().maxBytes(32).build()));
-            assertThrows(IllegalArgumentException.class, () -> new Ifd.Policy(16, true, 2));
+            assertThrows(IllegalArgumentException.class, () -> new Ifd.Policy(true, 2));
             // a count that runs past the end of the input invalidates the first value too, although its bytes exist
             var counted = new Builder(true).entry(262, TiffTypes.SHORT, 0x7FFF0001L, 4).build(1);
             var countedInput = TiffInput.of(counted);
-            var countedIfd = Ifd.read(countedInput, 0, TiffHeader.read(countedInput, 0), 8, Ifd.Policy.STRICT);
+            var countedIfd = Ifd.read(countedInput, 0, TiffHeader.read(countedInput, 0), 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT);
             assertThrows(MediaException.Malformed.class, () -> countedIfd.firstInteger(0, -1));
             var listed = new Builder(true).entry(262, TiffTypes.SHORT, 3, new byte[]{2, 0, 0, 0, 0, 0}).build(1);
             var listedInput = TiffInput.of(listed);
-            assertEquals(2, Ifd.read(listedInput, 0, TiffHeader.read(listedInput, 0), 8, Ifd.Policy.STRICT)
+            assertEquals(2, Ifd.read(listedInput, 0, TiffHeader.read(listedInput, 0), 8, Ifd.Policy.STRICT, MediaLimits.DEFAULT)
                     .firstInteger(0, -1));
         }
 
@@ -224,7 +229,7 @@ class TiffStructureTest {
             System.arraycopy(structure, 0, file, 100, structure.length);
             var input = TiffInput.of(MediaSource.of(file));
             var header = TiffHeader.read(input, 100);
-            var ifd = Ifd.read(input, 100, header, header.firstIfd(), Ifd.Policy.LENIENT);
+            var ifd = Ifd.read(input, 100, header, header.firstIfd(), Ifd.Policy.LENIENT, MediaLimits.DEFAULT);
             assertEquals(100, ifd.base());
             assertArrayEquals(new byte[]{1, 2, 3, 4, 5, 6}, ifd.value(0, MediaLimits.DEFAULT));
             assertEquals(100 + ifd.valueOffset(0), ifd.valuePosition(0));

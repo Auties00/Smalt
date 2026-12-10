@@ -78,7 +78,7 @@ final class TiffPageWriter implements PageWriter {
         page.xmp().ifPresent(bytes -> {
             try {
                 options.xmp(XmpPacket.parse(bytes));
-            } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+            } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
                 // an XMP packet that does not parse is left out
             }
         });

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.audio.AudioDecoders;
@@ -1291,7 +1292,7 @@ final class AvTranscode {
                         ? options.subtitles().captionService().filter(chosen -> chosen.readableFrom(plan.track().codec()))
                         .orElse(CaptionService.defaultFor(plan.track())) : null;
                 var stage = new SubtitleStage(plan.track(), plan.codec(), plan.convert(), service, muxer.reserve(),
-                        muxer, start, subtitleEnd);
+                        muxer, start, subtitleEnd, shared.limits());
                 stages.add(plan.embedded() ? new CaptionStage(new CaptionExtractor(video), stage) : stage);
             }
         }
@@ -1971,11 +1972,13 @@ final class AvTranscode {
             if (burnIn != null) {
                 if (burnIn.cues().isPresent()) {
                     cues = new ArrayList<>(burnIn.cues().get());
-                    renderer = SubtitleRenderer.create(burnIn.style(), burnIn.markup(), burnIn.header(), List.of());
+                    renderer = SubtitleRenderer.create(burnIn.style(), burnIn.markup(), burnIn.header(), List.of(),
+                            shared.limits());
                 } else {
                     var track = burnInTrack(tracks, burnIn, plan.track());
                     renderer = SubtitleRenderer.create(burnIn.style(), Subtitles.markupOf(track.codec()),
-                            track.codecConfig().orElse(new byte[0]), attachedFonts(attachments));
+                            track.codecConfig().orElse(new byte[0]), attachedFonts(attachments, shared.limits()),
+                            shared.limits());
                     if (forwardOnly()) {
                         cues = new ArrayList<>();
                         burnTrack = track;
@@ -2059,7 +2062,7 @@ final class AvTranscode {
                 if (demuxer instanceof MergedDemuxer mergedCues) {
                     mergedCues.select(Set.of(track.id()));
                 }
-                var decoder = new SubtitleDecoder(found);
+                var decoder = new SubtitleDecoder(found, null, shared.limits());
                 while (true) {
                     cancellation.check();
                     var packet = demuxer.read();
@@ -2225,7 +2228,7 @@ final class AvTranscode {
                             keepsAlpha(codec), muxer.reserve(),
                             muxer, start, end, cancellation, burnIn == null ? null : new ArrayList<>(burnIn.cues().get()),
                             burnIn == null ? null : SubtitleRenderer.create(burnIn.style(), burnIn.markup(),
-                                    burnIn.header(), List.of()), null,
+                                    burnIn.header(), List.of(), shared.limits()), null,
                             new VideoEncodeStage.Timing(speed, expected));
                     try (stage) {
                         stages.add(stage);
@@ -2375,9 +2378,10 @@ final class AvTranscode {
      * font extension; files that are not readable fonts are skipped.
      *
      * @param attachments the attached files
+     * @param limits the bounds of the fonts; a file that exceeds them is skipped too
      * @return the fonts, collections expanded, in attachment order
      */
-    static List<SubtitleFont> attachedFonts(List<Attachment> attachments) {
+    static List<SubtitleFont> attachedFonts(List<Attachment> attachments, MediaLimits limits) {
         var fonts = new ArrayList<SubtitleFont>();
         for (var attachment : attachments) {
             var type = attachment.mediaType().toLowerCase(Locale.ROOT);
@@ -2391,7 +2395,7 @@ final class AvTranscode {
                 continue;
             }
             try {
-                fonts.addAll(SubtitleFont.allOf(attachment.data()));
+                fonts.addAll(SubtitleFont.allOf(attachment.data(), limits));
             } catch (MediaException exception) {
                 // an attachment that is not a usable font names nothing
             }

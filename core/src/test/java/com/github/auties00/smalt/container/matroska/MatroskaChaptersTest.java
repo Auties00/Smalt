@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
@@ -173,7 +174,8 @@ class MatroskaChaptersTest {
 
         private static long docTypeVersion(byte[] file) {
             var header = Ebml.header(file, 0, file.length);
-            var children = Ebml.children(file, header.length(), header.length() + (int) header.size());
+            var children = Ebml.children(file, header.length(), header.length() + (int) header.size(),
+                    MediaLimits.DEFAULT);
             return Ebml.unsigned(file, Ebml.find(children, EbmlIds.DOC_TYPE_VERSION));
         }
 

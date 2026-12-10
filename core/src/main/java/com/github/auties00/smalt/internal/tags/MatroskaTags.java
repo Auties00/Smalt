@@ -1,11 +1,13 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.image.ImageFormat;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.metadata.MatroskaTag;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
@@ -47,19 +49,9 @@ public final class MatroskaTags {
     private static final long TRACK_TYPE_VALUE = 30;
 
     /**
-     * The deepest {@code SimpleTag} nesting read.
+     * The name of nested tags in messages.
      */
-    private static final int MAX_DEPTH = 8;
-
-    /**
-     * The deepest {@code ChapterAtom} nesting read and written.
-     */
-    private static final int MAX_CHAPTER_DEPTH = 16;
-
-    /**
-     * The largest number of chapters read from one {@code Chapters} element.
-     */
-    private static final int MAX_CHAPTERS = 4096;
+    private static final String SIMPLE_TAGS = "Matroska simple tags";
 
     private MatroskaTags() {
         throw new AssertionError();
@@ -75,22 +67,23 @@ public final class MatroskaTags {
      * {@code SimpleTag}, each complete
      * @param structured receives the other {@code Tag} elements and the {@code SimpleTag} elements of the global album
      * and track tags the entries do not hold, as the class description lists
+     * @param limits the bounds of the elements
      */
     public static void decodeTags(byte[] data, Ebml.Element tags, MediaTags.Builder global, List<byte[]> opaque,
-                                  List<MatroskaTag> structured) {
+                                  List<MatroskaTag> structured, MediaLimits limits) {
         String total = null;
         var current = MediaTags.builder();
-        for (var tag : Ebml.children(data, tags.data(), tags.end())) {
+        for (var tag : Ebml.children(data, tags.data(), tags.end(), limits)) {
             if (tag.id() != EbmlIds.TAG) {
                 continue;
             }
-            var children = Ebml.children(data, tag.data(), tag.end());
+            var children = Ebml.children(data, tag.data(), tag.end(), limits);
             var targetsElement = Ebml.find(children, EbmlIds.TARGETS);
-            var targets = targets(data, targetsElement);
+            var targets = targets(data, targetsElement, limits);
             var album = targets.global() && targets.typeValue() == Targets.DEFAULT_TYPE_VALUE;
             var track = targets.global() && targets.typeValue() == TRACK_TYPE_VALUE;
             if (!album && !track) {
-                var decoded = targets.singleTrack() ? null : matroskaTag(data, targetsElement, children);
+                var decoded = targets.singleTrack() ? null : matroskaTag(data, targetsElement, children, limits);
                 if (decoded != null) {
                     structured.add(decoded);
                 } else {
@@ -103,18 +96,18 @@ public final class MatroskaTags {
                 if (simple.id() != EbmlIds.SIMPLE_TAG) {
                     continue;
                 }
-                if (!flat(data, simple, 0)) {
-                    addSimple(data, simple, kept, 0);
+                if (!flat(data, simple, 0, limits)) {
+                    addSimple(data, simple, kept, 0, limits);
                     continue;
                 }
-                var fields = Ebml.children(data, simple.data(), simple.end());
+                var fields = Ebml.children(data, simple.data(), simple.end(), limits);
                 var name = Ebml.find(fields, EbmlIds.TAG_NAME);
                 var key = name != null ? Ebml.string(data, name) : null;
                 if (track) {
                     var standard = key == null ? null : levelTag(key, TRACK_TYPE_VALUE);
                     var value = Ebml.find(fields, EbmlIds.TAG_STRING);
                     if (standard == null || value == null) {
-                        addSimple(data, simple, kept, 0);
+                        addSimple(data, simple, kept, 0, limits);
                     } else {
                         add(current, standard.key(), Ebml.string(data, value));
                     }
@@ -127,10 +120,10 @@ public final class MatroskaTags {
                     }
                     continue;
                 }
-                decodeSimple(data, fields, "", current, 0);
+                decodeSimple(data, fields, "", current, 0, limits);
             }
             if (!kept.isEmpty()) {
-                structured.add(new MatroskaTag(publicTargets(data, targetsElement), kept));
+                structured.add(new MatroskaTag(publicTargets(data, targetsElement, limits), kept));
             }
         }
         var decoded = current.build();
@@ -153,15 +146,14 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param simple the {@code SimpleTag} element
      * @param depth the nesting of the tag
+     * @param limits the bounds of the elements
      * @return {@code true} when one does, within {@value #MAX_DEPTH} levels
      */
-    private static boolean holdsBinary(byte[] data, Ebml.Element simple, int depth) {
-        if (depth >= MAX_DEPTH) {
-            return false;
-        }
-        for (var field : Ebml.children(data, simple.data(), simple.end())) {
+    private static boolean holdsBinary(byte[] data, Ebml.Element simple, int depth, MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
+        for (var field : Ebml.children(data, simple.data(), simple.end(), limits)) {
             if (field.id() == EbmlIds.TAG_BINARY
-                    || field.id() == EbmlIds.SIMPLE_TAG && holdsBinary(data, field, depth + 1)) {
+                    || field.id() == EbmlIds.SIMPLE_TAG && holdsBinary(data, field, depth + 1, limits)) {
                 return true;
             }
         }
@@ -175,15 +167,14 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param simple the {@code SimpleTag} element
      * @param depth the nesting of the tag
+     * @param limits the bounds of the elements
      * @return {@code true} when they can, within {@value #MAX_DEPTH} levels
      */
-    private static boolean flat(byte[] data, Ebml.Element simple, int depth) {
-        if (depth >= MAX_DEPTH) {
-            return true;
-        }
-        for (var field : Ebml.children(data, simple.data(), simple.end())) {
+    private static boolean flat(byte[] data, Ebml.Element simple, int depth, MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
+        for (var field : Ebml.children(data, simple.data(), simple.end(), limits)) {
             if (field.id() == EbmlIds.TAG_BINARY || field.id() == EbmlIds.TAG_DEFAULT && Ebml.unsigned(data, field) == 0
-                    || field.id() == EbmlIds.SIMPLE_TAG && !flat(data, field, depth + 1)) {
+                    || field.id() == EbmlIds.SIMPLE_TAG && !flat(data, field, depth + 1, limits)) {
                 return false;
             }
         }
@@ -196,16 +187,18 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param targets the {@code Targets} element, or {@code null}
      * @param children the children of the {@code Tag}
+     * @param limits the bounds of the elements
      * @return the tag, or {@code null} when it has no {@code SimpleTag} with a name
      */
-    private static MatroskaTag matroskaTag(byte[] data, Ebml.Element targets, List<Ebml.Element> children) {
+    private static MatroskaTag matroskaTag(byte[] data, Ebml.Element targets, List<Ebml.Element> children,
+                                           MediaLimits limits) {
         var simpleTags = new ArrayList<MatroskaTag.SimpleTag>();
         for (var child : children) {
             if (child.id() == EbmlIds.SIMPLE_TAG) {
-                addSimple(data, child, simpleTags, 0);
+                addSimple(data, child, simpleTags, 0, limits);
             }
         }
-        return simpleTags.isEmpty() ? null : new MatroskaTag(publicTargets(data, targets), simpleTags);
+        return simpleTags.isEmpty() ? null : new MatroskaTag(publicTargets(data, targets, limits), simpleTags);
     }
 
     /**
@@ -216,11 +209,11 @@ public final class MatroskaTags {
      * @param simple the {@code SimpleTag} element
      * @param result receives the tag
      * @param depth the nesting of the tag
+     * @param limits the bounds of the elements
      */
-    private static void addSimple(byte[] data, Ebml.Element simple, List<MatroskaTag.SimpleTag> result, int depth) {
-        if (depth >= MAX_DEPTH) {
-            return;
-        }
+    private static void addSimple(byte[] data, Ebml.Element simple, List<MatroskaTag.SimpleTag> result, int depth,
+                                  MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         String name = null;
         String text = null;
         byte[] binary = null;
@@ -228,7 +221,7 @@ public final class MatroskaTags {
         String bcp47 = null;
         var defaultLanguage = true;
         var nested = new ArrayList<MatroskaTag.SimpleTag>();
-        for (var field : Ebml.children(data, simple.data(), simple.end())) {
+        for (var field : Ebml.children(data, simple.data(), simple.end(), limits)) {
             switch (field.id()) {
                 case EbmlIds.TAG_NAME -> name = name == null ? Ebml.string(data, field) : name;
                 case EbmlIds.TAG_STRING -> text = text == null ? Ebml.string(data, field) : text;
@@ -243,7 +236,7 @@ public final class MatroskaTags {
                     bcp47 = value.isEmpty() ? bcp47 : value;
                 }
                 case EbmlIds.TAG_DEFAULT -> defaultLanguage = Ebml.unsigned(data, field) != 0;
-                case EbmlIds.SIMPLE_TAG -> addSimple(data, field, nested, depth + 1);
+                case EbmlIds.SIMPLE_TAG -> addSimple(data, field, nested, depth + 1, limits);
                 default -> {
                 }
             }
@@ -263,10 +256,11 @@ public final class MatroskaTags {
      *
      * @param data the bytes
      * @param targets the element, or {@code null} when the tag has none
+     * @param limits the bounds of the elements
      * @return the targets; a target type value out of range is read as the default, and identifiers of 0, which
      * mean every element, are left out
      */
-    private static MatroskaTag.Targets publicTargets(byte[] data, Ebml.Element targets) {
+    private static MatroskaTag.Targets publicTargets(byte[] data, Ebml.Element targets, MediaLimits limits) {
         var typeValue = MatroskaTag.Targets.DEFAULT_TYPE_VALUE;
         String type = null;
         var tracks = new ArrayList<Long>();
@@ -274,7 +268,7 @@ public final class MatroskaTags {
         var chapters = new ArrayList<Long>();
         var attachments = new ArrayList<Long>();
         if (targets != null) {
-            for (var child : Ebml.children(data, targets.data(), targets.end())) {
+            for (var child : Ebml.children(data, targets.data(), targets.end(), limits)) {
                 var list = switch (child.id()) {
                     case EbmlIds.TAG_TRACK_UID -> tracks;
                     case EbmlIds.TAG_EDITION_UID -> editions;
@@ -329,7 +323,7 @@ public final class MatroskaTags {
         var body = new ByteWriter(256);
         Ebml.element(body, EbmlIds.TARGETS, targetsBody.toByteArray());
         for (var simple : tag.simpleTags()) {
-            encodeSimple(body, simple, 0);
+            encodeSimple(body, simple);
         }
         return Ebml.element(EbmlIds.TAG, body.toByteArray());
     }
@@ -343,10 +337,7 @@ public final class MatroskaTags {
      * @param simple the tag
      * @param depth the nesting of the tag
      */
-    private static void encodeSimple(ByteWriter out, MatroskaTag.SimpleTag simple, int depth) {
-        if (depth >= MAX_DEPTH) {
-            return;
-        }
+    private static void encodeSimple(ByteWriter out, MatroskaTag.SimpleTag simple) {
         var body = new ByteWriter(64);
         Ebml.string(body, EbmlIds.TAG_NAME, simple.name());
         if (isIso639(simple.language())) {
@@ -364,7 +355,7 @@ public final class MatroskaTags {
             Ebml.element(body, EbmlIds.TAG_BINARY, simple.binary().get());
         }
         for (var child : simple.children()) {
-            encodeSimple(body, child, depth + 1);
+            encodeSimple(body, child);
         }
         Ebml.element(out, EbmlIds.SIMPLE_TAG, body.toByteArray());
     }
@@ -375,18 +366,19 @@ public final class MatroskaTags {
      * keeps them.
      *
      * @param tags the complete {@code Tag} elements
+     * @param limits the bounds of the elements
      * @return the concatenated {@code SimpleTag} elements, unchanged; empty when there are none
      */
-    public static byte[] binarySimpleTags(List<byte[]> tags) {
+    public static byte[] binarySimpleTags(List<byte[]> tags, MediaLimits limits) {
         var out = new ByteWriter(64);
         for (var tag : tags) {
-            var root = Ebml.children(tag, 0, tag.length);
+            var root = Ebml.children(tag, 0, tag.length, limits);
             if (root.isEmpty()) {
                 continue;
             }
             var element = root.getFirst();
-            for (var simple : Ebml.children(tag, element.data(), element.end())) {
-                if (simple.id() == EbmlIds.SIMPLE_TAG && holdsBinary(tag, simple, 0)) {
+            for (var simple : Ebml.children(tag, element.data(), element.end(), limits)) {
+                if (simple.id() == EbmlIds.SIMPLE_TAG && holdsBinary(tag, simple, 0, limits)) {
                     out.bytes(Arrays.copyOfRange(tag, simple.offset(), simple.end()));
                 }
             }
@@ -402,11 +394,13 @@ public final class MatroskaTags {
      * @param prefix the names of the enclosing tags joined with {@code /}, or empty
      * @param current receives the entries
      * @param depth the nesting of the tag
+     * @param limits the bounds of the elements
      */
     private static void decodeSimple(byte[] data, List<Ebml.Element> fields, String prefix, MediaTags.Builder current,
-                                     int depth) {
+                                     int depth, MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         var name = Ebml.find(fields, EbmlIds.TAG_NAME);
-        if (name == null || depth >= MAX_DEPTH) {
+        if (name == null) {
             return;
         }
         var own = Ebml.string(data, name);
@@ -421,7 +415,8 @@ public final class MatroskaTags {
         }
         for (var child : fields) {
             if (child.id() == EbmlIds.SIMPLE_TAG) {
-                decodeSimple(data, Ebml.children(data, child.data(), child.end()), key, current, depth + 1);
+                decodeSimple(data, Ebml.children(data, child.data(), child.end(), limits), key, current, depth + 1,
+                        limits);
             }
         }
     }
@@ -468,9 +463,10 @@ public final class MatroskaTags {
      *
      * @param data the bytes
      * @param targets the element, or {@code null} when the tag has none
+     * @param limits the bounds of the elements
      * @return the targets
      */
-    public static Targets targets(byte[] data, Ebml.Element targets) {
+    public static Targets targets(byte[] data, Ebml.Element targets, MediaLimits limits) {
         if (targets == null) {
             return new Targets(0, 0, false, Targets.DEFAULT_TYPE_VALUE);
         }
@@ -478,7 +474,7 @@ public final class MatroskaTags {
         var trackCount = 0;
         var otherUid = false;
         var typeValue = Targets.DEFAULT_TYPE_VALUE;
-        for (var child : Ebml.children(data, targets.data(), targets.end())) {
+        for (var child : Ebml.children(data, targets.data(), targets.end(), limits)) {
             switch (child.id()) {
                 case EbmlIds.TAG_TRACK_UID -> {
                     var uid = Ebml.unsigned(data, child);
@@ -571,13 +567,14 @@ public final class MatroskaTags {
      *
      * @param data the bytes
      * @param tag the {@code Tag} element
+     * @param limits the bounds of the elements
      * @return the entries, in order
      */
-    public static List<MediaTags.Entry> decodeSimpleTags(byte[] data, Ebml.Element tag) {
+    public static List<MediaTags.Entry> decodeSimpleTags(byte[] data, Ebml.Element tag, MediaLimits limits) {
         var current = MediaTags.builder();
-        for (var simple : Ebml.children(data, tag.data(), tag.end())) {
-            if (simple.id() == EbmlIds.SIMPLE_TAG && !holdsBinary(data, simple, 0)) {
-                decodeSimple(data, Ebml.children(data, simple.data(), simple.end()), "", current, 0);
+        for (var simple : Ebml.children(data, tag.data(), tag.end(), limits)) {
+            if (simple.id() == EbmlIds.SIMPLE_TAG && !holdsBinary(data, simple, 0, limits)) {
+                decodeSimple(data, Ebml.children(data, simple.data(), simple.end(), limits), "", current, 0, limits);
             }
         }
         return current.build().entries();
@@ -722,27 +719,29 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param chapters the {@code Chapters} element
      * @param durationMicros the segment duration that ends a last chapter without end time, or {@code -1}
+     * @param limits the bounds of the elements
      * @return the editions, in file order
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an element overruns its parent
      */
-    public static List<ChapterEdition> decodeEditions(byte[] data, Ebml.Element chapters, long durationMicros) {
+    public static List<ChapterEdition> decodeEditions(byte[] data, Ebml.Element chapters, long durationMicros,
+                                                      MediaLimits limits) {
         var editions = new ArrayList<ChapterEdition>();
-        var budget = new int[]{MAX_CHAPTERS};
-        for (var child : Ebml.children(data, chapters.data(), chapters.end())) {
+        var count = new int[1];
+        for (var child : Ebml.children(data, chapters.data(), chapters.end(), limits)) {
             if (child.id() != EbmlIds.EDITION_ENTRY) {
                 continue;
             }
-            var fields = Ebml.children(data, child.data(), child.end());
+            var fields = Ebml.children(data, child.data(), child.end(), limits);
             if (flag(data, fields, EbmlIds.EDITION_FLAG_HIDDEN)) {
                 continue;
             }
             var names = new ArrayList<Chapter.Title>();
             for (var field : fields) {
                 if (field.id() == EbmlIds.EDITION_DISPLAY) {
-                    editionName(data, field, names);
+                    editionName(data, field, names, limits);
                 }
             }
-            var atoms = decodeAtoms(data, fields, durationMicros, 0, budget);
+            var atoms = decodeAtoms(data, fields, durationMicros, 0, count, limits);
             if (atoms.isEmpty()) {
                 continue;
             }
@@ -759,14 +758,13 @@ public final class MatroskaTags {
      * @param fields the children of the edition or the parent chapter
      * @param parentEndMicros the end of the parent, or {@code -1} when unknown
      * @param depth the nesting level, 0 for the top-level chapters
-     * @param budget the number of chapters that may still be decoded, in its first element
+     * @param count the number of chapters decoded so far, in its first element, updated
+     * @param limits the bounds of the elements
      * @return the chapters, in file order
      */
     private static List<Chapter> decodeAtoms(byte[] data, List<Ebml.Element> fields, long parentEndMicros,
-                                             int depth, int[] budget) {
-        if (depth >= MAX_CHAPTER_DEPTH) {
-            return List.of();
-        }
+                                             int depth, int[] count, MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth + 1, "Matroska chapters");
         var atoms = new ArrayList<List<Ebml.Element>>();
         var hidden = new ArrayList<Boolean>();
         var atomStarts = new ArrayList<Long>();
@@ -775,7 +773,7 @@ public final class MatroskaTags {
             if (atom.id() != EbmlIds.CHAPTER_ATOM) {
                 continue;
             }
-            var children = Ebml.children(data, atom.data(), atom.end());
+            var children = Ebml.children(data, atom.data(), atom.end(), limits);
             var start = Ebml.find(children, EbmlIds.CHAPTER_TIME_START);
             var startMicros = start == null ? -1 : Ebml.unsigned(data, start) / 1000;
             if (startMicros < 0) {
@@ -787,10 +785,7 @@ public final class MatroskaTags {
                 atomStarts.add(startMicros);
                 continue;
             }
-            if (budget[0] <= 0) {
-                continue;
-            }
-            budget[0]--;
+            LimitChecks.checkEntries(limits, ++count[0], "Matroska chapters");
             atoms.add(children);
             hidden.add(false);
             atomStarts.add(startMicros);
@@ -803,7 +798,8 @@ public final class MatroskaTags {
             var endElement = Ebml.find(children, EbmlIds.CHAPTER_TIME_END);
             var end = endElement != null ? Ebml.unsigned(data, endElement) / 1000 : -1;
             if (hidden.get(index)) {
-                result.addAll(decodeAtoms(data, children, end >= start ? end : parentEndMicros, depth + 1, budget));
+                result.addAll(decodeAtoms(data, children, end >= start ? end : parentEndMicros, depth + 1, count,
+                        limits));
                 continue;
             }
             if (end < start) {
@@ -818,14 +814,14 @@ public final class MatroskaTags {
             var titles = new ArrayList<Chapter.Title>();
             for (var child : children) {
                 if (child.id() == EbmlIds.CHAPTER_DISPLAY) {
-                    chapterTitles(data, child, titles);
+                    chapterTitles(data, child, titles, limits);
                 }
             }
             var title = titles.isEmpty() ? Optional.<String>empty() : Optional.of(titles.getFirst().text());
             if (titles.size() == 1 && titles.getFirst().language().equals("und")) {
                 titles.clear();
             }
-            var nested = decodeAtoms(data, children, end, depth + 1, budget);
+            var nested = decodeAtoms(data, children, end, depth + 1, count, limits);
             result.add(new Chapter(start, end, title, titles, nested, Optional.empty(), Optional.empty(),
                     skipType(data, children)));
         }
@@ -876,25 +872,26 @@ public final class MatroskaTags {
      *
      * @param data the bytes
      * @param chapters the {@code Chapters} element
+     * @param limits the bounds of the elements
      * @return the editions, in file order
      */
-    public static List<EditionEntry> decodeEditionEntries(byte[] data, Ebml.Element chapters) {
+    public static List<EditionEntry> decodeEditionEntries(byte[] data, Ebml.Element chapters, MediaLimits limits) {
         var editions = new ArrayList<EditionEntry>();
-        var budget = new int[]{MAX_CHAPTERS};
-        for (var child : Ebml.children(data, chapters.data(), chapters.end())) {
+        var count = new int[1];
+        for (var child : Ebml.children(data, chapters.data(), chapters.end(), limits)) {
             if (child.id() != EbmlIds.EDITION_ENTRY) {
                 continue;
             }
-            var fields = Ebml.children(data, child.data(), child.end());
+            var fields = Ebml.children(data, child.data(), child.end(), limits);
             var names = new ArrayList<Chapter.Title>();
             for (var field : fields) {
                 if (field.id() == EbmlIds.EDITION_DISPLAY) {
-                    editionName(data, field, names);
+                    editionName(data, field, names, limits);
                 }
             }
             var uidElement = Ebml.find(fields, EbmlIds.EDITION_UID);
             var hidden = flag(data, fields, EbmlIds.EDITION_FLAG_HIDDEN);
-            var atoms = atomEntries(data, fields, 0, budget);
+            var atoms = atomEntries(data, fields, 0, count, limits);
             var visible = !hidden && reported(atoms);
             editions.add(new EditionEntry(uidElement == null ? 0 : Ebml.unsigned(data, uidElement), hidden,
                     flag(data, fields, EbmlIds.EDITION_FLAG_DEFAULT), flag(data, fields, EbmlIds.EDITION_FLAG_ORDERED),
@@ -925,20 +922,20 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param fields the children of the edition or the parent chapter
      * @param depth the nesting level, 0 for the top-level chapters
-     * @param budget the number of chapters that may still be decoded, in its first element
+     * @param count the number of chapters decoded so far, in its first element, updated
+     * @param limits the bounds of the elements
      * @return the chapters, in file order
      */
-    private static List<AtomEntry> atomEntries(byte[] data, List<Ebml.Element> fields, int depth, int[] budget) {
-        if (depth >= MAX_CHAPTER_DEPTH) {
-            return List.of();
-        }
+    private static List<AtomEntry> atomEntries(byte[] data, List<Ebml.Element> fields, int depth, int[] count,
+                                               MediaLimits limits) {
+        LimitChecks.checkDepth(limits, depth + 1, "Matroska chapters");
         var result = new ArrayList<AtomEntry>();
         for (var atom : fields) {
-            if (atom.id() != EbmlIds.CHAPTER_ATOM || budget[0] <= 0) {
+            if (atom.id() != EbmlIds.CHAPTER_ATOM) {
                 continue;
             }
-            budget[0]--;
-            var children = Ebml.children(data, atom.data(), atom.end());
+            LimitChecks.checkEntries(limits, ++count[0], "Matroska chapters");
+            var children = Ebml.children(data, atom.data(), atom.end(), limits);
             var start = Ebml.find(children, EbmlIds.CHAPTER_TIME_START);
             var end = Ebml.find(children, EbmlIds.CHAPTER_TIME_END);
             var enabled = Ebml.find(children, EbmlIds.CHAPTER_FLAG_ENABLED);
@@ -947,7 +944,7 @@ public final class MatroskaTags {
             var titles = new ArrayList<Chapter.Title>();
             for (var child : children) {
                 if (child.id() == EbmlIds.CHAPTER_DISPLAY) {
-                    chapterTitles(data, child, titles);
+                    chapterTitles(data, child, titles, limits);
                 }
             }
             var title = titles.isEmpty() ? Optional.<String>empty() : Optional.of(titles.getFirst().text());
@@ -961,7 +958,7 @@ public final class MatroskaTags {
                     segment != null && segment.size() == 16 ? Arrays.copyOfRange(data, segment.data(), segment.end())
                             : null,
                     edition == null ? 0 : Ebml.unsigned(data, edition), title, List.copyOf(titles),
-                    skipType(data, children), atomEntries(data, children, depth + 1, budget)));
+                    skipType(data, children), atomEntries(data, children, depth + 1, count, limits)));
         }
         return result;
     }
@@ -972,12 +969,14 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param display the element
      * @param titles receives the titles
+     * @param limits the bounds of the elements
      */
-    private static void chapterTitles(byte[] data, Ebml.Element display, List<Chapter.Title> titles) {
+    private static void chapterTitles(byte[] data, Ebml.Element display, List<Chapter.Title> titles,
+                                      MediaLimits limits) {
         String text = null;
         var legacy = new ArrayList<String>();
         var tags = new ArrayList<String>();
-        for (var child : Ebml.children(data, display.data(), display.end())) {
+        for (var child : Ebml.children(data, display.data(), display.end(), limits)) {
             switch (child.id()) {
                 case EbmlIds.CHAP_STRING -> text = text == null ? Ebml.string(data, child) : text;
                 case EbmlIds.CHAP_LANGUAGE -> legacy.add(Ebml.string(data, child));
@@ -1001,11 +1000,12 @@ public final class MatroskaTags {
      * @param data the bytes
      * @param display the element
      * @param names receives the name once per language the display names, {@code und} when it names none
+     * @param limits the bounds of the elements
      */
-    private static void editionName(byte[] data, Ebml.Element display, List<Chapter.Title> names) {
+    private static void editionName(byte[] data, Ebml.Element display, List<Chapter.Title> names, MediaLimits limits) {
         String text = null;
         var languages = new ArrayList<String>();
-        for (var child : Ebml.children(data, display.data(), display.end())) {
+        for (var child : Ebml.children(data, display.data(), display.end(), limits)) {
             if (child.id() == EbmlIds.EDITION_STRING && text == null) {
                 text = Ebml.string(data, child);
             } else if (child.id() == EbmlIds.EDITION_LANGUAGE_IETF) {
@@ -1055,7 +1055,7 @@ public final class MatroskaTags {
      */
     public static int docTypeVersion(List<ChapterEdition> editions) {
         for (var edition : editions) {
-            if (!edition.chapters().isEmpty() && (!edition.names().isEmpty() || skips(edition.chapters(), 0))) {
+            if (!edition.chapters().isEmpty() && (!edition.names().isEmpty() || skips(edition.chapters()))) {
                 return 5;
             }
         }
@@ -1070,12 +1070,9 @@ public final class MatroskaTags {
      * @param depth the nesting level
      * @return {@code true} when one has
      */
-    private static boolean skips(List<Chapter> chapters, int depth) {
-        if (depth >= MAX_CHAPTER_DEPTH) {
-            return false;
-        }
+    private static boolean skips(List<Chapter> chapters) {
         for (var chapter : chapters) {
-            if (chapter.skipType().isPresent() || skips(chapter.children(), depth + 1)) {
+            if (chapter.skipType().isPresent() || skips(chapter.children())) {
                 return true;
             }
         }
@@ -1170,7 +1167,7 @@ public final class MatroskaTags {
                 Ebml.element(entry, EbmlIds.EDITION_DISPLAY, display.toByteArray());
             }
             for (var chapter : edition.chapters()) {
-                encodeAtom(entry, chapter, chapterUid, 0);
+                encodeAtom(entry, chapter, chapterUid);
             }
             Ebml.element(out, EbmlIds.EDITION_ENTRY, entry.toByteArray());
         }
@@ -1185,10 +1182,7 @@ public final class MatroskaTags {
      * @param uid the next chapter identifier, in its first element
      * @param depth the nesting level; deeper chapters than {@value #MAX_CHAPTER_DEPTH} levels are dropped
      */
-    private static void encodeAtom(ByteWriter out, Chapter chapter, long[] uid, int depth) {
-        if (depth >= MAX_CHAPTER_DEPTH) {
-            return;
-        }
+    private static void encodeAtom(ByteWriter out, Chapter chapter, long[] uid) {
         var atom = new ByteWriter(64);
         Ebml.unsigned(atom, EbmlIds.CHAPTER_UID, uid[0]++);
         Ebml.unsigned(atom, EbmlIds.CHAPTER_TIME_START, chapter.startMicros() * 1000);
@@ -1213,7 +1207,7 @@ public final class MatroskaTags {
             Ebml.element(atom, EbmlIds.CHAPTER_DISPLAY, display.toByteArray());
         }
         for (var child : chapter.children()) {
-            encodeAtom(atom, child, uid, depth + 1);
+            encodeAtom(atom, child, uid);
         }
         Ebml.element(out, EbmlIds.CHAPTER_ATOM, atom.toByteArray());
     }
@@ -1264,14 +1258,15 @@ public final class MatroskaTags {
      * @param opaque receives the {@code AttachedFile} elements without a file name, data or a printable ASCII
      * media type, each
      * complete, or {@code null} to skip them
+     * @param limits the bounds of the elements
      */
     public static void decodeAttachments(byte[] data, Ebml.Element attachments, List<AttachedPicture> pictures,
-                                         List<Attachment> files, List<byte[]> opaque) {
-        for (var file : Ebml.children(data, attachments.data(), attachments.end())) {
+                                         List<Attachment> files, List<byte[]> opaque, MediaLimits limits) {
+        for (var file : Ebml.children(data, attachments.data(), attachments.end(), limits)) {
             if (file.id() != EbmlIds.ATTACHED_FILE) {
                 continue;
             }
-            var fields = Ebml.children(data, file.data(), file.end());
+            var fields = Ebml.children(data, file.data(), file.end(), limits);
             var mediaType = Ebml.find(fields, EbmlIds.FILE_MEDIA_TYPE);
             var content = Ebml.find(fields, EbmlIds.FILE_DATA);
             var name = Ebml.find(fields, EbmlIds.FILE_NAME);

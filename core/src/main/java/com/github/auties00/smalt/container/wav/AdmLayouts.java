@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -110,9 +111,10 @@ final class AdmLayouts {
      * @param axml the {@code axml} chunk payload, or {@code null}
      * @param channels the channel count of the file
      * @param little whether the {@code chna} integers are little-endian
+     * @param limits the bounds of the {@code axml} document; one that exceeds them defines no formats
      * @return the layout, or {@code null} when the metadata declares none this reader maps
      */
-    static ChannelLayout layout(byte[] chna, byte[] axml, int channels, boolean little) {
+    static ChannelLayout layout(byte[] chna, byte[] axml, int channels, boolean little, MediaLimits limits) {
         if (chna == null || chna.length < 4 || channels <= 0) {
             return null;
         }
@@ -135,7 +137,7 @@ final class AdmLayouts {
             tracks[track - 1] = reference;
             packs[track - 1] = ascii(chna, at + 28, 11);
         }
-        var definitions = axml == null ? null : definitions(axml);
+        var definitions = axml == null ? null : definitions(axml, limits);
         var speakers = new ArrayList<Speaker>(channels);
         var components = new ArrayList<Integer>(channels);
         Ambisonics.Normalization normalization = null;
@@ -249,17 +251,18 @@ final class AdmLayouts {
      * Collects the formats an {@code axml} chunk defines.
      *
      * @param axml the chunk payload
-     * @return the formats, or {@code null} when the chunk is not well-formed XML
+     * @param limits the bounds of the document
+     * @return the formats, or {@code null} when the chunk is not well-formed XML or exceeds the limits
      */
-    private static Definitions definitions(byte[] axml) {
+    private static Definitions definitions(byte[] axml, MediaLimits limits) {
         var end = axml.length;
         while (end > 0 && axml[end - 1] == 0) {
             end--;
         }
         XmlReader.Element root;
         try {
-            root = XmlReader.parse(new String(axml, 0, end, StandardCharsets.UTF_8));
-        } catch (MediaException.Malformed malformed) {
+            root = XmlReader.parse(new String(axml, 0, end, StandardCharsets.UTF_8), limits);
+        } catch (MediaException.Malformed | MediaException.LimitExceeded unusable) {
             return null;
         }
         var definitions = new Definitions(new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());

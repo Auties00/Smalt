@@ -219,6 +219,8 @@ public final class ColorProfile {
      * @param data the profile bytes; copied
      * @return the profile
      * @throws MediaException.Malformed if the header or the tag directory is invalid
+     * @throws MediaException.LimitExceeded if the directory holds more tags than the
+     * {@link com.github.auties00.smalt.MediaLimits#maxEntries()} of the default limits
      */
     public static ColorProfile parse(byte[] data) {
         Objects.requireNonNull(data, "data");

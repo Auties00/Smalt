@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
@@ -267,12 +268,13 @@ public final class C2paManifest {
      * Decodes CBOR data.
      *
      * @param data the bytes
-     * @return the value, or empty when the data is malformed or decodes to {@code null}
+     * @return the value, or empty when the data is malformed, nests deeper than the default limits allow or decodes to
+     * {@code null}
      */
     private static Optional<Object> decoded(byte[] data) {
         try {
-            return Optional.ofNullable(Cbor.decode(data));
-        } catch (MediaException.Malformed exception) {
+            return Optional.ofNullable(Cbor.decode(data, MediaLimits.DEFAULT));
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return Optional.empty();
         }
     }

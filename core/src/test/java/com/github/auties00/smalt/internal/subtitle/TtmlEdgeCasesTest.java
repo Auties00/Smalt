@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,7 +29,7 @@ class TtmlEdgeCasesTest {
             + "xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\"";
 
     private static TtmlDocument parse(String document) {
-        return TtmlDocument.parse(document.getBytes(StandardCharsets.UTF_8));
+        return TtmlDocument.parse(document.getBytes(StandardCharsets.UTF_8), MediaLimits.DEFAULT);
     }
 
     private static TtmlDocument body(String rootAttributes, String content) {
@@ -277,10 +279,10 @@ class TtmlEdgeCasesTest {
         void encodings() {
             var latin = ("<?xml version='1.0' encoding='ISO-8859-1'?><tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"0s\" end=\"1s\">caf\u00E9</p></div></body></tt>").getBytes(StandardCharsets.ISO_8859_1);
-            assertEquals("caf\u00E9", TtmlDocument.parse(latin).cues().getFirst().text().plain());
+            assertEquals("caf\u00E9", TtmlDocument.parse(latin, MediaLimits.DEFAULT).cues().getFirst().text().plain());
             var unknown = ("<?xml version=\"1.0\" encoding=\"x-not-a-charset\"?><tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"0s\" end=\"1s\">caf\u00E9</p></div></body></tt>").getBytes(StandardCharsets.UTF_8);
-            assertEquals("caf\u00E9", TtmlDocument.parse(unknown).cues().getFirst().text().plain());
+            assertEquals("caf\u00E9", TtmlDocument.parse(unknown, MediaLimits.DEFAULT).cues().getFirst().text().plain());
             var unquoted = ("<?xml version=\"1.0\" encoding=UTF-8?><tt " + NAMESPACES + "><body><div>"
                     + "<p begin=\"0s\" end=\"1s\">x</p></div></body></tt>").getBytes(StandardCharsets.UTF_8);
             assertEquals(TtmlDocument.decode(unquoted), new String(unquoted, StandardCharsets.UTF_8));

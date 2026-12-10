@@ -95,11 +95,6 @@ public final class Id3v2Tag {
     public static final int MAX_BODY = (1 << 28) - 1;
 
     /**
-     * The largest number of frames decoded from one tag.
-     */
-    private static final int MAX_FRAMES = 1 << 16;
-
-    /**
      * The canonical status flag: discard the frame when the tag is altered and the frame unknown.
      */
     public static final int TAG_ALTER = 1;
@@ -230,17 +225,21 @@ public final class Id3v2Tag {
      */
     private final boolean update;
 
+    private final MediaLimits limits;
+
     /**
      * Constructs a tag.
      *
      * @param major the tag version
      * @param frames the frames in tag order, copied
      * @param update whether the tag is flagged as an update
+     * @param limits the bounds of what the frames hold
      */
-    private Id3v2Tag(int major, List<Frame> frames, boolean update) {
+    private Id3v2Tag(int major, List<Frame> frames, boolean update, MediaLimits limits) {
         this.major = major;
         this.frames = List.copyOf(frames);
         this.update = update;
+        this.limits = limits;
     }
 
     /**
@@ -379,18 +378,18 @@ public final class Id3v2Tag {
         var update = false;
         if ((flags & 0x40) != 0 && major >= 3) {
             if (length < 4) {
-                return new Id3v2Tag(major, List.of(), false);
+                return new Id3v2Tag(major, List.of(), false, limits);
             }
             var extended = major == 4 ? syncsafe(body, 0) : (int) Math.min(Integer.MAX_VALUE, ByteArrays.u32be(body, 0) + 4);
             if (extended < 0 || extended > length) {
-                return new Id3v2Tag(major, List.of(), false);
+                return new Id3v2Tag(major, List.of(), false, limits);
             }
             update = major == 4 && extended >= 6 && body[4] >= 1 && (body[5] & 0x40) != 0;
             offset = extended;
         }
         var frames = new ArrayList<Frame>();
         readFrames(body, offset, length, major, major == 4 && tagUnsync, limits, keep, frames);
-        return new Id3v2Tag(major, frames, update);
+        return new Id3v2Tag(major, frames, update, limits);
     }
 
     /**
@@ -408,7 +407,7 @@ public final class Id3v2Tag {
     private static void readFrames(byte[] body, int offset, int end, int major, boolean forceUnsync,
                                    MediaLimits limits, Predicate<String> keep, List<Frame> frames) {
         var headerSize = major == 2 ? 6 : 10;
-        while (end - offset >= headerSize && frames.size() < MAX_FRAMES) {
+        while (end - offset >= headerSize) {
             String id;
             int size;
             var rawFlags = 0;
@@ -433,6 +432,7 @@ public final class Id3v2Tag {
             if (keep.test(id)) {
                 var frame = canonicalize(id, major, rawFlags, body, offset, size, forceUnsync, limits);
                 if (frame != null) {
+                    LimitChecks.checkEntries(limits, frames.size() + 1L, "frames of an ID3v2 tag");
                     frames.add(frame);
                 }
             }
@@ -689,7 +689,7 @@ public final class Id3v2Tag {
                         }
                     }
                     case "PRIV" -> {
-                        var packet = xmp == null ? xmpPacket(data) : null;
+                        var packet = xmp == null ? xmpPacket(data, limits) : null;
                         if (packet != null) {
                             xmp = packet;
                             xmpFrame = frame;
@@ -736,16 +736,17 @@ public final class Id3v2Tag {
      * Decodes the XMP packet of a {@code PRIV} frame.
      *
      * @param data the frame content: a terminated ISO-8859-1 owner and the private data
-     * @return the packet, or {@code null} for another owner or data that is no packet
+     * @param limits the bounds of the packet
+     * @return the packet, or {@code null} for another owner or data that is no packet within the limits
      */
-    private static XmpPacket xmpPacket(byte[] data) {
+    private static XmpPacket xmpPacket(byte[] data, MediaLimits limits) {
         if (data.length <= XMP_OWNER.length || !Arrays.equals(data, 0, XMP_OWNER.length, XMP_OWNER, 0,
                 XMP_OWNER.length)) {
             return null;
         }
         try {
-            return XmpPacket.parse(Arrays.copyOfRange(data, XMP_OWNER.length, data.length));
-        } catch (MediaException.Malformed exception) {
+            return XmpPacket.parse(Arrays.copyOfRange(data, XMP_OWNER.length, data.length), limits);
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             return null;
         }
     }
@@ -999,7 +1000,7 @@ public final class Id3v2Tag {
      * @param chapters receives the chapters
      */
     private void decodeChapters(List<Frame> frames, List<Chapter> chapters) {
-        var spans = spans(frames, major);
+        var spans = spans(frames, major, limits);
         for (var k = 0; k < spans.size(); k++) {
             var span = spans.get(k);
             var end = span.endMillis();
@@ -1022,7 +1023,7 @@ public final class Id3v2Tag {
      * @return the chapters; unmodifiable
      */
     public List<ChapterSpan> chapterSpans() {
-        return spans(frames, major);
+        return spans(frames, major, limits);
     }
 
     /**
@@ -1030,9 +1031,10 @@ public final class Id3v2Tag {
      *
      * @param frames the frames, of which only {@code CHAP} frames are read
      * @param major the tag version
+     * @param limits the bounds of the frames a chapter holds
      * @return the chapters; unmodifiable
      */
-    private static List<ChapterSpan> spans(List<Frame> frames, int major) {
+    private static List<ChapterSpan> spans(List<Frame> frames, int major, MediaLimits limits) {
         var byId = new LinkedHashMap<String, ChapterSpan>();
         for (var frame : frames) {
             if (!frame.id().equals("CHAP")) {
@@ -1051,7 +1053,7 @@ public final class Id3v2Tag {
             var start = ByteArrays.u32be(data, position);
             var end = ByteArrays.u32be(data, position + 4);
             var sub = new ArrayList<Frame>();
-            readFrames(data, position + 16, data.length, major == 2 ? 3 : major, false, MediaLimits.DEFAULT,
+            readFrames(data, position + 16, data.length, major == 2 ? 3 : major, false, limits,
                     id -> id.equals("TIT2") || id.equals(USER_URL) || id.equals("APIC"), sub);
             String title = null;
             String url = null;
@@ -1544,7 +1546,8 @@ public final class Id3v2Tag {
         }
         if (tags.xmp().isPresent()) {
             var packet = tags.xmp().get();
-            if (xmpFrame != null && packet.equals(xmpPacket(xmpFrame.data())) && xmpFrame.major() != 2) {
+            if (xmpFrame != null && packet.equals(xmpPacket(xmpFrame.data(), MediaLimits.DEFAULT))
+                    && xmpFrame.major() != 2) {
                 writePreserved(out, xmpFrame, major);
             } else {
                 var content = new ByteWriter(4096);

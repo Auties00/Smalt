@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -78,7 +79,7 @@ class ApeTagTest {
         void footerOnly() {
             var parsed = ApeTag.parse(tag(2000, false, 0, text("Title", "Tèst 中"), text("Artist", "One\u0000Two"),
                     text("Year", "2019"), text("Track", "3/9"), text("Album Artist", "AA"), text("REPLAYGAIN_TRACK_GAIN",
-                            "-1.00 dB"), text("Encoded By", "me")));
+                            "-1.00 dB"), text("Encoded By", "me")), MediaLimits.DEFAULT);
             assertEquals(2000, parsed.version());
             var tags = parsed.decode();
             var media = MediaTags.builder();
@@ -98,10 +99,10 @@ class ApeTagTest {
         @Test
         @DisplayName("reads the same items from a tag with header and footer, and reports the read-only flag")
         void headerAndFooter() {
-            var withHeader = ApeTag.parse(tag(2000, true, 1, text("Title", "x"), text("Album", "y")));
+            var withHeader = ApeTag.parse(tag(2000, true, 1, text("Title", "x"), text("Album", "y")), MediaLimits.DEFAULT);
             assertTrue(withHeader.isReadOnly());
             assertEquals(List.of("Title", "Album"), withHeader.items().stream().map(ApeTag.Item::key).toList());
-            var plain = ApeTag.parse(tag(2000, false, 0, text("Title", "x"), text("Album", "y")));
+            var plain = ApeTag.parse(tag(2000, false, 0, text("Title", "x"), text("Album", "y")), MediaLimits.DEFAULT);
             assertFalse(plain.isReadOnly());
             assertEquals(withHeader.decode().entries(), plain.decode().entries());
         }
@@ -111,7 +112,7 @@ class ApeTagTest {
         void version1() {
             var latin = new byte[]{'C', 'a', 'f', (byte) 0xE9};
             var parsed = ApeTag.parse(tag(1000, false, 0, item("Title", 2, latin), item("Artist", 0,
-                    "naïve".getBytes(StandardCharsets.UTF_8))));
+                    "naïve".getBytes(StandardCharsets.UTF_8))), MediaLimits.DEFAULT);
             assertEquals(1000, parsed.version());
             var entries = parsed.decode().entries();
             assertEquals(List.of(new MediaTags.Entry("title", "Café"), new MediaTags.Entry("artist", "naïve")),
@@ -131,7 +132,7 @@ class ApeTagTest {
                     item("Private", 2, new byte[]{1, 2, 3}),
                     item("Link", 4, "http://example.com".getBytes(StandardCharsets.UTF_8)),
                     item("Reserved", 6, new byte[]{9}),
-                    item("Bad=Key", 0, "v".getBytes(StandardCharsets.UTF_8))));
+                    item("Bad=Key", 0, "v".getBytes(StandardCharsets.UTF_8))), MediaLimits.DEFAULT);
             var content = parsed.decode();
             assertEquals(3, content.pictures().size());
             var front = content.pictures().get(0);
@@ -157,11 +158,11 @@ class ApeTagTest {
             var bad = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(1 << 20).putInt(0).array();
             var body = concat(good, bad, "Artist\0x".getBytes(StandardCharsets.US_ASCII));
             var tag = concat(body, footer(2000, body.length + 32, 2, 0));
-            assertEquals(List.of(new MediaTags.Entry("title", "kept")), ApeTag.parse(tag).decode().entries());
+            assertEquals(List.of(new MediaTags.Entry("title", "kept")), ApeTag.parse(tag, MediaLimits.DEFAULT).decode().entries());
             var unterminated = concat(good, ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(0).putInt(0).array(),
                     "A".repeat(300).getBytes(StandardCharsets.US_ASCII));
             var second = concat(unterminated, footer(2000, unterminated.length + 32, 2, 0));
-            assertEquals(1, ApeTag.parse(second).items().size());
+            assertEquals(1, ApeTag.parse(second, MediaLimits.DEFAULT).items().size());
         }
 
         @Test
@@ -169,16 +170,16 @@ class ApeTagTest {
         void itemCount() {
             var body = concat(text("Title", "a"), text("Album", "b"));
             var tag = concat(body, footer(2000, body.length + 32, 1, 0));
-            assertEquals(1, ApeTag.parse(tag).items().size());
+            assertEquals(1, ApeTag.parse(tag, MediaLimits.DEFAULT).items().size());
         }
 
         @Test
         @DisplayName("rejects a missing footer and a size larger than the tag")
         void malformed() {
-            assertThrows(MediaException.Malformed.class, () -> ApeTag.parse(new byte[40]));
+            assertThrows(MediaException.Malformed.class, () -> ApeTag.parse(new byte[40], MediaLimits.DEFAULT));
             var tag = tag(2000, false, 0, text("Title", "a"));
             ByteBuffer.wrap(tag).order(ByteOrder.LITTLE_ENDIAN).putInt(tag.length - 32 + 12, tag.length + 1);
-            assertThrows(MediaException.Malformed.class, () -> ApeTag.parse(tag));
+            assertThrows(MediaException.Malformed.class, () -> ApeTag.parse(tag, MediaLimits.DEFAULT));
         }
 
         @Test
@@ -188,7 +189,7 @@ class ApeTagTest {
                     item("Cover Art (Front)", 2, concat("f.png\0".getBytes(StandardCharsets.UTF_8), PNG))),
                     tag(1000, false, 0, text("Album", "x")));
             AudioMutations.assertRobust(inputs, 400, 0xA9EL, Duration.ofSeconds(2), bytes -> {
-                var parsed = ApeTag.parse(bytes);
+                var parsed = ApeTag.parse(bytes, MediaLimits.DEFAULT);
                 parsed.decode();
                 parsed.fields();
                 ApeTag.encode(MediaTags.empty(), parsed.decode().opaque());
@@ -225,7 +226,7 @@ class ApeTagTest {
             }
             var tags = builder.build();
             var encoded = ApeTag.encode(tags, List.of());
-            var keys = ApeTag.parse(encoded).items().stream().map(ApeTag.Item::key).toList();
+            var keys = ApeTag.parse(encoded, MediaLimits.DEFAULT).items().stream().map(ApeTag.Item::key).toList();
             assertEquals(List.of("Title", "Artist", "Album", "Album Artist", "Composer", "Conductor", "Lyricist", "Genre",
                     "Year", "Track", "Disc", "Comment", "DESCRIPTION", "Lyrics", "Copyright", "Encoder", "Encoded By",
                     "Publisher", "Language", "Grouping", "CREATION_TIME", "Compilation", "BPM", "ISRC", "TITLESORT",
@@ -238,7 +239,7 @@ class ApeTagTest {
                     "Writer", "Director", "Catalog", "EAN/UPC", "ASIN", "Media", "RELEASECOUNTRY", "RELEASESTATUS",
                     "RELEASETYPE", "SCRIPT", "WORK", "MOVEMENTNAME", "MOVEMENT", "MOVEMENTTOTAL", "SHOWMOVEMENT",
                     "WEBSITE", "LICENSE", "PLAY_COUNT", "ACOUSTID_ID", "SYNCEDLYRICS"), keys);
-            assertEquals(tags.entries(), ApeTag.parse(encoded).decode().entries());
+            assertEquals(tags.entries(), ApeTag.parse(encoded, MediaLimits.DEFAULT).decode().entries());
         }
 
         @Test
@@ -254,7 +255,7 @@ class ApeTagTest {
                     .addPicture(AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "", PNG))
                     .addPicture(AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "second", PNG))
                     .build();
-            var parsed = ApeTag.parse(ApeTag.encode(tags, List.of()));
+            var parsed = ApeTag.parse(ApeTag.encode(tags, List.of()), MediaLimits.DEFAULT);
             assertEquals(List.of("Fine Key", "Cover Art (Front)"), parsed.items().stream().map(ApeTag.Item::key).toList());
             assertArrayEquals(concat("Cover Art (Front).png\0".getBytes(StandardCharsets.UTF_8), PNG),
                     parsed.items().get(1).value());
@@ -262,7 +263,7 @@ class ApeTagTest {
             assertEquals(0, ApeTag.encode(MediaTags.builder().set("x", "y").build(), List.of()).length);
             var colliding = MediaTags.builder().set("cover art (front)", "text under a cover key")
                     .addPicture(AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "", PNG)).build();
-            assertEquals(List.of("Cover Art (Front)"), ApeTag.parse(ApeTag.encode(colliding, List.of())).items().stream()
+            assertEquals(List.of("Cover Art (Front)"), ApeTag.parse(ApeTag.encode(colliding, List.of()), MediaLimits.DEFAULT).items().stream()
                     .map(ApeTag.Item::key).toList(), "no key repeats");
         }
 
@@ -273,12 +274,12 @@ class ApeTagTest {
                     new ApeTag.Item("Cover Art (Front)", 2, PNG), new ApeTag.Item("Link", 5, "u".getBytes(StandardCharsets.UTF_8)));
             var tags = MediaTags.builder().set(StandardTag.TITLE, "t")
                     .addPicture(AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "", "f", PNG)).build();
-            var parsed = ApeTag.parse(ApeTag.encode(tags, preserved));
+            var parsed = ApeTag.parse(ApeTag.encode(tags, preserved), MediaLimits.DEFAULT);
             assertEquals(List.of("Title", "Private", "Link", "Cover Art (Front)"),
                     parsed.items().stream().map(ApeTag.Item::key).toList());
             assertEquals(5, parsed.items().get(2).flags());
             assertArrayEquals(new byte[]{1, 2}, parsed.items().get(1).value());
-            var onlyPreserved = ApeTag.parse(ApeTag.encode(MediaTags.empty(), preserved));
+            var onlyPreserved = ApeTag.parse(ApeTag.encode(MediaTags.empty(), preserved), MediaLimits.DEFAULT);
             assertEquals(4, onlyPreserved.items().size());
         }
 
@@ -294,7 +295,7 @@ class ApeTagTest {
                     .addPicture(AttachedPicture.of(AttachedPicture.Type.MEDIA, "image/png", "", PNG))
                     .addPicture(AttachedPicture.of(AttachedPicture.Type.ARTIST, "image/png", "artist", PNG))
                     .build();
-            var content = ApeTag.parse(ApeTag.encode(tags, List.of())).decode();
+            var content = ApeTag.parse(ApeTag.encode(tags, List.of()), MediaLimits.DEFAULT).decode();
             assertEquals(tags.entries(), content.entries());
             assertEquals(tags.pictures(), content.pictures());
         }

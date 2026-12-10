@@ -330,7 +330,7 @@ public final class AvifFiles {
                 var picture = reader.readFirstPicture(highBitDepth);
                 // the metadata of a sequence is that of the primary item it is shown in place of, when it has one
                 var item = file.primaryItem() == null ? null : primary(file);
-                var icc = item == null ? null : icc(file, item);
+                var icc = item == null ? null : icc(file, item, limits);
                 var image = new DecodedImage(picture, ImageFormat.AVIF, reader.orientation(), picture.width(),
                         picture.height(), Optional.ofNullable(icc == null ? null : icc.clone()),
                         Optional.ofNullable(item == null ? null : exif(source, file, item, limits)),
@@ -381,7 +381,7 @@ public final class AvifFiles {
         var highBitDepth = options.highBitDepth();
         var region = options.region().orElse(null);
         var shown = shown(source, file, primary, limits);
-        var icc = icc(file, primary);
+        var icc = icc(file, primary, limits);
         var hinted = ImageRegions.hinted(options);
         HeifStill result = null;
         HeifGeometry full = null;
@@ -540,19 +540,17 @@ public final class AvifFiles {
      *
      * @param file the parsed file
      * @param item the image item
+     * @param limits the bound of the derivation
      * @return the profile bytes of its {@code colr} property of type {@code prof} or {@code rICC},
      * or of the first input of each derived image down to a coded item that has one, or
      * {@code null}
      */
-    private static byte[] icc(HeifFile file, HeifItem item) {
-        var current = item;
-        for (var depth = 0; current != null && depth <= Reconstruction.MAX_DEPTH; depth++) {
+    private static byte[] icc(HeifFile file, HeifItem item, MediaLimits limits) {
+        for (var current : file.lineage(item, false, limits)) {
             var icc = current.property(HeifProperty.ColorIcc.class);
             if (icc != null) {
                 return icc.profile();
             }
-            var inputs = current.references("dimg");
-            current = current.type().equals("grid") || inputs.length == 0 ? null : file.item(inputs[0]);
         }
         return null;
     }
@@ -571,8 +569,7 @@ public final class AvifFiles {
      * @return the TIFF structure, or {@code null} when there is none
      */
     private static byte[] exif(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
-        var current = item;
-        for (var depth = 0; current != null && depth <= Reconstruction.MAX_DEPTH; depth++) {
+        for (var current : file.lineage(item, false, limits)) {
             for (var description : file.descriptionsOf(current.id())) {
                 if (!description.type().equals("Exif") || !description.isLocated()) {
                     continue;
@@ -586,8 +583,6 @@ public final class AvifFiles {
                     return null;
                 }
             }
-            var inputs = current.references("dimg");
-            current = current.type().equals("grid") || inputs.length == 0 ? null : file.item(inputs[0]);
         }
         return null;
     }

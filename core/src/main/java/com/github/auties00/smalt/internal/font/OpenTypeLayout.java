@@ -2,6 +2,7 @@
  * hb-ot-layout.cc). Copyright the HarfBuzz authors (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
@@ -42,14 +43,15 @@ public final class OpenTypeLayout {
     private static final int MAX_CONTEXT = 64;
 
     /**
-     * The most glyphs a run may grow to through substitutions.
+     * The fraction of {@link MediaLimits#maxEntries()} a run may grow to through substitutions, as a shift: each
+     * insertion moves the rest of the run, so the work grows with the square of its length.
      */
-    private static final int MAX_GLYPHS = 1 << 16;
+    private static final int GLYPHS_SHIFT = 4;
 
     /**
-     * The most lookup applications for one run, per glyph.
+     * The fraction of {@link MediaLimits#maxEntries()} lookups applied for one run, per glyph, as a shift.
      */
-    private static final int MAX_OPERATIONS_PER_GLYPH = 1024;
+    private static final int OPERATIONS_SHIFT = 10;
 
     /**
      * The lookup flags.
@@ -730,12 +732,14 @@ public final class OpenTypeLayout {
             this.buffer = buffer;
             this.table = table;
             this.rightToLeft = rightToLeft;
-            this.budget = (long) Math.max(64, buffer.length) * MAX_OPERATIONS_PER_GLYPH;
+            this.budget = (long) Math.max(64, buffer.length)
+                    * Math.max(1, font.limits().maxEntries() >> OPERATIONS_SHIFT);
         }
 
         private void spend() {
             if (++operations > budget) {
-                throw new MediaException.Malformed("the font's layout lookups run too long");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.ENTRIES, operations, budget,
+                        "the layout of a run applies more than " + budget + " of the font's lookups");
             }
         }
 
@@ -969,8 +973,11 @@ public final class OpenTypeLayout {
                         buffer.delete(index);
                         return index;
                     }
-                    if (buffer.length + count - 1 > MAX_GLYPHS) {
-                        throw new MediaException.Malformed("the font's substitutions grow the text too much");
+                    var grown = buffer.length + count - 1;
+                    var allowed = Math.max(1, font.limits().maxEntries() >> GLYPHS_SHIFT);
+                    if (grown > allowed) {
+                        throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.ENTRIES, grown,
+                                allowed, "the font's substitutions grow a run to more than " + allowed + " glyphs");
                     }
                     var klass = (buffer.props[index] & ShapeBuffer.LIGATURE) != 0 ? ShapeBuffer.BASE_GLYPH : 0;
                     var ligatureId = buffer.ligatureId(index);

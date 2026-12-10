@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.GlyphOutline;
 import com.github.auties00.smalt.internal.font.Rasterizer;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.Arrays;
 
@@ -15,27 +17,26 @@ import java.util.Arrays;
  * <p>An instance is not thread-safe.
  */
 final class Coverage {
-    /**
-     * The most pixels a mask may have.
-     */
-    static final long MAX_PIXELS = 1L << 26;
-
-    /**
-     * The most line segments an outline may have.
-     */
-    static final int MAX_SEGMENTS = 1 << 24;
-
+    private final MediaLimits limits;
     int left;
     int top;
     int width;
     int height;
     byte[] data;
 
-    Coverage(int left, int top, int width, int height) {
-        if ((long) width * height > MAX_PIXELS) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS, (long) width * height,
-                    MAX_PIXELS, "a subtitle mask of " + width + "x" + height + " is too large");
-        }
+    /**
+     * Constructs an empty mask.
+     *
+     * @param left the picture column of the left edge
+     * @param top the picture row of the top edge
+     * @param width the width in pixels
+     * @param height the height in pixels
+     * @param limits the bounds of this mask and of those it grows into
+     * @throws MediaException.LimitExceeded if the mask has more than {@link MediaLimits#maxPixels()} pixels
+     */
+    Coverage(int left, int top, int width, int height, MediaLimits limits) {
+        LimitChecks.checkArea(limits, width, height, "a subtitle mask");
+        this.limits = limits;
         this.left = left;
         this.top = top;
         this.width = width;
@@ -47,7 +48,7 @@ final class Coverage {
      * {@return a copy}
      */
     Coverage copy() {
-        var copy = new Coverage(left, top, width, height);
+        var copy = new Coverage(left, top, width, height, limits);
         System.arraycopy(data, 0, copy.data, 0, data.length);
         return copy;
     }
@@ -71,6 +72,7 @@ final class Coverage {
      * Collects lines and fills them into a mask.
      */
     static final class Lines implements GlyphOutline.LineSink {
+        private final MediaLimits limits;
         private double[] lines = new double[256];
         private int count;
         private double minX = Double.POSITIVE_INFINITY;
@@ -78,18 +80,18 @@ final class Coverage {
         private double maxX = Double.NEGATIVE_INFINITY;
         private double maxY = Double.NEGATIVE_INFINITY;
 
+        Lines(MediaLimits limits) {
+            this.limits = limits;
+        }
+
         @Override
         public void line(double x0, double y0, double x1, double y1) {
             if (!Double.isFinite(x0) || !Double.isFinite(y0) || !Double.isFinite(x1) || !Double.isFinite(y1)) {
                 return;
             }
+            LimitChecks.checkEntries(limits, count / 4 + 1L, "segments of a subtitle outline");
             if (count + 4 > lines.length) {
-                if (lines.length >= MAX_SEGMENTS * 4) {
-                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.ENTRIES,
-                            MAX_SEGMENTS + 1L, MAX_SEGMENTS, "a subtitle outline has more than " + MAX_SEGMENTS
-                            + " segments");
-                }
-                lines = Arrays.copyOf(lines, 2 * lines.length);
+                lines = Arrays.copyOf(lines, Math.max(count + 4, (int) Math.min(2L * lines.length, LimitChecks.MAX_ARRAY_BYTES)));
             }
             lines[count++] = x0;
             lines[count++] = y0;
@@ -125,7 +127,7 @@ final class Coverage {
             if (x1 <= x0 || y1 <= y0) {
                 return null;
             }
-            var mask = new Coverage(x0, y0, x1 - x0, y1 - y0);
+            var mask = new Coverage(x0, y0, x1 - x0, y1 - y0, limits);
             var raster = new Rasterizer(mask.width, mask.height);
             for (var index = 0; index < count; index += 4) {
                 raster.line(lines[index] - x0, lines[index + 1] - y0, lines[index + 2] - x0, lines[index + 3] - y0);
@@ -141,9 +143,10 @@ final class Coverage {
      * @param masks the masks, some {@code null}
      * @param count the number of masks
      * @param margin extra pixels on each side of the union
+     * @param limits the bounds of the sum
      * @return the sum, or {@code null} without masks
      */
-    static Coverage sum(Coverage[] masks, int count, int margin) {
+    static Coverage sum(Coverage[] masks, int count, int margin, MediaLimits limits) {
         int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
         for (var index = 0; index < count; index++) {
             var mask = masks[index];
@@ -158,7 +161,8 @@ final class Coverage {
         if (left == Integer.MAX_VALUE) {
             return null;
         }
-        var result = new Coverage(left - margin, top - margin, right - left + 2 * margin, bottom - top + 2 * margin);
+        var result = new Coverage(left - margin, top - margin, right - left + 2 * margin, bottom - top + 2 * margin,
+                limits);
         for (var index = 0; index < count; index++) {
             var mask = masks[index];
             if (mask == null) {
@@ -185,7 +189,7 @@ final class Coverage {
         if (margin <= 0) {
             return;
         }
-        var grown = new Coverage(left - margin, top - margin, width + 2 * margin, height + 2 * margin);
+        var grown = new Coverage(left - margin, top - margin, width + 2 * margin, height + 2 * margin, limits);
         for (var row = 0; row < height; row++) {
             System.arraycopy(data, row * width, grown.data, (row + margin) * grown.width + margin, width);
         }
@@ -197,14 +201,23 @@ final class Coverage {
     }
 
     /**
+     * {@return the radius of the kernel {@link #gaussian} uses for a variance, in pixels}
+     *
+     * @param variance the variance in squared pixels
+     */
+    static int radius(double variance) {
+        return variance > 0.001 ? (int) Math.ceil(3 * Math.sqrt(variance)) : 0;
+    }
+
+    /**
      * Blurs the mask with a Gaussian of given variances.
      *
      * @param varianceX the variance in x, in squared pixels
      * @param varianceY the variance in y, in squared pixels
      */
     void gaussian(double varianceX, double varianceY) {
-        var radiusX = varianceX > 0.001 ? (int) Math.ceil(3 * Math.sqrt(varianceX)) : 0;
-        var radiusY = varianceY > 0.001 ? (int) Math.ceil(3 * Math.sqrt(varianceY)) : 0;
+        var radiusX = radius(varianceX);
+        var radiusY = radius(varianceY);
         if (radiusX == 0 && radiusY == 0) {
             return;
         }

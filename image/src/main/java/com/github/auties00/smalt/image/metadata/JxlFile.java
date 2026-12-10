@@ -106,7 +106,7 @@ final class JxlFile implements ImageFile {
         XmpPacket xmp = null;
         if (container.xmp() != null) {
             try {
-                xmp = XmpPacket.parse(container.xmp());
+                xmp = XmpPacket.parse(container.xmp(), limits);
             } catch (MediaException.Malformed ignored) {
                 // a packet that does not parse is left out
             }
@@ -141,7 +141,7 @@ final class JxlFile implements ImageFile {
     private JumbfBox superbox(Box box) {
         var at = (int) box.offset();
         if (!box.type().equals("brob")) {
-            return ImageFiles.jumbf(data, at, (int) box.size());
+            return ImageFiles.jumbf(data, at, (int) box.size(), limits);
         }
         var start = at + (ByteArrays.u32be(data, at) == 1 ? 16 : 8) + 4;
         byte[] content;
@@ -151,7 +151,7 @@ final class JxlFile implements ImageFile {
             return null;
         }
         var bytes = box(JumbfBox.SUPERBOX, content);
-        return ImageFiles.jumbf(bytes, 0, bytes.length);
+        return ImageFiles.jumbf(bytes, 0, bytes.length, limits);
     }
 
     /**

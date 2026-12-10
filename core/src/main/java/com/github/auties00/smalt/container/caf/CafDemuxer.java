@@ -109,11 +109,6 @@ public final class CafDemuxer implements Demuxer {
     private static final int MAX_SMALL_CHUNK = 1 << 20;
 
     /**
-     * The largest packet of variable size, in bytes.
-     */
-    private static final int MAX_PACKET = 1 << 24;
-
-    /**
      * The source read.
      */
     private final MediaSource source;
@@ -290,7 +285,7 @@ public final class CafDemuxer implements Demuxer {
                 var count = header.packets;
                 this.offsets = new long[(int) count + 1];
                 this.frames = new long[(int) count + 1];
-                readTable(header.table, count, description.framesPerPacket, dataEnd < 0 ? -1 : dataEnd - dataStart);
+                readTable(header.table, count, description.framesPerPacket, dataEnd < 0 ? -1 : dataEnd - dataStart, limits);
                 this.packetCount = count;
                 totalFrames = frames[(int) count];
             }
@@ -630,8 +625,9 @@ public final class CafDemuxer implements Demuxer {
      * @param count the number of packets
      * @param framesPerPacket the frames of a packet, or 0 when the table holds them
      * @param dataSize the size of the audio data, or {@code -1} when unknown
+     * @param limits the bound of a packet
      */
-    private void readTable(byte[] table, long count, long framesPerPacket, long dataSize) {
+    private void readTable(byte[] table, long count, long framesPerPacket, long dataSize, MediaLimits limits) {
         var position = 0;
         var offset = 0L;
         var frame = 0L;
@@ -658,9 +654,7 @@ public final class CafDemuxer implements Demuxer {
                     packetFrames = packetFrames << 7 | read & 0x7F;
                 } while ((read & 0x80) != 0 && packetFrames < 1L << 40);
             }
-            if (bytes > MAX_PACKET) {
-                throw new MediaException.Malformed("CAF packet of " + bytes + " bytes");
-            }
+            LimitChecks.checkAllocation(limits, bytes);
             offset += bytes;
             frame += packetFrames;
         }

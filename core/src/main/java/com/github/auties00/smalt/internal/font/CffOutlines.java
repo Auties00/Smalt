@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.Arrays;
 
@@ -19,7 +21,8 @@ import java.util.Arrays;
  * the Standard Encoding through the charset.
  *
  * <p>Every offset and count is checked, the subroutine nesting is limited to the format's 10 levels
- * and the operand stack to its limit, so damaged data fails with {@link MediaException.Malformed}.
+ * and the operand stack to its limit, so damaged data fails with {@link MediaException.Malformed}; the length of a
+ * charstring's run, which the format does not bound, is checked against the {@link MediaLimits}.
  * Instances are immutable and thread-safe.
  */
 final class CffOutlines {
@@ -27,11 +30,6 @@ final class CffOutlines {
      * The deepest subroutine nesting (Type 2 limit).
      */
     private static final int MAX_NESTING = 10;
-
-    /**
-     * The most operators run for one glyph, which stops subroutine loops.
-     */
-    private static final int MAX_OPERATIONS = 1 << 18;
 
     /**
      * The codes 161 to 255 of the Standard Encoding, as string identifiers (0 when unencoded); codes 32 to
@@ -47,6 +45,7 @@ final class CffOutlines {
     };
 
     private final byte[] data;
+    private final MediaLimits limits;
     private final boolean cff2;
     private final Index charStrings;
     private final Index globalSubrs;
@@ -82,9 +81,10 @@ final class CffOutlines {
      */
     private final double[] matrix;
 
-    private CffOutlines(byte[] data, boolean cff2, Index charStrings, Index globalSubrs, Index[] localSubrs,
-                        int[] fdSelect, int[] regionCounts, int[] defaultVsIndex, int[] charset, double[] matrix) {
+    private CffOutlines(byte[] data, MediaLimits limits, boolean cff2, Index charStrings, Index globalSubrs,
+                        Index[] localSubrs, int[] fdSelect, int[] regionCounts, int[] defaultVsIndex, int[] charset, double[] matrix) {
         this.data = data;
+        this.limits = limits;
         this.cff2 = cff2;
         this.charStrings = charStrings;
         this.globalSubrs = globalSubrs;
@@ -105,10 +105,12 @@ final class CffOutlines {
      * @param cff2 whether the table is {@code CFF2}
      * @param glyphCount the glyph count of {@code maxp}
      * @param unitsPerEm the units per em of {@code head}
+     * @param limits the bounds of the charstrings run
      * @return the outlines
      * @throws MediaException.Malformed if the table is damaged
      */
-    static CffOutlines read(byte[] data, int offset, int length, boolean cff2, int glyphCount, int unitsPerEm) {
+    static CffOutlines read(byte[] data, int offset, int length, boolean cff2, int glyphCount, int unitsPerEm,
+                            MediaLimits limits) {
         var end = offset + length;
         if (length < 4) {
             throw new MediaException.Malformed("the CFF table is truncated");
@@ -189,8 +191,16 @@ final class CffOutlines {
         if (!cff2 && !top.has(12 << 8 | 30)) {
             charset = charset(data, offset, end, top.integer(15, 0), glyphCount);
         }
-        return new CffOutlines(data, cff2, charStrings, globalSubrs, locals, fdSelect, regionCounts, vsIndex, charset,
-                matrix);
+        return new CffOutlines(data, limits, cff2, charStrings, globalSubrs, locals, fdSelect, regionCounts, vsIndex,
+                charset, matrix);
+    }
+
+    /**
+     * {@return an upper estimate of the memory the outlines hold besides the file, in bytes}
+     */
+    long footprint() {
+        return 64L * localSubrs.length + (fdSelect == null ? 0 : 4L * fdSelect.length)
+                + (charset == null ? 0 : 4L * charset.length);
     }
 
     /**
@@ -199,6 +209,7 @@ final class CffOutlines {
      * @param glyph the glyph index, below the glyph count
      * @return the outline in design units, y up
      * @throws MediaException.Malformed if the charstring is damaged
+     * @throws MediaException.LimitExceeded if it runs more than {@link MediaLimits#maxEntries()} operators and operands
      */
     GlyphPath path(int glyph) {
         var path = new GlyphPath();
@@ -448,9 +459,7 @@ final class CffOutlines {
         private void execute(int start, int end, int nesting, int seacDepth) {
             var position = start;
             while (position < end && !ended) {
-                if (++operations > MAX_OPERATIONS) {
-                    throw new MediaException.Malformed("a CFF charstring runs too long");
-                }
+                LimitChecks.checkEntries(limits, ++operations, "operators and operands run for a CFF glyph");
                 var b0 = data[position++] & 0xFF;
                 if (b0 >= 32 || b0 == 28) {
                     double value;
@@ -1072,9 +1081,6 @@ final class CffOutlines {
                             if (done) {
                                 break;
                             }
-                        }
-                        if (real.length() > 64) {
-                            throw new MediaException.Malformed("a CFF real number is too long");
                         }
                     }
                     try {

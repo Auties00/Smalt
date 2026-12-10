@@ -407,7 +407,7 @@ final class TiffRewriter {
         }
         Ifd ifd;
         try {
-            ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY);
+            ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
         } catch (MediaException.Malformed exception) {
             return;
         }
@@ -704,7 +704,7 @@ final class TiffRewriter {
                 // the page's directory is rewritten in place; only the entries it keeps stay referenced
                 Ifd page;
                 try {
-                    page = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY);
+                    page = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
                 } catch (MediaException.Malformed exception) {
                     continue;
                 }
@@ -727,7 +727,7 @@ final class TiffRewriter {
             }
             Ifd ifd;
             try {
-                ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY);
+                ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
             } catch (MediaException.Malformed exception) {
                 continue;
             }

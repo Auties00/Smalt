@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,12 +73,12 @@ class Mp4KeyedMetadataTest {
     }
 
     static Mp4Boxes.Box root(byte[] box) {
-        return Mp4Boxes.children(box, 0, box.length).getFirst();
+        return Mp4Boxes.children(box, 0, box.length, MediaLimits.DEFAULT).getFirst();
     }
 
     static Map<String, List<String>> decoded(byte[] box) {
         var result = new LinkedHashMap<String, List<String>>();
-        for (var item : Mp4KeyedMetadata.parse(box, root(box)).items()) {
+        for (var item : Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT).items()) {
             result.put(item.key(), item.values());
         }
         return result;
@@ -112,7 +113,7 @@ class Mp4KeyedMetadataTest {
     void opaque(int type, String hex) {
         var payload = hex.equals("''") ? new byte[0] : HexFormat.of().parseHex(hex);
         var box = meta(false, List.of(item("com.example.binary", type, payload)));
-        var parsed = Mp4KeyedMetadata.parse(box, root(box));
+        var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
         assertEquals(1, parsed.items().size());
         assertFalse(parsed.items().getFirst().isDecoded());
         assertNull(parsed.items().getFirst().values());
@@ -123,16 +124,16 @@ class Mp4KeyedMetadataTest {
     void otherItems() {
         var namespaced = new Item("com.example.udta", "udta", List.<Object[]>of(new Object[]{1, 0, "x".getBytes()}));
         var box = meta(true, List.of(namespaced, item("bad=key", 1, "x".getBytes()), item("good", 1, "y".getBytes())));
-        var parsed = Mp4KeyedMetadata.parse(box, root(box));
+        var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
         assertEquals(3, parsed.items().size());
         assertFalse(parsed.items().get(0).isDecoded());
         assertFalse(parsed.items().get(1).isDecoded());
         assertEquals(List.of("y"), parsed.items().get(2).values());
         // an ilst item naming key 9 of a keys box of one key is left out
         var dangling = meta(false, List.of(item("one", 1, "1".getBytes()))).clone();
-        var ilst = Mp4Boxes.find(Mp4Boxes.children(dangling, 8, dangling.length), "ilst");
+        var ilst = Mp4Boxes.find(Mp4Boxes.children(dangling, 8, dangling.length, MediaLimits.DEFAULT), "ilst");
         ByteBuffer.wrap(dangling).putInt(ilst.payload() + 4, 9);
-        assertTrue(Mp4KeyedMetadata.parse(dangling, root(dangling)).items().isEmpty());
+        assertTrue(Mp4KeyedMetadata.parse(dangling, root(dangling), MediaLimits.DEFAULT).items().isEmpty());
     }
 
     @Test
@@ -143,19 +144,19 @@ class Mp4KeyedMetadataTest {
                 item("com.example.text", 1, "text".getBytes()), item("com.example.binary", 0, new byte[]{9}));
         for (var fullBox : new boolean[]{false, true}) {
             var box = meta(fullBox, items);
-            var parsed = Mp4KeyedMetadata.parse(box, root(box));
+            var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
             var values = new LinkedHashMap<String, List<String>>();
             values.put("com.example.float", List.of("1.5"));
             values.put("com.example.short", List.of("-2"));
             values.put("com.example.unsigned", List.of("200"));
             values.put("com.example.text", List.of("text"));
-            assertArrayEquals(box, parsed.rebuild(box, root(box), values, true));
+            assertArrayEquals(box, parsed.rebuild(box, root(box), values, true, MediaLimits.DEFAULT));
             values.put("com.example.float", List.of("-0.25"));
             values.put("com.example.short", List.of("x"));
             values.put("com.example.unsigned", List.of("256"));
             values.put("com.example.new", List.of("added"));
-            var rebuilt = parsed.rebuild(box, root(box), values, true);
-            var reparsed = Mp4KeyedMetadata.parse(rebuilt, root(rebuilt));
+            var rebuilt = parsed.rebuild(box, root(box), values, true, MediaLimits.DEFAULT);
+            var reparsed = Mp4KeyedMetadata.parse(rebuilt, root(rebuilt), MediaLimits.DEFAULT);
             var types = new ArrayList<Integer>();
             for (var item : reparsed.items()) {
                 types.add(item.isDecoded() ? item.form().type() : -1);
@@ -169,10 +170,11 @@ class Mp4KeyedMetadataTest {
             assertEquals(4, reparsed.items().getFirst().form().width());
             assertEquals(fullBox, rebuilt.length >= 12 && ByteBuffer.wrap(rebuilt).getInt(8) == 0);
             // without keeping opaque items, and with every key removed, the box disappears
-            assertEquals(5, Mp4KeyedMetadata.parse(box, root(box)).items().size());
-            assertEquals(0, parsed.rebuild(box, root(box), Map.of(), false).length);
-            var binaryOnly = parsed.rebuild(box, root(box), Map.of(), true);
-            assertEquals(List.of("com.example.binary"), Mp4KeyedMetadata.parse(binaryOnly, root(binaryOnly)).items()
+            assertEquals(5, Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT).items().size());
+            assertEquals(0, parsed.rebuild(box, root(box), Map.of(), false, MediaLimits.DEFAULT).length);
+            var binaryOnly = parsed.rebuild(box, root(box), Map.of(), true, MediaLimits.DEFAULT);
+            assertEquals(List.of("com.example.binary"), Mp4KeyedMetadata.parse(binaryOnly, root(binaryOnly),
+                    MediaLimits.DEFAULT).items()
                     .stream().map(Mp4KeyedMetadata.Item::key).toList());
         }
     }
@@ -182,11 +184,12 @@ class Mp4KeyedMetadataTest {
     void forms() {
         var box = meta(false, List.of(new Item("com.example.int", "mdta", List.<Object[]>of(
                 new Object[]{21, 0x00550045, be(4, 7)}))));
-        var parsed = Mp4KeyedMetadata.parse(box, root(box));
-        var rebuilt = parsed.rebuild(box, root(box), Map.of("com.example.int", List.of("-9", "10")), false);
-        var item = Mp4KeyedMetadata.parse(rebuilt, root(rebuilt)).items().getFirst();
+        var parsed = Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT);
+        var rebuilt = parsed.rebuild(box, root(box), Map.of("com.example.int", List.of("-9", "10")), false,
+                MediaLimits.DEFAULT);
+        var item = Mp4KeyedMetadata.parse(rebuilt, root(rebuilt), MediaLimits.DEFAULT).items().getFirst();
         assertEquals(List.of("-9", "10"), item.values());
-        var atoms = Mp4Boxes.children(item.body(), 0, item.body().length);
+        var atoms = Mp4Boxes.children(item.body(), 0, item.body().length, MediaLimits.DEFAULT);
         assertEquals(2, atoms.size());
         for (var atom : atoms) {
             assertEquals(20, atom.size());
@@ -217,11 +220,11 @@ class Mp4KeyedMetadataTest {
         values.put("com.apple.quicktime.make", List.of("Apple"));
         values.put("com.apple.quicktime.model", List.of("iPhone", "second"));
         var box = Mp4KeyedMetadata.create(values);
-        assertTrue(Mp4KeyedMetadata.isKeyed(box, root(box)));
+        assertTrue(Mp4KeyedMetadata.isKeyed(box, root(box), MediaLimits.DEFAULT));
         assertEquals(values, decoded(box));
         assertEquals(8, Mp4KeyedMetadata.childrenStart(box, root(box)), "no version and flags");
         assertEquals("hdlr", Mp4Boxes.type(box, 12));
-        for (var item : Mp4KeyedMetadata.parse(box, root(box)).items()) {
+        for (var item : Mp4KeyedMetadata.parse(box, root(box), MediaLimits.DEFAULT).items()) {
             assertEquals(1, item.form().type());
             assertEquals(0, item.form().locale());
         }

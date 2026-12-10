@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.font.GlyphPath;
@@ -98,6 +99,7 @@ public final class AssRenderer {
 
     private final AssTrack track;
     private final FontSet fonts;
+    private final MediaLimits limits;
     private final Map<Object, int[]> placed = new HashMap<>();
 
     /**
@@ -114,10 +116,12 @@ public final class AssRenderer {
      *
      * @param header the script header, or empty
      * @param fonts the fonts the events may name and fall back to
+     * @param limits the bounds of the masks and outlines drawn
      */
-    public AssRenderer(String header, FontSet fonts) {
+    public AssRenderer(String header, FontSet fonts, MediaLimits limits) {
         this.track = AssTrack.parse(header);
         this.fonts = fonts;
+        this.limits = limits;
     }
 
     /**
@@ -1748,7 +1752,7 @@ public final class AssRenderer {
 
         private void outlineGlyph(Glyph info) {
             if (info.drawing != null) {
-                var shape = AssDrawing.parse(info.drawing);
+                var shape = AssDrawing.parse(info.drawing, limits);
                 if (shape.isEmpty()) {
                     return;
                 }
@@ -2441,10 +2445,39 @@ public final class AssRenderer {
             return m;
         }
 
-        private Coverage rasterize(GlyphPath path, double[] matrix) {
-            var lines = new Coverage.Lines();
+        /**
+         * Fills an outline into a mask clipped to the pixels that can reach the picture: those the blur of a run
+         * spreads into it, those its shadow moves into it, up to a picture width or height away, and, for an event
+         * that avoiding collisions may move, those up to a picture height above and below it.
+         *
+         * @param path the outline
+         * @param matrix the projective transform to the picture
+         * @param run the run whose blur and shadow apply to the mask, or {@code null} for none
+         * @return the mask, or {@code null} when nothing is covered
+         */
+        private Coverage rasterize(GlyphPath path, double[] matrix, Combined run) {
+            var lines = new Coverage.Lines(limits);
             path.flatten(matrix, TOLERANCE, lines);
-            return lines.fill(-frameWidth, -frameHeight, 2 * frameWidth, 2 * frameHeight);
+            var marginX = run == null ? 0 : margin(run.blurX, run.be);
+            var marginY = run == null ? 0 : margin(run.blurY, run.be);
+            var left = run == null ? 0 : (int) Math.clamp(Math.ceil(run.shadowX), 0, frameWidth);
+            var right = run == null ? 0 : (int) Math.clamp(Math.ceil(-run.shadowX), 0, frameWidth);
+            var top = detectCollisions ? frameHeight
+                    : run == null ? 0 : (int) Math.clamp(Math.ceil(run.shadowY), 0, frameHeight);
+            var bottom = detectCollisions ? frameHeight
+                    : run == null ? 0 : (int) Math.clamp(Math.ceil(-run.shadowY), 0, frameHeight);
+            return lines.fill(-left - marginX, -top - marginY, frameWidth + right + marginX,
+                    frameHeight + bottom + marginY);
+        }
+
+        /**
+         * {@return how far the blurs of a run carry coverage, with the pixel a sub-pixel shift needs}
+         *
+         * @param variance the variance of its Gaussian blur, in squared pixels
+         * @param passes the passes of its box blur
+         */
+        private static int margin(double variance, int passes) {
+            return Coverage.radius(variance) + passes + 2;
         }
 
         private void renderAndCombineGlyphs(double deviceX, double deviceY) {
@@ -2506,8 +2539,8 @@ public final class AssRenderer {
                 if (run.effectType == EF_KARAOKE_KF) {
                     run.effectTiming = Math.round(run.leftmostX + run.effectTiming);
                 }
-                run.fill = Coverage.sum(run.fills.toArray(Coverage[]::new), run.fills.size(), 0);
-                run.border = Coverage.sum(run.borders.toArray(Coverage[]::new), run.borders.size(), 0);
+                run.fill = Coverage.sum(run.fills.toArray(Coverage[]::new), run.fills.size(), 0, limits);
+                run.border = Coverage.sum(run.borders.toArray(Coverage[]::new), run.borders.size(), 0, limits);
                 var flags = run.flags;
                 if ((flags & FILTER_NONZERO_BORDER) == 0 || (flags & FILTER_BORDER_STYLE_3) != 0) {
                     synthBlur(run.fill, run.be, run.blurX, run.blurY);
@@ -2564,7 +2597,7 @@ public final class AssRenderer {
                 info.outline.flatten(m2, 1, (x0, y0, x1, y1) -> minimum[0] = Math.min(minimum[0], Math.min(x0, x1)));
                 run.leftmostX = Math.min(run.leftmostX, minimum[0]);
             }
-            var fill = rasterize(info.outline, m2);
+            var fill = rasterize(info.outline, m2, run);
             if (fill != null) {
                 run.fills.add(fill);
             }
@@ -2581,7 +2614,7 @@ public final class AssRenderer {
                 var box = new GlyphPath();
                 box.rectangle(0, 0, 1, 1);
                 var m = scaled(m1, width + 2 * bordX, height + 2 * bordY, -bordX, -bordY - info.asc);
-                var border = rasterize(box, m);
+                var border = rasterize(box, m, run);
                 if (border != null) {
                     run.borders.add(border);
                 }
@@ -2601,7 +2634,7 @@ public final class AssRenderer {
             var scale = Math.max(Math.abs(info.transformScaleX), Math.abs(info.transformScaleY));
             var tolerance = TOLERANCE / Math.max(scale, 1e-6);
             var stroked = Stroker.stroke(info.outline, Math.max(radiusX, 1e-4), Math.max(radiusY, 1e-4), tolerance);
-            var border = rasterize(stroked, m2);
+            var border = rasterize(stroked, m2, run);
             if (border != null) {
                 run.borders.add(border);
             }
@@ -2637,15 +2670,15 @@ public final class AssRenderer {
                 }
             }
             if (clipDrawing != null) {
-                var shape = AssDrawing.parse(clipDrawing);
+                var shape = AssDrawing.parse(clipDrawing, limits);
                 if (!shape.isEmpty()) {
                     var scaleBase = clipDrawingScale - 1 >= 31 || clipDrawingScale - 1 < 0 ? 0
                             : 1L << (clipDrawingScale - 1);
                     var w = scaleBase > 0 ? 1.0 / scaleBase : 0;
                     var m = new double[]{screenScaleX * w, 0, 0, 0, screenScaleY * w, 0, 0, 0, 1};
-                    images.vectorClip = rasterize(shape.path(), m);
+                    images.vectorClip = rasterize(shape.path(), m, null);
                     if (images.vectorClip == null) {
-                        images.vectorClip = new Coverage(0, 0, 1, 1);
+                        images.vectorClip = new Coverage(0, 0, 1, 1, limits);
                     }
                     images.inverseVectorClip = clipDrawingMode != 0;
                 }
@@ -2662,7 +2695,7 @@ public final class AssRenderer {
             if (right - left < 1 || bottom - top < 1) {
                 return;
             }
-            var mask = new Coverage(left, top, right - left, bottom - top);
+            var mask = new Coverage(left, top, right - left, bottom - top, limits);
             Arrays.fill(mask.data, (byte) 0xFF);
             images.images.addFirst(new Image(mask, c[3], c[3], Integer.MAX_VALUE));
         }

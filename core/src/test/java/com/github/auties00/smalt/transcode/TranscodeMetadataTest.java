@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -49,7 +50,7 @@ class TranscodeMetadataTest {
         @DisplayName("keeps the EXIF block without its thumbnail, with the output size and a normal orientation")
         void keep() {
             var decoded = camera(Optional.empty(), xmp());
-            var options = TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE)
+            var options = TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.ofQuality(80), ImageFormat.PNG, 320, 240);
             assertEquals(Orientation.NORMAL, options.orientation().orElseThrow());
             var exif = options.exif().orElseThrow();
@@ -69,7 +70,7 @@ class TranscodeMetadataTest {
         @DisplayName("removes the GPS directory and the exif:GPS properties and keeps the rest")
         void stripLocation() {
             var decoded = camera(Optional.empty(), xmp());
-            var options = TranscodeMetadata.of(decoded, MetadataMode.STRIP_LOCATION, ColorMode.KEEP_PROFILE)
+            var options = TranscodeMetadata.of(decoded, MetadataMode.STRIP_LOCATION, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4);
             var exif = options.exif().orElseThrow();
             assertFalse(ExifBlocks.hasGps(exif));
@@ -89,9 +90,9 @@ class TranscodeMetadataTest {
         void unparsable() {
             var garbage = "<not xmp".getBytes(StandardCharsets.UTF_8);
             var decoded = camera(Optional.empty(), garbage);
-            assertTrue(TranscodeMetadata.of(decoded, MetadataMode.STRIP_LOCATION, ColorMode.KEEP_PROFILE)
+            assertTrue(TranscodeMetadata.of(decoded, MetadataMode.STRIP_LOCATION, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4).xmp().isEmpty());
-            assertArrayEquals(garbage, TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE)
+            assertArrayEquals(garbage, TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4).xmp().orElseThrow());
         }
 
@@ -102,7 +103,7 @@ class TranscodeMetadataTest {
                     4, Optional.empty(), Optional.of("not a TIFF block".getBytes(StandardCharsets.US_ASCII)),
                     Optional.empty(), Optional.empty());
             for (var mode : new MetadataMode[]{MetadataMode.KEEP, MetadataMode.STRIP_LOCATION}) {
-                var options = TranscodeMetadata.of(broken, mode, ColorMode.KEEP_PROFILE)
+                var options = TranscodeMetadata.of(broken, mode, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                         .apply(ImageEncoderOptions.defaults(), ImageFormat.JPEG, 4, 4);
                 assertTrue(options.exif().isEmpty(), mode.toString());
             }
@@ -116,7 +117,7 @@ class TranscodeMetadataTest {
                     .build();
             var decoded = new DecodedImage(RgbaPicture.allocate(4, 4, false), ImageFormat.PNG, Orientation.NORMAL, 4,
                     4, Optional.empty(), Optional.of(large), Optional.empty(), Optional.empty());
-            var metadata = TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE);
+            var metadata = TranscodeMetadata.of(decoded, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT);
             assertTrue(metadata.apply(ImageEncoderOptions.defaults(), ImageFormat.JPEG, 4, 4).exif().isEmpty());
             assertArrayEquals(large, metadata.apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4).exif()
                     .orElseThrow());
@@ -124,7 +125,7 @@ class TranscodeMetadataTest {
                     .build();
             var small = new DecodedImage(RgbaPicture.allocate(4, 4, false), ImageFormat.PNG, Orientation.NORMAL, 4, 4,
                     Optional.empty(), Optional.of(fits), Optional.empty(), Optional.empty());
-            assertArrayEquals(fits, TranscodeMetadata.of(small, MetadataMode.KEEP, ColorMode.KEEP_PROFILE)
+            assertArrayEquals(fits, TranscodeMetadata.of(small, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.JPEG, 4, 4).exif().orElseThrow());
         }
 
@@ -135,7 +136,7 @@ class TranscodeMetadataTest {
                     .getBytes(StandardCharsets.UTF_8);
             var decoded = camera(Optional.empty(), plain);
             for (var mode : new MetadataMode[]{MetadataMode.KEEP, MetadataMode.STRIP_LOCATION}) {
-                assertArrayEquals(plain, TranscodeMetadata.of(decoded, mode, ColorMode.KEEP_PROFILE)
+                assertArrayEquals(plain, TranscodeMetadata.of(decoded, mode, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                         .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 9, 9).xmp().orElseThrow(), mode.toString());
             }
         }
@@ -146,7 +147,7 @@ class TranscodeMetadataTest {
             var decoded = camera(Optional.of(ColorProfile.displayP3()), xmp());
             var carried = ImageEncoderOptions.builder().exif(ExifBlockBuilder.camera(false, 1).build())
                     .xmp(xmp()).colorProfile(ColorProfile.adobeRgb()).build();
-            var options = TranscodeMetadata.of(decoded, MetadataMode.STRIP, ColorMode.KEEP_PROFILE)
+            var options = TranscodeMetadata.of(decoded, MetadataMode.STRIP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(carried, ImageFormat.PNG, 4, 4);
             assertTrue(options.exif().isEmpty());
             assertTrue(options.xmp().isEmpty());
@@ -163,9 +164,9 @@ class TranscodeMetadataTest {
         @DisplayName("records the declared profile with KEEP_PROFILE and none with CONVERT_TO_SRGB")
         void modes(MetadataMode metadata) {
             var decoded = camera(Optional.of(ColorProfile.displayP3()), null);
-            assertEquals(ColorProfile.displayP3(), TranscodeMetadata.of(decoded, metadata, ColorMode.KEEP_PROFILE)
+            assertEquals(ColorProfile.displayP3(), TranscodeMetadata.of(decoded, metadata, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4).colorProfile().orElseThrow());
-            assertTrue(TranscodeMetadata.of(decoded, metadata, ColorMode.CONVERT_TO_SRGB)
+            assertTrue(TranscodeMetadata.of(decoded, metadata, ColorMode.CONVERT_TO_SRGB, MediaLimits.DEFAULT)
                     .apply(ImageEncoderOptions.defaults(), ImageFormat.PNG, 4, 4).colorProfile().isEmpty());
         }
 
@@ -175,9 +176,9 @@ class TranscodeMetadataTest {
             var picture = RgbaPicture.allocate(2, 2, false);
             var implied = new DecodedImage(picture, ImageFormat.PNG, Orientation.NORMAL, 2, 2, Optional.empty(),
                     Optional.empty(), Optional.of(ColorProfile.srgb()));
-            assertNull(TranscodeMetadata.of(implied, MetadataMode.KEEP, ColorMode.KEEP_PROFILE).profile());
+            assertNull(TranscodeMetadata.of(implied, MetadataMode.KEEP, ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT).profile());
             assertSame(TranscodeMetadata.none(), TranscodeMetadata.of(implied, MetadataMode.STRIP,
-                    ColorMode.KEEP_PROFILE));
+                    ColorMode.KEEP_PROFILE, MediaLimits.DEFAULT));
         }
     }
 

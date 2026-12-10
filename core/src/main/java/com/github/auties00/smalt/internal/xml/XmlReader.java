@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.internal.xml;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,8 +16,7 @@ import java.util.Map;
  * <p>Elements, attributes, character data, CDATA sections, comments and processing instructions
  * are supported, with namespace declarations, the five predefined entities and numeric character
  * references. Document type declarations are rejected, so no external entity is ever resolved
- * and no entity can expand; nesting is bounded, so hostile input raises
- * {@link MediaException.Malformed} only. Control characters XML 1.0 cannot hold (C0 controls
+ * and no entity can expand; the nesting and the number of elements are bounded by the {@link MediaLimits}. Control characters XML 1.0 cannot hold (C0 controls
  * other than tab, line feed and carriage return) are dropped from character data and attribute
  * values, as {@link #escape} drops them, so that a parsed value survives being written back.
  */
@@ -26,19 +27,11 @@ public final class XmlReader {
     public static final String XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
     /**
-     * The deepest element nesting accepted.
-     */
-    private static final int MAX_DEPTH = 64;
-
-    /**
-     * The largest number of elements accepted.
-     */
-    private static final int MAX_ELEMENTS = 1 << 20;
-
-    /**
      * The text being parsed.
      */
     private final String text;
+
+    private final MediaLimits limits;
 
     /**
      * The index of the next character.
@@ -54,28 +47,32 @@ public final class XmlReader {
      * Constructs a reader.
      *
      * @param text the document
+     * @param limits the bounds of the element nesting and count
      */
-    private XmlReader(String text) {
+    private XmlReader(String text, MediaLimits limits) {
         this.text = text;
+        this.limits = limits;
     }
 
     /**
      * Parses a document and returns its root element.
      *
      * @param text the document
+     * @param limits the bounds of the element nesting and count
      * @return the root element
-     * @throws MediaException.Malformed if the document is not well formed, declares a document type, or nests too
-     * deeply
+     * @throws MediaException.Malformed if the document is not well formed or declares a document type
+     * @throws MediaException.LimitExceeded if the elements nest deeper than {@link MediaLimits#maxDepth()} or number
+     * more than {@link MediaLimits#maxEntries()}
      */
-    public static Element parse(String text) {
-        var reader = new XmlReader(text);
+    public static Element parse(String text, MediaLimits limits) {
+        var reader = new XmlReader(text, limits);
         reader.skipMisc();
         if (reader.position >= text.length() || text.charAt(reader.position) != '<') {
             throw new MediaException.Malformed("XML document without a root element");
         }
         var namespaces = new HashMap<String, String>();
         namespaces.put("xml", XML_NAMESPACE);
-        return reader.element(namespaces, 0);
+        return reader.element(namespaces, 1);
     }
 
     /**
@@ -117,16 +114,12 @@ public final class XmlReader {
      * Parses one element starting at {@code <}.
      *
      * @param inherited the namespace bindings in scope, keyed by prefix ({@code ""} for the default namespace)
-     * @param depth the nesting depth
+     * @param depth the nesting depth, 1 for the root
      * @return the element
      */
     private Element element(Map<String, String> inherited, int depth) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("XML nesting deeper than " + MAX_DEPTH + " elements");
-        }
-        if (++elements > MAX_ELEMENTS) {
-            throw new MediaException.Malformed("more than " + MAX_ELEMENTS + " XML elements");
-        }
+        LimitChecks.checkDepth(limits, depth, "XML elements");
+        LimitChecks.checkEntries(limits, ++elements, "elements of an XML document");
         position++;
         var qualified = name();
         var rawAttributes = new LinkedHashMap<String, String>();

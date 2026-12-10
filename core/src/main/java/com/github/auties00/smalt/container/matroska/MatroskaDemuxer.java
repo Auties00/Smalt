@@ -818,18 +818,18 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     /**
-     * Decodes every edition of the {@code Chapters} element for playback; damaged chapters leave none.
+     * Decodes every edition of the {@code Chapters} element for playback; damaged chapters and chapters above the limits leave none.
      *
      * @param header the parsed header
      * @return the editions
      */
-    private static List<MatroskaTags.EditionEntry> editionEntries(SegmentHeader header) {
+    private List<MatroskaTags.EditionEntry> editionEntries(SegmentHeader header) {
         if (header.chaptersData == null) {
             return List.of();
         }
         try {
-            return List.copyOf(MatroskaTags.decodeEditionEntries(header.chaptersData, header.chaptersElement));
-        } catch (MediaException.Malformed ignored) {
+            return List.copyOf(MatroskaTags.decodeEditionEntries(header.chaptersData, header.chaptersElement, limits));
+        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
             // chapters are descriptive; damaged Chapters leave the file playable as stored
             return List.of();
         }
@@ -1152,7 +1152,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 header.tagsParsed = true;
                 try {
                     parseTags(header, body);
-                } catch (MediaException.Malformed ignored) {
+                } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
                     // tags are descriptive; a damaged Tags element leaves the file playable
                 }
             }
@@ -1160,7 +1160,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 header.chaptersParsed = true;
                 try {
                     parseChapters(header, body);
-                } catch (MediaException.Malformed ignored) {
+                } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
                     // chapters are descriptive; damaged Chapters leave the file playable
                 }
             }
@@ -1168,7 +1168,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 header.attachmentsParsed = true;
                 try {
                     parseAttachments(header, body);
-                } catch (MediaException.Malformed ignored) {
+                } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
                     // attachments are descriptive; damaged Attachments leave the file playable
                 }
             }
@@ -1298,7 +1298,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header the collected header
      * @param body the element data
      */
-    private static void parseTags(SegmentHeader header, EbmlCursor body) {
+    private void parseTags(SegmentHeader header, EbmlCursor body) {
         while (body.hasMore()) {
             var tag = body.next();
             if (tag.id() != EbmlIds.TAG) {
@@ -1313,7 +1313,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 var element = content.next();
                 if (element.id() == EbmlIds.TARGETS) {
                     var payload = element.payload();
-                    var targets = MatroskaTags.targets(payload.array(), payload.asElement(EbmlIds.TARGETS));
+                    var targets = MatroskaTags.targets(payload.array(), payload.asElement(EbmlIds.TARGETS), limits);
                     trackUid = targets.trackUid();
                     global = targets.global();
                     typeValue = targets.typeValue();
@@ -1715,20 +1715,21 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     /**
-     * Decodes the editions of the {@code Chapters} element; damaged chapters leave none.
+     * Decodes the editions of the {@code Chapters} element; damaged chapters and chapters above the limits leave
+     * none.
      *
      * @param header the parsed header
      * @param durationMicros the segment duration, or {@code -1}
      * @return the visible editions
      */
-    private static List<ChapterEdition> editions(SegmentHeader header, long durationMicros) {
+    private List<ChapterEdition> editions(SegmentHeader header, long durationMicros) {
         if (header.chaptersData == null) {
             return List.of();
         }
         try {
             return List.copyOf(MatroskaTags.decodeEditions(header.chaptersData, header.chaptersElement,
-                    durationMicros));
-        } catch (MediaException.Malformed ignored) {
+                    durationMicros, limits));
+        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
             // chapters are descriptive; damaged Chapters leave the file playable
             return List.of();
         }
@@ -2370,10 +2371,11 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header receives the pictures and attachments
      * @param body the element data
      */
-    private static void parseAttachments(SegmentHeader header, EbmlCursor body) {
+    private void parseAttachments(SegmentHeader header, EbmlCursor body) {
         var pictures = new ArrayList<AttachedPicture>();
         var files = new ArrayList<Attachment>();
-        MatroskaTags.decodeAttachments(body.array(), body.asElement(EbmlIds.ATTACHMENTS), pictures, files, null);
+        MatroskaTags.decodeAttachments(body.array(), body.asElement(EbmlIds.ATTACHMENTS), pictures, files, null,
+                limits);
         pictures.forEach(header.annotations::addPicture);
         header.attachments.addAll(files.subList(0, Math.min(files.size(), MAX_ATTACHMENTS)));
     }

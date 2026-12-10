@@ -62,7 +62,7 @@ public final class TtmlImageStream implements BitmapStream {
 
     @Override
     public void decode(byte[] data, long micros, Sink sink) {
-        var document = TtmlDocument.parse(data);
+        var document = TtmlDocument.parse(data, limits);
         var images = document.images();
         if (images.isEmpty()) {
             sink.clear(micros);

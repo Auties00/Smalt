@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.metadata;
 
 import com.github.auties00.smalt.Media;
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
@@ -345,7 +346,7 @@ class ApeAndAppendedTagsTest {
             var lyrics = new String(region(edited, regions.get(1)), StandardCharsets.ISO_8859_1);
             assertTrue(lyrics.startsWith("LYRICSBEGININD00003100LYR00008la la la") && lyrics.endsWith("LYRICS200"), lyrics);
             assertTrue(lyrics.contains("ETT00025Second, longer edit title"), lyrics);
-            var ape = ApeTag.parse(region(edited, regions.get(0)));
+            var ape = ApeTag.parse(region(edited, regions.get(0)), MediaLimits.DEFAULT);
             var content = ape.decode();
             var mirrored = MediaTags.builder();
             content.entries().forEach(entry -> mirrored.add(entry.key(), entry.value()));
@@ -370,7 +371,7 @@ class ApeAndAppendedTagsTest {
             assertEquals(List.of(TrailingTags.Kind.ID3V1), regions.stream().map(TrailingTags.Region::kind).toList());
             assertArrayEquals(bareMp3(), audioOf(removed));
             var stripped = TagEditor.write(file, TagFixtures.sample(), TagWriteOptions.builder().preserveUnknown(false).build());
-            var ape = ApeTag.parse(region(stripped, only(trailing(stripped, Id3v2Tag.size(stripped, 0)), TrailingTags.Kind.APE)));
+            var ape = ApeTag.parse(region(stripped, only(trailing(stripped, Id3v2Tag.size(stripped, 0)), TrailingTags.Kind.APE)), MediaLimits.DEFAULT);
             assertTrue(ape.decode().opaque().isEmpty());
             var empty = TagEditor.write(file, MediaTags.empty(), TagWriteOptions.builder().preserveUnknown(false).build());
             assertArrayEquals(bareMp3(), empty, "nothing left to store");

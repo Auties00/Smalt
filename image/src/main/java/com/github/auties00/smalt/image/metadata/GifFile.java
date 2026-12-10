@@ -55,11 +55,6 @@ final class GifFile implements ImageFile {
     private static final int C2PA_NAME = 8;
 
     /**
-     * The largest number of blocks read.
-     */
-    private static final int MAX_BLOCKS = 1 << 20;
-
-    /**
      * The size of the read buffer.
      */
     private static final int BUFFER = 1 << 16;
@@ -124,9 +119,7 @@ final class GifFile implements ImageFile {
         this.blocksStart = position;
         var list = new ArrayList<Block>();
         while (true) {
-            if (list.size() >= MAX_BLOCKS) {
-                throw new MediaException.Malformed("more than " + MAX_BLOCKS + " GIF blocks");
-            }
+            LimitChecks.checkEntries(limits, list.size() + 1L, "GIF blocks");
             var introducer = byteAt(position);
             if (introducer == 0x3B) {
                 position++;
@@ -214,7 +207,7 @@ final class GifFile implements ImageFile {
         byte[] icc = null;
         for (var block : blocks) {
             if (isC2pa(block)) {
-                jumbf.addAll(ImageFiles.c2pa(subBlockData(block.start() + 14, block.end())));
+                jumbf.addAll(ImageFiles.c2pa(subBlockData(block.start() + 14, block.end()), limits));
             } else if (isIcc(block) && icc == null) {
                 icc = subBlockData(block.start() + 14, block.end());
             } else if (block.label() == 0xFE) {
@@ -226,8 +219,8 @@ final class GifFile implements ImageFile {
                 var end = text.lastIndexOf("<?xpacket end");
                 var close = end >= 0 ? text.indexOf("?>", end) : -1;
                 try {
-                    xmp = XmpPacket.parse(close >= 0 ? text.substring(0, close + 2) : text);
-                } catch (MediaException ignored) {
+                    xmp = XmpPacket.parse(close >= 0 ? text.substring(0, close + 2) : text, limits);
+                } catch (MediaException.Malformed ignored) {
                     // a packet that does not parse is left out
                 }
             }

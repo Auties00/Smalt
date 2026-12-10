@@ -343,7 +343,7 @@ public final class JpegDecoder {
                     var primaryXmp = reader.xmp(options.limits());
                     var packets = new ArrayList<XmpPacket>();
                     packets.add(secondary.xmp());
-                    packets.add(primaryXmp == null ? null : parseXmp(primaryXmp));
+                    packets.add(primaryXmp == null ? null : parseXmp(primaryXmp, options.limits()));
                     return AppleGainMaps.convert(decoded.picture(), reader.exif(), packets);
                 }
                 return Optional.<GainMap>empty();
@@ -546,11 +546,11 @@ public final class JpegDecoder {
     }
 
     /**
-     * {@return a parsed XMP packet, or {@code null} when it does not parse}
+     * {@return a parsed XMP packet, or {@code null} when it does not parse or exceeds the limits}
      */
-    private static XmpPacket parseXmp(byte[] xmp) {
+    private static XmpPacket parseXmp(byte[] xmp, MediaLimits limits) {
         try {
-            return XmpPacket.parse(xmp);
+            return XmpPacket.parse(xmp, limits);
         } catch (MediaException exception) {
             return null;
         }

@@ -531,12 +531,14 @@ final class ImageHeaders {
         var seen = new HashSet<Long>();
         var offset = first;
         while (offset > 0 && (size < 0 || offset + countSize <= size) && pages < MAX_PAGES && seen.add(offset)) {
-            var ifd = Ifd.read(input, 0, header, offset, Ifd.Policy.STRICT);
             if (pages == 0) {
+                var ifd = Ifd.read(input, 0, header, offset, Ifd.Policy.STRICT, MediaLimits.DEFAULT);
                 describe(ifd, result);
+                offset = ifd.next();
+            } else {
+                offset = Ifd.next(input, 0, header, offset, MediaLimits.DEFAULT);
             }
             pages++;
-            offset = ifd.next();
         }
         result.frames = pages;
         return result;

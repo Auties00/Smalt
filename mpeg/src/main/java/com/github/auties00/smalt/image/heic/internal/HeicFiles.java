@@ -63,12 +63,6 @@ import java.util.function.Supplier;
  */
 public final class HeicFiles {
     /**
-     * The deepest chain of derived images followed when looking for the color and metadata of a
-     * derived primary item.
-     */
-    private static final int MAX_LINEAGE = StillDecoder.MAX_DEPTH;
-
-    /**
      * Prevents instantiation.
      */
     private HeicFiles() {
@@ -598,7 +592,7 @@ public final class HeicFiles {
         var sourceWidth = full == null ? result.geometry().width() : full.width();
         var sourceHeight = full == null ? result.geometry().height() : full.height();
         var orientation = full == null ? result.geometry().orientation() : full.orientation();
-        var icc = icc(file, primary);
+        var icc = icc(file, primary, limits);
         Optional<ColorProfile> profile;
         if (picture instanceof ChannelPicture channels) {
             profile = HeifPictures.colorProfile(icc, channels, Colors.override(Colors.MIAF_DEFAULT, primary));
@@ -673,18 +667,17 @@ public final class HeicFiles {
      * @param file the parsed file
      * @param item the image item
      * @param kind the property to look for
+     * @param limits the bound of the derivation
      * @param <T> the property type
      * @return the first such property found, or {@code null}
      */
-    private static <T extends HeifProperty> T inherited(HeifFile file, HeifItem item, Class<T> kind) {
-        var current = item;
-        for (var depth = 0; current != null && depth <= MAX_LINEAGE; depth++) {
+    private static <T extends HeifProperty> T inherited(HeifFile file, HeifItem item, Class<T> kind,
+                                                          MediaLimits limits) {
+        for (var current : file.lineage(item, true, limits)) {
             var property = current.property(kind);
             if (property != null) {
                 return property;
             }
-            var inputs = current.references("dimg");
-            current = inputs.length == 0 ? null : file.item(inputs[0]);
         }
         return null;
     }
@@ -694,11 +687,12 @@ public final class HeicFiles {
      *
      * @param file the parsed file
      * @param item the image item
+     * @param limits the bound of the derivation
      * @return the profile bytes of its {@code colr} property of type {@code prof} or {@code rICC},
      * or of the first input that has one, or {@code null}
      */
-    private static byte[] icc(HeifFile file, HeifItem item) {
-        var icc = inherited(file, item, HeifProperty.ColorIcc.class);
+    private static byte[] icc(HeifFile file, HeifItem item, MediaLimits limits) {
+        var icc = inherited(file, item, HeifProperty.ColorIcc.class, limits);
         return icc == null ? null : icc.profile();
     }
 
@@ -716,8 +710,7 @@ public final class HeicFiles {
      * @return the TIFF structure, or {@code null} when there is none
      */
     private static byte[] exif(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
-        var current = item;
-        for (var depth = 0; current != null && depth <= MAX_LINEAGE; depth++) {
+        for (var current : file.lineage(item, true, limits)) {
             for (var description : file.descriptionsOf(current.id())) {
                 if (!description.type().equals("Exif") || !description.isLocated()) {
                     continue;
@@ -731,8 +724,6 @@ public final class HeicFiles {
                     return null;
                 }
             }
-            var inputs = current.references("dimg");
-            current = inputs.length == 0 ? null : file.item(inputs[0]);
         }
         return null;
     }
@@ -769,8 +760,8 @@ public final class HeicFiles {
                 continue;
             }
             var xmp = new ArrayList<XmpPacket>();
-            xmp.add(packet(file.xmpOf(source, item, limits)));
-            xmp.add(packet(file.xmpOf(source, primary, limits)));
+            xmp.add(packet(file.xmpOf(source, item, limits), limits));
+            xmp.add(packet(file.xmpOf(source, primary, limits), limits));
             var still = StillDecoder.decode(source, file, item, limits, options.highBitDepth());
             return AppleGainMaps.convert(unchanneled(still.picture(), options.highBitDepth()),
                     exif(source, file, primary, limits), xmp);
@@ -779,14 +770,14 @@ public final class HeicFiles {
     }
 
     /**
-     * {@return a parsed XMP packet, or {@code null} when absent or invalid}
+     * {@return a parsed XMP packet, or {@code null} when absent, invalid or above the limits}
      */
-    private static XmpPacket packet(byte[] xmp) {
+    private static XmpPacket packet(byte[] xmp, MediaLimits limits) {
         if (xmp == null) {
             return null;
         }
         try {
-            return XmpPacket.parse(xmp);
+            return XmpPacket.parse(xmp, limits);
         } catch (MediaException exception) {
             return null;
         }

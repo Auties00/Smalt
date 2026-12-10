@@ -51,11 +51,6 @@ final class Av1Parser extends ElementaryParser {
     private static final int OBU_FRAME = 6;
 
     /**
-     * The largest temporal unit assembled.
-     */
-    private static final int CAPACITY = 64 << 20;
-
-    /**
      * The temporal unit being assembled, or {@code null}.
      */
     private Unit current;
@@ -419,12 +414,9 @@ final class Av1Parser extends ElementaryParser {
     private void reserve(int count) {
         var needed = (long) current.size + count;
         if (needed > current.data.length) {
-            if (needed > CAPACITY || needed > limits.maxBytes()) {
-                throw new com.github.auties00.smalt.exception.MediaException.Malformed("an AV1 temporal unit exceeds "
-                        + Math.min(CAPACITY, limits.maxBytes()) + " bytes");
-            }
-            var grown = Math.min(Math.max(needed, current.data.length * 2L), CAPACITY);
-            LimitChecks.checkAllocation(limits, grown);
+            LimitChecks.checkAllocation(limits, needed);
+            var grown = Math.min(Math.max(needed, current.data.length * 2L),
+                    Math.min(limits.maxBytes(), LimitChecks.MAX_ARRAY_BYTES));
             current.data = Arrays.copyOf(current.data, (int) grown);
         }
     }

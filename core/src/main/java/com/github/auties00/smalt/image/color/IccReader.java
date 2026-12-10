@@ -1,7 +1,9 @@
 /* Ports Little CMS 2.17 (cmsio0.c, cmstypes.c). Copyright Marti Maria Saguer; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.color;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -38,20 +40,9 @@ final class IccReader {
     static final int HEADER_SIZE = 128;
 
     /**
-     * The largest number of tags accepted in the directory.
-     */
-    private static final int MAX_TAGS = 1024;
-
-    /**
      * The largest number of channels of a lookup table.
      */
     private static final int MAX_CHANNELS = 15;
-
-    /**
-     * The largest number of samples of one lookup table grid, {@code 2^25}: an eight-ink table of 7 points per ink
-     * and three outputs holds about half as many. Every table is read only once the tag is known to hold its samples.
-     */
-    private static final long MAX_CLUT_SAMPLES = 1L << 25;
 
     /**
      * The length of a name field of a {@code namedColor2Type}.
@@ -149,6 +140,8 @@ final class IccReader {
      *
      * @param data the profile bytes, not copied
      * @throws MediaException.Malformed if the header or the tag directory is invalid
+     * @throws MediaException.LimitExceeded if the directory holds more tags than the {@link MediaLimits#maxEntries()}
+     * of the default limits
      */
     IccReader(byte[] data) {
         this.data = data;
@@ -175,9 +168,10 @@ final class IccReader {
             throw new MediaException.Malformed("ICC profile with unknown connection space " + name(pcs));
         }
         var count = u32(HEADER_SIZE) & 0xFFFFFFFFL;
-        if (count > MAX_TAGS || HEADER_SIZE + 4 + count * 12 > size) {
+        if (HEADER_SIZE + 4 + count * 12 > size) {
             throw new MediaException.Malformed("ICC profile tag table of " + count + " entries does not fit");
         }
+        LimitChecks.checkEntries(MediaLimits.DEFAULT, count, "tags of an ICC profile");
         this.tags = new HashMap<>();
         for (var i = 0; i < count; i++) {
             var entry = HEADER_SIZE + 4 + i * 12;
@@ -588,11 +582,11 @@ final class IccReader {
             }
             grid[i] = points;
             samples *= points;
-            if (samples > MAX_CLUT_SAMPLES) {
-                throw new IllegalArgumentException("lookup table too large");
+            if (samples > size) {
+                throw new IllegalArgumentException("lookup table longer than the profile");
             }
         }
-        checkRange(at + 28, (int) samples * 4, end);
+        checkRange(at + 28, samples * 4, end);
         var table = new float[(int) samples];
         for (var i = 0; i < table.length; i++) {
             table[i] = float32(at + 28 + i * 4);
@@ -782,7 +776,7 @@ final class IccReader {
         cursor = readTables16(pipeline, cursor, inputs, inputEntries, end);
         var samples = clutSamples(points, inputs, outputs);
         if (samples > 0) {
-            checkRange(cursor, (int) samples * 2, end);
+            checkRange(cursor, samples * 2, end);
             var table = new int[(int) samples];
             for (var i = 0; i < samples; i++) {
                 table[i] = u16(cursor + i * 2);
@@ -923,8 +917,8 @@ final class IccReader {
                 }
                 grid[i] = points;
                 samples *= points;
-                if (samples > MAX_CLUT_SAMPLES) {
-                    throw new IllegalArgumentException("lookup table too large");
+                if (samples > size) {
+                    throw new IllegalArgumentException("lookup table longer than the profile");
                 }
             }
         }
@@ -933,7 +927,7 @@ final class IccReader {
         if (precision != 1 && precision != 2) {
             throw new IllegalArgumentException("unknown table precision " + precision);
         }
-        checkRange(cursor, (int) samples * precision, end);
+        checkRange(cursor, samples * precision, end);
         var table = new int[(int) samples];
         if (precision == 1) {
             for (var i = 0; i < samples; i++) {
@@ -1045,15 +1039,15 @@ final class IccReader {
      * @param outputs the number of outputs
      * @return the sample count, {@code 0} without a table
      */
-    private static long clutSamples(int points, int inputs, int outputs) {
+    private long clutSamples(int points, int inputs, int outputs) {
         if (points == 0) {
             return 0;
         }
         var samples = (long) outputs;
         for (var i = 0; i < inputs; i++) {
             samples *= points;
-            if (samples > MAX_CLUT_SAMPLES) {
-                throw new IllegalArgumentException("lookup table too large");
+            if (samples > size) {
+                throw new IllegalArgumentException("lookup table longer than the profile");
             }
         }
         return samples;
@@ -1196,8 +1190,8 @@ final class IccReader {
      * @param end the end of the tag
      * @throws IllegalArgumentException if the range leaves the tag
      */
-    private void checkRange(int at, int length, int end) {
-        if (at < 0 || length < 0 || (long) at + length > end || end > size) {
+    private void checkRange(int at, long length, int end) {
+        if (at < 0 || length < 0 || at + length > end || end > size) {
             throw new IllegalArgumentException("range outside the tag");
         }
     }
