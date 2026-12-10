@@ -2,6 +2,7 @@ package com.github.auties00.smalt.mpeg.behavior;
 
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -138,9 +139,9 @@ final class HevcSamples {
                     data.write(1);
                     data.writeBytes(nal);
                 }
-                decoder.decode(new Packet(1, data.toByteArray(), i, i, 1, false), sink);
+                Codecs.decode(decoder, new Packet(1, data.toByteArray(), i, i, 1, false), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         if (order.size() != pictures.size()) {
             throw new IllegalStateException(order.size() + " frames decoded from " + pictures.size() + " pictures");

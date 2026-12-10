@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -217,7 +218,7 @@ class ExtendedSeparatePlanesTest {
             int[][] offsets = new int[3][];
             short[][] recon;
             try (var encoder = new H264Encoder(64, 64, options)) {
-                encoder.encode(new VideoFrame(picture, 0, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, 0, 3000, false), packets::add);
                 for (var c = 0; c < 3; c++) {
                     offsets[c] = encoder.wide().adaptiveOffsets(c);
                 }
@@ -251,7 +252,7 @@ class ExtendedSeparatePlanesTest {
             var decoded = new ArrayList<short[][]>();
             try (var encoder = new H264Encoder(width, height, options)) {
                 for (var i = 0; i < sources.size(); i++) {
-                    encoder.encode(new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
                     decoded.add(encoder.wide().lastReconstruction());
                 }
             }

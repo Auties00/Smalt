@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -24,6 +25,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
 import com.github.auties00.smalt.video.h264.H264StreamInfo;
+import com.github.auties00.smalt.video.h264.TolerantDecoding;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -83,7 +85,7 @@ class StreamToolsTest {
             long pts = 0;
             for (var picture : pictures) {
                 var before = packets.size();
-                encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                 pts += 3000;
                 assertEquals(before + 1, packets.size(), "one packet per frame");
                 reconstructions.add(encoder.core().lastReconstructionI420());
@@ -132,9 +134,10 @@ class StreamToolsTest {
         var frames = new ArrayList<byte[]>();
         try (var decoder = new H264Decoder(TRACK, options)) {
             for (var packet : packets) {
-                decoder.decode(packet.withTrackId(1), (frame, damaged) -> frames.add(i420(frame.picture())));
+                TolerantDecoding.decode(decoder, packet.withTrackId(1),
+                        (frame, damaged) -> frames.add(i420(frame.picture())));
             }
-            decoder.flush((frame, damaged) -> frames.add(i420(frame.picture())));
+            TolerantDecoding.finish(decoder, (frame, damaged) -> frames.add(i420(frame.picture())));
         }
         return frames;
     }
@@ -323,10 +326,10 @@ class StreamToolsTest {
             try (var encoder = new H264Encoder(width, height, options)) {
                 var pts = 0L;
                 for (var picture : pictures(width, height, 30, 19)) {
-                    encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                     pts += 3000;
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             var bPictures = 0;
             for (var packet : packets) {
@@ -492,10 +495,10 @@ class StreamToolsTest {
             try (var encoder = new H264Encoder(width, height, options)) {
                 var pts = 0L;
                 for (var picture : pictures) {
-                    encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                     pts += 3000;
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(30, packets.size());
             for (var i = 0; i < packets.size(); i++) {
@@ -522,7 +525,8 @@ class StreamToolsTest {
                     if (i == 6) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(EncoderHarness.synthetic(128, 64, i, 2, 1.0), i * 3000L, 0, false),
+                    Codecs.encode(encoder,
+                            new VideoFrame(EncoderHarness.synthetic(128, 64, i, 2, 1.0), i * 3000L, 0, false),
                             packets::add);
                 }
             }
@@ -686,9 +690,9 @@ class StreamToolsTest {
             var frames = new ArrayList<VideoFrame>();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
                 for (var packet : run.packets()) {
-                    decoder.decode(packet.withTrackId(1), (frame, damaged) -> frames.add(frame));
+                    TolerantDecoding.decode(decoder, packet.withTrackId(1), (frame, damaged) -> frames.add(frame));
                 }
-                decoder.flush((frame, damaged) -> frames.add(frame));
+                TolerantDecoding.finish(decoder, (frame, damaged) -> frames.add(frame));
             }
             var decoded = ((YuvPicture) frames.getFirst().picture()).color();
             assertEquals(ChromaSiting.TOP_LEFT, decoded.chromaSiting());
@@ -748,9 +752,9 @@ class StreamToolsTest {
             var frames = new ArrayList<VideoFrame>();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
                 for (var packet : run.packets()) {
-                    decoder.decode(packet.withTrackId(1), (frame, damaged) -> frames.add(frame));
+                    TolerantDecoding.decode(decoder, packet.withTrackId(1), (frame, damaged) -> frames.add(frame));
                 }
-                decoder.flush((frame, damaged) -> frames.add(frame));
+                TolerantDecoding.finish(decoder, (frame, damaged) -> frames.add(frame));
             }
             var decoded = (YuvPicture) frames.getLast().picture();
             assertEquals(matrix, decoded.color().matrix());

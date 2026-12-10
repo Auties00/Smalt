@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.video.h264;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -26,11 +28,13 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Covers the integrity-reporting decoder entry points {@code decode(Packet, FrameConsumer)} and
- * {@code decodeIncomplete}, and the typed {@link H264StreamInfo} accessors.
+ * Covers the tolerant decoder calls {@code decodeTolerant}, {@code decodeIncomplete} and {@code finishTolerant}
+ * beside {@code decode} and {@code finish}, and the typed {@link H264StreamInfo} accessors.
  */
 @DisplayName("H.264 decoder API additions")
 class H264ApiAdditionsTest {
@@ -55,9 +59,9 @@ class H264ApiAdditionsTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new H264Encoder(SIZE, SIZE, H264EncoderOptions.forRealtime())) {
             for (var i = 0; i < frames; i++) {
-                encoder.encode(new VideoFrame(picture(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture(i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -88,25 +92,58 @@ class H264ApiAdditionsTest {
         return outputs;
     }
 
-    private static H264Decoder.FrameConsumer collect(List<Output> outputs) {
+    private static TolerantDecoding.Sink collect(List<Output> outputs) {
         return (frame, damaged) -> outputs.add(new Output(
                 H264TestStreams.serialize((YuvPicture) frame.picture()), damaged));
     }
 
     private static List<Output> plain(List<Packet> packets) {
-        return run(packets, (decoder, packet, out) -> decoder.decode(packet, (Consumer<VideoFrame>) frame -> out.add(
+        return run(packets, (decoder, packet, out) -> Codecs.decode(decoder, packet,
+                (Consumer<VideoFrame>) frame -> out.add(
                 new Output(H264TestStreams.serialize((YuvPicture) frame.picture()), false))));
     }
 
     @Nested
-    @DisplayName("decode and decodeIncomplete")
+    @DisplayName("decode, decodeTolerant and decodeIncomplete")
     class Decoding {
         @Test
-        @DisplayName("decode(Packet, FrameConsumer) outputs the frames of decode(Packet, Consumer), intact")
+        @DisplayName("on a corrupt packet return the damaged frame, then decode fails one poll and decodeTolerant none")
+        void corrupt() {
+            var packets = encode(3);
+            var last = packets.get(2);
+            packets.set(2, last.withData(Arrays.copyOf(last.data(), last.data().length * 2 / 3)));
+            for (var tolerant : new boolean[]{false, true}) {
+                try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+                    for (var packet : packets.subList(0, 2)) {
+                        decoder.decode(packet);
+                        assertFalse(decoder.poll().damaged());
+                        assertNull(decoder.poll());
+                    }
+                    assertFalse(decoder.keyframeNeeded());
+                    if (tolerant) {
+                        decoder.decodeTolerant(packets.get(2));
+                    } else {
+                        decoder.decode(packets.get(2));
+                    }
+                    assertThrows(IllegalStateException.class, () -> decoder.decodeTolerant(packets.get(2)));
+                    assertTrue(decoder.poll().damaged());
+                    if (!tolerant) {
+                        assertThrows(MediaException.Malformed.class, decoder::poll);
+                    }
+                    assertNull(decoder.poll());
+                    assertTrue(decoder.keyframeNeeded());
+                    decoder.finishTolerant();
+                    assertNull(decoder.poll());
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("decodeTolerant outputs the frames of decode, intact")
         void whole() {
             var packets = encode(4);
             var expected = plain(packets);
-            var actual = run(packets, (decoder, packet, out) -> decoder.decode(packet, collect(out)));
+            var actual = run(packets, (decoder, packet, out) -> TolerantDecoding.decode(decoder, packet, collect(out)));
             assertEquals(4, actual.size());
             assertEquals(expected, actual);
             assertTrue(actual.stream().noneMatch(Output::damaged));
@@ -117,13 +154,14 @@ class H264ApiAdditionsTest {
         void incomplete() {
             var packets = encode(3);
             var expected = plain(packets);
-            var actual = run(packets, (decoder, packet, out) -> decoder.decodeIncomplete(packet, collect(out)));
+            var actual = run(packets, (decoder, packet, out) -> TolerantDecoding.decodeIncomplete(decoder, packet,
+                    collect(out)));
             assertEquals(expected.stream().map(output -> Arrays.toString(output.samples())).toList(),
                     actual.stream().map(output -> Arrays.toString(output.samples())).toList());
             assertFalse(actual.isEmpty());
             assertTrue(actual.getFirst().damaged());
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
-                decoder.decodeIncomplete(packets.getFirst(), (frame, damaged) -> { });
+                TolerantDecoding.decodeIncomplete(decoder, packets.getFirst(), (frame, damaged) -> { });
                 assertTrue(decoder.keyframeNeeded());
             }
         }

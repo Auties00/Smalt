@@ -11,7 +11,6 @@ import com.github.auties00.smalt.track.Packet;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes planar float PCM to Dolby Digital Plus (E-AC-3) frames, as ATSC A/52 Annex E and ETSI
@@ -50,11 +49,11 @@ import java.util.function.Consumer;
  *
  * <p>With transient pre-noise processing, the encoder holds each packet until it has coded the frames
  * whose decoded samples the packet's data may correct, one frame with six blocks per frame and three
- * with three, so {@link #encode(AudioBuffer, Consumer)} emits packets that many frames after their
- * input and {@link #flush(Consumer)} emits the held ones; the timestamps are those of the input.
+ * with three, so {@link #encode(AudioBuffer)} completes packets that many frames after their
+ * input and {@link #finish()} the held ones; the timestamps are those of the input.
  *
  * <p>The decoder output lags the input by the {@link #delay()} of 256 samples;
- * {@link #flush(Consumer)} pads the input with silence until every input sample is covered. The
+ * {@link #finish()} pads the input with silence until every input sample is covered. The
  * input is clipped to {@code [-1, 1]}. Instances are not thread-safe.
  *
  * @see Ac3Encoder
@@ -170,21 +169,26 @@ public final class Eac3Encoder implements AudioEncoder {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
-        session.encode(input, output);
+    public void encode(AudioBuffer input) {
+        session.encode(input);
+    }
+
+    @Override
+    public Packet poll() {
+        return session.poll();
     }
 
     /**
      * {@inheritDoc}
      *
      * <p>Silence is appended until the frames cover every input sample plus the delay; a second
-     * call emits nothing.
+     * call completes nothing.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        session.flush(output);
+    public void finish() {
+        session.finish();
     }
 }

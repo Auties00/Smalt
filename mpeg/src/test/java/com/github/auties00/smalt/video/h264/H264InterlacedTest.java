@@ -49,20 +49,21 @@ class H264InterlacedTest {
     /** Decodes NAL units one per packet, flushes, and returns every frame in output order. */
     private static List<Output> decode(List<byte[]> nals, boolean lossAtEnd, int threads) {
         var frames = new ArrayList<Output>();
-        H264Decoder.FrameConsumer sink = (frame, damaged) -> {
+        TolerantDecoding.Sink sink = (frame, damaged) -> {
             var picture = (YuvPicture) frame.picture();
             frames.add(new Output(H264TestStreams.serialize(picture), picture.width(), picture.height(), damaged));
         };
         try (var decoder = new H264Decoder(H264ConformanceTest.track(),
                 H264DecoderOptions.builder().threads(threads).build())) {
             for (var nal : nals) {
-                decoder.decode(new Packet(1, H264TestStreams.annexB(List.of(nal)), Packet.NO_TIMESTAMP,
+                TolerantDecoding.decode(decoder,
+                        new Packet(1, H264TestStreams.annexB(List.of(nal)), Packet.NO_TIMESTAMP,
                         Packet.NO_TIMESTAMP, 0, false), sink);
             }
             if (lossAtEnd) {
                 decoder.reportLoss();
             }
-            decoder.flush(sink);
+            TolerantDecoding.finish(decoder, sink);
         }
         return frames;
     }
@@ -150,7 +151,7 @@ class H264InterlacedTest {
     private static List<Timed> decodeUnits(List<List<byte[]>> units, boolean[] dropped, boolean reportLoss,
                                            H264DecoderOptions options) {
         var frames = new ArrayList<Timed>();
-        H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(new Timed(frame.pts(), frame.duration(),
+        TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(new Timed(frame.pts(), frame.duration(),
                 H264TestStreams.serialize((YuvPicture) frame.picture()), damaged));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var i = 0; i < units.size(); i++) {
@@ -163,7 +164,7 @@ class H264InterlacedTest {
                 var packet = new Packet(1, H264TestStreams.annexB(units.get(i)), (long) i * TICKS, (long) i * TICKS,
                         TICKS, false);
                 try {
-                    decoder.decode(packet, sink);
+                    TolerantDecoding.decode(decoder, packet, sink);
                 } catch (com.github.auties00.smalt.exception.MediaException expected) {
                     // A picture predicting from a lost one may be rejected; decoding continues, but
                     // whole lost pictures never make the decoder fail internally.
@@ -171,7 +172,7 @@ class H264InterlacedTest {
                 }
             }
             try {
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             } catch (com.github.auties00.smalt.exception.MediaException expected) {
                 assertInternalFailureFree(expected);
             }
@@ -444,15 +445,16 @@ class H264InterlacedTest {
             var damage = new TreeMap<Integer, Boolean>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(),
                     H264DecoderOptions.builder().threads(threads).build())) {
-                H264Decoder.FrameConsumer sink = (frame, damaged) -> damage.put((int) (frame.pts() / TICKS), damaged);
+                TolerantDecoding.Sink sink = (frame, damaged) -> damage.put((int) (frame.pts() / TICKS), damaged);
                 for (var i = 0; i < units.size(); i++) {
                     if (i == 10) {
                         continue;
                     }
-                    decoder.decode(new Packet(1, units.get(i), (long) i * TICKS, (long) i * TICKS, TICKS, false),
+                    TolerantDecoding.decode(decoder,
+                            new Packet(1, units.get(i), (long) i * TICKS, (long) i * TICKS, TICKS, false),
                             sink);
                 }
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             }
             assertEquals(59, damage.size());
             damage.forEach((slot, damaged) -> assertEquals(slot > 10 && slot < 30, damaged, "access unit " + slot));

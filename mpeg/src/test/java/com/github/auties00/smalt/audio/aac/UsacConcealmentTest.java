@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.aac;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -167,11 +168,11 @@ class UsacConcealmentTest {
         var lossy = new Blocks();
         try (var clean = new AacDecoder(stream.track()); var concealing = new AacDecoder(stream.track())) {
             for (var i = 0; i < packets.size(); i++) {
-                clean.decode(packets.get(i), reference);
+                Codecs.decode(clean, packets.get(i), reference);
                 if (i == 20 || i == 21) {
-                    concealing.conceal(concealing.frameLength(), lossy);
+                    Codecs.conceal(concealing, concealing.frameLength(), lossy);
                 } else {
-                    concealing.decode(packets.get(i), lossy);
+                    Codecs.decode(concealing, packets.get(i), lossy);
                 }
             }
         }
@@ -194,14 +195,14 @@ class UsacConcealmentTest {
         try (var first = new AacDecoder(stream.track()); var second = new AacDecoder(stream.track())) {
             for (var i = 0; i < packets.size(); i++) {
                 if (i == loss) {
-                    first.conceal(first.frameLength(), decoding);
-                    second.conceal(second.frameLength(), concealing);
+                    Codecs.conceal(first, first.frameLength(), decoding);
+                    Codecs.conceal(second, second.frameLength(), concealing);
                 } else if (i > loss && i < resume) {
-                    first.decode(packets.get(i), decoding);
-                    second.conceal(second.frameLength(), concealing);
+                    Codecs.decode(first, packets.get(i), decoding);
+                    Codecs.conceal(second, second.frameLength(), concealing);
                 } else {
-                    first.decode(packets.get(i), decoding);
-                    second.decode(packets.get(i), concealing);
+                    Codecs.decode(first, packets.get(i), decoding);
+                    Codecs.decode(second, packets.get(i), concealing);
                 }
             }
         }
@@ -228,12 +229,12 @@ class UsacConcealmentTest {
             try (var first = new AacDecoder(stream.track()); var second = new AacDecoder(stream.track())) {
                 for (var i = 0; i < packets.size(); i++) {
                     if (i == damaged) {
-                        first.conceal(first.frameLength(), concealed);
+                        Codecs.conceal(first, first.frameLength(), concealed);
                         var data = Arrays.copyOf(packets.get(i).data(), length);
-                        second.decode(new Packet(1, data, i, i, 1, true), decoded);
+                        Codecs.decode(second, new Packet(1, data, i, i, 1, true), decoded);
                     } else {
-                        first.decode(packets.get(i), concealed);
-                        second.decode(packets.get(i), decoded);
+                        Codecs.decode(first, packets.get(i), concealed);
+                        Codecs.decode(second, packets.get(i), decoded);
                     }
                 }
             }
@@ -250,11 +251,11 @@ class UsacConcealmentTest {
         var blocks = new Blocks();
         try (var decoder = new AacDecoder(stream.track())) {
             for (var i = 0; i < 30; i++) {
-                decoder.decode(packets.get(i), blocks);
+                Codecs.decode(decoder, packets.get(i), blocks);
             }
             var before = blocks.blocks.size();
             var unit = decoder.frameLength();
-            assertEquals(12 * unit, decoder.conceal(12 * unit, blocks));
+            assertEquals(12 * unit, Codecs.conceal(decoder, 12 * unit, blocks));
             var concealed = blocks.blocks.subList(before, blocks.blocks.size());
             assertEquals(12, concealed.size(), name + ": one block per unit");
             for (var block : concealed) {
@@ -284,9 +285,9 @@ class UsacConcealmentTest {
         var blocks = new Blocks();
         try (var decoder = new AacDecoder(stream.track())) {
             for (var i = 0; i < 30; i++) {
-                decoder.decode(packets.get(i), blocks);
+                Codecs.decode(decoder, packets.get(i), blocks);
             }
-            decoder.conceal(10 * decoder.frameLength(), blocks);
+            Codecs.conceal(decoder, 10 * decoder.frameLength(), blocks);
         }
         var concealed = blocks.blocks.subList(30, 40);
         // From the second lost frame on the spectrum repeats with random signs at the same magnitudes, so the RMS of
@@ -312,9 +313,9 @@ class UsacConcealmentTest {
             var blocks = new Blocks();
             try (var decoder = new AacDecoder(stream.track())) {
                 for (var i = 0; i < 30; i++) {
-                    decoder.decode(packets.get(i), blocks);
+                    Codecs.decode(decoder, packets.get(i), blocks);
                 }
-                decoder.conceal(decoder.frameLength(), blocks);
+                Codecs.conceal(decoder, decoder.frameLength(), blocks);
                 var rate = decoder.sampleRate();
                 var decoded = highBandEnergy(blocks.blocks.get(29)[0], rate);
                 var concealed = highBandEnergy(blocks.last()[0], rate);
@@ -350,9 +351,9 @@ class UsacConcealmentTest {
         var blocks = new Blocks();
         try (var decoder = new AacDecoder(stream.track())) {
             for (var i = 0; i < 30; i++) {
-                decoder.decode(packets.get(i), blocks);
+                Codecs.decode(decoder, packets.get(i), blocks);
             }
-            decoder.conceal(2 * decoder.frameLength(), blocks);
+            Codecs.conceal(decoder, 2 * decoder.frameLength(), blocks);
         }
         for (var block : blocks.blocks.subList(30, 32)) {
             var left = block[0];
@@ -389,7 +390,7 @@ class UsacConcealmentTest {
                     var choice = random.nextInt(10);
                     if (choice < 3) {
                         var units = 1 + random.nextInt(3);
-                        decoder.conceal(unit * units, blocks);
+                        Codecs.conceal(decoder, unit * units, blocks);
                         expected += (long) unit * units;
                         continue;
                     }
@@ -404,13 +405,13 @@ class UsacConcealmentTest {
                     }
                     expected += unit;
                     try {
-                        decoder.decode(new Packet(1, data, i, i, 1, true), blocks);
+                        Codecs.decode(decoder, new Packet(1, data, i, i, 1, true), blocks);
                     } catch (MediaException.Unsupported unsupported) {
                         // A damaged access unit may signal a tool the decoder rejects, a reserved PVC mode for one.
                         expected -= unit;
                     }
                 }
-                decoder.flush(blocks);
+                Codecs.finish(decoder, blocks);
             }
             var handed = 0L;
             for (var block : blocks.blocks) {
@@ -442,12 +443,12 @@ class UsacConcealmentTest {
                     try (var clean = new AacDecoder(stream.track());
                          var concealing = new AacDecoder(stream.track())) {
                         for (var i = 0; i < count; i++) {
-                            clean.decode(packets.get(i), reference);
+                            Codecs.decode(clean, packets.get(i), reference);
                             if (lost.contains(i)) {
                                 assertEquals(concealing.frameLength(),
-                                        concealing.conceal(concealing.frameLength(), lossy));
+                                        Codecs.conceal(concealing, concealing.frameLength(), lossy));
                             } else {
-                                concealing.decode(packets.get(i), lossy);
+                                Codecs.decode(concealing, packets.get(i), lossy);
                             }
                         }
                     }
@@ -486,11 +487,11 @@ class UsacConcealmentTest {
         var blocks = new Blocks();
         try (var decoder = new AacDecoder(stream.track())) {
             for (var i = 0; i < 10; i++) {
-                decoder.decode(packets.get(i), blocks);
+                Codecs.decode(decoder, packets.get(i), blocks);
             }
-            decoder.conceal(300 * decoder.frameLength(), blocks);
+            Codecs.conceal(decoder, 300 * decoder.frameLength(), blocks);
             for (var i = 10; i < packets.size(); i++) {
-                decoder.decode(packets.get(i), blocks);
+                Codecs.decode(decoder, packets.get(i), blocks);
             }
         }
         for (var b = 0; b < blocks.blocks.size(); b++) {
@@ -521,11 +522,12 @@ class UsacConcealmentTest {
         var concealed = new Blocks();
         var decoded = new Blocks();
         try (var lost = new AacDecoder(stream.track()); var cut = new AacDecoder(stream.track())) {
-            lost.conceal(lost.frameLength(), concealed);
-            cut.decode(new Packet(1, Arrays.copyOf(first, Math.min(first.length - 1, 3)), 0, 0, 1, true), decoded);
+            Codecs.conceal(lost, lost.frameLength(), concealed);
+            Codecs.decode(cut, new Packet(1, Arrays.copyOf(first, Math.min(first.length - 1, 3)), 0, 0, 1, true),
+                    decoded);
             for (var i = 1; i < packets.size(); i++) {
-                lost.decode(packets.get(i), concealed);
-                cut.decode(packets.get(i), decoded);
+                Codecs.decode(lost, packets.get(i), concealed);
+                Codecs.decode(cut, packets.get(i), decoded);
             }
         }
         assertSameBlocks(concealed.blocks, decoded.blocks, name);
@@ -549,7 +551,7 @@ class UsacConcealmentTest {
         var reference = new Blocks();
         try (var clean = new AacDecoder(stream.track())) {
             for (var packet : packets) {
-                clean.decode(packet, reference);
+                Codecs.decode(clean, packet, reference);
             }
         }
         for (var cut = 0; cut < length; cut += Math.max(1, length / 64)) {
@@ -560,7 +562,7 @@ class UsacConcealmentTest {
                     if (i == damaged) {
                         data = Arrays.copyOf(data, cut);
                     }
-                    decoder.decode(new Packet(1, data, i, i, 1, true), blocks);
+                    Codecs.decode(decoder, new Packet(1, data, i, i, 1, true), blocks);
                 }
             }
             assertEquals(reference.blocks.size(), blocks.blocks.size(), name + " cut to " + cut + ": block count");
@@ -586,7 +588,7 @@ class UsacConcealmentTest {
         try (var decoder = new AacDecoder(stream.track())) {
             assertTrue(decoder.supportsConcealment());
             var blocks = new Blocks();
-            var produced = decoder.conceal(2 * decoder.frameLength() - 10, blocks);
+            var produced = Codecs.conceal(decoder, 2 * decoder.frameLength() - 10, blocks);
             var handed = 0;
             for (var block : blocks.blocks) {
                 assertEquals(0.0, energy(block));
@@ -597,7 +599,7 @@ class UsacConcealmentTest {
             assertEquals(2 * decoder.frameLength() - decoder.sampleRate() / 200, produced);
             assertEquals(2, blocks.blocks.size());
             for (var packet : packets(stream).subList(0, 10)) {
-                decoder.decode(packet, blocks);
+                Codecs.decode(decoder, packet, blocks);
             }
             assertTrue(energy(blocks.last()) > 0, "the first access unit is independent and decodes");
         }

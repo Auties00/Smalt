@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.aac;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -53,8 +54,9 @@ class AacEncoderTest {
     static Encoded encode(AacEncoderOptions config, float[][] input) {
         var encoder = new AacEncoder(config);
         var packets = new ArrayList<Packet>();
-        encoder.encode(new AudioBuffer(config.layout(), config.sampleRate(), input, input[0].length), packets::add);
-        encoder.flush(packets::add);
+        Codecs.encode(encoder, new AudioBuffer(config.layout(), config.sampleRate(), input, input[0].length),
+                packets::add);
+        Codecs.finish(encoder, packets::add);
         return new Encoded(packets, encoder.codecConfig().orElseThrow());
     }
 
@@ -323,10 +325,10 @@ class AacEncoderTest {
                 for (var c = 0; c < 2; c++) {
                     planes[c] = Arrays.copyOfRange(input[c], position, position + count);
                 }
-                encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, planes, count), packets::add);
+                Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, planes, count), packets::add);
                 position += count;
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(whole.packets().size(), packets.size());
             for (var i = 0; i < packets.size(); i++) {
                 assertArrayEquals(whole.packets().get(i).data(), packets.get(i).data());
@@ -342,13 +344,13 @@ class AacEncoderTest {
             var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.MONO, 64000));
             var packets = new ArrayList<Packet>();
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, 16), packets::add));
+                    () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, 16), packets::add));
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 44100, 16), packets::add));
-            encoder.flush(packets::add);
+                    () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, 44100, 16), packets::add));
+            Codecs.finish(encoder, packets::add);
             assertTrue(packets.isEmpty());
             assertThrows(IllegalStateException.class,
-                    () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 48000, 16), packets::add));
+                    () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, 48000, 16), packets::add));
         }
 
         @Test

@@ -8,13 +8,13 @@ import com.github.auties00.smalt.audio.amr.internal.AmrFrameDecoder;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes AMR-NB (8 kHz) and AMR-WB (16 kHz) speech, bit-exactly with the 3GPP fixed-point
@@ -105,9 +105,31 @@ public final class AmrDecoder implements AudioDecoder {
     private final ChannelLayout layout;
 
     /**
-     * The buffer handed to the caller, reused for every frame.
+     * The output block, reused for every frame.
      */
     private final AudioBuffer buffer;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The payload of the packet whose frame-blocks are due, or {@code null}.
+     */
+    private byte[] coded;
+
+    /**
+     * The index of the next frame-block in {@link #coded}.
+     */
+    private int position;
+
+    /**
+     * Whether the packet is flagged corrupt, so every frame of it is damaged.
+     */
+    private boolean corrupt;
+
+    /**
+     * The number of lost frame-blocks still due.
+     */
+    private int concealing;
 
     /**
      * Whether {@link #close()} ran.
@@ -208,53 +230,95 @@ public final class AmrDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>Every frame (or frame-block, for a multichannel track) of the packet yields one block of
-     * {@link #frameSize()} samples per channel; an empty packet yields one concealed block.
+     * {@link #frameSize()} samples per channel; an empty packet yields one concealed block. Packets may follow
+     * {@link #finish()}.
      *
-     * @throws IllegalStateException if the decoder is closed
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
+        checkOpen();
+        output.requireDrained();
+        if (packet.data().length == 0) {
+            concealing = 1;
+        } else {
+            coded = packet.data();
+            position = 0;
+            corrupt = packet.flags().contains(PacketFlag.CORRUPT);
+        }
+        output.open();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the decoder is closed
+     * @throws MediaException.Malformed {@inheritDoc}
+     */
+    @Override
+    public AudioBuffer poll() throws MediaException {
+        checkOpen();
+        if (!output.take()) {
+            return null;
+        }
+        if (concealing > 0) {
+            concealing--;
+            for (var channel = 0; channel < channels; channel++) {
+                decodeFrame(channel, NO_DATA, false, NO_PAYLOAD, 0, 0);
+            }
+        } else if (coded != null) {
+            var data = coded;
+            coded = null;
+            decodeFrames(data);
+            if (position < data.length) {
+                coded = data;
+            }
+        } else {
+            return null;
+        }
+        for (var channel = 0; channel < channels; channel++) {
+            var plane = buffer.plane(channel);
+            var samples = pcm[channel];
+            for (var i = 0; i < frameSamples; i++) {
+                plane[i] = samples[i] * SCALE;
+            }
+        }
+        buffer.setFrames(frameSamples);
+        output.open();
+        return buffer;
+    }
+
+    /**
+     * Decodes the frame-block at {@link #position} into {@link #pcm} and moves past it; the frames a truncated
+     * packet lacks are concealed.
+     *
+     * @param data the packet
+     */
+    private void decodeFrames(byte[] data) {
+        for (var channel = 0; channel < channels; channel++) {
+            if (position >= data.length) {
+                decodeFrame(channel, NO_DATA, false, data, data.length, 0);
+                continue;
+            }
+            var header = data[position] & 0xFF;
+            var type = (header >> 3) & 0x0F;
+            var quality = (header & 0x04) != 0 && !corrupt;
+            var available = data.length - position - 1;
+            var size = AmrConfigs.payloadSize(wideband, type);
+            if (available < size) {
+                decodeFrame(channel, type, false, data, position + 1, available);
+                position = data.length;
+                continue;
+            }
+            decodeFrame(channel, type, quality, data, position + 1, size);
+            position += 1 + size;
+        }
+    }
+
+    private void checkOpen() {
         if (closed) {
             throw new IllegalStateException("the decoder is closed");
-        }
-        var data = packet.data();
-        var corrupt = packet.flags().contains(PacketFlag.CORRUPT);
-        if (data.length == 0) {
-            for (var channel = 0; channel < channels; channel++) {
-                decodeFrame(channel, NO_DATA, false, data, 0, 0);
-            }
-            emit(output);
-            return;
-        }
-        var position = 0;
-        while (position < data.length) {
-            var truncated = false;
-            for (var channel = 0; channel < channels; channel++) {
-                if (position >= data.length) {
-                    decodeFrame(channel, NO_DATA, false, data, data.length, 0);
-                    truncated = true;
-                    continue;
-                }
-                var header = data[position] & 0xFF;
-                var type = (header >> 3) & 0x0F;
-                var quality = (header & 0x04) != 0 && !corrupt;
-                var available = data.length - position - 1;
-                var size = AmrConfigs.payloadSize(wideband, type);
-                if (available < size) {
-                    decodeFrame(channel, type, false, data, position + 1, available);
-                    position = data.length;
-                    truncated = true;
-                    continue;
-                }
-                decodeFrame(channel, type, quality, data, position + 1, size);
-                position += 1 + size;
-            }
-            emit(output);
-            if (truncated) {
-                return;
-            }
         }
     }
 
@@ -276,22 +340,16 @@ public final class AmrDecoder implements AudioDecoder {
      * and TS 26.191 during speech, and continued as comfort noise during discontinuous transmission.
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
-     * @throws IllegalStateException if the decoder is closed
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
-        if (closed) {
-            throw new IllegalStateException("the decoder is closed");
-        }
+        checkOpen();
+        output.requireDrained();
         var frames = Math.min(Math.max(1, (samples + frameSamples / 2) / frameSamples), Integer.MAX_VALUE / frameSamples);
-        for (var frame = 0; frame < frames; frame++) {
-            for (var channel = 0; channel < channels; channel++) {
-                decodeFrame(channel, NO_DATA, false, NO_PAYLOAD, 0, 0);
-            }
-            emit(output);
-        }
+        concealing = frames;
+        output.open();
         return frames * frameSamples;
     }
 
@@ -315,48 +373,37 @@ public final class AmrDecoder implements AudioDecoder {
     }
 
     /**
-     * Converts the decoded frame-block to floats and hands it to the caller.
-     *
-     * @param output receives the block
-     */
-    private void emit(Consumer<AudioBuffer> output) {
-        for (var channel = 0; channel < channels; channel++) {
-            var plane = buffer.plane(channel);
-            var samples = pcm[channel];
-            for (var i = 0; i < frameSamples; i++) {
-                plane[i] = samples[i] * SCALE;
-            }
-        }
-        buffer.setFrames(frameSamples);
-        output.accept(buffer);
-    }
-
-    /**
      * {@inheritDoc}
      *
-     * <p>AMR buffers no samples, so this emits nothing.
+     * <p>No block is ever held back, so this makes none due.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        checkOpen();
+        output.requireDrained();
+        output.open();
     }
 
     /**
-     * Resets the decoder to its initial state, as at a homing frame, for example after a seek.
+     * Resets the decoder to its initial state, as at a homing frame, for example after a seek. Output still due is
+     * discarded.
      *
      * @throws IllegalStateException if the decoder is closed
      */
     public void reset() {
-        if (closed) {
-            throw new IllegalStateException("the decoder is closed");
-        }
+        checkOpen();
+        output.discard();
+        coded = null;
+        concealing = 0;
         for (var decoder : frames) {
             decoder.reset();
         }
     }
 
     /**
-     * Closes the decoder; later calls to {@link #decode(Packet, Consumer)} and {@link #reset()} throw
+     * Closes the decoder; later calls to {@link #decode(Packet)}, {@link #poll()} and {@link #reset()} throw
      * {@link IllegalStateException}. Closing twice has no further effect.
      */
     @Override

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.property;
 
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.ChildJvm;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -159,9 +160,9 @@ class ThreadCountInvarianceTest {
             java.util.function.Consumer<VideoFrame> sink = frame -> digest.append(frame.pts()).append(':')
                     .append(ThreadDigest.sha256(ImageOps.toRgba(frame.picture()).pixels())).append(' ');
             for (Packet packet : stream.packets()) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return digest.toString();
     }

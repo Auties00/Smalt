@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import org.junit.jupiter.api.DisplayName;
@@ -110,7 +111,7 @@ class H264Avc3dSyntaxTest {
             };
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
                 try {
-                    decoder.decode(H264MvcConformanceTest.packet(nal), sink);
+                    Codecs.decode(decoder, H264MvcConformanceTest.packet(nal), sink);
                 } catch (MediaException failure) {
                     if (failures == null) {
                         throw failure;
@@ -118,7 +119,7 @@ class H264Avc3dSyntaxTest {
                     failures.add(failure);
                 }
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }
@@ -218,12 +219,12 @@ class H264Avc3dSyntaxTest {
                     continue;
                 }
                 try {
-                    decoder.decode(H264MvcConformanceTest.packet(nals.get(k)), frame -> { });
+                    Codecs.decode(decoder, H264MvcConformanceTest.packet(nals.get(k)), frame -> { });
                 } catch (MediaException failure) {
                     failures.add(failure);
                 }
             }
-            decoder.flush(frame -> { });
+            Codecs.finish(decoder, frame -> { });
         }
         assertEquals(false, failures.isEmpty());
         assertThrows(MediaException.Malformed.class, () -> {

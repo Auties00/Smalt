@@ -12,9 +12,9 @@ import com.github.auties00.smalt.audio.aac.internal.sbr.SbrEncoder;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes planar float samples into MPEG-4 AAC packets: AAC Low Complexity, HE-AAC, HE-AAC v2 or USAC (the core of
@@ -24,8 +24,8 @@ import java.util.function.Consumer;
  * per channel, and {@link #codecConfig()} is the {@code AudioSpecificConfig} a container stores. Packet
  * timestamps count samples from the first input sample; decoders output {@link #delay()} priming samples
  * before the first input sample, which the container signals, for example with an MP4 edit list. The
- * encoder buffers input of any length and emits a packet whenever a frame and its look-ahead are complete;
- * {@link #flush(Consumer)} pads the input with silence and emits packets until every input sample is
+ * encoder buffers input of any length and completes a packet whenever a frame and its look-ahead are complete;
+ * {@link #finish()} pads the input with silence and completes packets until every input sample is
  * covered.
  *
  * <p>HE-AAC codes an AAC Low Complexity core at half the sampling rate, with frames of
@@ -105,9 +105,14 @@ public final class AacEncoder implements AudioEncoder {
     private long received;
 
     /**
-     * Whether {@link #flush(Consumer)} ran.
+     * The complete packets not polled yet.
      */
-    private boolean flushed;
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * Whether {@link #finish()} ran.
+     */
+    private boolean finished;
 
     /**
      * Constructs an encoder under {@link AacEncoderOptions#defaults()}: 48 kHz stereo at 128 kbit/s,
@@ -221,12 +226,12 @@ public final class AacEncoder implements AudioEncoder {
      * {@link #options()} reports for the new bitrate.
      *
      * @throws IllegalArgumentException if {@code bitsPerSecond} is outside the range of bitrates the format allows
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
     public void setTargetBitrate(long bitsPerSecond) {
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (bitsPerSecond <= 0 || bitsPerSecond > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("invalid bitrate " + bitsPerSecond);
@@ -293,14 +298,13 @@ public final class AacEncoder implements AudioEncoder {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
@@ -319,22 +323,26 @@ public final class AacEncoder implements AudioEncoder {
             }
             offset += count;
             remaining -= count;
-            drain(output);
+            drain();
         }
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>After a flush the encoder accepts no further input.
+     * <p>The encoder accepts no further input.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public void finish() {
+        if (finished) {
             return;
         }
-        flushed = true;
+        finished = true;
         if (received == 0) {
             return;
         }
@@ -348,7 +356,7 @@ public final class AacEncoder implements AudioEncoder {
                 }
                 continue;
             }
-            emit(output);
+            emit();
         }
     }
 
@@ -364,14 +372,14 @@ public final class AacEncoder implements AudioEncoder {
     /**
      * Returns whether the next frame is ready to encode.
      *
-     * @return {@code true} when a packet can be emitted
+     * @return {@code true} when a packet can be completed
      */
     private boolean frameReady() {
         return engine != null ? engine.frameReady() : sbr.frameReady();
     }
 
     /**
-     * Returns the number of packets emitted.
+     * Returns the number of packets completed.
      *
      * @return the packet count
      */
@@ -381,23 +389,19 @@ public final class AacEncoder implements AudioEncoder {
 
     /**
      * Encodes every complete frame.
-     *
-     * @param output receives the packets
      */
-    private void drain(Consumer<Packet> output) {
+    private void drain() {
         while (frameReady()) {
-            emit(output);
+            emit();
         }
     }
 
     /**
-     * Encodes the next frame and hands its packet to {@code output}.
-     *
-     * @param output receives the packet
+     * Encodes the next frame into a packet, queued for {@link #poll()}.
      */
-    private void emit(Consumer<Packet> output) {
+    private void emit() {
         var timestamp = frames() * frameLength;
         var block = engine != null ? engine.encodeFrame() : sbr.encodeFrame();
-        output.accept(new Packet(0, block, timestamp, timestamp, frameLength, engine == null || engine.independent()));
+        packets.add(new Packet(0, block, timestamp, timestamp, frameLength, engine == null || engine.independent()));
     }
 }

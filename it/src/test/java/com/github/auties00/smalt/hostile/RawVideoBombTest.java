@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.hostile;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -28,7 +29,7 @@ class RawVideoBombTest {
                 .height(16).codecConfig(RawVideoFormat.of(RawPixelFormat.YUV444P, 16).toCodecConfig()).build();
         assertRejected("raw video 5008x16", MediaException.LimitExceeded.class, () -> {
             try (var decoder = VideoDecoders.create(track, VideoDecoderOptions.builder().limits(LIMITS).build())) {
-                decoder.decode(new Packet(1, new byte[16], 0, 0, 1, true), frame -> {
+                Codecs.decode(decoder, new Packet(1, new byte[16], 0, 0, 1, true), frame -> {
                 });
             }
         });

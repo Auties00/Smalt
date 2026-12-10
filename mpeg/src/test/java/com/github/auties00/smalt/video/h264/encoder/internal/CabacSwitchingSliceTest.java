@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -192,8 +193,9 @@ class CabacSwitchingSliceTest {
                 }
                 frames.add(samples);
             };
-            decoder.decode(new Packet(1, stream.toByteArray(), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), sink);
-            decoder.flush(sink);
+            Codecs.decode(decoder,
+                    new Packet(1, stream.toByteArray(), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }

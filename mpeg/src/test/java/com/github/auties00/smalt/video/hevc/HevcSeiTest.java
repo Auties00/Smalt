@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.sei.SeiWriter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -73,9 +74,9 @@ class HevcSeiTest {
                 samples.add(SeiWriter.raw(frame.picture()));
             };
             for (var unit : HevcTestStreams.accessUnits(HevcTestStreams.nalUnits(stream))) {
-                decoder.decode(HevcTestStreams.packet(HevcRandomVectors.annexB(unit)), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(HevcRandomVectors.annexB(unit)), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }
@@ -298,9 +299,9 @@ class HevcSeiTest {
                 var frames = new ArrayList<VideoFrame>();
                 try (var decoder = new HevcDecoder(HevcTestStreams.track(), HevcDecoderOptions.defaults())) {
                     for (var unit : vector.accessUnits()) {
-                        decoder.decode(HevcTestStreams.packet(HevcRandomVectors.annexB(unit)), frames::add);
+                        Codecs.decode(decoder, HevcTestStreams.packet(HevcRandomVectors.annexB(unit)), frames::add);
                     }
-                    decoder.flush(frames::add);
+                    Codecs.finish(decoder, frames::add);
                 }
                 var expected = name.contains("bff") ? FieldOrder.BOTTOM_FIRST : FieldOrder.TOP_FIRST;
                 assertEquals(vector.frames(), frames.size());

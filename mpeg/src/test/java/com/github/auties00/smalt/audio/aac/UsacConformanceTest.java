@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.aac;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import org.junit.jupiter.api.DisplayName;
@@ -223,9 +224,9 @@ class UsacConformanceTest {
             var track = (com.github.auties00.smalt.track.AudioTrack) demuxer.tracks().getFirst();
             try (var decoder = new AacDecoder(track, options)) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, buffer -> chunks.add(AacTestSupport.copy(buffer)));
+                    Codecs.decode(decoder, packet, buffer -> chunks.add(AacTestSupport.copy(buffer)));
                 }
-                decoder.flush(buffer -> chunks.add(AacTestSupport.copy(buffer)));
+                Codecs.finish(decoder, buffer -> chunks.add(AacTestSupport.copy(buffer)));
             }
         }
         var channels = chunks.getFirst().length;

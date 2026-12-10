@@ -6,6 +6,7 @@ import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -146,7 +147,7 @@ class CabacZeroWordsTest {
             var pts = 0L;
             for (var picture : pictures) {
                 var before = packets.size();
-                encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                 pts += 3000;
                 assertEquals(before + 1, packets.size(), "one packet per frame");
                 bins.add(encoder.core().lastPictureBins());
@@ -166,7 +167,7 @@ class CabacZeroWordsTest {
             var pts = 0L;
             for (var picture : pictures) {
                 var before = packets.size();
-                encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                 pts += 3000;
                 assertEquals(before + 1, packets.size(), "one packet per frame");
                 if (fields) {

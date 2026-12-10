@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.aac;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -419,13 +420,13 @@ final class AacTestSupport {
         var layout = new ChannelLayout[1];
         var rate = new int[1];
         for (var frame : frames) {
-            decoder.decode(new Packet(1, frame, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
+            Codecs.decode(decoder, new Packet(1, frame, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
                 layout[0] = buffer.layout();
                 rate[0] = buffer.sampleRate();
                 collected.add(copy(buffer));
             });
         }
-        decoder.flush(buffer -> collected.add(copy(buffer)));
+        Codecs.finish(decoder, buffer -> collected.add(copy(buffer)));
         return concatenate(collected, decoder, rate[0], layout[0]);
     }
 

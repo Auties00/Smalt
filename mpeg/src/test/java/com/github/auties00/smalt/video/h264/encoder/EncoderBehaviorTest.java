@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -143,14 +144,14 @@ class EncoderBehaviorTest {
             var encoder = cq(32, 32, H264Profile.MAIN, H264EncoderSpeed.FAST, 26).encoder();
             var packets = new ArrayList<Packet>();
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(uniform(16, 32, 0), 0, 0, false), packets::add));
-            encoder.encode(new VideoFrame(uniform(32, 32, 10), 5, 0, false), packets::add);
+                    () -> Codecs.encode(encoder, new VideoFrame(uniform(16, 32, 0), 0, 0, false), packets::add));
+            Codecs.encode(encoder, new VideoFrame(uniform(32, 32, 10), 5, 0, false), packets::add);
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(uniform(32, 32, 10), 5, 0, false), packets::add));
+                    () -> Codecs.encode(encoder, new VideoFrame(uniform(32, 32, 10), 5, 0, false), packets::add));
             encoder.close();
             encoder.close();
             assertThrows(IllegalStateException.class,
-                    () -> encoder.encode(new VideoFrame(uniform(32, 32, 10), 6, 0, false), packets::add));
+                    () -> Codecs.encode(encoder, new VideoFrame(uniform(32, 32, 10), 6, 0, false), packets::add));
         }
 
         @Test
@@ -162,11 +163,12 @@ class EncoderBehaviorTest {
             long[] pts = {0, 3000, 6000, 30000, 33000, Packet.NO_TIMESTAMP, 99000};
             try (var encoder = config.encoder()) {
                 for (var i = 0; i < pts.length; i++) {
-                    encoder.encode(new VideoFrame(EncoderHarness.synthetic(64, 48, i, 3, 2), pts[i], i == 1 ? 3000 : 0,
+                    Codecs.encode(encoder,
+                            new VideoFrame(EncoderHarness.synthetic(64, 48, i, 3, 2), pts[i], i == 1 ? 3000 : 0,
                             false), packets::add);
                     assertEquals(i + 1, packets.size(), "one packet per frame");
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(pts.length, packets.size());
             long[] expected = {0, 3000, 6000, 30000, 33000, 36000, 99000};
@@ -188,7 +190,7 @@ class EncoderBehaviorTest {
                     if (i == 7) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
             }
             for (var i = 0; i < packets.size(); i++) {
@@ -402,7 +404,7 @@ class EncoderBehaviorTest {
             try (var encoder = config.encoder()) {
                 var packets = new ArrayList<Packet>();
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i, 0, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false), packets::add);
                 }
                 assertEquals(51, encoder.core().lastQp());
             }
@@ -418,7 +420,7 @@ class EncoderBehaviorTest {
             try (var encoder = config.encoder()) {
                 var packets = new ArrayList<Packet>();
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i, 0, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false), packets::add);
                 }
                 assertEquals(10, encoder.core().lastQp());
             }

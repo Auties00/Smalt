@@ -122,9 +122,9 @@ class H264ExtendedStreamsTest {
         };
         var decoder = MpegWorkloads.extendedDecoder(config);
         for (var packet : stream.packets()) {
-            decoder.decode(packet.withTrackId(1), output);
+            Codecs.decode(decoder, packet.withTrackId(1), output);
         }
-        decoder.flush(output);
+        Codecs.finish(decoder, output);
         decoder.close();
         assertEquals(LongStream.range(0, MpegWorkloads.EXTENDED_DECODED_FRAMES).boxed().toList(), presented,
                 "presentation order");

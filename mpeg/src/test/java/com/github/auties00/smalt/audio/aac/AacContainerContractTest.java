@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.aac.internal.ChannelMapping;
 import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -35,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AacContainerContractTest {
     static List<AudioBuffer> decodePacket(AacDecoder decoder, byte[] packet, List<float[][]> sink) {
         var buffers = new ArrayList<AudioBuffer>();
-        decoder.decode(new Packet(1, packet, 0, 0, 0, true), buffer -> {
+        Codecs.decode(decoder, new Packet(1, packet, 0, 0, 0, true), buffer -> {
             buffers.add(buffer);
             sink.add(AacTestSupport.copy(buffer));
         });
@@ -159,8 +160,9 @@ class AacContainerContractTest {
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 1);
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000));
         var frames = new ArrayList<byte[]>();
-        encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), p -> frames.add(p.data()));
-        encoder.flush(p -> frames.add(p.data()));
+        Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length),
+                p -> frames.add(p.data()));
+        Codecs.finish(encoder, p -> frames.add(p.data()));
         var decoded = AacTestSupport.decodeAll(new AacDecoder(AacDecoderRobustnessTest.track(encoder.codecConfig().orElseThrow())), frames);
         assertEquals(frames.size() * 1024L, decoded.frames(), "every packet yields a whole frame, the first included");
         var aligned = new float[][]{Arrays.copyOfRange(decoded.planes()[0], encoder.delay(), encoder.delay() + input[0].length)};

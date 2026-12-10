@@ -11,9 +11,9 @@ import com.github.auties00.smalt.video.h264.encoder.internal.EncoderCore;
 import com.github.auties00.smalt.video.h264.encoder.internal.EncoderEngine;
 import com.github.auties00.smalt.video.h264.encoder.internal.WideCore;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into an H.264 / MPEG-4 AVC elementary stream.
@@ -26,12 +26,12 @@ import java.util.function.Consumer;
  * Without a
  * {@linkplain H264EncoderOptions#lookahead() look-ahead} it
  * codes I and P pictures only: every packet's presentation and decoding timestamps are equal and
- * each input frame produces its packet before {@link #encode(VideoFrame, Consumer)} returns, so
- * {@link #flush(Consumer)} never has anything left to emit. With a look-ahead the encoder holds
+ * each input frame completes its packet before {@link #encode(VideoFrame)} returns, so
+ * {@link #finish()} never has anything left to code. With a look-ahead the encoder holds
  * that many frames before it codes the first, picks the quantizer of every macroblock from how
  * much of it the following pictures reuse and, with {@linkplain H264EncoderOptions#bFrames()
  * B pictures}, codes pictures out of presentation order, so packets leave in decoding order with
- * a decoding timestamp before the presentation timestamp and {@link #flush(Consumer)} emits what
+ * a decoding timestamp before the presentation timestamp and {@link #finish()} codes what
  * is still held. No frame is ever dropped. In the {@link H264PacketFormat#LENGTH_PREFIXED} format,
  * packets hold the frame's NAL units, each preceded by its four-byte big-endian length, and
  * parameter sets travel out of band in {@link #codecConfig()}, an
@@ -106,6 +106,11 @@ public final class H264Encoder implements VideoEncoder {
     private final EncoderConfig config;
 
     private final EncoderEngine engine;
+
+    /**
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * Constructs an encoder for a picture size with {@link H264EncoderOptions#defaults()}.
@@ -224,9 +229,9 @@ public final class H264Encoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>Without a look-ahead ({@link H264EncoderOptions#lookahead()} 0, and always in
-     * {@link H264EncoderOptions#realtime()} mode) the encoder emits exactly one packet per frame,
-     * before this method returns. With a look-ahead it emits nothing for the first
-     * {@code lookahead} frames and then one packet per frame, and {@link #flush(Consumer)} emits the
+     * {@link H264EncoderOptions#realtime()} mode) the encoder completes exactly one packet per frame,
+     * before this method returns. With a look-ahead it completes none for the first
+     * {@code lookahead} frames and then one packet per frame, and {@link #finish()} completes the
      * rest; a lossless stream that is not 8-bit, 4:2:0 and progressive holds instead as many frames as
      * the {@linkplain H264EncoderOptions#bFrames() B pictures} it codes in a row, none without B
      * pictures. For an 8-bit stream, a high-bit-depth picture is first reduced to 8 bits with
@@ -234,34 +239,34 @@ public final class H264Encoder implements VideoEncoder {
      * ImageOps.toEightBit}.
      *
      * @param frame the next frame in presentation order
-     * @param output receives the packets that became ready
      * @throws IllegalArgumentException if the picture size differs from the encoder's or, outside
      * {@link H264EncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
+    public void encode(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
-        Objects.requireNonNull(output, "output");
         var packet = engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData());
         if (packet != null) {
-            output.accept(packet);
+            packets.add(packet);
         }
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * {@inheritDoc}
      *
      * <p>Encodes the pictures still held for look-ahead, oldest first. A real-time encoder holds
-     * none.
-     *
-     * @param output receives the packets of the held pictures
+     * none. Later frames continue the stream.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
         for (var packet = engine.flush(); packet != null; packet = engine.flush()) {
-            output.accept(packet);
+            packets.add(packet);
         }
     }
 

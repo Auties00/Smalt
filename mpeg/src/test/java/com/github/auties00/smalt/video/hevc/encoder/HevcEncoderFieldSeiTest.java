@@ -17,6 +17,7 @@ import com.github.auties00.smalt.subtitle.ClosedCaptions;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReaderOptions;
 import com.github.auties00.smalt.subtitle.Subtitles;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.subtitle.CaptionScript;
@@ -86,9 +87,10 @@ class HevcEncoderFieldSeiTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * FRAME, FRAME, false, sides.get(i)), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * FRAME, FRAME, false, sides.get(i)),
+                        packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return new HevcEncoderHarness.Encoded(packets, encoder.codecConfig().orElse(null), options);
         }
     }
@@ -342,10 +344,11 @@ class HevcEncoderFieldSeiTest {
                     if (i == 4) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(pictures.get(i), i * FRAME + (i == 5 ? 1 : 0), i == 5 ? 0 : FRAME,
+                    Codecs.encode(encoder,
+                            new VideoFrame(pictures.get(i), i * FRAME + (i == 5 ? 1 : 0), i == 5 ? 0 : FRAME,
                             false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(12, packets.size());
             for (var i = 0; i < 6; i++) {
@@ -431,7 +434,7 @@ class HevcEncoderFieldSeiTest {
             assertThrows(NullPointerException.class, () -> HevcEncoderOptions.builder().fieldOrder(null));
             try (var encoder = new HevcEncoder(32, 18, options)) {
                 assertEquals(18, encoder.height());
-                assertThrows(IllegalArgumentException.class, () -> encoder.encode(new VideoFrame(
+                assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder, new VideoFrame(
                         HevcEncoderHarness.picture(32, 9, 0, 1, 8), 0, FRAME, false), packet -> {
                 }));
             }
@@ -530,10 +533,11 @@ class HevcEncoderFieldSeiTest {
                         .height(48).codecConfig(encoder.codecConfig().orElseThrow()).build();
                 for (var index = 0; index < frames.length; index++) {
                     var side = FrameSideData.builder().closedCaptions(frames[index]).build();
-                    encoder.encode(new VideoFrame(HevcEncoderHarness.picture(64, 48, index, 3, 8), index * duration,
+                    Codecs.encode(encoder,
+                            new VideoFrame(HevcEncoderHarness.picture(64, 48, index, 3, 8), index * duration,
                             duration, false, side), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(frames.length * (order.isInterlaced() ? 2 : 1), packets.size());
             for (var packet : packets) {
@@ -553,9 +557,9 @@ class HevcEncoderFieldSeiTest {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file));
                  var decoder = new HevcDecoder((VideoTrack) demuxer.tracks().getFirst())) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, decoded::add);
+                    Codecs.decode(decoder, packet, decoded::add);
                 }
-                decoder.flush(decoded::add);
+                Codecs.finish(decoder, decoded::add);
             }
             assertEquals(frames.length, decoded.size());
             for (var index = 0; index < decoded.size(); index++) {

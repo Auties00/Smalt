@@ -29,6 +29,7 @@ import com.github.auties00.smalt.audio.process.Resampler;
 import com.github.auties00.smalt.audio.voice.VoiceProcessor;
 import com.github.auties00.smalt.audio.voice.VoiceProcessorOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -192,7 +193,7 @@ final class AudioJitWorkloads {
         };
         return JitWorkload.named("opusvoice", () -> {
             packets[0] = 0;
-            feed(speech, block, buffer -> encoder.encode(buffer, output));
+            feed(speech, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -251,7 +252,7 @@ final class AudioJitWorkloads {
         };
         return JitWorkload.named("aacenc", () -> {
             packets[0] = 0;
-            feed(music, block, buffer -> encoder.encode(buffer, output));
+            feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -271,11 +272,11 @@ final class AudioJitWorkloads {
         Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
         Consumer<Packet> output = packet -> {
             packets[0]++;
-            decoder.decode(packet, decoded);
+            Codecs.decode(decoder, packet, decoded);
         };
         return JitWorkload.named("ac3", () -> {
             packets[0] = 0;
-            feed(music, block, buffer -> encoder.encode(buffer, output));
+            feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -298,12 +299,12 @@ final class AudioJitWorkloads {
         Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
         Consumer<Packet> output = packet -> {
             packets[0]++;
-            decoder.decode(packet, decoded);
+            Codecs.decode(decoder, packet, decoded);
         };
         return JitWorkload.named(name, () -> {
             packets[0] = 0;
             encoder.setMode(modes.get(modes.size() - 1 - round[0]++ % modes.size()));
-            feed(speech, block, buffer -> encoder.encode(buffer, output));
+            feed(speech, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -317,15 +318,15 @@ final class AudioJitWorkloads {
                 .profile(AacProfile.HE).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         var packets = new ArrayList<Packet>();
-        feed(music(44100, seconds), block, buffer -> encoder.encode(buffer, packets::add));
-        encoder.flush(packets::add);
+        feed(music(44100, seconds), block, buffer -> Codecs.encode(encoder, buffer, packets::add));
+        Codecs.finish(encoder, packets::add);
         var decoder = new AacDecoder(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(44100))
                 .sampleRate(44100).layout(ChannelLayout.STEREO)
                 .codecConfig(encoder.codecConfig().orElseThrow()).build());
         Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
         return JitWorkload.named("heaac", () -> {
             for (var packet : packets) {
-                decoder.decode(packet, decoded);
+                Codecs.decode(decoder, packet, decoded);
             }
             return packets.size();
         });
@@ -347,7 +348,7 @@ final class AudioJitWorkloads {
         };
         return JitWorkload.named("heaacenc", () -> {
             packets[0] = 0;
-            feed(music, block, buffer -> encoder.encode(buffer, output));
+            feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -364,7 +365,7 @@ final class AudioJitWorkloads {
         };
         return JitWorkload.named("flacenc", () -> {
             packets[0] = 0;
-            feed(music, block, buffer -> encoder.encode(buffer, output));
+            feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -381,7 +382,7 @@ final class AudioJitWorkloads {
         };
         return JitWorkload.named("alacenc", () -> {
             packets[0] = 0;
-            feed(music, block, buffer -> encoder.encode(buffer, output));
+            feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }
@@ -398,7 +399,7 @@ final class AudioJitWorkloads {
         };
         return JitWorkload.named("mp3enc", () -> {
             packets[0] = 0;
-            feed(music, block, buffer -> encoder.encode(buffer, output));
+            feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             return packets[0];
         });
     }

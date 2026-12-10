@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.amr;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -213,7 +214,7 @@ class AmrReferenceCodingTest {
                     plane[i] = pcm[frame * 160 + i] / 32768f;
                 }
                 buffer.setFrames(160);
-                encoder.encode(buffer, packets::add);
+                Codecs.encode(encoder, buffer, packets::add);
             }
         }
         assertEquals(modes.length, packets.size(), "one frame per 160 samples");

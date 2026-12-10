@@ -26,6 +26,7 @@ import com.github.auties00.smalt.internal.sei.MetadataSeiCases;
 import com.github.auties00.smalt.internal.sei.SeiWriter;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.HeifBuilder;
@@ -159,8 +160,8 @@ class FuzzSeedWriter {
         var parts = new ArrayList<FuzzPackets.Part>();
         try (var encoder = new AacEncoder(options)) {
             var buffer = new AudioBuffer(options.layout(), options.sampleRate(), planes, frames);
-            encoder.encode(buffer, packet -> parts.add(new FuzzPackets.Part(packet.data(), true)));
-            encoder.flush(packet -> parts.add(new FuzzPackets.Part(packet.data(), true)));
+            Codecs.encode(encoder, buffer, packet -> parts.add(new FuzzPackets.Part(packet.data(), true)));
+            Codecs.finish(encoder, packet -> parts.add(new FuzzPackets.Part(packet.data(), true)));
             write(MpegFuzzTest.class, "aacMetadata", name, FuzzPackets.audio(flags, options.sampleRate(), channels, 0,
                     encoder.codecConfig().orElseThrow(), parts));
         }

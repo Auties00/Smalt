@@ -4,12 +4,14 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.MatrixCoefficients;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
+import com.github.auties00.smalt.video.h264.TolerantDecoding;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -239,7 +241,8 @@ class H264OptionsTest {
                 var frames = new int[1];
                 for (var i = 0; i < 3; i++) {
                     var frame = new VideoFrame(EncoderHarness.synthetic(32, 32, i, 7, 1.0), i * 3000L, 3000, false);
-                    encoder.encode(frame, packet -> decoder.decode(packet, (picture, damaged) -> frames[0]++));
+                    Codecs.encode(encoder, frame,
+                            packet -> TolerantDecoding.decode(decoder, packet, (picture, damaged) -> frames[0]++));
                     assertEquals(i + 1, frames[0]);
                 }
             }

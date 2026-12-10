@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -209,7 +210,7 @@ class HeAacSignalingTest {
                     var decoder = new AacDecoder(HeAacConformanceTest.detectingTrack(stream));
                     for (var frame : frames) {
                         try {
-                            decoder.decode(new Packet(1, frame, 0, 0, 0, true), buffer -> {
+                            Codecs.decode(decoder, new Packet(1, frame, 0, 0, 0, true), buffer -> {
                                 for (var c = 0; c < buffer.channels(); c++) {
                                     for (var i = 0; i < buffer.frames(); i++) {
                                         if (!Float.isFinite(buffer.plane(c)[i])) {
@@ -246,7 +247,8 @@ class HeAacSignalingTest {
                     }
                 }
                 try {
-                    decoder.decode(new Packet(1, frame, 0, 0, 0, true), buffer -> collected.add(AacTestSupport.copy(buffer)));
+                    Codecs.decode(decoder, new Packet(1, frame, 0, 0, 0, true),
+                            buffer -> collected.add(AacTestSupport.copy(buffer)));
                 } catch (MediaException ignored) {
                     // a damaged core block may be rejected: the clean output lines up again below
                     collected.add(null);

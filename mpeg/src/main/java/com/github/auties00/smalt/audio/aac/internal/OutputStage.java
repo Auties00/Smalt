@@ -7,7 +7,6 @@ import com.github.auties00.smalt.audio.aac.internal.usac.UsacDecoder;
 import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Processes the decoded blocks of an AAC stream before they leave the decoder: the MPEG-D DRC (ISO/IEC 23003-4) of
@@ -17,9 +16,9 @@ import java.util.function.Consumer;
  * <p>The frame decoder hands over the payloads of each block as it parses them, and the block itself right after.
  * The MPEG-D DRC decoder starts with the first block that carries a payload, and then processes every block,
  * repeating the last gains of a block without a payload. Its delay (that of its peak limiter, and of any parametric
- * DRC or equalizer it selects) is taken out of the block it starts with, which is shorter by it, and emitted by
- * {@link #flush(Consumer)}. A corrupt payload repeats the previous gains, or, before the DRC decoder started, leaves
- * the block as it is. Instances are not thread-safe.
+ * DRC or equalizer it selects) is taken out of the block it starts with, which is shorter by it, and returned
+ * by {@link #drain()} after {@link #finish()}. A corrupt payload repeats the previous gains, or, before the DRC
+ * decoder started, leaves the block as it is. Instances are not thread-safe.
  */
 public final class OutputStage {
     /**
@@ -63,7 +62,12 @@ public final class OutputStage {
     private int discard;
 
     /**
-     * The buffer the processed block is handed out in.
+     * The number of delayed samples {@link #drain()} still returns.
+     */
+    private int draining;
+
+    /**
+     * The buffer of the processed block.
      */
     private AudioBuffer processed;
 
@@ -127,33 +131,30 @@ public final class OutputStage {
     }
 
     /**
-     * Returns a consumer that processes each block before handing it to another.
-     *
-     * @param sink receives the processed blocks, valid only during the call
-     * @return the consumer
+     * {@return the number of samples the MPEG-D DRC decoder will still take out of the next blocks for its delay}
      */
-    public Consumer<AudioBuffer> wrap(Consumer<AudioBuffer> sink) {
-        return block -> process(block, sink);
+    public int swallowed() {
+        return drc == null ? 0 : Math.max(discard, 0);
     }
 
     /**
-     * Processes a decoded block and hands the result, unless the DRC delay swallows all of it, to a sink.
+     * Processes a decoded block.
      *
      * @param block the decoded block, after its payloads were read
-     * @param sink receives the processed block, valid only during the call
+     * @return the processed block, valid until the next call, or {@code null} when the DRC delay swallows all of it
      * @throws MediaException.Malformed if the {@code uniDrc()} payload is invalid
      */
-    public void process(AudioBuffer block, Consumer<AudioBuffer> sink) {
+    public AudioBuffer process(AudioBuffer block) {
         var bits = payloadBits;
         payloadBits = -1;
         var current = block;
         if (bits >= 0 || drc != null) {
             current = applyDrc(block, bits);
             if (current == null) {
-                return;
+                return null;
             }
         }
-        sink.accept(downmixer == null ? current : downmixer.process(current));
+        return downmixer == null ? current : downmixer.process(current);
     }
 
     /**
@@ -207,17 +208,17 @@ public final class OutputStage {
         }
         var skip = Math.min(discard, frames);
         discard -= skip;
-        return emit(skip, frames - skip);
+        return output(skip, frames - skip);
     }
 
     /**
-     * Copies samples of the DRC output into the buffer handed out.
+     * Copies samples of the DRC output into {@link #processed}.
      *
      * @param start the first sample
      * @param count the number of samples
      * @return the buffer, or {@code null} when {@code count} is 0
      */
-    private AudioBuffer emit(int start, int count) {
+    private AudioBuffer output(int start, int count) {
         if (count <= 0) {
             return null;
         }
@@ -229,25 +230,35 @@ public final class OutputStage {
     }
 
     /**
-     * Emits the samples the MPEG-D DRC decoder still delays, processed over silence.
-     *
-     * @param sink receives the samples, valid only during the call
+     * Ends the stream, which makes the samples the MPEG-D DRC decoder still delays due from {@link #drain()}; the next
+     * payload starts the DRC decoder over.
      */
-    public void flush(Consumer<AudioBuffer> sink) {
-        if (drc == null) {
-            return;
+    public void finish() {
+        draining = drc == null ? 0 : drc.delay();
+        if (draining == 0) {
+            drc = null;
         }
-        var remaining = drc.delay();
-        while (remaining > 0) {
-            for (var plane : work) {
-                Arrays.fill(plane, 0);
-            }
-            drc.processInBand(work, null, 0);
-            var count = Math.min(remaining, drcFrames);
-            var block = emit(0, count);
-            sink.accept(downmixer == null ? block : downmixer.process(block));
-            remaining -= count;
+    }
+
+    /**
+     * Returns the next samples the MPEG-D DRC decoder still delays, processed over silence.
+     *
+     * @return the samples, valid until the next call, or {@code null} when none is left
+     */
+    public AudioBuffer drain() {
+        if (draining == 0) {
+            return null;
         }
-        drc = null;
+        for (var plane : work) {
+            Arrays.fill(plane, 0);
+        }
+        drc.processInBand(work, null, 0);
+        var count = Math.min(draining, drcFrames);
+        draining -= count;
+        if (draining == 0) {
+            drc = null;
+        }
+        var block = output(0, count);
+        return downmixer == null ? block : downmixer.process(block);
     }
 }

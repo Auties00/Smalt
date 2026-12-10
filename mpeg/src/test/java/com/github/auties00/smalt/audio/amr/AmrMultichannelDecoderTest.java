@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.amr.AmrDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -98,7 +99,7 @@ class AmrMultichannelDecoderTest {
             assertEquals(track.layout().orElseThrow(), decoder.layout());
             var output = new ArrayList<short[][]>();
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                     assertEquals(channels, buffer.channels());
                     var block = new short[channels][buffer.frames()];
                     for (var c = 0; c < channels; c++) {
@@ -276,13 +277,13 @@ class AmrMultichannelDecoderTest {
         var first = decode(track(codec, 2), packets);
         try (var decoder = new AmrDecoder(track(codec, 2))) {
             for (var packet : packets.subList(0, 40)) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                 });
             }
             decoder.reset();
             var position = new int[1];
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                     for (var i = 0; i < buffer.frames(); i++, position[0]++) {
                         assertEquals(first[0][position[0]], (short) Math.round(buffer.plane(0)[i] * 32768f));
                         assertEquals(first[1][position[0]], (short) Math.round(buffer.plane(1)[i] * 32768f));

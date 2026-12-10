@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.hevc.encoder;
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.internal.sei.MetadataSeiCases;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -69,9 +70,10 @@ class HevcEncoderMetadataTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(48, 32, options)) {
             for (var i = 0; i < sides.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * FRAME, FRAME, false, sides.get(i)), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * FRAME, FRAME, false, sides.get(i)),
+                        packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return new HevcEncoderHarness.Encoded(packets, encoder.codecConfig().orElse(null), options);
         }
     }

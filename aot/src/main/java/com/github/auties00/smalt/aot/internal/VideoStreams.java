@@ -98,7 +98,7 @@ final class VideoStreams {
         Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
         return () -> {
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts[0]++, 1, false), output);
+                Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
             }
         };
     }
@@ -114,9 +114,9 @@ final class VideoStreams {
         var packets = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : pictures) {
-            encoder.encode(new VideoFrame(picture, pts++, 1, false), packets::add);
+            Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         encoder.close();
         return packets;
     }
@@ -148,10 +148,10 @@ final class VideoStreams {
         Consumer<VideoFrame> output = VideoStreams::consume;
         return () -> {
             for (var packet : packets) {
-                decoder.decode(packet.withTrackId(1).withTiming(shift(packet.pts(), offset[0]),
+                Codecs.decode(decoder, packet.withTrackId(1).withTiming(shift(packet.pts(), offset[0]),
                         shift(packet.dts(), offset[0]), packet.duration()), output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
             offset[0] += span;
         };
     }
@@ -297,12 +297,12 @@ final class VideoStreams {
         void code(List<YuvPicture> pictures) {
             for (var picture : pictures) {
                 packets.clear();
-                encoder.encode(new VideoFrame(picture, pts++, 1, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), packets::add);
                 if (decoder == null) {
                     decoder = decoders.apply(track(codec, encoder.codecConfig().orElse(null)));
                 }
                 for (var packet : packets) {
-                    decoder.decode(packet, VideoStreams::consume);
+                    Codecs.decode(decoder, packet, VideoStreams::consume);
                 }
             }
         }

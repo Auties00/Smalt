@@ -80,11 +80,11 @@ final class MpegStreamWorkloads {
             rounds.add(() -> {
                 var packets = stream.packets();
                 for (var i = 0; i < packets.size(); i++) {
-                    decoder.decode(packets.get(i), output);
+                    Codecs.decode(decoder, packets.get(i), output);
                     if (i % 7 == 3) {
-                        Blackhole.consume(lossy.conceal(lossy.frameLength(), output));
+                        Blackhole.consume(Codecs.conceal(lossy, lossy.frameLength(), output));
                     } else {
-                        lossy.decode(packets.get(i), output);
+                        Codecs.decode(lossy, packets.get(i), output);
                     }
                 }
             });

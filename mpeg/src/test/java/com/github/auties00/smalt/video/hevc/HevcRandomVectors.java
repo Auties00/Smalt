@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.hevc;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -101,10 +102,11 @@ final class HevcRandomVectors {
             for (var index = 0; index < units.size(); index++) {
                 var pts = timing == null ? Packet.NO_TIMESTAMP : timing[index][0];
                 var duration = timing == null ? 0 : timing[index][1];
-                decoder.decode(new Packet(1, annexB(units.get(index)), pts, Packet.NO_TIMESTAMP, duration, false),
+                Codecs.decode(decoder,
+                        new Packet(1, annexB(units.get(index)), pts, Packet.NO_TIMESTAMP, duration, false),
                         sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }

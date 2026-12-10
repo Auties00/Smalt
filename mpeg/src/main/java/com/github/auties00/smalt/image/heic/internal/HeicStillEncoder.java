@@ -25,7 +25,6 @@ import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
-import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.nio.charset.StandardCharsets;
@@ -235,13 +234,12 @@ public final class HeicStillEncoder {
      * @return the coded picture
      */
     static Coded code(Yuv16Picture picture, int quality, int threads, HeicEncoderOptions options) {
-        var packets = new ArrayList<Packet>(1);
         var format = picture.chromaFormat();
         try (var encoder = HeicCoding.still(picture.width(), picture.height(), picture.bitDepth(), format, quality,
                 picture.color(), threads, options)) {
-            encoder.encode(new VideoFrame(picture, 0, 1, true), packets::add);
-            encoder.flush(packets::add);
-            return new Coded(packets.getFirst().data(), encoder.codecConfig().orElseThrow(),
+            encoder.encode(new VideoFrame(picture, 0, 1, true));
+            encoder.finish();
+            return new Coded(encoder.poll().data(), encoder.codecConfig().orElseThrow(),
                     codedSize(picture.width(), format.shiftX()), codedSize(picture.height(), format.shiftY()));
         }
     }

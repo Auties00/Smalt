@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -38,7 +39,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,9 +69,9 @@ class HevcDecoderTest {
                 }
             };
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return raw.toByteArray();
     }
@@ -105,9 +105,10 @@ class HevcDecoderTest {
             var pictures = new ArrayList<Object>();
             try (var decoder = VideoDecoders.create(HevcTestStreams.track(), options)) {
                 for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                    decoder.decode(HevcTestStreams.packet(nal), frame -> pictures.add(frame.picture().getClass()));
+                    Codecs.decode(decoder, HevcTestStreams.packet(nal),
+                            frame -> pictures.add(frame.picture().getClass()));
                 }
-                decoder.flush(frame -> pictures.add(frame.picture().getClass()));
+                Codecs.finish(decoder, frame -> pictures.add(frame.picture().getClass()));
             }
             assertFalse(pictures.isEmpty());
             assertTrue(pictures.stream().allMatch(type -> type == Yuv16Picture.class));
@@ -129,10 +130,10 @@ class HevcDecoderTest {
             try (var decoder = new HevcDecoder(HevcTestStreams.track(config))) {
                 for (var unit : HevcTestStreams.accessUnits(nals)) {
                     var vcl = unit.stream().filter(nal -> HevcTestStreams.type(nal) < 32 || HevcTestStreams.type(nal) > 34).toList();
-                    decoder.decode(HevcTestStreams.packet(HevcTestStreams.lengthPrefixed(vcl)),
+                    Codecs.decode(decoder, HevcTestStreams.packet(HevcTestStreams.lengthPrefixed(vcl)),
                             frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
                 }
-                decoder.flush(frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
+                Codecs.finish(decoder, frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
             }
             assertArrayEquals(expected, raw.toByteArray());
         }
@@ -162,9 +163,9 @@ class HevcDecoderTest {
                 assertEquals(Codec.HEVC, track.codec());
                 try (var decoder = VideoDecoders.create(track)) {
                     for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                        decoder.decode(packet, frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
+                        Codecs.decode(decoder, packet, frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
                     }
-                    decoder.flush(frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
+                    Codecs.finish(decoder, frame -> raw.writeBytes(HevcTestStreams.raw(frame.picture())));
                 }
             }
             assertArrayEquals(expected, raw.toByteArray());
@@ -180,12 +181,12 @@ class HevcDecoderTest {
                 var track = (VideoTrack) demuxer.tracks().getFirst();
                 try (var decoder = new HevcDecoder(track)) {
                     for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                        decoder.decode(packet, frame -> {
+                        Codecs.decode(decoder, packet, frame -> {
                             pts.add(frame.pts());
                             keys.add(frame.keyframe());
                         });
                     }
-                    decoder.flush(frame -> {
+                    Codecs.finish(decoder, frame -> {
                         pts.add(frame.pts());
                         keys.add(frame.keyframe());
                     });
@@ -208,8 +209,8 @@ class HevcDecoderTest {
             var track = configuration.length == 0 ? HevcTestStreams.track() : HevcTestStreams.track(configuration);
             var frames = new ArrayList<VideoFrame>();
             try (var decoder = new HevcDecoder(track, options.toBuilder().threads(1).build())) {
-                decoder.decode(new Packet(1, data, 0, 0, 0, true), frames::add);
-                decoder.flush(frames::add);
+                Codecs.decode(decoder, new Packet(1, data, 0, 0, 0, true), frames::add);
+                Codecs.finish(decoder, frames::add);
             }
             return frames;
         }
@@ -257,9 +258,11 @@ class HevcDecoderTest {
             var wideRaw = new ArrayList<byte[]>();
             try (var decoder = new HevcDecoder(HevcTestStreams.track(), HevcDecoderOptions.builder().highBitDepth(true).build())) {
                 for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                    decoder.decode(HevcTestStreams.packet(nal), frame -> wideRaw.add(HevcTestStreams.raw(ImageOps.toEightBit((Yuv16Picture) frame.picture()))));
+                    Codecs.decode(decoder, HevcTestStreams.packet(nal),
+                            frame -> wideRaw.add(HevcTestStreams.raw(ImageOps.toEightBit((Yuv16Picture) frame.picture()))));
                 }
-                decoder.flush(frame -> wideRaw.add(HevcTestStreams.raw(ImageOps.toEightBit((Yuv16Picture) frame.picture()))));
+                Codecs.finish(decoder,
+                        frame -> wideRaw.add(HevcTestStreams.raw(ImageOps.toEightBit((Yuv16Picture) frame.picture()))));
             }
             var narrowRaw = decodeAll(stream, HevcDecoderOptions.defaults(), narrow);
             var joined = new ByteArrayOutputStream();
@@ -363,28 +366,9 @@ class HevcDecoderTest {
         void closed() {
             var decoder = new HevcDecoder(HevcTestStreams.track());
             decoder.close();
-            assertThrows(IllegalStateException.class, () -> decoder.decode(HevcTestStreams.packet(new byte[0]), frame -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.decode(decoder, HevcTestStreams.packet(new byte[0]),
+                    frame -> {
             }));
-        }
-
-        @Test
-        @DisplayName("passes an exception of the frame consumer through unchanged")
-        void consumerFailure() {
-            var stream = Fixtures.read(x265("hevc", "128x96", 0.2, "yuv420p", "", List.of("-f", "hevc")));
-            var failure = new IllegalStateException("consumer");
-            var thrown = assertThrows(IllegalStateException.class, () -> {
-                try (var decoder = new HevcDecoder(HevcTestStreams.track())) {
-                    for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                        decoder.decode(HevcTestStreams.packet(nal), frame -> {
-                            throw failure;
-                        });
-                    }
-                    decoder.flush(frame -> {
-                        throw failure;
-                    });
-                }
-            });
-            assertSame(failure, thrown);
         }
 
         @Test
@@ -409,11 +393,11 @@ class HevcDecoderTest {
         @DisplayName("ignores empty packets and stray bytes")
         void empty() {
             try (var decoder = new HevcDecoder(HevcTestStreams.track())) {
-                decoder.decode(new Packet(1, new byte[0], 0, 0, 0, false), frame -> {
+                Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 0, false), frame -> {
                 });
-                decoder.decode(new Packet(1, new byte[]{1, 2, 3}, 0, 0, 0, false), frame -> {
+                Codecs.decode(decoder, new Packet(1, new byte[]{1, 2, 3}, 0, 0, 0, false), frame -> {
                 });
-                decoder.flush(frame -> {
+                Codecs.finish(decoder, frame -> {
                 });
             }
         }

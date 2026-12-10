@@ -9,6 +9,7 @@ import com.github.auties00.smalt.audio.ac3.internal.Ac3Crc;
 import com.github.auties00.smalt.audio.ac3.internal.ChannelMap;
 import com.github.auties00.smalt.audio.ac3.internal.DitherClearing;
 import com.github.auties00.smalt.audio.ac3.internal.StreamInspector;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -50,8 +51,8 @@ class Eac3EncoderTest {
     static List<Packet> encode(Eac3EncoderOptions options, AudioBuffer input) {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Eac3Encoder(options)) {
-            encoder.encode(input, packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, input, packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -878,7 +879,8 @@ class Eac3EncoderTest {
                     for (var ch = 0; ch < 2; ch++) {
                         System.arraycopy(input.plane(ch), f * frameSize, frames[ch], 0, frameSize);
                     }
-                    encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, frames, frameSize), withData::add);
+                    Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, frames, frameSize),
+                            withData::add);
                 }
                 assertTrue(withData.isEmpty(), "no packet before the lookahead is coded");
                 var rest = input.frames() - held * frameSize;
@@ -886,8 +888,8 @@ class Eac3EncoderTest {
                 for (var ch = 0; ch < 2; ch++) {
                     System.arraycopy(input.plane(ch), held * frameSize, tail[ch], 0, rest);
                 }
-                encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, tail, rest), withData::add);
-                encoder.flush(withData::add);
+                Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, tail, rest), withData::add);
+                Codecs.finish(encoder, withData::add);
             }
             assertEquals(plain.size(), withData.size());
             for (var index = 0; index < plain.size(); index++) {

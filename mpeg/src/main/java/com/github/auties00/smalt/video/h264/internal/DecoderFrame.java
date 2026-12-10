@@ -630,7 +630,7 @@ final class DecoderFrame {
     long releaseAfter;
 
     /**
-     * Whether the frame is due for output but not yet handed to the sink, so its memory must
+     * Whether the output still reads the frame, or will, so its memory must
      * not be reused.
      */
     boolean awaitingOutput;

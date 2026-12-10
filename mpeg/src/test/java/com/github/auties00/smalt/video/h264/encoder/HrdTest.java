@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.validate.Validators;
@@ -149,9 +150,9 @@ class HrdTest {
             for (var i = 0; i < pictures.size(); i++) {
                 var side = captions ? FrameSideData.builder().closedCaptions(new byte[]{(byte) 0xFC, 0x14, 0x2C,
                         (byte) 0xFC, (byte) (0x41 + i % 26), 0x42}).build() : FrameSideData.NONE;
-                encoder.encode(new VideoFrame(pictures.get(i), i * ticks, ticks, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * ticks, ticks, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             avcC = encoder.codecConfig().orElse(null);
         }
         return new Stream(packets, avcC, options, width, height);
@@ -275,9 +276,9 @@ class HrdTest {
         var count = new int[1];
         try (var decoder = new H264Decoder(track.build())) {
             for (var packet : stream.packets()) {
-                decoder.decode(packet, frame -> count[0]++);
+                Codecs.decode(decoder, packet, frame -> count[0]++);
             }
-            decoder.flush(frame -> count[0]++);
+            Codecs.finish(decoder, frame -> count[0]++);
         }
         assertEquals(150, count[0]);
     }

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.property.OracleEncoders;
 import com.github.auties00.smalt.property.Streams;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -128,9 +129,10 @@ class VideoBombTest {
             var frames = new int[1];
             for (var index = 0; index < packets.size(); index++) {
                 var pts = index * 3600L;
-                decoder.decode(new Packet(1, packets.get(index), pts, pts, 3600, index == 0), frame -> frames[0]++);
+                Codecs.decode(decoder, new Packet(1, packets.get(index), pts, pts, 3600, index == 0),
+                        frame -> frames[0]++);
             }
-            decoder.flush(frame -> frames[0]++);
+            Codecs.finish(decoder, frame -> frames[0]++);
         }
     }
 

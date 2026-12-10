@@ -16,6 +16,7 @@ import com.github.auties00.smalt.image.heic.internal.StillDecoder;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
@@ -159,8 +160,8 @@ class HeicAvcTest {
             var packets = new ArrayList<Packet>();
             byte[] config;
             try (var encoder = new H264Encoder(width, height, options)) {
-                encoder.encode(new VideoFrame(gradient(width, height, 0), 0, 1, false), packets::add);
-                encoder.flush(packets::add);
+                Codecs.encode(encoder, new VideoFrame(gradient(width, height, 0), 0, 1, false), packets::add);
+                Codecs.finish(encoder, packets::add);
                 config = encoder.codecConfig().orElseThrow();
             }
             var avc = new Avc(config, List.of(packets.getFirst().data()), new int[]{0}, width, height, "yuv420p");

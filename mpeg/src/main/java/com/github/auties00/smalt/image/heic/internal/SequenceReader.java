@@ -28,7 +28,6 @@ import com.github.auties00.smalt.track.VideoTrack;
 
 import java.util.ArrayDeque;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -204,6 +203,22 @@ public final class SequenceReader implements AnimationReader {
     }
 
     /**
+     * Copies decoded pictures out of a decoder.
+     *
+     * @param <T> the type of the copies
+     */
+    @FunctionalInterface
+    private interface Copier<T> {
+        /**
+         * Copies one picture.
+         *
+         * @param frame the decoded picture, not read once this method returns
+         * @return the copy, or {@code null} for a picture that is not shown
+         */
+        T copy(CodedFrame frame);
+    }
+
+    /**
      * Decodes the samples of one track into the pictures it holds until they are read.
      *
      * <p>The lane remembers the presentation time and the index of the last {@code 2 * WINDOW}
@@ -270,9 +285,9 @@ public final class SequenceReader implements AnimationReader {
         private MediaException.Malformed failure;
 
         /**
-         * Receives the decoded pictures and calls {@link #add}.
+         * Copies the decoded pictures out of the decoder.
          */
-        private Consumer<CodedFrame> sink;
+        private Copier<T> copier;
 
         /**
          * The configuration record of the track, or {@code null}.
@@ -295,13 +310,13 @@ public final class SequenceReader implements AnimationReader {
         /**
          * Opens the decoder of the track.
          *
-         * @param sink receives the decoded pictures and calls {@link #add}
+         * @param copier copies the decoded pictures out of the decoder
          * @param configuration the configuration record of the track, or {@code null}
          */
-        private void start(Consumer<CodedFrame> sink, byte[] configuration) {
-            this.sink = sink;
+        private void start(Copier<T> copier, byte[] configuration) {
+            this.copier = copier;
             this.configuration = configuration;
-            decoder.open(sink);
+            decoder.open();
             decoder.configure(configuration);
         }
 
@@ -310,7 +325,7 @@ public final class SequenceReader implements AnimationReader {
          * samples that start at a sync sample.
          */
         private void restart() {
-            decoder.open(sink);
+            decoder.open();
             decoder.configure(configuration);
             pictures.clear();
             flushed = false;
@@ -332,18 +347,24 @@ public final class SequenceReader implements AnimationReader {
         }
 
         /**
-         * Keeps a decoded picture until it is read.
+         * Keeps copies of the decoded pictures that are due until they are read.
          *
-         * @param picture the decoded picture
          * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} pictures
          * would be held
          */
-        private void add(T picture) {
-            if (pictures.size() >= limits.maxFrames()) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, pictures.size() + 1L,
-                        limits.maxFrames(), "heic: the color and alpha pictures are too far apart");
+        private void takeDecoded() {
+            for (var frame = decoder.next(); frame != null; frame = decoder.next()) {
+                var picture = copier.copy(frame);
+                if (picture == null) {
+                    continue;
+                }
+                if (pictures.size() >= limits.maxFrames()) {
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES,
+                            pictures.size() + 1L, limits.maxFrames(),
+                            "heic: the color and alpha pictures are too far apart");
+                }
+                pictures.add(picture);
             }
-            pictures.add(picture);
         }
 
         /**
@@ -405,6 +426,7 @@ public final class SequenceReader implements AnimationReader {
                 if (packet == null) {
                     flushed = true;
                     decoder.flush();
+                    takeDecoded();
                     return true;
                 }
                 var slot = fed % fedPts.length;
@@ -414,6 +436,7 @@ public final class SequenceReader implements AnimationReader {
                 fed++;
                 lastFed = packet.sampleIndex();
                 decoder.feed(packet.data(), packet.pts(), packet.duration());
+                takeDecoded();
             } catch (MediaException.Malformed exception) {
                 // how many samples the frame-threaded engine takes ahead of its output depends on its timing, so
                 // the pictures of the samples before a malformed one are output first and the error raised after
@@ -424,6 +447,7 @@ public final class SequenceReader implements AnimationReader {
                 } catch (MediaException.Malformed ignored) {
                     // the first error is the one reported
                 }
+                takeDecoded();
             }
             return true;
         }
@@ -520,11 +544,11 @@ public final class SequenceReader implements AnimationReader {
                     "heic");
             colorDecoder = ItemDecoder.of(colorTrack.codec(), limits, ParallelBands.THREADS);
             this.color = new Lane<>(colorDecoder, samples::nextColor, limits);
-            color.start(this::acceptColor, colorTrack.codecConfig().orElse(null));
+            color.start(this::copyColor, colorTrack.codecConfig().orElse(null));
             if (alphaTrack != null) {
                 alphaDecoder = ItemDecoder.of(alphaTrack.codec(), limits, ParallelBands.THREADS);
                 this.alpha = new Lane<>(alphaDecoder, samples::nextAlpha, limits);
-                alpha.start(this::acceptAlpha, alphaTrack.codecConfig().orElse(null));
+                alpha.start(this::copyAlpha, alphaTrack.codecConfig().orElse(null));
             } else {
                 this.alpha = null;
             }
@@ -615,15 +639,16 @@ public final class SequenceReader implements AnimationReader {
      * Copies a decoded color picture out of the decoder.
      *
      * @param frame the decoded picture
+     * @return the copy, or {@code null} for a picture the edit list hides
      */
-    private void acceptColor(CodedFrame frame) {
+    private ColorPicture copyColor(CodedFrame frame) {
         var index = color.indexOf(frame.pts());
         if (hidden(frame)) {
-            return;
+            return null;
         }
         var canvas = frame.canvas(limits, frame.width(), frame.height(), wide, alpha != null);
         canvas.writeColor(frame, 0, 0, canvas.width(), canvas.height(), true);
-        color.add(new ColorPicture(canvas, Colors.override(frame.color(), info), frame.pts(), frame.duration(), index));
+        return new ColorPicture(canvas, Colors.override(frame.color(), info), frame.pts(), frame.duration(), index);
     }
 
     /**
@@ -631,12 +656,13 @@ public final class SequenceReader implements AnimationReader {
      * edit list are kept too, since a color picture pairs with its alpha picture by sample index.
      *
      * @param frame the decoded picture
+     * @return the copy
      */
-    private void acceptAlpha(CodedFrame frame) {
+    private AlphaPicture copyAlpha(CodedFrame frame) {
         var index = alpha.indexOf(frame.pts());
         var canvas = frame.canvas(limits, frame.width(), frame.height(), true, false);
         canvas.writeColor(frame, 0, 0, canvas.width(), canvas.height(), true);
-        alpha.add(new AlphaPicture(canvas.toPicture(frame.color()), frame.limitedAlpha(alphaNclx), index));
+        return new AlphaPicture(canvas.toPicture(frame.color()), frame.limitedAlpha(alphaNclx), index);
     }
 
     @Override

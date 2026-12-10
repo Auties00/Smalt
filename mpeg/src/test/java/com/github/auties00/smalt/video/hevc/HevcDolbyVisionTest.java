@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -105,9 +106,9 @@ class HevcDolbyVisionTest {
         };
         try (decoder) {
             for (var packet : packets) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return hashes;
     }
@@ -188,9 +189,9 @@ class HevcDolbyVisionTest {
             try (var decoder = VideoDecoders.create(stream.track())) {
                 Consumer<VideoFrame> sink = frame -> frames.add(frame.picture().bitDepth());
                 for (var packet : stream.packets()) {
-                    decoder.decode(packet, sink);
+                    Codecs.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(List.of(8, 8, 8, 8, 8, 8), frames);
         }
@@ -274,9 +275,10 @@ class HevcDolbyVisionTest {
             try (var decoder = new HevcDecoder(plain)) {
                 var frames = new ArrayList<VideoFrame>();
                 var first = assertThrows(MediaException.Unsupported.Feature.class,
-                        () -> decoder.decode(stream.packets().getFirst(), frames::add));
+                        () -> Codecs.decode(decoder, stream.packets().getFirst(), frames::add));
                 assertEquals("dolby vision reconstruction", first.feature());
-                assertThrows(MediaException.Unsupported.class, () -> decoder.decode(stream.packets().get(1), frames::add));
+                assertThrows(MediaException.Unsupported.class, () -> Codecs.decode(decoder, stream.packets().get(1),
+                        frames::add));
                 assertTrue(frames.isEmpty());
             }
         }
@@ -319,9 +321,9 @@ class HevcDolbyVisionTest {
                             picture.v()[row * picture.uvStride() + x] = (short) (600 - 5 * row);
                         }
                     }
-                    encoder.encode(new VideoFrame(picture, frame, 1, frame == 0), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, frame, 1, frame == 0), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 config = encoder.codecConfig().orElseThrow();
             }
             var withRpus = new ArrayList<Packet>();
@@ -486,9 +488,9 @@ class HevcDolbyVisionTest {
         };
         try (decoder) {
             for (var packet : packets) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return outputs;
     }
@@ -527,9 +529,9 @@ class HevcDolbyVisionTest {
         };
         try (var decoder = VideoDecoders.create(track, BASE)) {
             for (var packet : packets) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         var outputs = pictures(VideoDecoders.create(track, HIGH), packets);
         assertEquals(bases.size(), outputs.size());

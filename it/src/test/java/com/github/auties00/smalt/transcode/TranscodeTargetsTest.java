@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -74,9 +75,10 @@ class TranscodeTargetsTest {
             timeBase = encoder.timeBase();
             var step = RATE.invert().rescale(1, timeBase);
             for (var index = 0; index < frames; index++) {
-                encoder.encode(new VideoFrame(frame(index), RATE.invert().rescale(index, timeBase), step, false), packets::add);
+                Codecs.encode(encoder,
+                        new VideoFrame(frame(index), RATE.invert().rescale(index, timeBase), step, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         // a hidden VP8 alternate reference travels in a packet of its own, flagged discardable
         packets.removeIf(packet -> packet.flags().contains(PacketFlag.DISCARD));

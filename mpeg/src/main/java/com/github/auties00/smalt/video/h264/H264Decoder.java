@@ -6,7 +6,8 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.plane.Narrow;
@@ -29,7 +30,6 @@ import com.github.auties00.smalt.video.h264.internal.MfcProcessing;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes an ITU-T H.264 / MPEG-4 AVC video track.
@@ -89,7 +89,7 @@ import java.util.function.Consumer;
  * otherwise packets are Annex B byte streams with start codes. Parameter sets carried in
  * packets are honored in both cases. A packet may hold any number of complete NAL units.
  *
- * <p>Frames reach the consumer in presentation order as {@link YuvPicture}s cropped by the
+ * <p>Frames come in presentation order as {@link YuvPicture}s cropped by the
  * sequence's frame cropping, in {@link ChromaFormat#YUV420}, {@link ChromaFormat#YUV422},
  * {@link ChromaFormat#YUV444} or {@link ChromaFormat#MONOCHROME}. The planes of a 4:4:4 stream
  * coded as G, B and R (with {@code matrix_coefficients} 0) come out in that order, as Y, Cb and Cr;
@@ -140,24 +140,23 @@ import java.util.function.Consumer;
  * (I_PCM macroblocks as mid-gray) and the picture is damaged; a partition B or C whose partition
  * A is missing damages the picture as a lost slice does. The slice data of a slice coded as
  * partitions is decoded once its partition C arrives or its picture ends, so its failures are
- * reported by the {@link #decode(Packet, Consumer)} or {@link #flush(Consumer)} call during which
+ * reported by the polls after the {@link #decode(Packet)} or {@link #finish()} call during which
  * that happens. A corrupt slice raises {@link MediaException.Malformed} for its packet after the
  * rest of the packet was processed; the missing area is concealed from the previous frame and
  * decoding continues with the next packet. A stream that starts on a non-IDR picture is decoded
- * from its first I picture or recovery point. An exception the frame consumer throws reaches the
- * caller unchanged.
+ * from its first I picture or recovery point.
  *
  * <p>With {@link H264DecoderOptions#threads()} above one, up to that many pictures are decoded
  * concurrently on the module's shared worker threads, each picture waiting only for the rows of
  * its reference pictures that its motion vectors reach; the calling thread decodes a picture
  * itself when no worker is free to. The output is identical to single-threaded decoding, but
- * frames and slice data failures are reported by the {@link #decode(Packet, Consumer)} or
- * {@link #flush(Consumer)} call during which the picture finished decoding, which may follow the
+ * frames and slice data failures are reported by the polls after the {@link #decode(Packet)} or
+ * {@link #finish()} call during which the picture finished decoding, which may follow the
  * call that received its packet. {@link #close()} waits for the pictures still being decoded.
  *
- * <p>For streams that cross a lossy network, {@link #decode(Packet, FrameConsumer)} and
- * {@link #decodeIncomplete(Packet, FrameConsumer)} report the integrity of every frame instead of
- * failing: a frame is <em>damaged</em> when its samples may differ from the encoder's
+ * <p>Every frame reports its integrity ({@link VideoFrame#damaged()}), and for streams that cross a lossy network
+ * {@link #decodeTolerant(Packet)} and {@link #decodeIncomplete(Packet)} report corrupt data in no other way: a
+ * frame is <em>damaged</em> when its samples may differ from the encoder's
  * reconstruction, because its packet was declared incomplete, a slice failed to decode,
  * macroblocks had to be concealed, a partition predicts from a damaged or missing picture
  * (including the stand-ins for pictures lost entirely, which show up as gaps in
@@ -174,7 +173,7 @@ import java.util.function.Consumer;
  *
  * <p>A decoder with {@link H264DecoderOptions#forRealtime()} works in low-delay mode on the
  * calling thread: every packet must hold one whole access unit, whose picture is finished and
- * output before the decode call returns (at most one frame per packet, none when the access unit
+ * due when the decode call returns (at most one frame per packet, none when the access unit
  * carried no picture or only part of one that could not start). The first field of a frame coded
  * as two field pictures is output with the second one, or, when no second field follows, once
  * the next picture starts. Baseline profile sequences never reorder pictures, so their pictures
@@ -185,21 +184,6 @@ import java.util.function.Consumer;
  * <p>Instances are not thread-safe.
  */
 public final class H264Decoder implements VideoDecoder {
-    /**
-     * A receiver of decoded frames together with their integrity.
-     */
-    @FunctionalInterface
-    public interface FrameConsumer {
-        /**
-         * Handles one frame; the frame's picture is reused once this method returns.
-         *
-         * @param frame the decoded frame, valid until this method returns
-         * @param damaged whether the frame's samples may differ from what the encoder
-         * reconstructed, so a receiver should keep showing the previous intact frame instead
-         */
-        void accept(VideoFrame frame, boolean damaged);
-    }
-
     /**
      * The NAL unit type of the aggregators of scalable and multiview tracks of MP4 files (ISO/IEC 14496-15).
      */
@@ -221,21 +205,28 @@ public final class H264Decoder implements VideoDecoder {
      */
     private final long trackFrameDuration;
 
-    /**
-     * The consumer of the call in progress, when it takes frames only.
-     */
-    private ConsumerFailure<VideoFrame> output;
+    private final PendingOutput output = new PendingOutput();
 
     /**
-     * The consumer of the call in progress, when it takes frames with their integrity.
+     * The frames converted from one entry of the engine's output and not polled yet, whose pictures are all distinct.
+     * The next entry is converted only once they are polled.
      */
-    private FrameConsumer checkedOutput;
+    private final ArrayDeque<VideoFrame> ready = new ArrayDeque<>();
 
     /**
-     * The exception {@link #checkedOutput} threw during the call in progress, which is rethrown
-     * rather than taken for stream damage.
+     * The failure of the last call, raised once the frames it made due are polled, or {@code null}.
      */
-    private RuntimeException consumerFailure;
+    private MediaException failure;
+
+    /**
+     * Whether the last call reports corrupt data only as damage.
+     */
+    private boolean tolerant;
+
+    /**
+     * Whether the stream ended and the frames waiting for another are due after the engine's.
+     */
+    private boolean finishing;
 
     /**
      * The reusable output picture.
@@ -269,6 +260,11 @@ public final class H264Decoder implements VideoDecoder {
      * The picture {@link #heldBase} holds, reused.
      */
     private YuvPicture heldBasePicture;
+
+    /**
+     * The picture of the base view frame released last without its enhancement view frame, which may still be lent.
+     */
+    private YuvPicture releasedBasePicture;
 
     /**
      * The reusable pictures of the left and right views reconstructed at enhanced resolution.
@@ -428,16 +424,16 @@ public final class H264Decoder implements VideoDecoder {
         if (track.codec() != Codec.H264) {
             throw new IllegalArgumentException(track.codec() + " is not an H.264 track");
         }
-        this.engine = new H264DecoderEngine(options.limits(), this::emit, Math.max(1, options.threads()));
+        this.engine = new H264DecoderEngine(options.limits(), Math.max(1, options.threads()));
         if (options.alpha()) {
-            engine.decodeAuxiliary(this::emitAlpha, this::noAlpha);
+            engine.decodeAuxiliary();
         }
         engine.setLowDelay(options.realtime());
         var viewIds = options.outputViews().stream().mapToInt(Integer::intValue).toArray();
         engine.setEnhancedResolution(options.enhancedResolution());
         engine.setViews(options.allViews(), viewIds);
         if (options.depth()) {
-            engine.decodeDepth(this::emitDepth, options.allViews(), viewIds);
+            engine.decodeDepth(options.allViews(), viewIds);
         }
         engine.setMaxTemporalId(options.maxTemporalId().orElse(7));
         engine.setTargetLayer(options.targetLayer().orElse(127));
@@ -480,128 +476,159 @@ public final class H264Decoder implements VideoDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>An exception {@code output} throws reaches the caller unchanged.
+     * <p>Corrupt data makes the poll after the frames due throw; the frames it touched are still returned, with
+     * {@link VideoFrame#damaged()} set. A receiver that conceals losses uses {@link #decodeTolerant(Packet)} instead.
      *
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed if the packet is corrupt
-     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
-     * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
-        try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(packet, "packet");
-            Objects.requireNonNull(output, "output");
-            ensureOpen();
-            var handoff = ConsumerFailure.<VideoFrame>wrap(output);
-            this.output = handoff;
-            try {
-                engine.beginPacket(packet.pts(), packet.duration());
-                feed(packet.data());
-                engine.endPacket();
-            } catch (RuntimeException exception) {
-                throw handoff.translate("H.264 packet", exception);
-            } finally {
-                this.output = null;
-            }
-        }
+    public void decode(Packet packet) {
+        submit(packet, false, false);
     }
 
     /**
-     * Decodes one packet into a {@link FrameConsumer}, damaging the frames of a packet that arrived
-     * only in part.
+     * Takes a packet that arrived whole, as {@link #decode(Packet)} does, but reports corrupt data only as damage, for
+     * streams that cross a lossy network.
      *
-     * @param packet the packet, or what arrived of it
-     * @param incomplete whether the transport lost part of the packet's data
-     * @param output receives the frames that became ready, with their integrity
+     * <p>Corrupt or missing data makes no poll fail: it damages the affected frames, which {@link #poll()} returns with
+     * {@link VideoFrame#damaged()} set, and makes {@link #keyframeNeeded()} {@code true}. A frame without the mark is
+     * exactly the picture the encoder reconstructed. A packet the transport received only in part goes to
+     * {@link #decodeIncomplete(Packet)} instead. The polls after this method still throw
+     * {@link MediaException.Unsupported} if the stream uses an unsupported coding tool and
+     * {@link MediaException.LimitExceeded} if the pictures exceed the decoder's limits.
+     *
+     * @param packet the packet, whose data must stay unchanged until its output is drained; in low-delay mode one whole
+     * access unit
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
-    private void decodeChecked(Packet packet, boolean incomplete, FrameConsumer output) {
-        try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(packet, "packet");
-            Objects.requireNonNull(output, "output");
-            ensureOpen();
-            this.checkedOutput = output;
-            try {
-                engine.beginPacket(packet.pts(), packet.duration(), incomplete);
-                feed(packet.data());
-                engine.endPacket();
-            } catch (RuntimeException exception) {
-                if (exception instanceof MediaException.Malformed && exception != consumerFailure) {
-                    engine.noteDamage();
-                } else {
-                    abandon(exception);
-                }
-            } finally {
-                this.checkedOutput = null;
-                this.consumerFailure = null;
-            }
-        }
+    public void decodeTolerant(Packet packet) {
+        submit(packet, true, false);
     }
 
     /**
-     * Abandons the packet after a failure that is not stream damage and rethrows what the caller
-     * must see: the consumer's exception, whether it ended the packet or was thrown while the
-     * abandoned picture was output, otherwise a {@link MediaException}. Any other failure only
-     * damages the stream.
-     *
-     * @param exception the failure that ended the packet
-     */
-    private void abandon(RuntimeException exception) {
-        var failure = consumerFailure;
-        engine.abandonPacket();
-        if (failure == null) {
-            failure = consumerFailure;
-            if (failure != null && exception instanceof MediaException) {
-                failure.addSuppressed(exception);
-            }
-        }
-        if (failure != null) {
-            throw failure;
-        }
-        if (exception instanceof MediaException) {
-            throw exception;
-        }
-    }
-
-    /**
-     * Decodes one packet that arrived whole and reports the integrity of every frame that became
-     * ready, for streams that cross a lossy network.
-     *
-     * <p>Corrupt or missing data does not fail the call: it damages the affected frames, which the
-     * consumer receives flagged as damaged, and makes {@link #keyframeNeeded()} {@code true}. A
-     * frame with the {@code damaged} flag clear is exactly the picture the encoder reconstructed.
-     * A packet the transport received only in part goes to
-     * {@link #decodeIncomplete(Packet, FrameConsumer)} instead. An exception {@code output} throws
-     * reaches the caller unchanged.
-     *
-     * @param packet the packet; in low-delay mode one whole access unit
-     * @param output receives the frames that became ready, with their integrity
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Unsupported if the stream uses an unsupported coding tool
-     * @throws MediaException.LimitExceeded if the pictures exceed the decoder's limits
-     */
-    public void decode(Packet packet, FrameConsumer output) {
-        decodeChecked(packet, false, output);
-    }
-
-    /**
-     * Decodes what arrived of a packet the transport received only in part, such as an RTP
-     * access unit with a missing packet, and reports the integrity of every frame that became
-     * ready.
+     * Takes what arrived of a packet the transport received only in part, such as an RTP
+     * access unit with a missing packet.
      *
      * <p>Whatever picture the packet carries is reported damaged even when the remaining data
      * happens to decode without an error, and the long-term references decoded before it no
      * longer count as intact for prediction (see {@link #reportLoss()}). Otherwise the call
-     * behaves as {@link #decode(Packet, FrameConsumer)}.
+     * behaves as {@link #decodeTolerant(Packet)}.
      *
-     * @param packet the data that arrived of the packet
-     * @param output receives the frames that became ready, with their integrity
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Unsupported if the stream uses an unsupported coding tool
-     * @throws MediaException.LimitExceeded if the pictures exceed the decoder's limits
+     * @param packet the data that arrived of the packet, which must stay unchanged until its output is drained
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
-    public void decodeIncomplete(Packet packet, FrameConsumer output) {
-        decodeChecked(packet, true, output);
+    public void decodeIncomplete(Packet packet) {
+        submit(packet, true, true);
+    }
+
+    /**
+     * Decodes one packet, keeping the failure for the poll after the frames it makes due.
+     *
+     * @param packet the packet, or what arrived of it
+     * @param tolerant whether corrupt data is reported only as damage
+     * @param incomplete whether the transport lost part of the packet's data
+     */
+    private void submit(Packet packet, boolean tolerant, boolean incomplete) {
+        Objects.requireNonNull(packet, "packet");
+        ensureOpen();
+        output.requireDrained();
+        this.tolerant = tolerant;
+        try (var _ = ParallelBands.operation(operation)) {
+            engine.beginPacket(packet.pts(), packet.duration(), incomplete);
+            feed(packet.data());
+            engine.endPacket();
+        } catch (RuntimeException exception) {
+            if (!tolerant) {
+                failure = Guards.translate("H.264 packet", exception);
+            } else if (exception instanceof MediaException.Malformed) {
+                engine.noteDamage();
+            } else {
+                engine.abandonPacket();
+                // a failure that is not a MediaException only damages the stream
+                failure = exception instanceof MediaException media ? media : null;
+            }
+        }
+        output.open();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the decoder is closed
+     * @throws MediaException.Malformed if the packet is corrupt, unless it was passed to
+     * {@link #decodeTolerant(Packet)} or {@link #decodeIncomplete(Packet)}
+     * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     */
+    @Override
+    public VideoFrame poll() throws MediaException {
+        ensureOpen();
+        if (!output.take()) {
+            return null;
+        }
+        while (ready.isEmpty()) {
+            try (var _ = ParallelBands.operation(operation)) {
+                if (!convertNext()) {
+                    break;
+                }
+            } catch (RuntimeException exception) {
+                var media = Guards.translate("H.264 packet", exception);
+                if (tolerant && media instanceof MediaException.Malformed) {
+                    engine.noteDamage();
+                    continue;
+                }
+                discardDue();
+                throw media;
+            }
+        }
+        var frame = ready.poll();
+        if (frame != null) {
+            output.open();
+            return frame;
+        }
+        var raised = failure;
+        if (raised != null) {
+            failure = null;
+            throw raised;
+        }
+        return null;
+    }
+
+    /**
+     * Converts the next entry of the engine's output, then at the end of the stream the frames still waiting for
+     * another, into {@link #ready}; some entries complete no frame, some several.
+     *
+     * @return whether there was anything to convert
+     */
+    private boolean convertNext() {
+        var entry = engine.next();
+        if (entry != null) {
+            switch (entry.kind()) {
+                case PRIMARY -> convert(entry.frame(), false);
+                case DEPTH -> convert(entry.frame(), true);
+                case ALPHA -> attachAlpha(entry.frame());
+                case NO_ALPHA -> noAlpha(entry.key());
+            }
+            return true;
+        }
+        if (finishing) {
+            finishing = false;
+            drainAllPending();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Gives up the frames still due after a failure.
+     */
+    private void discardDue() {
+        while (engine.next() != null) {
+            // returns the buffers to the engine
+        }
+        ready.clear();
+        finishing = false;
+        failure = null;
     }
 
     /**
@@ -637,72 +664,45 @@ public final class H264Decoder implements VideoDecoder {
     }
 
     /**
-     * Emits every frame the decoder still holds after the last packet, with its integrity, for
-     * streams decoded with {@link #decode(Packet, FrameConsumer)} or
-     * {@link #decodeIncomplete(Packet, FrameConsumer)}.
+     * {@inheritDoc}
      *
-     * <p>As with that method, corrupt or missing data damages frames instead of failing the call,
-     * and an exception {@code output} throws reaches the caller unchanged. A low-delay decoder
-     * holds no frames, so this emits nothing.
+     * <p>Packets may follow.
      *
-     * @param output receives the remaining frames, with their integrity
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Unsupported if the stream uses an unsupported coding tool
-     * @throws MediaException.LimitExceeded if the pictures exceed the decoder's limits
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
-    public void flush(FrameConsumer output) {
-        try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(output, "output");
-            ensureOpen();
-            this.checkedOutput = output;
-            try {
-                try {
-                    engine.flush();
-                } finally {
-                    drainAllPending();
-                }
-            } catch (RuntimeException exception) {
-                if (exception == consumerFailure || (exception instanceof MediaException
-                        && !(exception instanceof MediaException.Malformed))) {
-                    throw exception;
-                }
-                engine.noteDamage();
-            } finally {
-                this.checkedOutput = null;
-                this.consumerFailure = null;
-            }
-        }
+    @Override
+    public void finish() {
+        finish(false);
     }
 
     /**
-     * {@inheritDoc}
+     * Ends the stream as {@link #finish()} does, but reports corrupt data only as damage, for streams decoded with
+     * {@link #decodeTolerant(Packet)} or {@link #decodeIncomplete(Packet)}.
      *
-     * <p>An exception {@code output} throws reaches the caller unchanged.
+     * <p>A low-delay decoder holds no frames, so this makes none due.
      *
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed if the pictures still held are corrupt
-     * @throws MediaException.Unsupported if the stream uses an unsupported coding tool
-     * @throws MediaException.LimitExceeded if the pictures exceed the decoder's limits
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
-    @Override
-    public void flush(Consumer<VideoFrame> output) {
+    public void finishTolerant() {
+        finish(true);
+    }
+
+    private void finish(boolean tolerant) {
+        ensureOpen();
+        output.requireDrained();
+        this.tolerant = tolerant;
         try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(output, "output");
-            ensureOpen();
-            var handoff = ConsumerFailure.<VideoFrame>wrap(output);
-            this.output = handoff;
-            try {
-                try {
-                    engine.flush();
-                } finally {
-                    drainAllPending();
-                }
-            } catch (RuntimeException exception) {
-                throw handoff.translate("H.264 stream", exception);
-            } finally {
-                this.output = null;
+            engine.flush();
+        } catch (RuntimeException exception) {
+            var media = Guards.translate("H.264 stream", exception);
+            if (tolerant && media instanceof MediaException.Malformed) {
+                engine.noteDamage();
+            } else {
+                failure = media;
             }
         }
+        finishing = true;
+        output.open();
     }
 
     @Override
@@ -710,6 +710,7 @@ public final class H264Decoder implements VideoDecoder {
         if (!closed) {
             closed = true;
             engine.close();
+            ready.clear();
             pendingFrames.clear();
             pendingAlphas.clear();
             heldBase = null;
@@ -780,31 +781,13 @@ public final class H264Decoder implements VideoDecoder {
     }
 
     /**
-     * Converts a decoded frame into a {@link VideoFrame} and hands it to the consumer.
-     *
-     * @param frame the engine's frame
-     */
-    private void emit(H264DecoderEngine.OutputFrame frame) {
-        emit(frame, false);
-    }
-
-    /**
-     * Converts a decoded depth frame into a {@link VideoFrame} and hands it to the consumer.
-     *
-     * @param frame the depth engine's frame
-     */
-    private void emitDepth(H264DecoderEngine.OutputFrame frame) {
-        emit(frame, true);
-    }
-
-    /**
-     * Converts a decoded frame into a {@link VideoFrame} and hands it to the consumer, or holds it until
+     * Converts a decoded frame into a {@link VideoFrame} and makes it ready, or holds it until
      * what completes it arrives.
      *
-     * @param frame the engine's frame
+     * @param frame the engine's frame, not read once this method returns
      * @param depthView whether the frame is a depth view component
      */
-    private void emit(H264DecoderEngine.OutputFrame frame, boolean depthView) {
+    private void convert(H264DecoderEngine.OutputFrame frame, boolean depthView) {
         if (frame.filmGrain() != null && options.filmGrain()) {
             frame = withFilmGrain(frame);
         }
@@ -915,7 +898,7 @@ public final class H264Decoder implements VideoDecoder {
                 frame.sideData());
         if (!held && frame.frameCompatible() != null && options.enhancedResolution()
                 && result instanceof YuvPicture yuv && format == ChromaFormat.YUV420) {
-            emitFrameCompatible(frame, decoded, yuv);
+            convertFrameCompatible(frame, decoded, yuv);
             return;
         }
         if (!held) {
@@ -949,15 +932,15 @@ public final class H264Decoder implements VideoDecoder {
 
     /**
      * Handles a frame of a frame-compatible stereo stream output at enhanced resolution: holds a copy of
-     * the base view frame until the enhancement view frame of its access unit arrives, then hands the
-     * left and right views reconstructed from the two to the consumer. A base view frame that no
-     * enhancement view frame follows is handed out as decoded.
+     * the base view frame until the enhancement view frame of its access unit arrives, then makes the
+     * left and right views reconstructed from the two ready. A base view frame that no
+     * enhancement view frame follows is output as decoded.
      *
      * @param frame the engine's frame
      * @param decoded the converted frame
      * @param picture the converted frame's picture, reused by the next frame
      */
-    private void emitFrameCompatible(H264DecoderEngine.OutputFrame frame, VideoFrame decoded, YuvPicture picture) {
+    private void convertFrameCompatible(H264DecoderEngine.OutputFrame frame, VideoFrame decoded, YuvPicture picture) {
         if (frame.voIdx() == 0) {
             releaseHeldBase();
             var copy = heldBasePicture;
@@ -1007,39 +990,34 @@ public final class H264Decoder implements VideoDecoder {
     }
 
     /**
-     * Hands the held base view frame of a frame-compatible stereo stream to the consumer as decoded, when
-     * one is held.
+     * Makes the held base view frame of a frame-compatible stereo stream ready as decoded, when
+     * one is held; the next base view frame takes another picture.
      */
     private void releaseHeldBase() {
         var base = heldBase;
         if (base != null) {
             heldBase = null;
+            var released = heldBasePicture;
+            heldBasePicture = releasedBasePicture;
+            releasedBasePicture = released;
             deliver(base.frame(), base.damaged());
         }
     }
 
     /**
-     * Hands a frame to the consumer of the call in progress.
+     * Makes a frame ready.
      *
      * @param frame the decoded frame
      * @param damaged whether the frame may differ from the encoder's reconstruction
      */
     private void deliver(VideoFrame frame, boolean damaged) {
-        if (checkedOutput != null) {
-            try {
-                checkedOutput.accept(frame, damaged);
-            } catch (RuntimeException failure) {
-                consumerFailure = failure;
-                throw failure;
-            }
-        } else {
-            output.accept(frame);
-        }
+        ready.add(damaged ? new VideoFrame(frame.picture(), frame.pts(), frame.duration(), frame.keyframe(),
+                frame.sideData(), true) : frame);
     }
 
     /**
-     * Hands the leading frames of {@link #pendingFrames} that no longer wait for their alpha to
-     * the consumer, returning their pictures to the spare pictures.
+     * Makes the leading frames of {@link #pendingFrames} that no longer wait for their alpha
+     * ready, returning their pictures to the spare pictures.
      */
     private void drainPending() {
         while (!pendingFrames.isEmpty() && pendingFrames.peekFirst().resolved) {
@@ -1050,7 +1028,7 @@ public final class H264Decoder implements VideoDecoder {
     }
 
     /**
-     * Hands every frame of {@link #pendingFrames} to the consumer, opaque when its alpha never
+     * Makes every frame of {@link #pendingFrames} ready, opaque when its alpha never
      * arrived, and forgets the alpha planes still waiting for their frame.
      */
     private void drainAllPending() {
@@ -1069,9 +1047,9 @@ public final class H264Decoder implements VideoDecoder {
      * Receives a frame of the auxiliary engine: attaches its samples as the alpha of the primary
      * frame of the same access unit, or keeps a copy until that frame is output.
      *
-     * @param frame the auxiliary engine's frame
+     * @param frame the auxiliary engine's frame, not read once this method returns
      */
-    private void emitAlpha(H264DecoderEngine.OutputFrame frame) {
+    private void attachAlpha(H264DecoderEngine.OutputFrame frame) {
         for (var pending : pendingFrames) {
             if (pending.key == frame.pairKey() && !pending.resolved) {
                 applyAlpha(pending, frame, frame.damaged());

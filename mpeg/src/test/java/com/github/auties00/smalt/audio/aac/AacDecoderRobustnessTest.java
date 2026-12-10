@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -45,7 +46,7 @@ class AacDecoderRobustnessTest {
         var failures = 0;
         for (var frame : frames) {
             try {
-                decoder.decode(new Packet(1, frame, 0, 0, 0, true), buffer -> {
+                Codecs.decode(decoder, new Packet(1, frame, 0, 0, 0, true), buffer -> {
                     for (var c = 0; c < buffer.channels(); c++) {
                         for (var i = 0; i < buffer.frames(); i++) {
                             var value = buffer.plane(c)[i];
@@ -123,9 +124,10 @@ class AacDecoderRobustnessTest {
             var stream = corpus().getFirst();
             var decoder = new AacDecoder(stream.track());
             assertThrows(MediaException.Malformed.class,
-                    () -> decoder.decode(new Packet(1, new byte[0], 0, 0, 0, true), buffer -> fail()));
+                    () -> Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 0, true), buffer -> fail()));
             var blocks = new ArrayList<float[][]>();
-            decoder.decode(new Packet(1, new byte[]{(byte) 0xE0}, 0, 0, 0, true), buffer -> blocks.add(AacTestSupport.copy(buffer)));
+            Codecs.decode(decoder, new Packet(1, new byte[]{(byte) 0xE0}, 0, 0, 0, true),
+                    buffer -> blocks.add(AacTestSupport.copy(buffer)));
             assertEquals(1, blocks.size());
             for (var value : blocks.getFirst()[0]) {
                 assertEquals(0, value);
@@ -138,7 +140,7 @@ class AacDecoderRobustnessTest {
             var stream = corpus().get(1);
             var frame = stream.frames().get(5);
             var decoder = new AacDecoder(stream.track());
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, 
                     new Packet(1, Arrays.copyOf(frame, frame.length / 2), 0, 0, 0, true), buffer -> fail()));
         }
     }
@@ -209,7 +211,8 @@ class AacDecoderRobustnessTest {
                     .maxBytes(1L << 30).build();
             var decoder = new AacDecoder(stream.track(), AacDecoderOptions.builder().limits(limits).build());
             assertThrows(MediaException.LimitExceeded.class,
-                    () -> decoder.decode(new Packet(1, stream.frames().getFirst(), 0, 0, 0, true), buffer -> fail()));
+                    () -> Codecs.decode(decoder, new Packet(1, stream.frames().getFirst(), 0, 0, 0, true),
+                            buffer -> fail()));
         }
 
         @Test
@@ -227,8 +230,9 @@ class AacDecoderRobustnessTest {
         var input = TestSignals.generate(TestSignals.Kind.TRANSIENTS, 48000, 2, 1);
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 96000));
         var frames = new ArrayList<byte[]>();
-        encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), p -> frames.add(p.data()));
-        encoder.flush(p -> frames.add(p.data()));
+        Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length),
+                p -> frames.add(p.data()));
+        Codecs.finish(encoder, p -> frames.add(p.data()));
         var decoder = new AacDecoder(track(encoder.codecConfig().orElseThrow()));
         assertEquals(0, decodeTolerantly(decoder, frames));
     }

@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -81,9 +82,9 @@ class Av1DolbyVisionTest {
                         picture.v()[row * picture.uvStride() + x] = (short) (600 - 5 * row);
                     }
                 }
-                encoder.encode(new VideoFrame(picture, frame, 1, frame == 0), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, frame, 1, frame == 0), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return new Stream(encoder.codecConfig().orElseThrow(), packets);
         }
     }
@@ -126,9 +127,9 @@ class Av1DolbyVisionTest {
         };
         try (decoder) {
             for (var packet : packets) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }
@@ -189,9 +190,9 @@ class Av1DolbyVisionTest {
         try (var decoder = VideoDecoders.create(track)) {
             Consumer<VideoFrame> sink = frame -> frames.add(frame.picture().bitDepth());
             for (var packet : stream.packets()) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(List.of(8, 8), frames);
     }
@@ -209,9 +210,9 @@ class Av1DolbyVisionTest {
                 pictures.add(picture.bitDepth());
             };
             for (var packet : stream.packets()) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(List.of(10), pictures);
     }

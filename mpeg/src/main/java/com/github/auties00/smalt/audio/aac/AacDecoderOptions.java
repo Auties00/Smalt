@@ -162,7 +162,7 @@ public final class AacDecoderOptions {
      * selects the DRC set, equalizer and loudness normalization gain that match this request and
      * {@link #targetLevel()}, applies them after the core decoder and before {@link #downmix()}, and limits the peaks
      * of the output at -1 dBFS. For an AAC stream it starts with the first block that carries a payload; that block is
-     * shorter by the delay of the DRC decoder, which {@link AacDecoder#flush} emits at the end of the stream.
+     * shorter by the delay of the DRC decoder, which {@link AacDecoder#finish()} makes due at the end of the stream.
      */
     public AacDrcEffect drcEffect() {
         return drcEffect;

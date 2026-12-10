@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -94,9 +95,9 @@ class TwoPassTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new H264Encoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i, 0, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -169,10 +170,10 @@ class TwoPassTest {
         var qps = new double[pictures.size()];
         try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i, 0, false),
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false),
                         packet -> qps[(int) packet.pts()] = encoder.stats().lastQuantizer());
             }
-            encoder.flush(packet -> qps[(int) packet.pts()] = encoder.stats().lastQuantizer());
+            Codecs.finish(encoder, packet -> qps[(int) packet.pts()] = encoder.stats().lastQuantizer());
         }
         return qps;
     }
@@ -278,9 +279,9 @@ class TwoPassTest {
                     switchedFrames = packets.size();
                     encoder.setTargetBitrate(600_000);
                 }
-                encoder.encode(new VideoFrame(pictures.get(i), i, 0, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var expected = switchedBits + 600_000.0 * (pictures.size() - switchedFrames) / FPS;
         var actual = bits(packets);
@@ -300,9 +301,9 @@ class TwoPassTest {
         var decoded = new ArrayList<byte[]>();
         try (var decoder = new H264Decoder(track)) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> decoded.add(i420(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> decoded.add(i420(frame.picture())));
             }
-            decoder.flush(frame -> decoded.add(i420(frame.picture())));
+            Codecs.finish(decoder, frame -> decoded.add(i420(frame.picture())));
         }
         return decoded;
     }
@@ -551,12 +552,12 @@ class TwoPassTest {
             byte[] avcC;
             try (var encoder = new H264Encoder(64, 48, options)) {
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i, 0, false), packet -> {
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false), packet -> {
                         packets.add(packet);
                         qps.add(encoder.stats().lastQuantizer());
                     });
                 }
-                encoder.flush(packet -> {
+                Codecs.finish(encoder, packet -> {
                     packets.add(packet);
                     qps.add(encoder.stats().lastQuantizer());
                 });

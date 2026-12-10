@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.sei.SeiWriter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -85,9 +86,9 @@ class H264SeiTest {
                 samples.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
             };
             for (var packet : H264DifferentialTest.annexBPackets(stream)) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }
@@ -163,18 +164,18 @@ class H264SeiTest {
                     plain.add(frame);
                 };
                 for (var packet : H264DifferentialTest.annexBPackets(clean)) {
-                    decoder.decode(packet, counting);
+                    Codecs.decode(decoder, packet, counting);
                 }
-                decoder.flush(counting);
+                Codecs.finish(decoder, counting);
             }
             var samples = new ArrayList<byte[]>();
             var track2 = H264TestStreams.track(Optional.empty(), Optional.empty());
             try (var decoder = new H264Decoder(track2, options)) {
                 java.util.function.Consumer<VideoFrame> sink = frame -> samples.add(SeiWriter.raw(frame.picture()));
                 for (var packet : H264DifferentialTest.annexBPackets(stream)) {
-                    decoder.decode(packet, sink);
+                    Codecs.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(4, samples.size());
             for (var i = 0; i < samples.size(); i++) {
@@ -458,9 +459,9 @@ class H264SeiTest {
                     payloads.add(H264TestStreams.annexB(unit));
                 }
                 for (var i = 0; i < payloads.size(); i++) {
-                    decoder.decode(new Packet(1, payloads.get(i), i * 5000L, i * 5000L, 1234, true), sink);
+                    Codecs.decode(decoder, new Packet(1, payloads.get(i), i * 5000L, i * 5000L, 1234, true), sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(2, frames.size());
             for (var frame : frames) {

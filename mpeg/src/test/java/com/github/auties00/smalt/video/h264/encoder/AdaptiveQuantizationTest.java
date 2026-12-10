@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -86,7 +87,7 @@ class AdaptiveQuantizationTest {
     /** Returns the macroblock quantizers of an IDR picture coded with options, in raster order. */
     static int[] quantizers(H264EncoderOptions options, YuvPicture picture) {
         try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
-            encoder.encode(new VideoFrame(picture, 0, 0, false), packet -> {
+            Codecs.encode(encoder, new VideoFrame(picture, 0, 0, false), packet -> {
             });
             var bytes = encoder.core().macroblockQuantizers();
             var qps = new int[bytes.length];
@@ -202,7 +203,7 @@ class AdaptiveQuantizationTest {
 
         static int[] offsets(H264EncoderOptions options, Picture picture) {
             try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
-                encoder.encode(new VideoFrame(picture, 0, 0, false), packet -> {
+                Codecs.encode(encoder, new VideoFrame(picture, 0, 0, false), packet -> {
                 });
                 return encoder.wide().adaptiveOffsets();
             }
@@ -263,9 +264,9 @@ class AdaptiveQuantizationTest {
             try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
                 for (var i = 0; i < 16; i++) {
                     var picture = i % 8 < 4 ? regions(25, i) : EncoderHarness.synthetic(WIDTH, HEIGHT, i, 3, 4.0);
-                    encoder.encode(new VideoFrame(deep(picture), i, 1, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(deep(picture), i, 1, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 avcC = encoder.codecConfig().orElseThrow();
             }
             var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 30)).width(WIDTH)
@@ -273,9 +274,9 @@ class AdaptiveQuantizationTest {
             var smalt = new java.io.ByteArrayOutputStream();
             try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().highBitDepth(true).build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, frame -> write16(smalt, (Yuv16Picture) frame.picture()));
+                    Codecs.decode(decoder, packet, frame -> write16(smalt, (Yuv16Picture) frame.picture()));
                 }
-                decoder.flush(frame -> write16(smalt, (Yuv16Picture) frame.picture()));
+                Codecs.finish(decoder, frame -> write16(smalt, (Yuv16Picture) frame.picture()));
             }
             var file = EncoderHarness.write("aq-wide-" + mode + ".264", annexB(avcC, packets));
             var ffmpeg = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-f", "h264",
@@ -328,7 +329,7 @@ class AdaptiveQuantizationTest {
             try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
                 var result = new int[1][];
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i, 0, false), packet -> {
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 0, false), packet -> {
                         if (packet.pts() == 0) {
                             var bytes = encoder.core().macroblockQuantizers();
                             var qps = new int[bytes.length];

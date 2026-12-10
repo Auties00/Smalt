@@ -15,7 +15,6 @@ import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Decodes USAC access units ({@code UsacFrame}, ISO/IEC 23003-3 subclause 5.3.1) into blocks of samples.
@@ -27,7 +26,7 @@ import java.util.function.Consumer;
  * ({@link #reconfigure(byte[], int, int)}). A stream with MPEG-D DRC metadata (a
  * {@code uniDrc} extension element or a {@code loudnessInfoSet()} configuration extension) is processed by the
  * MPEG-D DRC decoder of ISO/IEC 23003-4 after the core decoder, whose delay is absorbed: the first block is shorter
- * by it and {@link #flush(Consumer)} returns the rest. Instances are not thread-safe.
+ * by it and {@link #drain()} returns the rest. Instances are not thread-safe.
  */
 public final class UsacDecoder {
     private static final double OUTPUT_SCALE = 1.0 / 32768.0;
@@ -294,33 +293,32 @@ public final class UsacDecoder {
      *
      * <p>The first access unit of a stream also decodes the access units of its {@code AudioPreRoll()}, whose output
      * is discarded. With MPEG-D DRC, the block of the first access unit is shorter by the DRC delay. An empty access
-     * unit is concealed as {@link #conceal(Consumer)} describes, so is a corrupt one from the first element that fails
+     * unit is concealed as {@link #conceal()} describes, so is a corrupt one from the first element that fails
      * to decode, and so are the dependent access units after either until an independent one.
      *
      * @param data the input array
      * @param offset the index of the access unit's first byte
      * @param length the number of bytes
-     * @param sink receives the decoded block, valid only during the call
-     * @throws MediaException.Unsupported if the access unit uses a tool the decoder does not implement; it emits no
-     * block, and the dependent access units after it are concealed
+     * @return the decoded block, valid until the next call, or {@code null} when the DRC delay swallows all of it
+     * @throws MediaException.Unsupported if the access unit uses a tool the decoder does not implement; the dependent
+     * access units after it are concealed
      */
-    public void decode(byte[] data, int offset, int length, Consumer<AudioBuffer> sink) {
+    public AudioBuffer decode(byte[] data, int offset, int length) {
         if (!started) {
             started = true;
             PreRoll preRoll;
             try {
                 preRoll = readPreRoll(data, offset, length);
             } catch (MediaException.Malformed failure) {
-                conceal(sink);
-                return;
+                return conceal();
             }
             if (preRoll != null) {
                 for (var unit : preRoll.units()) {
-                    decodeUnit(unit, 0, unit.length, null);
+                    decodeUnit(unit, 0, unit.length, true);
                 }
             }
         }
-        decodeUnit(data, offset, length, sink);
+        return decodeUnit(data, offset, length, false);
     }
 
     /**
@@ -329,7 +327,7 @@ public final class UsacDecoder {
      * decoder that meets an {@code AudioPreRoll()} with a new configuration start over with it, decoding the
      * pre-roll's access units before the access unit that carries them. The new decoder, with the limits and the DRC
      * request of this one, does that when it decodes the access unit; the samples this decoder still delays are
-     * left to {@link #flush(Consumer)}.
+     * left to {@link #drain()}.
      *
      * @param data the input array
      * @param offset the index of the access unit's first byte
@@ -356,38 +354,56 @@ public final class UsacDecoder {
     }
 
     /**
-     * Emits the samples the MPEG-D DRC decoder still delays, at the end of the stream.
+     * Returns the next samples the MPEG-D DRC decoder still delays, at the end of the stream.
      *
-     * @param sink receives the remaining samples, valid only during the call
+     * @return a block of at most {@link #frameLength()} samples, valid until the next call, or {@code null} when none
+     * is left
      */
-    public void flush(Consumer<AudioBuffer> sink) {
-        if (drc == null || drcDiscard < 0) {
-            return;
+    public AudioBuffer drain() {
+        if (drc == null || drcDiscard <= 0) {
+            return null;
         }
-        var remaining = drcDiscard;
-        while (remaining > 0) {
-            for (var channel : drcWork) {
-                Arrays.fill(channel, 0.0f);
-            }
-            drc.process(drcWork, null, 0, 0);
-            var count = Math.min(remaining, outputLength);
-            emit(drcWork, 0, count, sink);
-            remaining -= count;
+        for (var channel : drcWork) {
+            Arrays.fill(channel, 0.0f);
         }
-        drcDiscard = 0;
+        drc.process(drcWork, null, 0, 0);
+        var count = Math.min(drcDiscard, outputLength);
+        drcDiscard -= count;
+        return delayed(0, count);
     }
 
     /**
-     * Conceals one lost access unit, emitting a block of {@link #frameLength()} samples (shorter by the DRC delay
+     * {@return the number of samples per channel the blocks of the next concealed access units hold in all}
+     *
+     * @param units the number of access units, at most {@code Integer.MAX_VALUE / frameLength()}
+     */
+    public int concealedSamples(int units) {
+        var total = units * outputLength;
+        if (drc == null) {
+            return total;
+        }
+        try {
+            return total - Math.min(total, drc.prepare() - Math.max(drcDiscard, 0));
+        } catch (MediaException.Malformed failure) {
+            // processing the first block raises it
+            return total;
+        }
+    }
+
+    /**
+     * Conceals one lost access unit with a block of {@link #frameLength()} samples (shorter by the DRC delay
      * when it is the first block): each core channel repeats or extrapolates its last frame in its last coding mode,
      * fading to silence over eight frames, spectral band replication repeats its last envelope a quantization step
      * lower each frame, MPEG Surround keeps its last parameters and the MPEG-D DRC decoder its last gains. The access
      * units that follow are concealed too until one is independent.
      *
-     * @param sink receives the block, valid only during the call
-     * @return the number of samples per channel emitted
+     * @return the block, valid until the next call, or {@code null} when the DRC delay swallows all of it
      */
-    public int conceal(Consumer<AudioBuffer> sink) {
+    public AudioBuffer conceal() {
+        return concealUnit(false);
+    }
+
+    private AudioBuffer concealUnit(boolean discard) {
         drcPayloadComplete = false;
         for (var element : elements) {
             if (element.config.type() != UsacConfig.EXT) {
@@ -395,20 +411,24 @@ public final class UsacDecoder {
             }
         }
         recovering = true;
-        return emitFrame(sink);
+        return frame(discard);
     }
 
-    private void decodeUnit(byte[] data, int offset, int length, Consumer<AudioBuffer> sink) {
+    /**
+     * Decodes one access unit.
+     *
+     * @param discard whether its samples are not output
+     * @return the block, or {@code null} when none is output
+     */
+    private AudioBuffer decodeUnit(byte[] data, int offset, int length, boolean discard) {
         if (length == 0) {
-            conceal(sink);
-            return;
+            return concealUnit(discard);
         }
         reader.reset(data, offset, length);
         drcPayloadComplete = false;
         var independent = reader.readFlag();
         if (recovering && !independent) {
-            conceal(sink);
-            return;
+            return concealUnit(discard);
         }
         var failed = false;
         try {
@@ -422,24 +442,24 @@ public final class UsacDecoder {
                 failed = !decodeElement(element, independent) || reader.overrun();
             }
         } catch (MediaException.Unsupported failure) {
-            // The access unit emits no block; the dependent ones after it lack its state.
+            // The access unit yields no block; the dependent ones after it lack its state.
             recovering = true;
             throw failure;
         }
         recovering = failed;
-        emitFrame(sink);
+        return frame(discard);
     }
 
     /**
-     * Emits the block of the current frame.
+     * Returns the block of the current frame.
      *
-     * @param sink receives the block, or {@code null} to discard it
-     * @return the number of samples per channel emitted
+     * @param discard whether the block is not output
+     * @return the block, or {@code null} when it is not output or the DRC delay swallows all of it
      */
-    private int emitFrame(Consumer<AudioBuffer> sink) {
+    private AudioBuffer frame(boolean discard) {
         if (drc == null) {
-            if (sink == null) {
-                return 0;
+            if (discard) {
+                return null;
             }
             for (var element : elements) {
                 var channels = element.config.outputChannels();
@@ -452,8 +472,7 @@ public final class UsacDecoder {
                 }
             }
             output.setFrames(outputLength);
-            sink.accept(output);
-            return outputLength;
+            return output;
         }
         fillDrcWork();
         try {
@@ -468,13 +487,12 @@ public final class UsacDecoder {
         if (drcDiscard < 0) {
             drcDiscard = 0;
         }
-        if (sink == null) {
-            return 0;
+        if (discard) {
+            return null;
         }
         var skip = Math.min(drc.delay() - drcDiscard, outputLength);
         drcDiscard += skip;
-        emit(drcWork, skip, outputLength - skip, sink);
-        return outputLength - skip;
+        return delayed(skip, outputLength - skip);
     }
 
     /**
@@ -493,15 +511,18 @@ public final class UsacDecoder {
         }
     }
 
-    private void emit(float[][] source, int start, int count, Consumer<AudioBuffer> sink) {
+    /**
+     * Returns a span of the output of the MPEG-D DRC decoder, or {@code null} when it is empty.
+     */
+    private AudioBuffer delayed(int start, int count) {
         if (count <= 0) {
-            return;
+            return null;
         }
-        for (var c = 0; c < source.length; c++) {
-            System.arraycopy(source[c], start, output.plane(outputOrder[c]), 0, count);
+        for (var c = 0; c < drcWork.length; c++) {
+            System.arraycopy(drcWork[c], start, output.plane(outputOrder[c]), 0, count);
         }
         output.setFrames(count);
-        sink.accept(output);
+        return output;
     }
 
     /**

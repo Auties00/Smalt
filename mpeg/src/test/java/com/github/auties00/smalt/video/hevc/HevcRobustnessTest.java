@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -78,20 +79,20 @@ class HevcRobustnessTest {
         try (var decoder = new HevcDecoder(HevcTestStreams.track())) {
             for (var nal : hostile) {
                 try {
-                    decoder.decode(HevcTestStreams.packet(nal), DISCARD);
+                    Codecs.decode(decoder, HevcTestStreams.packet(nal), DISCARD);
                 } catch (MediaException expected) {
                     // Corrupt NAL units may be rejected; decoding continues with the next one.
                 }
             }
             for (var nal : clean) {
                 try {
-                    decoder.decode(HevcTestStreams.packet(nal), collect);
+                    Codecs.decode(decoder, HevcTestStreams.packet(nal), collect);
                 } catch (MediaException expected) {
                     // Leftover corrupt pictures may fail before the IDR picture resets the state.
                 }
             }
             try {
-                decoder.flush(collect);
+                Codecs.finish(decoder, collect);
             } catch (MediaException expected) {
                 // A picture still in progress may be reported corrupt.
             }
@@ -307,13 +308,13 @@ class HevcRobustnessTest {
                             sample = Arrays.copyOf(sample, random.nextInt(sample.length + 1));
                         }
                         try {
-                            decoder.decode(new Packet(1, sample, 0, 0, 0, false), DISCARD);
+                            Codecs.decode(decoder, new Packet(1, sample, 0, 0, 0, false), DISCARD);
                         } catch (MediaException expected) {
                             // Corrupt samples are rejected.
                         }
                     }
                     try {
-                        decoder.flush(DISCARD);
+                        Codecs.finish(decoder, DISCARD);
                     } catch (MediaException expected) {
                         // A corrupt last picture is reported.
                     }

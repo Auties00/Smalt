@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -138,9 +139,9 @@ class BFrameTest {
         var decoded = new ArrayList<byte[]>();
         try (var decoder = new H264Decoder(track)) {
             for (var packet : encoded.packets()) {
-                decoder.decode(packet, frame -> decoded.add(i420((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, packet, frame -> decoded.add(i420((YuvPicture) frame.picture())));
             }
-            decoder.flush(frame -> decoded.add(i420((YuvPicture) frame.picture())));
+            Codecs.finish(decoder, frame -> decoded.add(i420((YuvPicture) frame.picture())));
         }
         assertEquals(frames, decoded.size());
         for (var i = 0; i < frames; i++) {
@@ -196,11 +197,11 @@ class BFrameTest {
             try (var encoder = setup.encoder()) {
                 long pts = 0;
                 for (var picture : pictures) {
-                    encoder.encode(new VideoFrame(picture, pts, 1, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, pts, 1, false), packets::add);
                     pts++;
                 }
                 assertTrue(packets.size() < pictures.size(), "the look-ahead holds the last pictures");
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(pictures.size(), packets.size());
             var seen = new HashSet<Long>();
@@ -234,9 +235,9 @@ class BFrameTest {
                     if (pts == 13) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(picture, pts++, 1, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             var key = packets.stream().filter(Packet::keyframe).map(Packet::pts).toList();
             assertTrue(key.contains(13L), "picture 13 is a key frame, got " + key);
@@ -267,9 +268,10 @@ class BFrameTest {
                 var packets = new ArrayList<Packet>();
                 try (var encoder = new H264Encoder(64, 48, options)) {
                     for (var i = 0; i < 6; i++) {
-                        encoder.encode(new VideoFrame(EncoderHarness.synthetic(64, 48, i, 1, 1.0), i, 1, false), packets::add);
+                        Codecs.encode(encoder,
+                                new VideoFrame(EncoderHarness.synthetic(64, 48, i, 1, 1.0), i, 1, false), packets::add);
                     }
-                    encoder.flush(packets::add);
+                    Codecs.finish(encoder, packets::add);
                 }
                 assertEquals(6, packets.size());
                 assertTrue(packets.stream().allMatch(packet -> packet.dts() == packet.pts()), "no reordering: " + options);
@@ -283,7 +285,7 @@ class BFrameTest {
             var picture = EncoderHarness.synthetic(64, 48, 0, 1, 1.0);
             try (var encoder = new H264Encoder(64, 48, options)) {
                 var packets = new ArrayList<Packet>();
-                encoder.encode(new VideoFrame(picture, 0, 0, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, 0, 0, false), packets::add);
                 assertEquals(1, packets.size());
             }
         }

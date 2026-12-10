@@ -13,13 +13,13 @@ import com.github.auties00.smalt.audio.aac.internal.usac.UsacConfig;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacDecoder;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes MPEG-4 and MPEG-2 AAC Low Complexity audio and USAC (MPEG-D Unified Speech and Audio Coding, the core of
@@ -123,6 +123,28 @@ public final class AacDecoder implements AudioDecoder {
      * another configuration.
      */
     private UsacDecoder usac;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The decoder that replaces {@link #usac} once the samples that one still delays are polled, or {@code null}.
+     */
+    private UsacDecoder replacement;
+
+    /**
+     * The USAC access unit not decoded yet, or {@code null}.
+     */
+    private byte[] accessUnit;
+
+    /**
+     * The number of lost blocks still to conceal.
+     */
+    private int concealing;
+
+    /**
+     * Whether the stream ended and the samples still delayed are due.
+     */
+    private boolean finishing;
 
     /**
      * The parsed stream configuration, or {@code null} for USAC.
@@ -364,28 +386,99 @@ public final class AacDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>A packet holding several {@code raw_data_block}s back to back, as a CRC-less ADTS frame
-     * with more than one block does, yields one block of samples per raw data block.
-     * An exception thrown by {@code output} propagates unchanged.
+     * with more than one block does, yields one block of samples per raw data block. Packets may follow
+     * {@link #finish()}.
      *
-     * @throws MediaException.Malformed if the packet is corrupt
+     * @throws IllegalStateException if the output of the previous call is not drained
+     * @throws MediaException.Malformed if the packet is empty
+     * @throws MediaException.Unsupported if the packet switches to a USAC configuration that uses a tool this decoder
+     * lacks
+     * @throws MediaException.LimitExceeded if the packet switches to a USAC configuration of more channels than the
+     * limits allow
      */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
         var data = packet.data();
-        if (usac != null) {
-            run("USAC packet", output, emit -> {
-                var next = usac.reconfigure(data, 0, data.length);
-                if (next != null) {
-                    usac.flush(emit);
-                    usac = next;
-                }
-                usac.decode(data, 0, data.length, emit);
-            });
-            return;
+        if (usac == null) {
+            decoder.submit(data, 0, data.length);
+        } else {
+            try {
+                replacement = usac.reconfigure(data, 0, data.length);
+            } catch (RuntimeException exception) {
+                throw Guards.translate("USAC packet", exception);
+            }
+            accessUnit = data;
         }
-        run("AAC packet", output, emit -> decoder.decode(data, 0, data.length, emit));
+        output.open();
+    }
+
+    /**
+     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.LimitExceeded {@inheritDoc}
+     */
+    @Override
+    public AudioBuffer poll() throws MediaException {
+        if (!output.take()) {
+            return null;
+        }
+        try {
+            var block = next();
+            if (block != null) {
+                output.open();
+            }
+            return block;
+        } catch (RuntimeException exception) {
+            accessUnit = null;
+            concealing = 0;
+            finishing = false;
+            throw Guards.translate(usac != null ? "USAC packet" : "AAC packet", exception);
+        }
+    }
+
+    /**
+     * Returns the next block that is due, after the output stage.
+     *
+     * @return the block, or {@code null} when none is left
+     */
+    private AudioBuffer next() {
+        while (true) {
+            AudioBuffer block;
+            if (replacement != null) {
+                block = usac.drain();
+                if (block == null) {
+                    usac = replacement;
+                    replacement = null;
+                }
+            } else if (accessUnit != null) {
+                var data = accessUnit;
+                accessUnit = null;
+                block = usac.decode(data, 0, data.length);
+            } else if (concealing > 0) {
+                concealing--;
+                block = usac != null ? usac.conceal() : decoder.conceal();
+            } else if (finishing) {
+                block = usac != null ? usac.drain() : null;
+                if (block == null) {
+                    var delayed = stage.drain();
+                    finishing = delayed != null;
+                    return delayed;
+                }
+            } else {
+                block = usac != null ? null : decoder.next();
+                if (block == null) {
+                    return null;
+                }
+            }
+            if (block != null) {
+                var processed = stage.process(block);
+                if (processed != null) {
+                    return processed;
+                }
+            }
+        }
     }
 
     /**
@@ -434,53 +527,28 @@ public final class AacDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if {@code samples} is not positive
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
         var unit = frameLength();
         var units = Math.min(Math.max(1, (samples + unit / 2) / unit), Integer.MAX_VALUE / unit);
-        if (usac != null) {
-            var produced = new int[1];
-            run("USAC concealment", output, emit -> {
-                for (var i = 0; i < units; i++) {
-                    produced[0] += usac.conceal(emit);
-                }
-            });
-            return produced[0];
-        }
-        run("AAC concealment", output, emit -> {
-            for (var i = 0; i < units; i++) {
-                emit.accept(decoder.conceal());
-            }
-        });
-        return units * unit;
+        concealing = units;
+        output.open();
+        return usac != null ? usac.concealedSamples(units) : units * unit - Math.min(units * unit, stage.swallowed());
     }
 
     /**
      * {@inheritDoc}
      *
      * <p>AAC buffers nothing beyond the overlap of the last frame, which belongs to the priming
-     * of a frame that never comes, so this emits nothing, except for a stream decoded through
-     * the MPEG-D DRC decoder, where this emits the samples its delay still holds.
+     * of a frame that never comes, so this makes no block due, except for a stream decoded through
+     * the MPEG-D DRC decoder, where the samples its delay still holds become due.
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
-        if (usac != null) {
-            run("USAC flush", output, usac::flush);
-        }
-        ConsumerFailure.<AudioBuffer>run("AAC flush", output, stage::flush);
-    }
-
-    /**
-     * Runs a decoding step that emits through the output stage and translates its failures as
-     * {@link ConsumerFailure#run} does.
-     *
-     * @param what the input, a noun phrase for messages
-     * @param output the caller's consumer
-     * @param step the step, which receives the consumer to emit the decoded blocks through
-     */
-    private void run(String what, Consumer<AudioBuffer> output, Consumer<Consumer<AudioBuffer>> step) {
-        ConsumerFailure.<AudioBuffer>run(what, output, emit -> step.accept(stage.wrap(emit)));
+    public void finish() {
+        output.requireDrained();
+        stage.finish();
+        finishing = true;
+        output.open();
     }
 }

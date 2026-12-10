@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.adts.AdtsMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -77,9 +78,10 @@ class HeAacEncoderTest {
             for (var c = 0; c < input.length; c++) {
                 planes[c] = Arrays.copyOfRange(input[c], start, start + count);
             }
-            encoder.encode(new AudioBuffer(options.layout(), options.sampleRate(), planes, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(options.layout(), options.sampleRate(), planes, count),
+                    packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return new Encoded(encoder, packets, encoder.codecConfig().orElseThrow());
     }
 
@@ -693,15 +695,16 @@ class HeAacEncoderTest {
             var packets = new ArrayList<Packet>();
             var input = music(48000, 2, 4);
             var half = input[0].length / 2;
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, new float[][]{Arrays.copyOf(input[0], half),
+            Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.STEREO, 48000, new float[][]{Arrays.copyOf(input[0], half),
                     Arrays.copyOf(input[1], half)}, half), packets::add);
             var first = packets.size();
             encoder.setTargetBitrate(32000);
             assertEquals(32000, encoder.options().bitrate());
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, new float[][]{
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, new float[][]{
                     Arrays.copyOfRange(input[0], half, 2 * half), Arrays.copyOfRange(input[1], half, 2 * half)}, half),
                     packets::add);
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var before = packets.subList(2, first).stream().mapToLong(Packet::size).sum() / (double) (first - 2);
             var after = packets.subList(first + 4, packets.size()).stream().mapToLong(Packet::size).sum()
                     / (double) (packets.size() - first - 4);
@@ -719,8 +722,8 @@ class HeAacEncoderTest {
             var input = music(48000, 2, 1);
             var whole = new ArrayList<Packet>();
             var encoder = new AacEncoder(options);
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), whole::add);
-            encoder.flush(whole::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), whole::add);
+            Codecs.finish(encoder, whole::add);
             var split = encode(options, input).packets();
             assertEquals(whole.size(), split.size());
             for (var i = 0; i < whole.size(); i++) {

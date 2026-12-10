@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacConfig;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -145,11 +146,11 @@ class UsacEncoderTest {
             for (var c = 0; c < 2; c++) {
                 planes[c] = Arrays.copyOfRange(input[c], part * half, (part + 1) * half);
             }
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, planes, half),
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, planes, half),
                     packets::add);
             encoder.setTargetBitrate(32000);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var retargeted = new HeAacEncoderTest.Encoded(encoder, packets, encoder.codecConfig().orElseThrow());
         var cases = List.of(HeAacEncoderTest.encode(variable, input), retargeted);
         for (var i = 0; i < cases.size(); i++) {

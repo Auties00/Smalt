@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.function.Consumer;
 
 /**
  * Decodes the object audio of an E-AC-3 program (ETSI TS 103 420 clause 4.3) from the decoded channel bed of each
@@ -28,8 +27,8 @@ import java.util.function.Consumer;
  * rendering onto a layout, steered by the object audio metadata.
  *
  * <p>The filter bank delays the output by {@link ComplexQmf#DELAY} samples. The decoder hides the delay as a held
- * back output does: the first access unit after construction, {@link #reset()} or {@link #flush(Consumer)} emits
- * that many samples fewer, and {@link #flush(Consumer)} emits them. An access unit without object audio passes its
+ * back output does: the first access unit after construction, {@link #reset()} or {@link #drain()} yields
+ * that many samples fewer, and {@link #drain()} returns them. An access unit without object audio passes its
  * channels through the same delay, as speaker-anchored objects. Instances are not thread-safe.
  */
 public final class ObjectAudioDecoder {
@@ -295,13 +294,14 @@ public final class ObjectAudioDecoder {
     }
 
     /**
-     * Decodes the objects of the access unit whose frames were collected and emits the output.
+     * Decodes the objects of the access unit whose frames were collected.
      *
      * @param bed the decoded channel bed of the access unit
-     * @param output receives the output
+     * @return the output, valid until the next access unit, or {@code null} when the filter bank delay swallows all of
+     * it
      * @throws MediaException.Unsupported if the program carries intermediate spatial format objects
      */
-    public void process(AudioBuffer bed, Consumer<AudioBuffer> output) {
+    public AudioBuffer process(AudioBuffer bed) {
         var samples = bed.frames();
         var slots = samples / ComplexQmf.BANDS;
         lastBed = bed.layout();
@@ -326,7 +326,7 @@ public final class ObjectAudioDecoder {
         } else {
             result = passBed(bed, slots);
         }
-        emit(result, samples, output);
+        return trimmed(result, samples);
     }
 
     /**
@@ -638,39 +638,46 @@ public final class ObjectAudioDecoder {
     }
 
     /**
-     * Emits the output of an access unit, dropping the samples still covered by the filter bank delay.
+     * Drops the samples still covered by the filter bank delay from the output of an access unit.
      *
      * @param buffer the output
      * @param samples the number of samples of the output
-     * @param output receives the emitted buffer
+     * @return {@code buffer}, or {@code null} when no sample is left
      */
-    private void emit(AudioBuffer buffer, int samples, Consumer<AudioBuffer> output) {
+    private AudioBuffer trimmed(AudioBuffer buffer, int samples) {
         for (var ramp : ramps.values()) {
             ramp.advance(samples);
         }
         if (skip == 0) {
-            output.accept(buffer);
-            return;
+            return buffer;
         }
         var dropped = Math.min(skip, samples);
         skip -= dropped;
         if (dropped == samples) {
-            return;
+            return null;
         }
         for (var plane : buffer.planes()) {
             System.arraycopy(plane, dropped, plane, 0, samples - dropped);
         }
         buffer.setFrames(samples - dropped);
-        output.accept(buffer);
+        return buffer;
     }
 
     /**
-     * Emits the samples the filter bank delay still holds, by running silence through the decoder, and starts
+     * {@return the number of samples the next access units yield fewer than they hold, for the filter bank delay}
+     */
+    public int skipped() {
+        return skip;
+    }
+
+    /**
+     * Returns the samples the filter bank delay still holds, by running silence through the decoder, and starts
      * over as after {@link #reset()}.
      *
-     * @param output receives the emitted buffer
+     * @return the samples, valid until the next access unit, or {@code null} when there are none
      */
-    public void flush(Consumer<AudioBuffer> output) {
+    public AudioBuffer drain() {
+        AudioBuffer held = null;
         if (lastBed != null && skip < ComplexQmf.DELAY) {
             var tail = ComplexQmf.DELAY - skip;
             var samples = (tail + ComplexQmf.BANDS - 1) / ComplexQmf.BANDS * ComplexQmf.BANDS;
@@ -678,15 +685,13 @@ public final class ObjectAudioDecoder {
             silence.setFrames(samples);
             payloadData = null;
             clean = false;
-            var held = new ArrayList<AudioBuffer>(1);
-            process(silence, held::add);
-            if (!held.isEmpty()) {
-                var buffer = held.getFirst();
-                buffer.setFrames(Math.min(buffer.frames(), tail));
-                output.accept(buffer);
+            held = process(silence);
+            if (held != null) {
+                held.setFrames(Math.min(held.frames(), tail));
             }
         }
         reset();
+        return held;
     }
 
     /**

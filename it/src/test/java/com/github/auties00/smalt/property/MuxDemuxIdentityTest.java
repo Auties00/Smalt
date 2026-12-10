@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -96,12 +97,12 @@ class MuxDemuxIdentityTest {
         VideoTrack track;
         try (var encoder = com.github.auties00.smalt.video.VideoEncoders.create(codec, options)) {
             for (var index = 0; index < 12; index++) {
-                encoder.encode(new com.github.auties00.smalt.video.VideoFrame(
+                Codecs.encode(encoder, new com.github.auties00.smalt.video.VideoFrame(
                         com.github.auties00.smalt.testkit.image.AlphaClips.frame(index, 48, 32),
                         Packet.NO_TIMESTAMP, Packet.UNKNOWN_DURATION, false),
                         packet -> packets.add(packet.withTrackId(1)));
             }
-            encoder.flush(packet -> packets.add(packet.withTrackId(1)));
+            Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(1)));
             track = VideoTrack.builder().id(1).codec(codec).timeBase(encoder.timeBase()).width(48).height(32)
                     .frameRate(rate).alpha(true).build();
         }
@@ -287,8 +288,8 @@ class MuxDemuxIdentityTest {
                     }
                 }
             };
-            packets.forEach(packet -> decoder.decode(packet, sink));
-            decoder.flush(sink);
+            packets.forEach(packet -> Codecs.decode(decoder, packet, sink));
+            Codecs.finish(decoder, sink);
         }
         var all = new java.io.ByteArrayOutputStream();
         channels.forEach(channel -> all.writeBytes(channel.toByteArray()));

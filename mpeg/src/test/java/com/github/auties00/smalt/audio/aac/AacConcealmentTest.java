@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.aac;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -118,7 +119,7 @@ class AacConcealmentTest {
             var encoded = encode(48000, 2, 96000, 1);
             var decoder = new AacDecoder(encoded.track());
             var handed = new int[1];
-            assertEquals(1024, decoder.conceal(100, buffer -> {
+            assertEquals(1024, Codecs.conceal(decoder, 100, buffer -> {
                 handed[0] += buffer.frames();
                 for (var i = 0; i < buffer.frames(); i++) {
                     assertEquals(0, buffer.plane(1)[i]);
@@ -126,17 +127,17 @@ class AacConcealmentTest {
             }));
             assertEquals(1024, handed[0]);
             for (var i = 0; i < 20; i++) {
-                decoder.decode(encoded.packets().get(i), buffer -> { });
+                Codecs.decode(decoder, encoded.packets().get(i), buffer -> { });
             }
             var energies = new ArrayList<Double>();
-            assertEquals(8 * 1024, decoder.conceal(8 * 1024 + 300, buffer -> energies.add(
+            assertEquals(8 * 1024, Codecs.conceal(decoder, 8 * 1024 + 300, buffer -> energies.add(
                     PacketLoss.energy(new float[][]{buffer.plane(0), buffer.plane(1)}, 0, buffer.frames()))));
             assertEquals(8, energies.size());
             assertTrue(energies.get(0) > energies.get(2) && energies.get(2) > energies.get(3),
                     "the concealment fades: " + energies);
             assertEquals(0, energies.get(6), "the sixth block is silent: " + energies);
             assertEquals(0, energies.get(7));
-            assertThrows(IllegalArgumentException.class, () -> decoder.conceal(-1, buffer -> { }));
+            assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(decoder, -1, buffer -> { }));
             assertTrue(decoder.supportsConcealment());
         }
     }
@@ -148,7 +149,7 @@ class AacConcealmentTest {
             var track = stream.track();
             int frameLength;
             try (var probe = new AacDecoder(track)) {
-                probe.decode(new Packet(1, stream.frames().getFirst(), 0, 0, 0, true), buffer -> { });
+                Codecs.decode(probe, new Packet(1, stream.frames().getFirst(), 0, 0, 0, true), buffer -> { });
                 frameLength = probe.frameLength();
             }
             var packets = packets(stream, frameLength);
@@ -193,7 +194,8 @@ class AacConcealmentTest {
             try (var decoder = new AacDecoder(track)) {
                 assertTrue(decoder.supportsConcealment());
                 var handed = new int[1];
-                var produced = decoder.conceal(decoder.frameLength() + 100, buffer -> handed[0] += buffer.frames());
+                var produced = Codecs.conceal(decoder, decoder.frameLength() + 100,
+                        buffer -> handed[0] += buffer.frames());
                 assertEquals(handed[0], produced);
                 assertTrue(produced > 0 && produced <= decoder.frameLength(), "one unit, less the DRC delay");
             }

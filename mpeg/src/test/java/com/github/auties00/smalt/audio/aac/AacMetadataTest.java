@@ -11,6 +11,7 @@ import com.github.auties00.smalt.audio.aac.internal.OutputStage;
 import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
 import com.github.auties00.smalt.audio.aac.internal.drc.InBandFrames;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
@@ -106,8 +107,8 @@ class AacMetadataTest {
         var units = new ArrayList<byte[]>();
         try (var encoder = new AacEncoder(options)) {
             var buffer = new AudioBuffer(options.layout(), options.sampleRate(), planes, planes[0].length);
-            encoder.encode(buffer, packet -> units.add(packet.data()));
-            encoder.flush(packet -> units.add(packet.data()));
+            Codecs.encode(encoder, buffer, packet -> units.add(packet.data()));
+            Codecs.finish(encoder, packet -> units.add(packet.data()));
             return new Encoded(encoder.codecConfig().orElseThrow(), units);
         }
     }
@@ -441,11 +442,11 @@ class AacMetadataTest {
             var lengths = new ArrayList<Integer>();
             try (var decoder = new AacDecoder(stream.track(), AacDecoderOptions.defaults())) {
                 for (var frame : stream.frames()) {
-                    decoder.decode(new Packet(1, frame, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
+                    Codecs.decode(decoder, new Packet(1, frame, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
                             buffer -> lengths.add(buffer.frames()));
                 }
                 var flushed = new int[1];
-                decoder.flush(buffer -> flushed[0] += buffer.frames());
+                Codecs.finish(decoder, buffer -> flushed[0] += buffer.frames());
                 var delay = 1024 - lengths.getFirst();
                 assertTrue(delay > 0, "the peak limiter delays the output");
                 assertEquals(delay, flushed[0]);

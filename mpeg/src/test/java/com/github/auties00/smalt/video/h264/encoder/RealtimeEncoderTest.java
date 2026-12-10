@@ -4,6 +4,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -12,6 +13,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
+import com.github.auties00.smalt.video.h264.TolerantDecoding;
 import com.github.auties00.smalt.video.h264.encoder.H264PacketFormat;
 import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
 import org.junit.jupiter.api.DisplayName;
@@ -89,7 +91,8 @@ class RealtimeEncoderTest {
                     if (i == 15) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(frame(EncoderHarness.synthetic(320, 240, i, 3, 2.0), i * 3000L), packets::add);
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(320, 240, i, 3, 2.0), i * 3000L),
+                            packets::add);
                 }
             }
             var idrs = new ArrayList<Integer>();
@@ -119,7 +122,7 @@ class RealtimeEncoderTest {
                     if (i == 7) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(frame(EncoderHarness.synthetic(352, 288, i, 9, 3.0), i * 3000L), packet -> {
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(352, 288, i, 9, 3.0), i * 3000L), packet -> {
                         stream.writeBytes(packet.data());
                         units.add(packet.data());
                     });
@@ -137,7 +140,8 @@ class RealtimeEncoderTest {
                 for (var i = 0; i < units.size(); i++) {
                     var index = i;
                     var out = new int[1];
-                    decoder.decode(new Packet(1, units.get(i), i * 3000L, i * 3000L, 3000, false), (f, damaged) -> {
+                    TolerantDecoding.decode(decoder, new Packet(1, units.get(i), i * 3000L, i * 3000L, 3000, false),
+                            (f, damaged) -> {
                         assertFalse(damaged);
                         var picture = (YuvPicture) f.picture();
                         var samples = new byte[size];
@@ -166,7 +170,7 @@ class RealtimeEncoderTest {
             var stream = new ByteArrayOutputStream();
             try (var encoder = config.encoder()) {
                 for (var i = 0; i < 3; i++) {
-                    encoder.encode(frame(EncoderHarness.synthetic(640, 480, i, 1, 1.0), i * 3000L),
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(640, 480, i, 1, 1.0), i * 3000L),
                             packet -> stream.writeBytes(packet.data()));
                 }
             }
@@ -197,7 +201,8 @@ class RealtimeEncoderTest {
             }
             var config = H264Setup.realtime(width, height, FPS, 200_000);
             try (var encoder = config.encoder()) {
-                encoder.encode(new VideoFrame(RgbaPicture.of(width, height, width * 4, pixels, false), 0, 0, false),
+                Codecs.encode(encoder,
+                        new VideoFrame(RgbaPicture.of(width, height, width * 4, pixels, false), 0, 0, false),
                         packet -> {
                         });
                 var reconstruction = encoder.core().lastReconstructionI420();
@@ -225,7 +230,7 @@ class RealtimeEncoderTest {
                         encoder.setTargetBitrate(schedule[i / (seconds * 30)]);
                     }
                     var second = i / 30;
-                    encoder.encode(frame(EncoderHarness.synthetic(480, 360, i, 5, 1.0), i * 3000L), packet -> {
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(480, 360, i, 5, 1.0), i * 3000L), packet -> {
                         assertTrue(packet.size() > 0, "no frame is skipped");
                         bits[second] += packet.size() * 8L;
                     });
@@ -263,7 +268,7 @@ class RealtimeEncoderTest {
         void levelCap() {
             try (var encoder = H264Setup.realtime(176, 144, FPS, 60_000).encoder()) {
                 encoder.setTargetBitrate(50_000_000);
-                encoder.encode(frame(EncoderHarness.synthetic(176, 144, 0, 1, 1.0), 0), packet -> {
+                Codecs.encode(encoder, frame(EncoderHarness.synthetic(176, 144, 0, 1, 1.0), 0), packet -> {
                 });
                 assertTrue(encoder.stats().targetBitrate() < 50_000_000);
             }
@@ -299,7 +304,7 @@ class RealtimeEncoderTest {
                 for (var i = 0; i < frames; i++) {
                     var index = i;
                     starts[i] = System.nanoTime();
-                    encoder.encode(frame(EncoderHarness.synthetic(320, 240, i, 2, 2.0), i * 3000L),
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(320, 240, i, 2, 2.0), i * 3000L),
                             packet -> idr[index] = packet.keyframe());
                     ends[i] = System.nanoTime();
                 }
@@ -348,7 +353,7 @@ class RealtimeEncoderTest {
             var outputs = new ArrayList<Long>();
             try (var encoder = H264Setup.realtime(64, 64, FPS, 100_000).encoder()) {
                 for (var i = 0; i < inputs.length; i++) {
-                    encoder.encode(frame(EncoderHarness.synthetic(64, 64, i, 1, 1.0), inputs[i]),
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(64, 64, i, 1, 1.0), inputs[i]),
                             packet -> outputs.add(packet.pts()));
                 }
             }
@@ -361,7 +366,7 @@ class RealtimeEncoderTest {
             var outputs = new ArrayList<Long>();
             try (var encoder = H264Setup.realtime(64, 64, FPS, 100_000).encoder()) {
                 for (var i = 0; i < 4; i++) {
-                    encoder.encode(frame(EncoderHarness.synthetic(64, 64, i, 1, 1.0), Packet.NO_TIMESTAMP),
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(64, 64, i, 1, 1.0), Packet.NO_TIMESTAMP),
                             packet -> outputs.add(packet.pts()));
                 }
             }
@@ -373,10 +378,11 @@ class RealtimeEncoderTest {
         void strict() {
             var config = H264Setup.realtime(64, 64, FPS, 100_000).withRealtime(false);
             try (var encoder = config.encoder()) {
-                encoder.encode(frame(EncoderHarness.synthetic(64, 64, 0, 1, 1.0), 3000), packet -> {
+                Codecs.encode(encoder, frame(EncoderHarness.synthetic(64, 64, 0, 1, 1.0), 3000), packet -> {
                 });
                 assertThrows(IllegalArgumentException.class,
-                        () -> encoder.encode(frame(EncoderHarness.synthetic(64, 64, 1, 1, 1.0), 3000), packet -> {
+                        () -> Codecs.encode(encoder, frame(EncoderHarness.synthetic(64, 64, 1, 1, 1.0), 3000),
+                                packet -> {
                         }));
             }
         }
@@ -393,7 +399,7 @@ class RealtimeEncoderTest {
                     .withKeyframeInterval(15);
             try (var encoder = config.encoder()) {
                 for (var i = 0; i < 40; i++) {
-                    encoder.encode(frame(EncoderHarness.synthetic(320, 240, i, 4, 4.0), i * 3000L), packet -> {
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(320, 240, i, 4, 4.0), i * 3000L), packet -> {
                     });
                     var qp = encoder.stats().lastQuantizer();
                     assertTrue(qp >= 24 && qp <= 36, "frame " + i + " quantizer " + qp);
@@ -469,7 +475,7 @@ class RealtimeEncoderTest {
             var budget = FIRST_KEYFRAME_BUDGET * bitrate / 30.0 / 8;
             var size = new int[1];
             try (var encoder = H264Setup.realtime(width, height, FPS, bitrate).encoder()) {
-                encoder.encode(frame(picture, 0), packet -> size[0] = packet.size());
+                Codecs.encode(encoder, frame(picture, 0), packet -> size[0] = packet.size());
             }
             assertTrue(size[0] >= 0.6 * budget && size[0] <= 1.4 * budget,
                     "first IDR is " + size[0] + " bytes, budget " + budget);
@@ -479,7 +485,7 @@ class RealtimeEncoderTest {
             var sizes = new ArrayList<Integer>();
             try (var encoder = config.encoder()) {
                 for (var i = 0; i < 150; i++) {
-                    encoder.encode(frame(EncoderHarness.synthetic(640, 480, i, 6, 2.0), i * 3000L), packet -> {
+                    Codecs.encode(encoder, frame(EncoderHarness.synthetic(640, 480, i, 6, 2.0), i * 3000L), packet -> {
                         if (packet.keyframe()) {
                             sizes.add(packet.size());
                         }

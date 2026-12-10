@@ -17,7 +17,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -32,7 +33,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.function.Consumer;
 
 /**
  * Decodes Dolby Digital (AC-3) and Dolby Digital Plus (E-AC-3) audio, as ATSC A/52 and its Annex E
@@ -63,7 +63,7 @@ import java.util.function.Consumer;
  * repeating the last good spectrum with a fade, so the output keeps its timing. {@link #layout()}
  * and {@link #sampleRate()} report the track's declared format until the first frame is decoded,
  * and that frame's output format afterwards; every buffer carries its own layout. Every access
- * unit is emitted by the {@link #decode(Packet, Consumer)} call that delivers it, unless
+ * unit is due once its packet is taken, unless
  * {@link Ac3DecoderOptions#preNoiseHoldback()} holds the output of an E-AC-3 track back by
  * {@link #delay()} samples.
  *
@@ -166,10 +166,37 @@ public final class Ac3Decoder implements AudioDecoder {
      */
     private Ac3Metadata metadata;
 
+    private final PendingOutput output = new PendingOutput();
+
     /**
      * The bytes of the access unit being assembled: the packet data.
      */
     private byte[] unitData;
+
+    /**
+     * Whether access units of {@link #unitData} are still to decode.
+     */
+    private boolean scanning;
+
+    /**
+     * The index the next sync frame is searched from in {@link #unitData}.
+     */
+    private int position;
+
+    /**
+     * Whether the last independent frame found belongs to the program decoded.
+     */
+    private boolean selected;
+
+    /**
+     * The number of lost access units still to conceal.
+     */
+    private int concealing;
+
+    /**
+     * Whether the stream ended and the samples the object decoder delays are due.
+     */
+    private boolean finishing;
 
     /**
      * The offset of the independent frame of the access unit being assembled, or {@code -1}.
@@ -339,13 +366,13 @@ public final class Ac3Decoder implements AudioDecoder {
      * <p>This is 512 for an E-AC-3 track decoded with {@link Ac3DecoderOptions#preNoiseHoldback()},
      * 577 (the delay of the object decoder's filter bank) for a track decoded with
      * {@link Ac3ObjectAudio#OBJECTS} or {@link Ac3ObjectAudio#RENDERED}, and 0 otherwise. A held back output is the
-     * same sequence of samples, emitted later: the first
-     * {@link #decode(Packet, Consumer)} or {@link #conceal(int, Consumer)} after construction,
-     * {@link #reset()} or {@link #flush(Consumer)} emits this many samples fewer than its access unit
-     * holds (nothing for an access unit shorter than that, whose samples later calls emit), every later
-     * one emits as many samples as its access unit holds, the first of them lying this many samples
-     * before the access unit's first sample, and {@link #flush(Consumer)} emits the samples still
-     * held. A caller that places the output by the timestamps of the packets subtracts this delay.
+     * same sequence of samples, output later: the first
+     * {@link #decode(Packet)} or {@link #conceal(int)} after construction,
+     * {@link #reset()} or {@link #finish()} makes this many samples fewer due than its access unit
+     * holds (none for an access unit shorter than that, whose samples later calls make due), every later
+     * one makes as many samples due as its access unit holds, the first of them lying this many samples
+     * before the access unit's first sample, and {@link #finish()} makes the samples still
+     * held due. A caller that places the output by the timestamps of the packets subtracts this delay.
      * A transient pre-noise correction does not outlive a break in its substream's samples (an access
      * unit missing the substream or repeating it, an AC-3 frame in the track, a silent concealment):
      * it is dropped, since the samples it would copy and correct are no longer adjacent.
@@ -400,8 +427,8 @@ public final class Ac3Decoder implements AudioDecoder {
      * and update in update order; empty when it carried none, or when the decoder does not decode
      * objects ({@link Ac3ObjectAudio#BED})}
      *
-     * <p>The sample offsets count from the first sample of that access unit, whose samples the
-     * output emits {@link #delay()} samples later.
+     * <p>The sample offsets count from the first sample of that access unit, whose samples are
+     * output {@link #delay()} samples later.
      */
     public List<Ac3ObjectUpdate> objectUpdates() {
         return objects != null ? objects.updates() : List.of();
@@ -414,37 +441,101 @@ public final class Ac3Decoder implements AudioDecoder {
      * audio block; an output held back by {@link #delay()} samples yields as many samples, one buffer
      * per run of one format. Bytes that do not start a valid sync frame are skipped up to the next sync word,
      * and so is a frame of the reserved E-AC-3 stream type 3; a frame cut short by the end of the
-     * packet is dropped. An exception thrown by {@code output} propagates unchanged.
+     * packet is dropped.
      *
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed if the packet is damaged beyond what concealment absorbs
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        if (closed) {
-            throw new IllegalStateException("the decoder is closed");
-        }
-        var data = packet.data();
-        var corrupt = packet.flags().contains(PacketFlag.CORRUPT);
-        ConsumerFailure.<AudioBuffer>run("AC-3 packet", output, emit -> decodeFrames(data, corrupt, emit));
+        checkOpen();
+        output.requireDrained();
+        unitData = packet.data();
+        unitCorrupt = packet.flags().contains(PacketFlag.CORRUPT);
+        scanning = true;
+        position = 0;
+        selected = false;
+        output.open();
     }
 
     /**
-     * Splits a packet into sync frames and decodes them.
+     * {@inheritDoc}
      *
-     * @param data the packet data
-     * @param corrupt whether the packet is flagged corrupt
-     * @param output receives the decoded buffers
+     * @throws IllegalStateException if the decoder is closed
+     * @throws MediaException.Malformed if the packet is damaged beyond what concealment absorbs
+     * @throws MediaException.LimitExceeded {@inheritDoc}
      */
-    private void decodeFrames(byte[] data, boolean corrupt, Consumer<AudioBuffer> output) {
-        var position = 0;
-        var selected = false;
-        unitData = data;
+    @Override
+    public AudioBuffer poll() throws MediaException {
+        checkOpen();
+        if (!output.take()) {
+            return null;
+        }
+        try {
+            var block = next();
+            if (block != null) {
+                output.open();
+            }
+            return block;
+        } catch (RuntimeException exception) {
+            discard();
+            throw Guards.translate("AC-3 packet", exception);
+        }
+    }
+
+    /**
+     * Returns the next block that is due.
+     *
+     * @return the block, or {@code null} when none is left
+     */
+    private AudioBuffer next() {
+        while (true) {
+            var block = holdback != null ? holdback.next() : null;
+            if (block == null) {
+                if (concealing > 0) {
+                    concealing--;
+                    block = concealUnit();
+                } else if (scanning) {
+                    block = nextUnit();
+                } else if (finishing) {
+                    finishing = false;
+                    return objects.drain();
+                } else {
+                    return null;
+                }
+            }
+            if (block != null) {
+                return block;
+            }
+        }
+    }
+
+    /**
+     * Gives up the output still due of the last call; the samples held back stay held.
+     */
+    private void discard() {
+        scanning = false;
+        unitData = null;
         unitOffset = -1;
-        unitCorrupt = corrupt;
         pendingDependents.clear();
+        concealing = 0;
+        finishing = false;
+    }
+
+    private void checkOpen() {
+        if (closed) {
+            throw new IllegalStateException("the decoder is closed");
+        }
+    }
+
+    /**
+     * Splits the packet into sync frames and decodes its access units up to the first that yields a block;
+     * {@link #scanning} is cleared once no access unit is left.
+     *
+     * @return the block, or {@code null} when none is left
+     */
+    private AudioBuffer nextUnit() {
+        var data = unitData;
         while (position + 6 <= data.length) {
             if (data[position] != 0x0B || data[position + 1] != 0x77) {
                 position++;
@@ -458,50 +549,45 @@ public final class Ac3Decoder implements AudioDecoder {
             if (length > data.length - position) {
                 break;
             }
-            var bsid = (data[position + 5] & 0xFF) >> 3;
-            if (bsid <= 10) {
-                finishUnit(output);
-                selected = options.program() == 0;
+            var enhanced = (data[position + 5] & 0xFF) >> 3 > 10;
+            var substream = enhanced ? (data[position + 2] >> 3) & 0x07 : 0;
+            if (!enhanced || (data[position + 2] & 0xFF) >> 6 != 1) {
+                if (unitOffset >= 0) {
+                    // the frame starts the next access unit; it is read again once this one is returned
+                    var block = finishUnit();
+                    if (block != null) {
+                        return block;
+                    }
+                }
+                selected = substream == options.program();
                 if (selected) {
                     unitOffset = position;
                     unitLength = length;
                 }
-            } else {
-                var streamType = (data[position + 2] & 0xFF) >> 6;
-                var substream = (data[position + 2] >> 3) & 0x07;
-                if (streamType != 1) {
-                    finishUnit(output);
-                    selected = substream == options.program();
-                    if (selected) {
-                        unitOffset = position;
-                        unitLength = length;
-                    }
-                } else if (selected && unitOffset >= 0) {
-                    pendingDependents.add(new int[]{position, length, substream});
-                }
+            } else if (selected && unitOffset >= 0) {
+                pendingDependents.add(new int[]{position, length, substream});
             }
             position += length;
         }
-        finishUnit(output);
+        scanning = false;
+        var block = unitOffset >= 0 ? finishUnit() : null;
+        unitData = null;
+        return block;
     }
 
     /**
-     * Decodes the access unit assembled so far, if any, and clears it.
+     * Decodes the access unit assembled so far and clears it.
      *
-     * @param output receives the decoded buffer
+     * @return the first block that is due with it, or {@code null} when none is
      */
-    private void finishUnit(Consumer<AudioBuffer> output) {
+    private AudioBuffer finishUnit() {
         var offset = unitOffset;
-        if (offset < 0) {
-            pendingDependents.clear();
-            return;
-        }
         unitOffset = -1;
         var checkCrc = options.crcCheck();
         if (!independent.parse(unitData, offset, unitLength, unitCorrupt, checkCrc)) {
             pendingDependents.clear();
             concealable = false;
-            return;
+            return null;
         }
         var header = independent.header();
         var extensions = options.downmix() == Ac3Downmix.NONE && options.channelExtensions();
@@ -564,27 +650,26 @@ public final class Ac3Decoder implements AudioDecoder {
             }
         }
         objectAudio = signalled;
-        emit(buffer, dependentCount > 0, output);
+        var block = output(buffer, dependentCount > 0);
         pendingDependents.clear();
+        return block;
     }
 
     /**
-     * Emits the output of the access unit rendered last, or holds it back and emits the oldest
+     * Returns the output of the access unit rendered last, or holds it back and releases the oldest
      * samples held, after replacing the held samples the unit's transient pre-noise processing
      * corrected.
      *
      * @param buffer the rendered output
      * @param extensions whether the dependent substreams of {@link #pendingDependents} were synthesized
-     * @param output receives the emitted buffers
+     * @return the first block that is due, or {@code null} when none is; {@link #holdback} has the others
      */
-    private void emit(AudioBuffer buffer, boolean extensions, Consumer<AudioBuffer> output) {
+    private AudioBuffer output(AudioBuffer buffer, boolean extensions) {
         if (objects != null) {
-            objects.process(buffer, output);
-            return;
+            return objects.process(buffer);
         }
         if (holdback == null) {
-            output.accept(buffer);
-            return;
+            return buffer;
         }
         interruptBrokenSubstreams(extensions);
         correctHeld(independent, 0);
@@ -601,7 +686,8 @@ public final class Ac3Decoder implements AudioDecoder {
         } else {
             holdback.push(buffer, planeMap);
         }
-        holdback.release(output);
+        holdback.release();
+        return holdback.next();
     }
 
     /**
@@ -688,42 +774,35 @@ public final class Ac3Decoder implements AudioDecoder {
      * (1536 for AC-3 and six-block E-AC-3), or 1536 before the first frame. Every lost access unit is concealed as a
      * damaged frame is, with the configuration of the last decoded one: each block repeats the last good
      * coefficients of its channel with a falling gain, dependent substreams included, so the output keeps its
-     * layout. An output held back by {@link #delay()} samples emits the concealed samples later, as it
-     * does decoded ones, so the call may hand over fewer samples than it conceals, or none.
+     * layout. An output held back by {@link #delay()} samples makes the concealed samples due later, as it
+     * does decoded ones, so fewer samples than the call conceals may be due, or none.
      *
-     * @return the number of samples per channel handed to {@code output}
      * @throws IllegalArgumentException if {@code samples} is not positive
-     * @throws IllegalStateException if the decoder is closed
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
-        if (closed) {
-            throw new IllegalStateException("the decoder is closed");
-        }
+        checkOpen();
+        output.requireDrained();
         var unit = concealable ? 256 * independent.header().blocks : 1536;
         var units = Math.min(Math.max(1, (samples + unit / 2) / unit), Integer.MAX_VALUE / unit);
-        var handed = new int[1];
-        ConsumerFailure.<AudioBuffer>run("AC-3 concealment", output, emit -> {
-            Consumer<AudioBuffer> counted = buffer -> {
-                handed[0] += buffer.frames();
-                emit.accept(buffer);
-            };
-            for (var i = 0; i < units; i++) {
-                concealUnit(counted);
-            }
-        });
-        return handed[0];
+        concealing = units;
+        output.open();
+        var total = units * unit;
+        if (objects != null) {
+            return total - Math.min(objects.skipped(), total);
+        }
+        return holdback != null ? holdback.releasedBy(total) : total;
     }
 
     /**
      * Conceals one lost access unit with the substreams of the last decoded one, or with silence in the reported
      * format before the first.
      *
-     * @param output receives the emitted buffers
+     * @return the first block that is due with it, or {@code null} when none is
      */
-    private void concealUnit(Consumer<AudioBuffer> output) {
+    private AudioBuffer concealUnit() {
         if (objects != null) {
             objects.beginUnit();
             objects.damaged();
@@ -741,8 +820,7 @@ public final class Ac3Decoder implements AudioDecoder {
             if (holdback != null) {
                 independent.interruptPreNoise();
             }
-            emit(silent, false, output);
-            return;
+            return output(silent, false);
         }
         independent.markLost();
         pendingDependents.clear();
@@ -756,8 +834,9 @@ public final class Ac3Decoder implements AudioDecoder {
             pendingDependents.add(slot);
         }
         var buffer = render(independent.header(), lastDependent, lastDependentCount > 0);
-        emit(buffer, lastDependentCount > 0, output);
+        var block = output(buffer, lastDependentCount > 0);
         pendingDependents.clear();
+        return block;
     }
 
     /**
@@ -1169,33 +1248,33 @@ public final class Ac3Decoder implements AudioDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Emits the samples held back by {@link #delay()}, if any, and nothing otherwise: every access
-     * unit was emitted by the call that decoded it. Decoding may continue afterwards, the next call
-     * emitting {@link #delay()} samples fewer than its access unit holds. An exception thrown by
-     * {@code output} propagates unchanged.
+     * <p>The samples held back by {@link #delay()} become due, if any. Decoding may continue afterwards, the next
+     * packet making {@link #delay()} samples fewer due than its access unit holds.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
-        if (objects != null) {
-            ConsumerFailure.<AudioBuffer>run("AC-3 flush", output, objects::flush);
+    public void finish() {
+        checkOpen();
+        output.requireDrained();
+        finishing = objects != null;
+        if (holdback != null) {
+            holdback.finish();
         }
-        if (holdback != null && holdback.held() > 0) {
-            ConsumerFailure.<AudioBuffer>run("AC-3 flush", output, holdback::flush);
-        }
+        output.open();
     }
 
     /**
      * Resets the decoder to its initial state, for example after a seek: the overlap and
-     * concealment state of every substream is cleared, and the samples held back by
+     * concealment state of every substream is cleared, and the output still due and the samples held back by
      * {@link #delay()} are dropped.
      *
      * @throws IllegalStateException if the decoder is closed
      */
     public void reset() {
-        if (closed) {
-            throw new IllegalStateException("the decoder is closed");
-        }
+        checkOpen();
+        output.discard();
+        discard();
         independent.reset();
         for (var decoder : dependents) {
             if (decoder != null) {
@@ -1213,7 +1292,7 @@ public final class Ac3Decoder implements AudioDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Later calls to {@link #decode(Packet, Consumer)} and {@link #reset()} throw
+     * <p>Later calls to {@link #decode(Packet)}, {@link #poll()} and {@link #reset()} throw
      * {@link IllegalStateException}; closing again has no effect.
      */
     @Override

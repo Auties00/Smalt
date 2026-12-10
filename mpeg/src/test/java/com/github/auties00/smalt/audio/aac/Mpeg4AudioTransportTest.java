@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.AudioTrack;
 import org.junit.jupiter.api.DisplayName;
@@ -84,7 +85,7 @@ class Mpeg4AudioTransportTest {
             try (var decoder = AudioDecoders.create(track)) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                     if (packet.trackId() == track.id()) {
-                        decoder.decode(packet, buffer -> {
+                        Codecs.decode(decoder, packet, buffer -> {
                             var copy = new float[buffer.channels()][];
                             for (var c = 0; c < copy.length; c++) {
                                 copy[c] = Arrays.copyOf(buffer.plane(c), buffer.frames());

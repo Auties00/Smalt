@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.ac3;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.mpeg.FfmpegPcm;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -137,11 +138,11 @@ final class Ac3TestSupport {
         try (var decoder = new Ac3Decoder(track(codec), options)) {
             var timestamp = 0L;
             for (var unit : units) {
-                decoder.decode(new Packet(0, unit, timestamp, timestamp, samples(unit), true), buffer -> append(planes, layout,
+                Codecs.decode(decoder, new Packet(0, unit, timestamp, timestamp, samples(unit), true), buffer -> append(planes, layout,
                         total, buffer));
                 timestamp += samples(unit);
             }
-            decoder.flush(buffer -> append(planes, layout, total, buffer));
+            Codecs.finish(decoder, buffer -> append(planes, layout, total, buffer));
             return new Decoded(layout[0], planes, total[0], decoder.sampleRate());
         }
     }
@@ -231,10 +232,10 @@ final class Ac3TestSupport {
             };
             var timestamp = 0L;
             for (var unit : units(stream)) {
-                decoder.decode(new Packet(0, unit, timestamp, timestamp, samples(unit), true), sink);
+                Codecs.decode(decoder, new Packet(0, unit, timestamp, timestamp, samples(unit), true), sink);
                 timestamp += samples(unit);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
             var snr = sums[1] == 0 ? Double.POSITIVE_INFINITY : 10 * Math.log10(sums[0] / sums[1]);
             return new Agreement(layout[0], expected.samples(), compared[0], snr, sums[2]);
         }

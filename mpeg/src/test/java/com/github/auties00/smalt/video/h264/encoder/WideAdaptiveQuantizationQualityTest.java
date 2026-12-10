@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -92,9 +93,10 @@ class WideAdaptiveQuantizationQualityTest {
         var out = new ByteArrayOutputStream();
         try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i, 1, false), packet -> out.writeBytes(packet.data()));
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 1, false),
+                        packet -> out.writeBytes(packet.data()));
             }
-            encoder.flush((Packet packet) -> out.writeBytes(packet.data()));
+            Codecs.finish(encoder, (Packet packet) -> out.writeBytes(packet.data()));
         }
         var file = EncoderHarness.write("wide-aq-" + raw.getFileName() + "-" + mode + "-" + bitrate + ".264",
                 out.toByteArray());

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -324,9 +325,9 @@ class H264ConformanceTest {
                 count[0]++;
             };
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
-                decoder.decode(packet(nal), sink);
+                Codecs.decode(decoder, packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(vector.frames(), count[0], "frame count of " + vector.name());
     }

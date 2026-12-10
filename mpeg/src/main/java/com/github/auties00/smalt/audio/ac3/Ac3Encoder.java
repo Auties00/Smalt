@@ -10,7 +10,6 @@ import com.github.auties00.smalt.track.Packet;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes planar float PCM to Dolby Digital (AC-3) sync frames, as ATSC A/52 specifies them.
@@ -21,7 +20,7 @@ import java.util.function.Consumer;
  * {@link Ac3EncoderOptions#metadata()}, in the alternate bit stream syntax of ATSC A/52 Annex D
  * when it needs it, and no out-of-band configuration: MP4 derives its {@code dac3} box from them,
  * and Matroska, MPEG-TS and raw {@code .ac3} files store them as they are. The
- * decoder output lags the input by the {@link #delay()} of 256 samples; {@link #flush(Consumer)}
+ * decoder output lags the input by the {@link #delay()} of 256 samples; {@link #finish()}
  * pads the input with silence until every input sample is covered.
  *
  * <p>The input is clipped to {@code [-1, 1]}. Instances are not thread-safe.
@@ -118,21 +117,26 @@ public final class Ac3Encoder implements AudioEncoder {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
-        session.encode(input, output);
+    public void encode(AudioBuffer input) {
+        session.encode(input);
+    }
+
+    @Override
+    public Packet poll() {
+        return session.poll();
     }
 
     /**
      * {@inheritDoc}
      *
      * <p>Silence is appended until the frames cover every input sample plus the delay; a second
-     * call emits nothing.
+     * call completes nothing.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        session.flush(output);
+    public void finish() {
+        session.finish();
     }
 }

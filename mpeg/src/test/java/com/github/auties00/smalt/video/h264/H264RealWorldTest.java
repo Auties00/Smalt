@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -107,10 +108,11 @@ class H264RealWorldTest {
         var sink = new Md5s(0);
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.defaults())) {
             for (var unit : H264TestStreams.accessUnits(H264TestStreams.nalUnits(Fixtures.read(file)))) {
-                decoder.decode(new Packet(1, H264TestStreams.annexB(unit), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP,
+                Codecs.decode(decoder,
+                        new Packet(1, H264TestStreams.annexB(unit), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP,
                         0, false), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(156, sink.md5s.size(), "frames");
         assertEquals(1920 + "x" + 816, sink.width + "x" + sink.height);
@@ -133,14 +135,14 @@ class H264RealWorldTest {
             try (var decoder = new H264Decoder(track, H264DecoderOptions.defaults())) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                     if (packet.trackId() == track.id()) {
-                        decoder.decode(packet, sink);
+                        Codecs.decode(decoder, packet, sink);
                     }
                     if (frames > 0 && sink.md5s.size() >= frames) {
                         break;
                     }
                 }
                 if (frames == 0 || sink.md5s.size() < frames) {
-                    decoder.flush(sink);
+                    Codecs.finish(decoder, sink);
                 }
             }
         }

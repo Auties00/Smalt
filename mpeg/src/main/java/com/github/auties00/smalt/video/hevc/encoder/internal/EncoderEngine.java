@@ -743,7 +743,7 @@ public final class EncoderEngine {
      *
      * @param output receives the packets
      */
-    public void flush(Consumer<Packet> output) {
+    public void finish(Consumer<Packet> output) {
         if (!closed) {
             try (var _ = ParallelBands.operation(operation)) {
                 codeGroup(output);

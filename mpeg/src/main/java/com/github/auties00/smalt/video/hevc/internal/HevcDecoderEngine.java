@@ -28,7 +28,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Consumer;
 
 /**
  * Decodes HEVC NAL units into pictures and outputs them in output order: parameter set management,
@@ -97,9 +96,14 @@ public final class HevcDecoderEngine {
     private final List<HevcFrame> interLayerPool = new ArrayList<>();
 
     /**
-     * Receives the output pictures, in output order.
+     * The pictures due, in output order.
      */
-    private final Consumer<HevcFrame> output;
+    private final ArrayDeque<HevcFrame> due = new ArrayDeque<>();
+
+    /**
+     * The picture {@link #next()} returned last, which the next call recycles, or {@code null}.
+     */
+    private HevcFrame lent;
 
     /**
      * The resource limits.
@@ -488,11 +492,9 @@ public final class HevcDecoderEngine {
      * @param limits the resource limits
      * @param checkHashes whether to check decoded picture hash SEI messages
      * @param threads the most pictures decoded concurrently; 1 decodes on the calling thread
-     * @param output receives the output pictures; a picture's samples may be reused once the
-     * consumer returns
      */
-    public HevcDecoderEngine(MediaLimits limits, boolean checkHashes, int threads, Consumer<HevcFrame> output) {
-        this(limits, checkHashes, threads, 0, false, output);
+    public HevcDecoderEngine(MediaLimits limits, boolean checkHashes, int threads) {
+        this(limits, checkHashes, threads, 0, false);
     }
 
     /**
@@ -505,14 +507,11 @@ public final class HevcDecoderEngine {
      * defines; an index past the last one selects the last one
      * @param attachAlpha whether the alpha auxiliary layers of the primary output layers are
      * decoded and attached to their pictures
-     * @param output receives the output pictures; a picture's samples may be reused once the
-     * consumer returns
      */
     public HevcDecoderEngine(MediaLimits limits, boolean checkHashes, int threads, int outputLayerSet,
-                             boolean attachAlpha, Consumer<HevcFrame> output) {
+                             boolean attachAlpha) {
         this.limits = limits;
         this.checkHashes = checkHashes;
-        this.output = output;
         this.parallel = threads > 1 && ParallelBands.enabled();
         this.threads = parallel ? threads : 1;
         this.requestedOls = outputLayerSet;
@@ -2773,12 +2772,45 @@ public final class HevcDecoderEngine {
             // an external base layer picture belongs to its provider
             return;
         }
-        if (parallel) {
+        if (parallel || frame.awaitingOutput) {
             frame.releaseAfter = submittedJobs;
             pendingRelease.add(frame);
             return;
         }
         pool(frame);
+    }
+
+    /**
+     * Returns the next picture that is due, in output order: the pictures of the NAL units so far, also of those whose
+     * decoding failed, then those {@link #flush()} made due.
+     *
+     * @return the picture, whose samples and attached alpha picture are valid until the next call of this method, or
+     * {@code null} when none is due
+     */
+    public HevcFrame next() {
+        var returned = lent;
+        if (returned != null) {
+            var alpha = returned.alpha;
+            returned.alpha = null;
+            recycle(returned);
+            if (alpha != null) {
+                recycle(alpha);
+            }
+        }
+        lent = due.poll();
+        return lent;
+    }
+
+    /**
+     * Frees a picture the output no longer reads.
+     *
+     * @param frame the picture, in the decoded picture buffer or waiting for this call
+     */
+    private void recycle(HevcFrame frame) {
+        frame.awaitingOutput = false;
+        if (!parallel && pendingRelease.remove(frame)) {
+            pool(frame);
+        }
     }
 
     /**
@@ -2924,6 +2956,8 @@ public final class HevcDecoderEngine {
         while (!inFlight.isEmpty()) {
             inFlight.pollFirst().join();
         }
+        due.clear();
+        lent = null;
     }
 
     /**
@@ -3012,8 +3046,8 @@ public final class HevcDecoderEngine {
         for (var frame : group) {
             if (attachedAlpha[frame.layerId]) {
                 frame.neededForOutput = false;
-                if (parallel && isAttached(group, frame)) {
-                    // the output queue reads it with its primary picture
+                if (isAttached(group, frame)) {
+                    // the output reads it with its primary picture
                     frame.awaitingOutput = true;
                 }
                 if (!frame.isReference()) {
@@ -3059,7 +3093,7 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Hands one picture bumped out of the decoded picture buffer to the consumer, or, with several
+     * Makes one picture bumped out of the decoded picture buffer due, or, with several
      * threads, queues it until its decoding finishes.
      *
      * @param first the picture
@@ -3067,26 +3101,19 @@ public final class HevcDecoderEngine {
     private void outputPicture(HevcFrame first) {
         first.neededForOutput = false;
         first.outputPoc = first.poc;
-        if (parallel) {
-            first.awaitingOutput = true;
-            outputQueue.addLast(first);
-            if (!first.isReference()) {
-                dpb.remove(first);
-                release(first);
-            }
-            drainOutput(false);
-            return;
-        }
+        first.awaitingOutput = true;
+        (parallel ? outputQueue : due).addLast(first);
         if (!first.isReference()) {
             dpb.remove(first);
             release(first);
         }
-        output.accept(first);
-        first.alpha = null;
+        if (parallel) {
+            drainOutput(false);
+        }
     }
 
     /**
-     * Hands the pictures bumped out of the decoded picture buffer to the consumer, in output order,
+     * Makes the pictures bumped out of the decoded picture buffer due, in output order,
      * as their decoding finishes.
      *
      * @param wait whether to wait for every queued picture; otherwise the call waits only while
@@ -3106,13 +3133,7 @@ public final class HevcDecoderEngine {
                     awaitFrame(alpha);
                 }
             }
-            outputQueue.pollFirst();
-            frame.awaitingOutput = false;
-            output.accept(frame);
-            frame.alpha = null;
-            if (alpha != null) {
-                alpha.awaitingOutput = false;
-            }
+            due.addLast(outputQueue.pollFirst());
         }
         retireFinishedJobs();
     }

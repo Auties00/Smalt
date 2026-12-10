@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.ac3.internal.PreNoiseReference;
 import com.github.auties00.smalt.audio.ac3.internal.TransientForging;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -119,9 +120,9 @@ class Ac3PreNoiseHoldbackTest {
         var calls = new ArrayList<Integer>();
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(codec), options)) {
             for (var packet : packets) {
-                calls.add(collect(runs, emit -> decoder.decode(packet, emit)));
+                calls.add(collect(runs, emit -> Codecs.decode(decoder, packet, emit)));
             }
-            calls.add(collect(runs, decoder::flush));
+            calls.add(collect(runs, emit -> Codecs.finish(decoder, emit)));
             return new Decode(runs, calls, decoder.delay());
         }
     }
@@ -494,11 +495,11 @@ class Ac3PreNoiseHoldbackTest {
             // frame 5 completes the buffer and reports the corrected samples of frame 4
             for (var index = 0; index <= 5; index++) {
                 var packet = forged.get(index);
-                collect(runs, emit -> decoder.decode(packet, emit));
+                collect(runs, emit -> Codecs.decode(decoder, packet, emit));
             }
-            assertEquals(0, collect(runs, emit -> decoder.decode(unreadable(packets.get(6)), emit)));
-            assertEquals(1536, collect(runs, emit -> decoder.conceal(1536, emit)));
-            assertEquals(512, collect(runs, decoder::flush));
+            assertEquals(0, collect(runs, emit -> Codecs.decode(decoder, unreadable(packets.get(6)), emit)));
+            assertEquals(1536, collect(runs, emit -> Codecs.conceal(decoder, 1536, emit)));
+            assertEquals(512, collect(runs, emit -> Codecs.finish(decoder, emit)));
             var output = new Decode(runs, List.of(), 512).plane(0);
             assertEquals(7 * 1536, output.length);
             assertArrayEquals(Arrays.copyOf(expected, 6 * 1536), Arrays.copyOf(output, 6 * 1536));
@@ -522,15 +523,15 @@ class Ac3PreNoiseHoldbackTest {
             var runs = new ArrayList<Run>();
             for (var index = 0; index <= 4; index++) {
                 var packet = packets.get(index);
-                collect(runs, emit -> decoder.decode(packet, emit));
+                collect(runs, emit -> Codecs.decode(decoder, packet, emit));
             }
-            collect(runs, emit -> decoder.decode(unreadable(packets.get(5)), emit));
-            collect(runs, emit -> decoder.conceal(1536, emit));
+            collect(runs, emit -> Codecs.decode(decoder, unreadable(packets.get(5)), emit));
+            collect(runs, emit -> Codecs.conceal(decoder, 1536, emit));
             for (var index = 5; index < packets.size(); index++) {
                 var packet = packets.get(index);
-                collect(runs, emit -> decoder.decode(packet, emit));
+                collect(runs, emit -> Codecs.decode(decoder, packet, emit));
             }
-            collect(runs, decoder::flush);
+            collect(runs, emit -> Codecs.finish(decoder, emit));
             return new Decode(runs, List.of(), 512).plane(0);
         }
     }
@@ -577,14 +578,14 @@ class Ac3PreNoiseHoldbackTest {
             var runs = new ArrayList<Run>();
             for (var index = 0; index <= 4; index++) {
                 var packet = forged.get(index);
-                collect(runs, emit -> decoder.decode(packet, emit));
+                collect(runs, emit -> Codecs.decode(decoder, packet, emit));
             }
-            assertEquals(512, collect(runs, decoder::flush));
+            assertEquals(512, collect(runs, emit -> Codecs.finish(decoder, emit)));
             for (var index = 5; index < forged.size(); index++) {
                 var packet = forged.get(index);
-                collect(runs, emit -> decoder.decode(packet, emit));
+                collect(runs, emit -> Codecs.decode(decoder, packet, emit));
             }
-            collect(runs, decoder::flush);
+            collect(runs, emit -> Codecs.finish(decoder, emit));
             var output = new Decode(runs, List.of(), 512).plane(0);
             assertEquals(plain.length, output.length);
             assertArrayEquals(Arrays.copyOf(plain, 5 * 1536), Arrays.copyOf(output, 5 * 1536));
@@ -600,13 +601,13 @@ class Ac3PreNoiseHoldbackTest {
              var held = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), HELD)) {
             var handed = new int[1];
             java.util.function.Consumer<AudioBuffer> count = buffer -> handed[0] += buffer.frames();
-            assertEquals(1536, plain.conceal(1536, count));
+            assertEquals(1536, Codecs.conceal(plain, 1536, count));
             assertEquals(1536, handed[0]);
             handed[0] = 0;
-            assertEquals(1024, held.conceal(1536, count));
+            assertEquals(1024, Codecs.conceal(held, 1536, count));
             assertEquals(1024, handed[0]);
             handed[0] = 0;
-            assertEquals(3072, held.conceal(3072, count));
+            assertEquals(3072, Codecs.conceal(held, 3072, count));
             assertEquals(3072, handed[0]);
         }
     }
@@ -617,15 +618,15 @@ class Ac3PreNoiseHoldbackTest {
         var packets = encode(ChannelLayout.STEREO, 6, 8, 6);
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), HELD)) {
             var runs = new ArrayList<Run>();
-            assertEquals(1536 - 512, collect(runs, emit -> decoder.conceal(1536, emit)));
-            assertEquals(1536, collect(runs, emit -> decoder.decode(packets.get(0), emit)));
-            assertEquals(1536, collect(runs, emit -> decoder.conceal(1536, emit)));
-            assertEquals(512, collect(runs, decoder::flush));
-            assertEquals(0, collect(runs, decoder::flush));
-            assertEquals(1536 - 512, collect(runs, emit -> decoder.decode(packets.get(1), emit)));
+            assertEquals(1536 - 512, collect(runs, emit -> Codecs.conceal(decoder, 1536, emit)));
+            assertEquals(1536, collect(runs, emit -> Codecs.decode(decoder, packets.get(0), emit)));
+            assertEquals(1536, collect(runs, emit -> Codecs.conceal(decoder, 1536, emit)));
+            assertEquals(512, collect(runs, emit -> Codecs.finish(decoder, emit)));
+            assertEquals(0, collect(runs, emit -> Codecs.finish(decoder, emit)));
+            assertEquals(1536 - 512, collect(runs, emit -> Codecs.decode(decoder, packets.get(1), emit)));
             decoder.reset();
-            assertEquals(0, collect(runs, decoder::flush));
-            assertEquals(1536 - 512, collect(runs, emit -> decoder.decode(packets.get(0), emit)));
+            assertEquals(0, collect(runs, emit -> Codecs.finish(decoder, emit)));
+            assertEquals(1536 - 512, collect(runs, emit -> Codecs.decode(decoder, packets.get(0), emit)));
             assertEquals(3 * 1536 + 1024 + 1024, runs.stream().mapToInt(Run::frames).sum());
         }
     }

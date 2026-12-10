@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.ChildJvm;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
@@ -67,7 +68,8 @@ class SharedPoolEncoderTest {
         try (var encoder = config.encoder()) {
             encoder.core().setForcedHelpers(forcedHelpers);
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i, 1, false), packet -> packets.add(packet.data()));
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 1, false),
+                        packet -> packets.add(packet.data()));
             }
         }
         return packets.toArray(byte[][]::new);

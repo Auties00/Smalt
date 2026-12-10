@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.ac3;
 
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -87,23 +88,25 @@ class Ac3ConcealmentTest {
         var viaConceal = new ArrayList<float[]>();
         var viaFlag = new ArrayList<float[]>();
         try (var concealing = new Ac3Decoder(encoded.track()); var flagged = new Ac3Decoder(encoded.track())) {
-            assertEquals(1536, concealing.conceal(10, buffer -> { }));
-            flagged.decode(new Packet(1, packets.getFirst().data(), 0, 0, 1536,
+            assertEquals(1536, Codecs.conceal(concealing, 10, buffer -> { }));
+            Codecs.decode(flagged, new Packet(1, packets.getFirst().data(), 0, 0, 1536,
                     Set.of(com.github.auties00.smalt.track.PacketFlag.KEY,
                             com.github.auties00.smalt.track.PacketFlag.CORRUPT), PacketSideData.NONE), buffer -> { });
             for (var i = 1; i < 20; i++) {
                 if (i == 8) {
-                    assertEquals(1536, concealing.conceal(1600, buffer -> viaConceal.add(buffer.plane(0).clone())));
+                    assertEquals(1536, Codecs.conceal(concealing, 1600,
+                            buffer -> viaConceal.add(buffer.plane(0).clone())));
                     var damaged = packets.get(i);
-                    flagged.decode(new Packet(1, damaged.data(), damaged.pts(), damaged.dts(), damaged.duration(),
+                    Codecs.decode(flagged,
+                            new Packet(1, damaged.data(), damaged.pts(), damaged.dts(), damaged.duration(),
                             Set.of(com.github.auties00.smalt.track.PacketFlag.CORRUPT), PacketSideData.NONE),
                             buffer -> viaFlag.add(buffer.plane(0).clone()));
                     continue;
                 }
-                concealing.decode(packets.get(i), buffer -> viaConceal.add(buffer.plane(0).clone()));
-                flagged.decode(packets.get(i), buffer -> viaFlag.add(buffer.plane(0).clone()));
+                Codecs.decode(concealing, packets.get(i), buffer -> viaConceal.add(buffer.plane(0).clone()));
+                Codecs.decode(flagged, packets.get(i), buffer -> viaFlag.add(buffer.plane(0).clone()));
             }
-            assertThrows(IllegalArgumentException.class, () -> concealing.conceal(0, buffer -> { }));
+            assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(concealing, 0, buffer -> { }));
         }
         assertEquals(viaFlag.size(), viaConceal.size());
         for (var i = 0; i < viaFlag.size(); i++) {

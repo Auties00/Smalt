@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -291,7 +292,7 @@ class MpegAudioDemuxerTest {
             try (var demuxer = open(joined); var decoder = new Mp3Decoder((AudioTrack) demuxer.tracks().getFirst())) {
                 Packet packet;
                 while ((packet = demuxer.read()) != null) {
-                    decoder.decode(packet, buffer -> rates.add(buffer.sampleRate()));
+                    Codecs.decode(decoder, packet, buffer -> rates.add(buffer.sampleRate()));
                 }
                 assertEquals(44100, decoder.sampleRate());
             }

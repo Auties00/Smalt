@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.audio.flac.FlacConformanceCorpus;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
 import com.github.auties00.smalt.testkit.audio.ProbedPacket;
@@ -77,7 +78,7 @@ class FlacDemuxerTest {
              var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                 });
             }
         }

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -99,7 +100,7 @@ public final class EncoderReport {
                     encoder.core().setAdaptiveQuantization(Double.parseDouble(System.getenv("REPORT_AQ")));
                 }
                 for (var i = 0; i < frames; i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i, 1, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 1, false), packets::add);
                     if (run == 0 && System.getenv("REPORT_VERBOSE") != null) {
                         System.out.println("frame " + i + " qp=" + encoder.core().lastQp() + " bytes="
                                 + packets.getLast().size() + " cplx=" + encoder.core().lastComplexity() + " key=" + packets.getLast().keyframe());

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.ac3;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -70,10 +71,10 @@ class Ac3ObjectAudioTest {
                 frames[0] += buffer.frames();
             };
             for (var unit : units) {
-                decoder.decode(new Packet(0, unit, 0, 0, Ac3TestSupport.samples(unit), true), sink);
+                Codecs.decode(decoder, new Packet(0, unit, 0, 0, Ac3TestSupport.samples(unit), true), sink);
                 updates.add(decoder.objectUpdates());
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
             return new Decode(layout[0], planes, frames[0], updates, decoder.delay());
         }
     }

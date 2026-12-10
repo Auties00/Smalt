@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.amr.AmrDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -86,9 +87,9 @@ final class AmrTestSupport {
                     plane[i] = pcm[offset + i] / 32768f;
                 }
                 buffer.setFrames(count);
-                encoder.encode(buffer, packets::add);
+                Codecs.encode(encoder, buffer, packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -101,7 +102,7 @@ final class AmrTestSupport {
         var output = new ArrayList<short[]>();
         try (var decoder = new AmrDecoder(track)) {
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                     var samples = new short[buffer.frames()];
                     var plane = buffer.plane(0);
                     for (var i = 0; i < samples.length; i++) {

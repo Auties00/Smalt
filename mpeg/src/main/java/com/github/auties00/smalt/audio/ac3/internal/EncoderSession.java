@@ -6,9 +6,9 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.Ac3Metadata;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Buffers planar float PCM into the frames the {@link FrameEncoder}s of a program's substreams
@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  * <p>The dynamic range words are computed once per frame from the full-bandwidth input channels
  * and written into every substream, since decoders take them from the last substream they decode
  * (A/52 Annex E section 3.8.5). Packets carry consecutive timestamps starting at zero;
- * {@link #flush(Consumer)} pads the input with silence until the frames cover every input sample
+ * {@link #finish()} pads the input with silence until the frames cover every input sample
  * plus the {@link #DELAY} of the filter bank. With transient pre-noise processing, the frame
  * encoders hold each frame until the frames after it are coded, so packets leave that many frames
  * after their input. An E-AC-3 program may be coded as any independent substream of a stream of several programs.
@@ -104,14 +104,19 @@ public final class EncoderSession {
     private long coded;
 
     /**
-     * The number of samples emitted in packets.
+     * The number of samples in complete packets.
      */
     private long emitted;
 
     /**
-     * Whether {@link #flush(Consumer)} ran.
+     * The complete packets not polled yet.
      */
-    private boolean flushed;
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * Whether {@link #finish()} ran.
+     */
+    private boolean finished;
 
     /**
      * Creates a session, which for an E-AC-3 program beyond 5.1 codes dependent substreams too.
@@ -205,19 +210,17 @@ public final class EncoderSession {
     }
 
     /**
-     * Buffers samples and emits a packet for every access unit the frame encoders return.
+     * Buffers samples and completes a packet for every access unit the frame encoders return.
      *
      * @param input the samples, in the session's rate and layout
-     * @param output receives the packets
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if {@code input} is {@code null}
      * @throws IllegalArgumentException if the input's rate or layout differs from the session's
-     * @throws IllegalStateException if the session was flushed
+     * @throws IllegalStateException if the session was finished
      */
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (input.sampleRate() != sampleRate || !input.layout().equals(layout)) {
             throw new IllegalArgumentException("expected " + sampleRate + " Hz " + layout.speakers()
@@ -249,7 +252,7 @@ public final class EncoderSession {
             position += count;
             received += count;
             if (buffered == frameSize) {
-                code(output);
+                code();
             }
         }
     }
@@ -294,11 +297,9 @@ public final class EncoderSession {
     }
 
     /**
-     * Codes the buffered frame and emits the access unit the encoders return, if any.
-     *
-     * @param output receives the packet
+     * Codes the buffered frame and queues the access unit the encoders return, if any.
      */
-    private void code(Consumer<Packet> output) {
+    private void code() {
         if (dynamicRange != null) {
             dynamicRange.analyze(input, measured, 0);
             for (var engine : engines) {
@@ -310,15 +311,13 @@ public final class EncoderSession {
         }
         coded += frameSize;
         buffered = 0;
-        emit(output);
+        emit();
     }
 
     /**
-     * Emits the frames of {@link #frames} as one packet when the encoders returned them.
-     *
-     * @param output receives the packet
+     * Queues the frames of {@link #frames} as one packet when the encoders returned them.
      */
-    private void emit(Consumer<Packet> output) {
+    private void emit() {
         if (frames[0] == null) {
             return;
         }
@@ -334,23 +333,33 @@ public final class EncoderSession {
                 at += frame.length;
             }
         }
-        output.accept(new Packet(0, unit, emitted, emitted, frameSize, true));
+        packets.add(new Packet(0, unit, emitted, emitted, frameSize, true));
         emitted += frameSize;
     }
 
     /**
-     * Pads the input with silence until the frames cover every input sample plus the delay, codes
-     * the remaining frames and emits every access unit still held; a second call emits nothing.
-     *
-     * @param output receives the packets
-     * @throws NullPointerException if {@code output} is {@code null}
+     * {@return the next complete packet, or {@code null} when there is none}
      */
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public Packet poll() {
+        return packets.poll();
+    }
+
+    /**
+     * {@return whether {@link #poll()} has a packet to return}
+     */
+    public boolean ready() {
+        return !packets.isEmpty();
+    }
+
+    /**
+     * Pads the input with silence until the frames cover every input sample plus the delay, codes
+     * the remaining frames and completes every access unit still held; a second call does nothing.
+     */
+    public void finish() {
+        if (finished) {
             return;
         }
-        flushed = true;
+        finished = true;
         while (coded + buffered < received + DELAY || buffered > 0) {
             for (var targets : pending) {
                 for (var target : targets) {
@@ -363,7 +372,7 @@ public final class EncoderSession {
                 }
             }
             buffered = frameSize;
-            code(output);
+            code();
         }
         while (true) {
             for (var index = 0; index < engines.length; index++) {
@@ -372,7 +381,7 @@ public final class EncoderSession {
             if (frames[0] == null) {
                 return;
             }
-            emit(output);
+            emit();
         }
     }
 }

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
@@ -98,7 +99,7 @@ public class H264EncoderBenchmark {
                 System.arraycopy(frame, width * height, picture.u(), 0, width * height / 4);
                 System.arraycopy(frame, width * height * 5 / 4, picture.v(), 0, width * height / 4);
                 var sizes = new long[1];
-                encoder.encode(new VideoFrame(picture, i, 1, false), packet -> sizes[0] += packet.size());
+                Codecs.encode(encoder, new VideoFrame(picture, i, 1, false), packet -> sizes[0] += packet.size());
                 bytes += sizes[0];
             }
         }

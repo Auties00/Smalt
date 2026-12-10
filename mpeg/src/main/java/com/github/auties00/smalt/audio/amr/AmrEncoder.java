@@ -7,10 +7,10 @@ import com.github.auties00.smalt.audio.amr.internal.AmrFrameEncoder;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes 8 kHz mono samples into AMR-NB or 16 kHz mono samples into AMR-WB, bit-exactly with
@@ -25,8 +25,8 @@ import java.util.function.Consumer;
  *
  * <p>The coded frame trails the input by the encoder's look-ahead, so a decoder outputs
  * {@link #delay()} samples before the first input sample; containers that can signal it (an MP4
- * edit list) remove them. The encoder buffers input of any length and emits a packet for every
- * complete frame; {@link #flush(Consumer)} pads the input with silence until the last input sample,
+ * edit list) remove them. The encoder buffers input of any length and completes a packet for every
+ * complete frame; {@link #finish()} pads the input with silence until the last input sample,
  * delayed, is covered. Samples are converted to 16 bits by rounding and clipping; AMR-NB keeps the
  * 13 most significant bits of each, as the reference encoder does. A frame consisting entirely
  * of the encoder homing pattern resets the encoder after it is coded, as TS 26.073 and TS 26.173
@@ -102,14 +102,19 @@ public final class AmrEncoder implements AudioEncoder {
     private long received;
 
     /**
-     * The number of frames emitted.
+     * The number of frames coded.
      */
     private long frames;
 
     /**
-     * Whether {@link #flush(Consumer)} ran.
+     * The complete packets not polled yet.
      */
-    private boolean flushed;
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * Whether {@link #finish()} ran.
+     */
+    private boolean finished;
 
     /**
      * Constructs an encoder with {@link AmrEncoderOptions#defaults()}: AMR-NB at 12.2 kbit/s without discontinuous
@@ -260,14 +265,13 @@ public final class AmrEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalArgumentException if the input is not mono at the codec's rate
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (input.sampleRate() != sampleRate() || input.channels() != 1) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
@@ -279,7 +283,7 @@ public final class AmrEncoder implements AudioEncoder {
         for (var i = 0; i < count; i++) {
             pending[filled++] = quantize(samples[i]);
             if (filled == frameSamples) {
-                emit(output);
+                emit();
             }
         }
     }
@@ -297,12 +301,12 @@ public final class AmrEncoder implements AudioEncoder {
      * @param outOffset the index of the first byte written
      * @return the number of bytes written: the mode's frame size, or fewer for a comfort noise or no-data frame
      * when discontinuous transmission is on
-     * @throws IllegalStateException if buffered input is waiting for a complete frame, or the encoder was flushed
+     * @throws IllegalStateException if buffered input is waiting for a complete frame, or the encoder was finished
      * @throws IndexOutOfBoundsException if an array is too short
      */
     public int encodeFrame(short[] samples, int offset, byte[] out, int outOffset) {
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (filled != 0) {
             throw new IllegalStateException("buffered input is waiting for a complete frame");
@@ -314,18 +318,22 @@ public final class AmrEncoder implements AudioEncoder {
         return code(samples, offset, out, outOffset);
     }
 
+    @Override
+    public Packet poll() {
+        return packets.poll();
+    }
+
     /**
      * {@inheritDoc}
      *
-     * <p>After a flush the encoder accepts no further input.
+     * <p>The encoder accepts no further input.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public void finish() {
+        if (finished) {
             return;
         }
-        flushed = true;
+        finished = true;
         if (received == 0) {
             return;
         }
@@ -333,35 +341,33 @@ public final class AmrEncoder implements AudioEncoder {
         while (frames < needed) {
             Arrays.fill(pending, filled, frameSamples, (short) 0);
             filled = frameSamples;
-            emit(output);
+            emit();
         }
     }
 
     /**
-     * Resets the encoder to its initial state, discarding buffered input; the timestamps
+     * Resets the encoder to its initial state, discarding buffered input but not the complete packets; the timestamps
      * continue.
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     public void reset() {
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         filled = 0;
         coder.reset();
     }
 
     /**
-     * Codes the buffered frame and hands its packet to {@code output}.
-     *
-     * @param output receives the packet
+     * Codes the buffered frame into a packet, queued for {@link #poll()}.
      */
-    private void emit(Consumer<Packet> output) {
+    private void emit() {
         var size = code(pending, 0, frame, 0);
         filled = 0;
         var timestamp = frames * frameSamples;
         frames++;
-        output.accept(new Packet(0, Arrays.copyOf(frame, size), timestamp, timestamp, frameSamples, true));
+        packets.add(new Packet(0, Arrays.copyOf(frame, size), timestamp, timestamp, frameSamples, true));
     }
 
     /**

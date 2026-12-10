@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -22,6 +23,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
 import com.github.auties00.smalt.video.h264.H264StreamInfo;
+import com.github.auties00.smalt.video.h264.TolerantDecoding;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -77,7 +79,7 @@ class ExtendedFormatsTest {
             encoder.wide().setDeblocking(deblocking);
             long pts = 0;
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                 pts += 3000;
                 recon.add(encoder.wide().lastEncoderReconstruction());
                 decoded.add(encoder.wide().lastReconstruction());
@@ -127,9 +129,10 @@ class ExtendedFormatsTest {
         var frames = new ArrayList<short[][]>();
         try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true).build())) {
             for (var packet : packets) {
-                decoder.decode(packet.withTrackId(1), (frame, damaged) -> frames.add(planes(frame.picture())));
+                TolerantDecoding.decode(decoder, packet.withTrackId(1),
+                        (frame, damaged) -> frames.add(planes(frame.picture())));
             }
-            decoder.flush((frame, damaged) -> frames.add(planes(frame.picture())));
+            TolerantDecoding.finish(decoder, (frame, damaged) -> frames.add(planes(frame.picture())));
         }
         return frames;
     }
@@ -389,12 +392,13 @@ class ExtendedFormatsTest {
             }
             var packets = new ArrayList<Packet>();
             try (var encoder = new H264Encoder(32, 32, options)) {
-                encoder.encode(new VideoFrame(rgba, 0, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(rgba, 0, 3000, false), packets::add);
             }
             var frames = new ArrayList<VideoFrame>();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
-                decoder.decode(packets.getFirst().withTrackId(1), (frame, damaged) -> frames.add(frame));
-                decoder.flush((frame, damaged) -> frames.add(frame));
+                TolerantDecoding.decode(decoder, packets.getFirst().withTrackId(1),
+                        (frame, damaged) -> frames.add(frame));
+                TolerantDecoding.finish(decoder, (frame, damaged) -> frames.add(frame));
             }
             var back = ImageOps.toRgba(frames.getFirst().picture());
             for (var y = 0; y < 32; y++) {
@@ -742,9 +746,10 @@ class ExtendedFormatsTest {
                 try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true)
                         .maxTemporalId(top).build())) {
                     for (var packet : run.packets()) {
-                        decoder.decode(packet.withTrackId(1), (frame, damaged) -> selected.add(planes(frame.picture())));
+                        TolerantDecoding.decode(decoder, packet.withTrackId(1),
+                                (frame, damaged) -> selected.add(planes(frame.picture())));
                     }
-                    decoder.flush((frame, damaged) -> selected.add(planes(frame.picture())));
+                    TolerantDecoding.finish(decoder, (frame, damaged) -> selected.add(planes(frame.picture())));
                 }
                 assertSame(expected, selected, "maxTemporalId " + top);
                 if (Oracle.find(Oracle.Tool.FFMPEG).isPresent()) {
@@ -948,12 +953,12 @@ class ExtendedFormatsTest {
             var sizes = new ArrayList<int[]>();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true).build())) {
                 for (var packet : run.packets()) {
-                    decoder.decode(packet.withTrackId(1), (frame, damaged) -> {
+                    TolerantDecoding.decode(decoder, packet.withTrackId(1), (frame, damaged) -> {
                         planes.add(planes(frame.picture()));
                         sizes.add(new int[]{frame.picture().width(), frame.picture().height()});
                     });
                 }
-                decoder.flush((frame, damaged) -> {
+                TolerantDecoding.finish(decoder, (frame, damaged) -> {
                     planes.add(planes(frame.picture()));
                     sizes.add(new int[]{frame.picture().width(), frame.picture().height()});
                 });
@@ -993,7 +998,7 @@ class ExtendedFormatsTest {
                 config = encoder.codecConfig().orElseThrow();
                 var pts = 0L;
                 for (var picture : frames(width, height, format, depth, 6, 3, order.isInterlaced())) {
-                    encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                     pts += 3000;
                     decoded.add(encoder.wide().lastReconstruction());
                 }
@@ -1015,9 +1020,10 @@ class ExtendedFormatsTest {
             var smalt = new ArrayList<short[][]>();
             try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().highBitDepth(true).build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet.withTrackId(1), (frame, damaged) -> smalt.add(planes(frame.picture())));
+                    TolerantDecoding.decode(decoder, packet.withTrackId(1),
+                            (frame, damaged) -> smalt.add(planes(frame.picture())));
                 }
-                decoder.flush((frame, damaged) -> smalt.add(planes(frame.picture())));
+                TolerantDecoding.finish(decoder, (frame, damaged) -> smalt.add(planes(frame.picture())));
             }
             assertSame(decoded, smalt, "Smalt");
         }
@@ -1054,7 +1060,7 @@ class ExtendedFormatsTest {
                     if (i == 60) {
                         encoder.setTargetBitrate(150_000);
                     }
-                    encoder.encode(new VideoFrame(sources.get(i), pts, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(sources.get(i), pts, 3000, false), packets::add);
                     decoded.add(encoder.wide().lastReconstruction());
                     pts += 3000;
                 }
@@ -1082,7 +1088,7 @@ class ExtendedFormatsTest {
                         encoder.requestKeyframe();
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
                 }
                 var stats = encoder.stats();
                 assertEquals(8, stats.framesEncoded());
@@ -1106,13 +1112,13 @@ class ExtendedFormatsTest {
             var picture = frames(32, 32, ChromaFormat.YUV422, 10, 1, 1, false).getFirst();
             var other = frames(48, 32, ChromaFormat.YUV422, 10, 1, 1, false).getFirst();
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(other, 0, 3000, false), packet -> { }));
-            encoder.encode(new VideoFrame(picture, 3000, 3000, false), packet -> { });
+                    () -> Codecs.encode(encoder, new VideoFrame(other, 0, 3000, false), packet -> { }));
+            Codecs.encode(encoder, new VideoFrame(picture, 3000, 3000, false), packet -> { });
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(picture, 3000, 3000, false), packet -> { }));
+                    () -> Codecs.encode(encoder, new VideoFrame(picture, 3000, 3000, false), packet -> { }));
             encoder.close();
             assertThrows(IllegalStateException.class,
-                    () -> encoder.encode(new VideoFrame(picture, 6000, 3000, false), packet -> { }));
+                    () -> Codecs.encode(encoder, new VideoFrame(picture, 6000, 3000, false), packet -> { }));
         }
     }
 

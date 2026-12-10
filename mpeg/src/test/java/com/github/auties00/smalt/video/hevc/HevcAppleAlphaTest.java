@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Codec;
@@ -78,10 +79,10 @@ class HevcAppleAlphaTest {
                 Packet packet;
                 while ((packet = demuxer.read()) != null) {
                     if (packet.trackId() == track.id()) {
-                        decoder.decode(packet, sink);
+                        Codecs.decode(decoder, packet, sink);
                     }
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
         }
         assertEquals(sourceAlpha.size(), frames.size(), "frames");

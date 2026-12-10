@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -15,6 +16,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
 import com.github.auties00.smalt.video.h264.H264DecoderOptions;
 import com.github.auties00.smalt.video.h264.H264StreamInfo;
+import com.github.auties00.smalt.video.h264.TolerantDecoding;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -101,10 +103,10 @@ class ExtendedBPicturesTest {
             };
             long pts = 0;
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts, 3000, false), sink);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), sink);
                 pts += 3000;
             }
-            encoder.flush(sink);
+            Codecs.finish(encoder, sink);
             types = encoder.wide().typeCounts();
             zeroed = encoder.wide().zeroedDirectQuadrants();
         }
@@ -689,9 +691,9 @@ class ExtendedBPicturesTest {
                     if (i == 10) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(sources.get(i), i * 3000L, 3000, false), sink);
+                    Codecs.encode(encoder, new VideoFrame(sources.get(i), i * 3000L, 3000, false), sink);
                 }
-                encoder.flush(sink);
+                Codecs.finish(encoder, sink);
             }
             var keys = new ArrayList<Long>();
             for (var packet : packets) {
@@ -730,10 +732,10 @@ class ExtendedBPicturesTest {
             try (var encoder = new H264Encoder(width, height, options)) {
                 var packets = new ArrayList<Packet>();
                 for (var i = 0; i < sources.size(); i++) {
-                    encoder.encode(new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
                     assertEquals(Math.max(0, i + 1 - held), packets.size(), name + ": packets after frame " + i);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 for (var packet : packets) {
                     assertEquals(packet.pts(), packet.dts(), name);
                 }
@@ -758,10 +760,10 @@ class ExtendedBPicturesTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new H264Encoder(width, height, options)) {
                 for (var i = 0; i < sources.size(); i++) {
-                    encoder.encode(new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(sources.get(i), i * 3000L, 3000, false), packets::add);
                     assertEquals(Math.max(0, i + 1 - lookahead), packets.size(), "frames held after frame " + i);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             var types = sliceTypes(packets);
             var run = 0;
@@ -939,11 +941,11 @@ class ExtendedBPicturesTest {
             var pts = 1000L;
             for (var picture : sources) {
                 expected.add(pts);
-                encoder.encode(new VideoFrame(picture, pts, 0, false), sink);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 0, false), sink);
                 // steps from a tenth of the nominal 3000 to ten times it
                 pts += random.nextInt(4) == 0 ? 300 + random.nextInt(30_000) : 3000;
             }
-            encoder.flush(sink);
+            Codecs.finish(encoder, sink);
         }
         assertEquals(sources.size(), packets.size());
         var previousDts = Long.MIN_VALUE;
@@ -1005,9 +1007,9 @@ class ExtendedBPicturesTest {
                 decoded[(int) encoder.wide().lastDisplayIndex()] = encoder.wide().lastReconstruction();
             };
             for (var i = 0; i < sources.size(); i++) {
-                encoder.encode(new VideoFrame(sources.get(i), i * 3000L, 3000, false), sink);
+                Codecs.encode(encoder, new VideoFrame(sources.get(i), i * 3000L, 3000, false), sink);
             }
-            encoder.flush(sink);
+            Codecs.finish(encoder, sink);
         }
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).width(width)
                 .height(height).frameRate(new Rational(30, 1)).codecConfig(config).build();
@@ -1024,9 +1026,10 @@ class ExtendedBPicturesTest {
         var smalt = new ArrayList<short[][]>();
         try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().highBitDepth(true).build())) {
             for (var packet : packets) {
-                decoder.decode(packet.withTrackId(1), (frame, damaged) -> smalt.add(planes(frame.picture())));
+                TolerantDecoding.decode(decoder, packet.withTrackId(1),
+                        (frame, damaged) -> smalt.add(planes(frame.picture())));
             }
-            decoder.flush((frame, damaged) -> smalt.add(planes(frame.picture())));
+            TolerantDecoding.finish(decoder, (frame, damaged) -> smalt.add(planes(frame.picture())));
         }
         assertSame(Arrays.asList(decoded), smalt, "Smalt");
         for (var i = 0; i < smalt.size(); i++) {

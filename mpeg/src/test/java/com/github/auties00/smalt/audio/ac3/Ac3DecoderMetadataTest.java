@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.ac3;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import org.junit.jupiter.api.DisplayName;
@@ -99,7 +100,7 @@ class Ac3DecoderMetadataTest {
                 : com.github.auties00.smalt.track.Codec.AC3;
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(codec))) {
             assertTrue(decoder.metadata().isEmpty());
-            decoder.decode(new com.github.auties00.smalt.track.Packet(0, units.get(1), 0, 0,
+            Codecs.decode(decoder, new com.github.auties00.smalt.track.Packet(0, units.get(1), 0, 0,
                     Ac3TestSupport.samples(units.get(1)), true), buffer -> {
             });
             return decoder.metadata().orElseThrow();

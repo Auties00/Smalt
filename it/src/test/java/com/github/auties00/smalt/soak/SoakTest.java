@@ -15,6 +15,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.property.ThreadDigest;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -132,10 +133,10 @@ class SoakTest {
             var digest = new StringBuilder();
             try (decoder) {
                 for (var packet : stream.packets()) {
-                    decoder.decode(packet, frame -> digest.append(ThreadDigest.sha256(
+                    Codecs.decode(decoder, packet, frame -> digest.append(ThreadDigest.sha256(
                             ImageOps.toRgba(frame.picture()).pixels()), 0, 8));
                 }
-                decoder.flush(frame -> digest.append('f'));
+                Codecs.finish(decoder, frame -> digest.append('f'));
             }
             outputs.put(codec + " decode", digest.toString());
         }
@@ -145,8 +146,8 @@ class SoakTest {
         var decoded = new long[1];
         try (var decoder = AudioDecoders.create((AudioTrack) opus.track())) {
             java.util.function.Consumer<AudioBuffer> sink = buffer -> decoded[0] += buffer.frames();
-            opus.packets().forEach(packet -> decoder.decode(packet, sink));
-            decoder.flush(sink);
+            opus.packets().forEach(packet -> Codecs.decode(decoder, packet, sink));
+            Codecs.finish(decoder, sink);
         }
         outputs.put("opus decode", Long.toString(decoded[0]));
         var source = mux(OutputContainer.MP4, List.of(Streams.video(Codec.H264, 320, 180, 30,

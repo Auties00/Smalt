@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.heic.HeicStructureTest.Coded;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
@@ -556,8 +557,8 @@ class HeicAlphaDepthTest {
                         reference[0] = copy((Yuv16Picture) frame.picture());
                     }
                 };
-                decoder.decode(new Packet(1, annexB.toByteArray(), 0, 0, 0, true), sink);
-                decoder.flush(sink);
+                Codecs.decode(decoder, new Packet(1, annexB.toByteArray(), 0, 0, 0, true), sink);
+                Codecs.finish(decoder, sink);
             }
             var expected = assertInstanceOf(Yuv16Picture.class, reference[0]);
             assertEquals(12, expected.bitDepth());

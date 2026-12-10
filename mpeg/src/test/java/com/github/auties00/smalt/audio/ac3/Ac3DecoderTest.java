@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.internal.DitherClearing;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -28,8 +29,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -126,7 +125,7 @@ class Ac3DecoderTest {
             var unit = Ac3TestSupport.units(stream).getFirst();
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(enhanced(stream) ? Codec.EAC3 : Codec.AC3))) {
                 assertTrue(decoder.dialogueLevel().isEmpty());
-                decoder.decode(new Packet(0, unit, 0, 0, 1536, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, unit, 0, 0, 1536, true), buffer -> {
                 });
                 var level = decoder.dialogueLevel().orElseThrow();
                 assertTrue(level >= -31 && level <= -1, "dialogue level " + level);
@@ -298,7 +297,7 @@ class Ac3DecoderTest {
 
         private static void decodeTolerantly(Ac3Decoder decoder, byte[] data) {
             try {
-                decoder.decode(new Packet(0, data, 0, 0, 1536, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, data, 0, 0, 1536, true), buffer -> {
                     for (var ch = 0; ch < buffer.channels(); ch++) {
                         for (var i = 0; i < buffer.frames(); i++) {
                             if (!Float.isFinite(buffer.plane(ch)[i])) {
@@ -313,28 +312,6 @@ class Ac3DecoderTest {
                 }
             } catch (RuntimeException unexpected) {
                 throw new AssertionError("decoder leaked " + unexpected, unexpected);
-            }
-        }
-    }
-
-    @Nested
-    @DisplayName("consumer failures")
-    class ConsumerFailures {
-        @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"AC-3", "E-AC-3"})
-        @DisplayName("reach the caller unchanged, not as a corrupt packet")
-        void passThrough(String format) {
-            var input = Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 0.1);
-            var enhanced = format.equals("E-AC-3");
-            var packets = enhanced ? Eac3EncoderTest.encode(Eac3EncoderOptions.defaults(), input)
-                    : Ac3EncoderTest.encode(Ac3EncoderOptions.defaults(), input);
-            var failure = new IllegalStateException("consumer");
-            try (var decoder = new Ac3Decoder(Ac3TestSupport.track(enhanced ? Codec.EAC3 : Codec.AC3))) {
-                var thrown = assertThrows(IllegalStateException.class,
-                        () -> decoder.decode(packets.getFirst(), buffer -> {
-                            throw failure;
-                        }));
-                assertSame(failure, thrown);
             }
         }
     }
@@ -384,7 +361,7 @@ class Ac3DecoderTest {
             assertTrue(result.maxError() <= maxError, vector + " max error " + result.maxError());
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(enhanced(stream) ? Codec.EAC3 : Codec.AC3))) {
                 for (var unit : Ac3TestSupport.units(stream).subList(0, 8)) {
-                    decoder.decode(new Packet(0, unit, 0, 0, 1536, true), buffer -> {
+                    Codecs.decode(decoder, new Packet(0, unit, 0, 0, 1536, true), buffer -> {
                     });
                 }
                 assertFalse(decoder.objectAudio(), vector + " carries no object audio");
@@ -418,7 +395,7 @@ class Ac3DecoderTest {
                     .archive("dolby-ddp-odk-1.4.1-audio").member(member));
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(enhanced(raw) ? Codec.EAC3 : Codec.AC3))) {
                 for (var unit : Ac3TestSupport.units(raw).subList(0, 4)) {
-                    decoder.decode(new Packet(0, unit, 0, 0, 1536, true), buffer -> {
+                    Codecs.decode(decoder, new Packet(0, unit, 0, 0, 1536, true), buffer -> {
                     });
                 }
                 assertEquals(objects, decoder.objectAudio(), member + " object audio");

@@ -301,6 +301,17 @@ public final class MpegDrcDecoder {
     }
 
     /**
+     * Selects the DRC sets of the configuration, as processing the first frame does, unless that was done.
+     *
+     * @return the delay of the output in samples
+     * @throws MediaException.Malformed if the selection fails
+     */
+    public int prepare() {
+        initialize();
+        return flushingSamples;
+    }
+
+    /**
      * {@return the number of output channels, valid once the first frame is processed}
      */
     public int outputChannels() {

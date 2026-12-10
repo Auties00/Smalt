@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.aac;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.testkit.audio.TargetBitrate;
 import org.junit.jupiter.api.DisplayName;
@@ -52,16 +53,18 @@ class AacTargetBitrateTest {
         try (var encoder = new AacEncoder(AacEncoderOptions.of(32000, ChannelLayout.MONO, 64000))) {
             var half = new float[][]{java.util.Arrays.copyOf(signal[0], 32000)};
             var rest = new float[][]{java.util.Arrays.copyOfRange(signal[0], 32000, 64000)};
-            encoder.encode(new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 32000, half, 32000),
+            Codecs.encode(encoder,
+                    new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 32000, half, 32000),
                     encoded::add);
             encoder.setTargetBitrate(16000);
-            encoder.encode(new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 32000, rest, 32000),
+            Codecs.encode(encoder,
+                    new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 32000, rest, 32000),
                     encoded::add);
             assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(1000));
             assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(0));
             assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(10_000_000));
             assertEquals(16000, encoder.options().bitrate());
-            encoder.flush(encoded::add);
+            Codecs.finish(encoder, encoded::add);
             assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(32000));
             var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1)
                     .codec(com.github.auties00.smalt.track.Codec.AAC)

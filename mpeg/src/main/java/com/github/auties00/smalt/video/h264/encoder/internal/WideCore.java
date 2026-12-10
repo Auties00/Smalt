@@ -612,8 +612,7 @@ public final class WideCore implements EncoderEngine {
                 ? new WideFrame[]{new WideFrame(), new WideFrame(), new WideFrame()} : null;
         this.nal = new NalWriter(settings.mbCount() * 128, config.packetFormat() == H264PacketFormat.ANNEX_B);
         this.rateControl = new RateController(config);
-        this.decoder = new H264DecoderEngine(config.limits(), frame -> {
-        }, 1);
+        this.decoder = new H264DecoderEngine(config.limits(), 1);
         decoder.setLowDelay(true);
         this.sps = NalWriter.unit(3, H264Nal.SPS, ParameterSets.sps(settings));
         this.pps = NalWriter.unit(3, H264Nal.PPS, ParameterSets.pps(settings));
@@ -2156,6 +2155,9 @@ public final class WideCore implements EncoderEngine {
             }
         }
         decoder.endPacket();
+        while (decoder.next() != null) {
+            // the reconstruction is read from the picture finished last, not from the output
+        }
         var planes = decoder.lastFinishedPicture();
         if (first) {
             building = takeFrame();

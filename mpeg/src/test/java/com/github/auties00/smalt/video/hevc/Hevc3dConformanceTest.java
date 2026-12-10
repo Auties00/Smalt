@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
 import com.github.auties00.smalt.video.hevc.internal.HevcFrame;
@@ -172,7 +173,8 @@ class Hevc3dConformanceTest {
                                                      Map<Integer, List<String>> expected, String name) {
         var result = new TreeMap<Integer, List<String>>();
         var dumped = new TreeMap<Integer, Integer>();
-        var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, ols, false, frame -> {
+        var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, ols, false);
+        HevcTestStreams.run(engine, stream, frame -> {
             var planes = planes(frame);
             var digest = HevcTestStreams.md5();
             for (var plane : planes) {
@@ -195,14 +197,6 @@ class Hevc3dConformanceTest {
                 }
             }
         });
-        try {
-            for (var nal : HevcTestStreams.nalUnits(stream)) {
-                engine.decodeNal(nal, 0, nal.length);
-            }
-            engine.flush();
-        } finally {
-            engine.close();
-        }
         return result;
     }
 
@@ -229,9 +223,9 @@ class Hevc3dConformanceTest {
             java.util.function.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame ->
                     frame.sideData().layer().ifPresent(layer -> types.put(layer.id(), layer));
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(List.of(0, 1, 2, 3, 4, 5), List.copyOf(types.keySet()));
         for (var layer : types.values()) {

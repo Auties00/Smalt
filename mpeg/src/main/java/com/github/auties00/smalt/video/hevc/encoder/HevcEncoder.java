@@ -9,9 +9,9 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.hevc.encoder.internal.EncoderEngine;
 import com.github.auties00.smalt.video.hevc.encoder.internal.EncoderSettings;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into an HEVC / H.265 elementary stream.
@@ -31,9 +31,9 @@ import java.util.function.Consumer;
  * {@linkplain HevcEncoderOptions#lossless() lossless} stream, whose coding units all bypass the transform and
  * quantization. Without {@linkplain HevcEncoderOptions#bFrames() B pictures} the encoder codes I and
  * P pictures only: every packet's presentation and decoding timestamps are equal and each input frame produces its
- * packet before {@link #encode(VideoFrame, Consumer)} returns. With B pictures it holds each group of frames until the
+ * packet before {@link #encode(VideoFrame)} returns. With B pictures it holds each group of frames until the
  * frame after them arrives, codes that one first as a P picture and the group after it, so packets leave in decoding
- * order with a decoding timestamp before the presentation timestamp, and {@link #flush(Consumer)} emits what is still
+ * order with a decoding timestamp before the presentation timestamp, and {@link #finish()} codes what is still
  * held. No frame is ever dropped. In the {@link HevcPacketFormat#LENGTH_PREFIXED} format, packets hold the frame's NAL
  * units, each preceded by its four-byte big-endian length, and parameter sets travel out of band in {@link
  * #codecConfig()}, an {@code HEVCDecoderConfigurationRecord} with a four-byte NAL length size. In the {@link
@@ -100,6 +100,11 @@ public final class HevcEncoder implements VideoEncoder {
     private final EncoderSettings settings;
 
     private final EncoderEngine engine;
+
+    /**
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * Constructs an encoder for a picture size with {@link HevcEncoderOptions#defaults()}.
@@ -201,36 +206,36 @@ public final class HevcEncoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Without B pictures the encoder emits exactly one packet per picture, before this method returns: one per
-     * frame, or two for an interlaced frame. With B pictures it emits nothing until a group of pictures is
-     * complete and then one packet per picture of the group, and {@link #flush(Consumer)} emits the rest.
+     * <p>Without B pictures the encoder completes exactly one packet per picture, before this method returns: one per
+     * frame, or two for an interlaced frame. With B pictures it completes none until a group of pictures is
+     * complete and then one packet per picture of the group, and {@link #finish()} completes the rest.
      *
      * @param frame the next frame in presentation order
-     * @param output receives the packets that became ready
      * @throws IllegalArgumentException if the picture size differs from the encoder's or, outside
      * {@link HevcEncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or the profile is a still picture profile and
      * the stream already holds its picture
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
+    public void encode(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
-        Objects.requireNonNull(output, "output");
-        engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData(), output);
+        engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData(), packets::add);
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * {@inheritDoc}
      *
      * <p>Codes the frames still held for a group of B pictures, the last of them as a P picture. Without B
-     * pictures the encoder holds none.
-     *
-     * @param output receives the packets of the held frames
+     * pictures the encoder holds none. Later frames continue the stream.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        engine.flush(output);
+    public void finish() {
+        engine.finish(packets::add);
     }
 
     /**
@@ -294,7 +299,7 @@ public final class HevcEncoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
-     * <p>The encoder cannot be used afterwards; frames still held are dropped unless {@link #flush(Consumer)}
+     * <p>The encoder cannot be used afterwards; frames still held are dropped unless {@link #finish()}
      * was called. It holds no threads between calls, so closing it releases no thread.
      */
     @Override
