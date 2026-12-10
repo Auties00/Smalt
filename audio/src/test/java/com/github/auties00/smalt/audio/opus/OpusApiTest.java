@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -50,9 +51,9 @@ class OpusApiTest {
                     planes[c][i] = interleaved[(position + i) * channels + c];
                 }
             }
-            encoder.encode(new AudioBuffer(encoder.layout(), config.sampleRate(), planes, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(encoder.layout(), config.sampleRate(), planes, count), packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -72,7 +73,7 @@ class OpusApiTest {
                 planes.add(new float[0]);
             }
             for (var data : packets) {
-                decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> {
                     for (var c = 0; c < buffer.channels(); c++) {
                         var old = planes.get(c);
                         var grown = java.util.Arrays.copyOf(old, total[0] + buffer.frames());
@@ -192,13 +193,16 @@ class OpusApiTest {
         @DisplayName("rejects blocks of another rate or layout, and input after flush")
         void rejects() {
             var encoder = new OpusEncoder(OpusEncoderOptions.forSpeech(16000));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 48000, 10), p -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.MONO, 48000, 10), p -> {
             }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 16000, 10), p -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.STEREO, 16000, 10), p -> {
             }));
-            encoder.flush(p -> {
+            Codecs.finish(encoder, p -> {
             });
-            assertThrows(IllegalStateException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 16000, 10), p -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.MONO, 16000, 10), p -> {
             }));
         }
 
@@ -207,8 +211,8 @@ class OpusApiTest {
         void empty() {
             var packets = new ArrayList<Packet>();
             var encoder = new OpusEncoder(OpusEncoderOptions.forSpeech(16000));
-            encoder.flush(packets::add);
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
+            Codecs.finish(encoder, packets::add);
             assertTrue(packets.isEmpty());
         }
     }
@@ -247,7 +251,7 @@ class OpusApiTest {
             try (var decoder = new OpusDecoder(track)) {
                 var frames = new int[1];
                 for (var packet : packets) {
-                    decoder.decode(packet, buffer -> frames[0] += buffer.frames());
+                    Codecs.decode(decoder, packet, buffer -> frames[0] += buffer.frames());
                 }
                 assertEquals(packets.size() * 960, frames[0]);
             }

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.opus;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.opus.internal.celt.MathOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -56,7 +57,7 @@ class OpusDownmixTest {
         var planes = new ArrayList<float[]>();
         var total = new int[1];
         for (var data : packets) {
-            decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> {
+            Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> {
                 var block = new float[channels * buffer.frames()];
                 for (var c = 0; c < channels; c++) {
                     System.arraycopy(buffer.plane(c), 0, block, c * buffer.frames(), buffer.frames());

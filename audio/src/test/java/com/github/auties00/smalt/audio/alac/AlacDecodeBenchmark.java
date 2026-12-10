@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.alac;
 import com.github.auties00.smalt.audio.flac.FlacConformanceCorpus;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -58,7 +59,7 @@ public class AlacDecodeBenchmark {
         var frames = new long[1];
         var decoder = new AlacDecoder(track);
         for (var packet : packets) {
-            decoder.decode(packet, buffer -> frames[0] += buffer.frames());
+            Codecs.decode(decoder, packet, buffer -> frames[0] += buffer.frames());
         }
         return frames[0];
     }

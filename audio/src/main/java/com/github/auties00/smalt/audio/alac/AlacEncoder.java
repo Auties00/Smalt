@@ -8,24 +8,24 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes audio into Apple Lossless (ALAC) packets, losslessly.
  *
  * <p>The encoder takes integer samples of the configured {@link AlacEncoderOptions#bitsPerSample()
- * sample size} through {@link #encode(int[][], int, int, Consumer)} and
- * {@link #encodeInterleaved(int[], int, int, Consumer)}, or planar floats through
- * {@link #encode(AudioBuffer, Consumer)}, which it quantizes: a float sample is clipped to
+ * sample size} through {@link #encode(int[][], int, int)} and
+ * {@link #encodeInterleaved(int[], int, int)}, or planar floats through
+ * {@link #encode(AudioBuffer)}, which it quantizes: a float sample is clipped to
  * {@code [-1, 1]}, multiplied by {@code 2^(bitsPerSample - 1)}, rounded to the nearest integer with
  * ties toward positive infinity and clamped to the sample range, and NaN becomes zero. That is the
  * inverse of {@link AlacDecoder}'s scaling, so samples an ALAC decoder produced encode back to the
  * same integers. Input of any length is buffered into frames of {@link AlacEncoderOptions#frameLength()}
  * samples; each frame becomes one {@link Packet}, timestamped in samples from zero, with its duration
- * and the key-frame flag. {@link #flush(Consumer)} encodes the remaining samples as a final, shorter
+ * and the key-frame flag. {@link #finish()} encodes the remaining samples as a final, shorter
  * (partial) frame without padding, so the decoded stream has exactly the input's length.
  *
  * <p>A frame holds one element per channel or channel pair, in ALAC's channel order for the channel
@@ -38,7 +38,7 @@ import java.util.function.Consumer;
  *
  * <p>{@link #codecConfig()} is the 24-byte {@code ALACSpecificConfig}. Before the stream ends it
  * declares the largest packet size and the average bitrate unknown (zero); after
- * {@link #flush(Consumer)} it carries both, with the same length, so a muxer that can rewrite its
+ * {@link #finish()} it carries both, with the same length, so a muxer that can rewrite its
  * header ({@link com.github.auties00.smalt.container.Muxer#updateCodecConfig(int, byte[])}) stores
  * the final form. {@link #magicCookie()} is the configuration as Apple's encoder vends it, with the
  * channel layout information for more than two channels.
@@ -190,9 +190,14 @@ public final class AlacEncoder implements AudioEncoder {
     private int maxFrameBytes;
 
     /**
-     * Whether {@link #flush(Consumer)} ended the stream.
+     * The complete packets not polled yet.
      */
-    private boolean flushed;
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * Whether {@link #finish()} ended the stream.
+     */
+    private boolean finished;
 
     /**
      * Constructs an encoder for 44.1 kHz 16-bit stereo input, the settings of
@@ -303,7 +308,7 @@ public final class AlacEncoder implements AudioEncoder {
     /**
      * Returns the 24-byte {@code ALACSpecificConfig} of the stream.
      *
-     * <p>Before {@link #flush(Consumer)} its largest packet size and average bitrate are zero
+     * <p>Before {@link #finish()} its largest packet size and average bitrate are zero
      * (unknown); afterwards they are those of the packets written, the average rounded to the
      * nearest bit per second.
      *
@@ -342,18 +347,16 @@ public final class AlacEncoder implements AudioEncoder {
     }
 
     /**
-     * Quantizes planar float samples to the sample size and buffers them, emitting a packet for
+     * Quantizes planar float samples to the sample size and buffers them, completing a packet for
      * every frame completed.
      *
      * @param input the samples, of any length
-     * @param output receives zero or more packets
      * @throws IllegalArgumentException if the input rate or layout differs from the encoder's
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout()
@@ -373,27 +376,25 @@ public final class AlacEncoder implements AudioEncoder {
                     target[pending + i] = (int) Math.max(minSample, Math.min(maxSample, value));
                 }
             }
-            advance(count, output);
+            advance(count);
             consumed += count;
         }
     }
 
     /**
-     * Buffers planar integer samples, emitting a packet for every frame completed.
+     * Buffers planar integer samples, completing a packet for every frame completed.
      *
      * @param samples one array per input channel
      * @param offset the index of the first sample in every array
      * @param count the number of samples per channel
-     * @param output receives zero or more packets
      * @throws NullPointerException if a channel array is {@code null}
      * @throws IllegalArgumentException if the channel count differs from the layout's or a sample
      * is outside the sample size's range
      * @throws IndexOutOfBoundsException if the range exceeds a channel array
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
-    public void encode(int[][] samples, int offset, int count, Consumer<Packet> output) {
+    public void encode(int[][] samples, int offset, int count) {
         Objects.requireNonNull(samples, "samples");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         if (samples.length != channels) {
             throw new IllegalArgumentException(samples.length + " channel arrays for " + channels + " channels");
@@ -408,25 +409,23 @@ public final class AlacEncoder implements AudioEncoder {
             for (var c = 0; c < channels; c++) {
                 System.arraycopy(samples[c], offset + consumed, frame[slotOf[c]], pending, chunk);
             }
-            advance(chunk, output);
+            advance(chunk);
             consumed += chunk;
         }
     }
 
     /**
-     * Buffers interleaved integer samples, emitting a packet for every frame completed.
+     * Buffers interleaved integer samples, completing a packet for every frame completed.
      *
      * @param samples the samples, input channel by input channel within each sample frame
      * @param offset the index of the first sample
      * @param count the number of sample frames
-     * @param output receives zero or more packets
      * @throws IllegalArgumentException if a sample is outside the sample size's range
      * @throws IndexOutOfBoundsException if the range exceeds the array
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
-    public void encodeInterleaved(int[] samples, int offset, int count, Consumer<Packet> output) {
+    public void encodeInterleaved(int[] samples, int offset, int count) {
         Objects.requireNonNull(samples, "samples");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, channels), samples.length);
         checkRange(samples, offset, count * channels);
@@ -440,37 +439,39 @@ public final class AlacEncoder implements AudioEncoder {
                     target[pending + i] = samples[source];
                 }
             }
-            advance(chunk, output);
+            advance(chunk);
             consumed += chunk;
         }
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * Encodes the buffered samples as a final, partial frame without padding and completes the codec
      * configuration; later calls do nothing.
-     *
-     * @param output receives zero or one packet
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public void finish() {
+        if (finished) {
             return;
         }
         if (pending > 0) {
-            emit(pending, output);
+            emit(pending);
         }
-        flushed = true;
+        finished = true;
     }
 
     /**
-     * Rejects input after {@link #flush(Consumer)}.
+     * Rejects input after {@link #finish()}.
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     private void checkOpen() {
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
     }
 
@@ -503,12 +504,11 @@ public final class AlacEncoder implements AudioEncoder {
      * Accounts for samples copied into the frame and encodes it once full.
      *
      * @param count the number of samples per channel added
-     * @param output the packet consumer
      */
-    private void advance(int count, Consumer<Packet> output) {
+    private void advance(int count) {
         pending += count;
         if (pending == frameLength) {
-            emit(frameLength, output);
+            emit(frameLength);
         }
     }
 
@@ -516,9 +516,8 @@ public final class AlacEncoder implements AudioEncoder {
      * Encodes the buffered frame and emits its packet ({@code ALACEncoder::Encode}).
      *
      * @param size the number of samples per channel
-     * @param output the packet consumer
      */
-    private void emit(int size, Consumer<Packet> output) {
+    private void emit(int size) {
         var out = writer;
         out.reset();
         if (channels == 2) {
@@ -554,7 +553,7 @@ public final class AlacEncoder implements AudioEncoder {
         var pts = samplesWritten;
         samplesWritten += size;
         pending = 0;
-        output.accept(new Packet(0, packet, pts, pts, size, true));
+        packets.add(new Packet(0, packet, pts, pts, size, true));
     }
 
     /**
@@ -572,7 +571,7 @@ public final class AlacEncoder implements AudioEncoder {
         config[9] = (byte) channels;
         config[10] = (byte) (MAX_RUN >> 8);
         config[11] = (byte) MAX_RUN;
-        if (flushed) {
+        if (finished) {
             putInt(config, 12, maxFrameBytes);
             var average = samplesWritten == 0 ? 0
                     : Math.min(0xFFFF_FFFFL, Math.round(bytesWritten * 8.0 * options.sampleRate() / samplesWritten));

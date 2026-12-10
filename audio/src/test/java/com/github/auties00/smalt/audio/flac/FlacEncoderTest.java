@@ -13,6 +13,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -193,9 +194,9 @@ class FlacEncoderTest {
             var encoder = new FlacEncoder(FlacEncoderOptions.defaults().toBuilder().bitsPerSample(bits).build());
             var packets = new ArrayList<Packet>();
             for (var packet : integer.packets()) {
-                decoder.decode(packet, buffer -> encoder.encode(buffer, packets::add));
+                Codecs.decode(decoder, packet, buffer -> Codecs.encode(encoder, buffer, packets::add));
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var decoded = decode(new FlacEncoding.Encoded(packets, null, encoder.codecConfig().orElseThrow()), 44_100, 2);
             assertArrayEquals(samples[0], decoded[0]);
             assertArrayEquals(samples[1], decoded[1]);
@@ -209,8 +210,8 @@ class FlacEncoderTest {
             var encoder = new FlacEncoder(FlacEncoderOptions.defaults().toBuilder().format(44_100, ChannelLayout.MONO)
                     .build());
             var packets = new ArrayList<Packet>();
-            encoder.encode(buffer, packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, buffer, packets::add);
+            Codecs.finish(encoder, packets::add);
             var decoded = decode(new FlacEncoding.Encoded(packets, null, encoder.codecConfig().orElseThrow()), 44_100, 1);
             assertArrayEquals(new int[]{32767, -32768, 0, 1, 0, 32767, -32768, 32767}, decoded[0]);
         }
@@ -336,7 +337,7 @@ class FlacEncoderTest {
                 var decoder = new FlacDecoder(track);
                 var position = 0;
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, buffer -> {
+                    Codecs.decode(decoder, packet, buffer -> {
                     });
                     for (var c = 0; c < 2; c++) {
                         assertArrayEquals(Arrays.copyOfRange(samples[c], position, position + decoder.lastBlockSize()),
@@ -550,7 +551,7 @@ class FlacEncoderTest {
             var chunks = new ArrayList<int[][]>();
             var total = 0;
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                 });
                 var size = decoder.lastBlockSize();
                 var chunk = new int[channels][];
@@ -643,19 +644,16 @@ class FlacEncoderTest {
         @DisplayName("invalid input is rejected")
         void rejected() {
             var encoder = new FlacEncoder(FlacEncoderOptions.defaults());
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[1][4], 0, 4, packet -> {
-            }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{40000}, {0}}, 0, 1, packet -> {
-            }));
-            assertThrows(IndexOutOfBoundsException.class, () -> encoder.encode(new int[2][4], 2, 4, packet -> {
-            }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 44_100, 16),
+            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[1][4], 0, 4));
+            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{40000}, {0}}, 0, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> encoder.encode(new int[2][4], 2, 4));
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.MONO, 44_100, 16),
                     packet -> {
                     }));
-            encoder.flush(packet -> {
+            Codecs.finish(encoder, packet -> {
             });
-            assertThrows(IllegalStateException.class, () -> encoder.encodeInterleaved(new int[2], 0, 1, packet -> {
-            }));
+            assertThrows(IllegalStateException.class, () -> encoder.encodeInterleaved(new int[2], 0, 1));
         }
 
         @Test
@@ -672,8 +670,9 @@ class FlacEncoderTest {
             var planar = encode(options, samples);
             var encoder = new FlacEncoder(options);
             var packets = new ArrayList<Packet>();
-            encoder.encodeInterleaved(interleaved, 0, 10_000, packets::add);
-            encoder.flush(packets::add);
+            encoder.encodeInterleaved(interleaved, 0, 10_000);
+            Codecs.drain(encoder, packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(planar.packets().size(), packets.size());
             for (var i = 0; i < packets.size(); i++) {
                 assertArrayEquals(planar.packets().get(i).data(), packets.get(i).data());

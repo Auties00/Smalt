@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -55,7 +56,7 @@ class FlacConformanceTest {
             try (var decoder = new FlacDecoder(track, options)) {
                 Packet packet;
                 while ((packet = demuxer.read()) != null) {
-                    decoder.decodeIntegers(packet, block -> {
+                    Codecs.decodeIntegers(decoder, packet, block -> {
                         var frames = block.frames();
                         var channels = block.channels();
                         var width = (block.bitsPerSample() + 7) / 8;
@@ -73,7 +74,7 @@ class FlacConformanceTest {
                         samples[0] += frames;
                     });
                 }
-                decoder.flushIntegers(block -> {
+                Codecs.finishIntegers(decoder, block -> {
                 });
                 return new Result(digest.digest(), samples[0], track, decoder.md5Verified());
             }

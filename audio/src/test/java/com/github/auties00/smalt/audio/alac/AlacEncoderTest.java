@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.alac.AlacSignals.Shape;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -43,8 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AlacEncoderTest {
     static List<Packet> encode(AlacEncoder encoder, int[][] samples) {
         var packets = new ArrayList<Packet>();
-        encoder.encode(samples, 0, samples[0].length, packets::add);
-        encoder.flush(packets::add);
+        encoder.encode(samples, 0, samples[0].length);
+        Codecs.drain(encoder, packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -65,7 +67,7 @@ class AlacEncoderTest {
         var out = new int[channels][total];
         var position = 0;
         for (var packet : packets) {
-            decoder.decode(packet, buffer -> {
+            Codecs.decode(decoder, packet, buffer -> {
             });
             var frames = decoder.lastFrames();
             assertEquals(packet.duration(), frames, "decoded frames of a packet");
@@ -279,13 +281,15 @@ class AlacEncoderTest {
             for (var offset = 0; offset < 20_000; ) {
                 var count = Math.min(20_000 - offset, random.nextInt(0, 5000));
                 if (random.nextBoolean()) {
-                    encoder.encodeInterleaved(interleaved, offset * 3, count, pieces::add);
+                    encoder.encodeInterleaved(interleaved, offset * 3, count);
+                    Codecs.drain(encoder, pieces::add);
                 } else {
-                    encoder.encode(samples, offset, count, pieces::add);
+                    encoder.encode(samples, offset, count);
+                    Codecs.drain(encoder, pieces::add);
                 }
                 offset += count;
             }
-            encoder.flush(pieces::add);
+            Codecs.finish(encoder, pieces::add);
             assertEquals(whole.size(), pieces.size());
             for (var index = 0; index < whole.size(); index++) {
                 assertArrayEquals(whole.get(index).data(), pieces.get(index).data(), "packet " + index);
@@ -298,7 +302,7 @@ class AlacEncoderTest {
         void empty() {
             var encoder = new AlacEncoder();
             var packets = new ArrayList<Packet>();
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(List.of(), packets);
             var config = encoder.codecConfig().orElseThrow();
             assertEquals(0, ByteBuffer.wrap(config).getInt(12));
@@ -438,8 +442,9 @@ class AlacEncoderTest {
             var planar = encode(new AlacEncoder(options), samples);
             var interleaved = new ArrayList<Packet>();
             var byFrame = new AlacEncoder(options);
-            byFrame.encodeInterleaved(AlacSignals.interleave(samples), 0, frames, interleaved::add);
-            byFrame.flush(interleaved::add);
+            byFrame.encodeInterleaved(AlacSignals.interleave(samples), 0, frames);
+            Codecs.drain(byFrame, interleaved::add);
+            Codecs.finish(byFrame, interleaved::add);
             var floats = new float[channels][frames];
             for (var c = 0; c < channels; c++) {
                 for (var i = 0; i < frames; i++) {
@@ -448,8 +453,8 @@ class AlacEncoderTest {
             }
             var quantized = new ArrayList<Packet>();
             var fromFloat = new AlacEncoder(options);
-            fromFloat.encode(new AudioBuffer(layout, 48000, floats, frames), quantized::add);
-            fromFloat.flush(quantized::add);
+            Codecs.encode(fromFloat, new AudioBuffer(layout, 48000, floats, frames), quantized::add);
+            Codecs.finish(fromFloat, quantized::add);
             assertEquals(planar.size(), interleaved.size());
             assertEquals(planar.size(), quantized.size());
             for (var index = 0; index < planar.size(); index++) {
@@ -485,8 +490,8 @@ class AlacEncoderTest {
             }
             var encoder = new AlacEncoder(AlacEncoderOptions.builder().bitsPerSample(bits).build());
             var packets = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 44100, planes, 9000), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 44100, planes, 9000), packets::add);
+            Codecs.finish(encoder, packets::add);
             var decoded = decode(encoder, packets, ChannelLayout.STEREO.speakers());
             assertArrayEquals(samples[0], decoded[0]);
             assertArrayEquals(samples[1], decoded[1]);
@@ -506,9 +511,9 @@ class AlacEncoderTest {
             var encoder = new AlacEncoder(AlacEncoderOptions.builder().layout(ChannelLayout.MONO).bitsPerSample(bits)
                     .build());
             var packets = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.MONO, 44100, new float[][]{input}, input.length),
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, 44100, new float[][]{input}, input.length),
                     packets::add);
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertArrayEquals(expected, decode(encoder, packets, ChannelLayout.MONO.speakers())[0]);
         }
     }
@@ -522,36 +527,29 @@ class AlacEncoderTest {
             var encoder = new AlacEncoder();
             var mono = new AudioBuffer(ChannelLayout.MONO, 44100, 16);
             var otherRate = new AudioBuffer(ChannelLayout.STEREO, 48000, 16);
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(mono, packet -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder, mono, packet -> {
             }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(otherRate, packet -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder, otherRate, packet -> {
             }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{0}}, 0, 1, packet -> {
-            }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{0}, {40000}}, 0, 1,
-                    packet -> {
-                    }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encodeInterleaved(new int[]{0, -40000}, 0, 1,
-                    packet -> {
-                    }));
-            assertThrows(IndexOutOfBoundsException.class, () -> encoder.encode(new int[][]{{0}, {0}}, 0, 2, packet -> {
-            }));
-            assertThrows(IndexOutOfBoundsException.class, () -> encoder.encodeInterleaved(new int[3], 0, 2, packet -> {
-            }));
-            assertThrows(NullPointerException.class, () -> encoder.encode(new int[][]{{0}, null}, 0, 1, packet -> {
-            }));
+            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{0}}, 0, 1));
+            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new int[][]{{0}, {40000}}, 0, 1));
+            assertThrows(IllegalArgumentException.class, () -> encoder.encodeInterleaved(new int[]{0, -40000}, 0, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> encoder.encode(new int[][]{{0}, {0}}, 0, 2));
+            assertThrows(IndexOutOfBoundsException.class, () -> encoder.encodeInterleaved(new int[3], 0, 2));
+            assertThrows(NullPointerException.class, () -> encoder.encode(new int[][]{{0}, null}, 0, 1));
             var packets = new ArrayList<Packet>();
-            encoder.encode(new int[][]{{1, 2}, {3, 4}}, 0, 2, packets::add);
-            encoder.flush(packets::add);
-            encoder.flush(packets::add);
+            encoder.encode(new int[][]{{1, 2}, {3, 4}}, 0, 2);
+            Codecs.drain(encoder, packets::add);
+            Codecs.finish(encoder, packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(1, packets.size());
-            assertThrows(IllegalStateException.class, () -> encoder.encode(new int[][]{{0}, {0}}, 0, 1, packet -> {
-            }));
+            assertThrows(IllegalStateException.class, () -> encoder.encode(new int[][]{{0}, {0}}, 0, 1));
             var stereo = new AudioBuffer(ChannelLayout.STEREO, 44100, 16);
-            assertThrows(IllegalStateException.class, () -> encoder.encode(stereo, packet -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.encode(encoder, stereo, packet -> {
             }));
             var wide = new AlacEncoder(AlacEncoderOptions.builder().bitsPerSample(32).build());
-            wide.encode(new int[][]{{Integer.MIN_VALUE}, {Integer.MAX_VALUE}}, 0, 1, packet -> {
+            wide.encode(new int[][]{{Integer.MIN_VALUE}, {Integer.MAX_VALUE}}, 0, 1);
+            Codecs.drain(wide, packet -> {
             });
         }
 

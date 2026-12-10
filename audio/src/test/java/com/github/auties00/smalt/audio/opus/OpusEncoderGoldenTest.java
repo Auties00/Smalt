@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.opus;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -180,10 +181,10 @@ class OpusEncoderGoldenTest {
                     planes[c][i] = (1.0f / 32768) * input[(position + i) * channels + c];
                 }
             }
-            encoder.encode(new AudioBuffer(encoder.layout(), config.sampleRate(), planes, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(encoder.layout(), config.sampleRate(), planes, count), packets::add);
             position += count;
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 

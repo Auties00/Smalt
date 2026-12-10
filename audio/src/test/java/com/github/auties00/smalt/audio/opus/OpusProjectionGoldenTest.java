@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -225,10 +226,10 @@ class OpusProjectionGoldenTest {
                         planes[c][i] = (1.0f / 32768) * input[(position + i) * channels + c];
                     }
                 }
-                encoder.encode(new AudioBuffer(encoder.layout(), encoder.sampleRate(), planes, count), sink);
+                Codecs.encode(encoder, new AudioBuffer(encoder.layout(), encoder.sampleRate(), planes, count), sink);
                 position += count;
             }
-            encoder.flush(sink);
+            Codecs.finish(encoder, sink);
         }
         assertEquals(f[16], sha256(out.toByteArray()), "public bitstream of " + f[0]);
         // The track decoder drops the pre-skip and otherwise equals the reference decode.
@@ -250,7 +251,7 @@ class OpusProjectionGoldenTest {
             bytes.clear();
             bytes.asFloatBuffer().put(pcm, from * channels, (samples - from) * channels);
             expected.update(bytes.array(), 0, 4 * (samples - from) * channels);
-            decoder.decode(packet, buffer -> {
+            Codecs.decode(decoder, packet, buffer -> {
                 var interleaved = ByteBuffer.allocate(4 * channels * buffer.frames()).order(ByteOrder.LITTLE_ENDIAN);
                 for (var i = 0; i < buffer.frames(); i++) {
                     for (var c = 0; c < channels; c++) {

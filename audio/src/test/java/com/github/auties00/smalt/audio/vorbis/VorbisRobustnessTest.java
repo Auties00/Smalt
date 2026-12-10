@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.vorbis;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -70,7 +71,8 @@ class VorbisRobustnessTest {
         }
         for (var data : packets) {
             try {
-                decoder.decode(new Packet(0, data, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, data, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
+                        buffer -> {
                     for (var c = 0; c < buffer.channels(); c++) {
                         assertTrue(buffer.frames() <= buffer.plane(c).length);
                     }

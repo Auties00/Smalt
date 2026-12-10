@@ -15,6 +15,7 @@ import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -261,7 +262,7 @@ class OpusProjectionApiTest {
                 }
                 var packet = new Packet(0, data, 0, 0, 960, true);
                 try {
-                    decoder.decode(packet, buffer -> assertTrue(buffer.frames() > 0));
+                    Codecs.decode(decoder, packet, buffer -> assertTrue(buffer.frames() > 0));
                 } catch (MediaException.Malformed expected) {
                     // a corrupt packet may be rejected
                 }

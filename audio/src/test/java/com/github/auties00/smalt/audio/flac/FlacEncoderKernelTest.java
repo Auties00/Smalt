@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.internal.simd.Simd;
+import com.github.auties00.smalt.testkit.Codecs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -146,11 +147,13 @@ class FlacEncoderKernelTest {
                     var expected = new java.io.ByteArrayOutputStream();
                     var actual = new java.io.ByteArrayOutputStream();
                     var a = new FlacEncoder(options, scalar);
-                    a.encode(samples, 0, 9_000, packet -> expected.writeBytes(packet.data()));
-                    a.flush(packet -> expected.writeBytes(packet.data()));
+                    a.encode(samples, 0, 9_000);
+                    Codecs.drain(a, packet -> expected.writeBytes(packet.data()));
+                    Codecs.finish(a, packet -> expected.writeBytes(packet.data()));
                     var b = new FlacEncoder(options, vector);
-                    b.encode(samples, 0, 9_000, packet -> actual.writeBytes(packet.data()));
-                    b.flush(packet -> actual.writeBytes(packet.data()));
+                    b.encode(samples, 0, 9_000);
+                    Codecs.drain(b, packet -> actual.writeBytes(packet.data()));
+                    Codecs.finish(b, packet -> actual.writeBytes(packet.data()));
                     assertArrayEquals(expected.toByteArray(), actual.toByteArray(), "level " + level + ", " + shape);
                 }
             }

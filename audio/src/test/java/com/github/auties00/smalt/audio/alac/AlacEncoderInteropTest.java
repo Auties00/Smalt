@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
@@ -55,8 +56,9 @@ class AlacEncoderInteropTest {
                 .build()).layout();
         var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(rate, layout).bitsPerSample(bits).build());
         var packets = new ArrayList<Packet>();
-        encoder.encode(samples, 0, samples[0].length, packets::add);
-        encoder.flush(packets::add);
+        encoder.encode(samples, 0, samples[0].length);
+        Codecs.drain(encoder, packets::add);
+        Codecs.finish(encoder, packets::add);
         var file = Scratch.directory("alac-interop").resolve(name);
         var track = AudioTrack.builder().id(1).codec(Codec.ALAC).timeBase(Rational.timeBaseOf(rate))
                 .codecConfig(encoder.codecConfig().orElseThrow()).sampleRate(rate).layout(layout).build();

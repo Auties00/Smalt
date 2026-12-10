@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -57,7 +58,8 @@ class OpusUnifiedApiTest {
         var out = new float[0];
         for (var data : packets) {
             var collected = new float[1][];
-            decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> collected[0] = Arrays.copyOf(buffer.plane(0), buffer.frames()));
+            Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true),
+                    buffer -> collected[0] = Arrays.copyOf(buffer.plane(0), buffer.frames()));
             if (collected[0] != null) {
                 var grown = Arrays.copyOf(out, out.length + collected[0].length);
                 System.arraycopy(collected[0], 0, grown, out.length, collected[0].length);
@@ -77,7 +79,8 @@ class OpusUnifiedApiTest {
             var perPacket = encodeFrames(new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1)), input, FRAME);
             var buffered = new ArrayList<Packet>();
             var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1));
-            encoder.encode(new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{input}, input.length), buffered::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{input}, input.length),
+                    buffered::add);
             assertEquals(perPacket.size(), buffered.size());
             for (var i = 0; i < perPacket.size(); i++) {
                 assertArrayEquals(perPacket.get(i), buffered.get(i).data(), "packet " + i);
@@ -92,7 +95,8 @@ class OpusUnifiedApiTest {
             encodeFrames(encoder, Arrays.copyOf(input, 3 * FRAME), FRAME);
             var packets = new ArrayList<Packet>();
             var tail = Arrays.copyOfRange(input, 3 * FRAME, 5 * FRAME);
-            encoder.encode(new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{tail}, tail.length), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{tail}, tail.length),
+                    packets::add);
             assertEquals(List.of(3L * FRAME, 4L * FRAME), packets.stream().map(Packet::pts).toList());
         }
 
@@ -101,12 +105,12 @@ class OpusUnifiedApiTest {
         void guards() {
             var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1));
             var packet = new byte[OpusEncoder.maxPacketBytes()];
-            encoder.encode(new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{new float[100]}, 100), p -> {
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, RATE, new float[][]{new float[100]}, 100), p -> {
             });
             assertThrows(IllegalStateException.class, () -> encoder.encode(new short[FRAME], 0, FRAME, packet, 0, packet.length));
             encoder.reset();
             assertTrue(encoder.encode(new short[FRAME], 0, FRAME, packet, 0, packet.length) > 0);
-            encoder.flush(p -> {
+            Codecs.finish(encoder, p -> {
             });
             assertThrows(IllegalStateException.class, () -> encoder.encode(new short[FRAME], 0, FRAME, packet, 0, packet.length));
         }
@@ -187,8 +191,9 @@ class OpusUnifiedApiTest {
             }
             var encoder = new OpusEncoder(OpusEncoderOptions.defaults().toBuilder().bitrate(96_000).build());
             var packets = new ArrayList<byte[]>();
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), p -> packets.add(p.data()));
-            encoder.flush(p -> packets.add(p.data()));
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length),
+                    p -> packets.add(p.data()));
+            Codecs.finish(encoder, p -> packets.add(p.data()));
             var head = encoder.codecConfig().orElseThrow();
             var mono = new OpusDecoder(track(head), OpusDecoderOptions.defaults().toBuilder().channels(1).build());
             assertEquals(ChannelLayout.MONO, mono.layout());
@@ -221,7 +226,8 @@ class OpusUnifiedApiTest {
             var decoder = new OpusDecoder(OpusDecoderOptions.of(RATE, 1));
             decoder.close();
             assertThrows(IllegalStateException.class, () -> decoder.conceal(new short[FRAME], 0, FRAME));
-            assertThrows(IllegalStateException.class, () -> decoder.decode(new Packet(0, new byte[0], 0, 0, 0, true), b -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.decode(decoder,
+                    new Packet(0, new byte[0], 0, 0, 0, true), b -> {
             }));
         }
     }

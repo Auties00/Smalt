@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -138,7 +139,7 @@ class FlacDifferentialTest {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
                 var rate = new int[1];
-                decoder.decode(packet, buffer -> rate[0] = buffer.sampleRate());
+                Codecs.decode(decoder, packet, buffer -> rate[0] = buffer.sampleRate());
                 var bits = decoder.lastBitsPerSample();
                 var channels = decoder.lastChannels();
                 var last = segments.isEmpty() ? null : segments.getLast();

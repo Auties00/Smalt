@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -94,7 +95,7 @@ class Mp3RobustnessTest {
                     try (var decoder = new Mp3Decoder(finalTrack)) {
                         for (var packet : mutated) {
                             try {
-                                decoder.decode(packet, buffer -> {
+                                Codecs.decode(decoder, packet, buffer -> {
                                     for (var c = 0; c < buffer.channels(); c++) {
                                         for (var i = 0; i < buffer.frames(); i++) {
                                             if (!Float.isFinite(buffer.plane(c)[i])) {

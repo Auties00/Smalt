@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -117,17 +118,17 @@ class Mp3ConcealmentTest {
         var encoded = encode(options, 0.5);
         var decoder = new Mp3Decoder(encoded.track());
         var handed = new int[1];
-        assertEquals(1152, decoder.conceal(100, buffer -> {
+        assertEquals(1152, Codecs.conceal(decoder, 100, buffer -> {
             handed[0] += buffer.frames();
             for (var i = 0; i < buffer.frames(); i++) {
                 assertEquals(0, buffer.plane(0)[i]);
             }
         }));
         assertEquals(1152, handed[0]);
-        decoder.decode(encoded.packets().getFirst(), buffer -> { });
-        assertEquals(576, decoder.conceal(500, buffer -> { }));
-        assertEquals(576 * 3, decoder.conceal(576 * 3 + 200, buffer -> assertEquals(576, buffer.frames())));
-        assertThrows(IllegalArgumentException.class, () -> decoder.conceal(0, buffer -> { }));
+        Codecs.decode(decoder, encoded.packets().getFirst(), buffer -> { });
+        assertEquals(576, Codecs.conceal(decoder, 500, buffer -> { }));
+        assertEquals(576 * 3, Codecs.conceal(decoder, 576 * 3 + 200, buffer -> assertEquals(576, buffer.frames())));
+        assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(decoder, 0, buffer -> { }));
     }
 
     @Test
@@ -135,9 +136,9 @@ class Mp3ConcealmentTest {
     void counted() {
         var encoded = encode(Mp3EncoderOptions.builder().format(44100, ChannelLayout.STEREO).cbr(128000).build(), 0.5);
         var decoder = new Mp3Decoder(encoded.track());
-        decoder.decode(encoded.packets().getFirst(), buffer -> { });
+        Codecs.decode(decoder, encoded.packets().getFirst(), buffer -> { });
         var before = decoder.concealedFrames();
-        decoder.conceal(3 * 1152, buffer -> { });
+        Codecs.conceal(decoder, 3 * 1152, buffer -> { });
         assertEquals(before + 3, decoder.concealedFrames());
         assertEquals(Codec.MP3, encoded.track().codec());
     }

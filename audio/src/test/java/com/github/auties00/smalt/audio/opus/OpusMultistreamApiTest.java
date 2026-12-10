@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.ogg.OggDemuxer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -133,10 +134,10 @@ class OpusMultistreamApiTest {
             for (var c = 0; c < planes.length; c++) {
                 chunk[c] = Arrays.copyOfRange(planes[c], position, position + count);
             }
-            encoder.encode(new AudioBuffer(encoder.layout(), encoder.sampleRate(), chunk, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(encoder.layout(), encoder.sampleRate(), chunk, count), packets::add);
             position += count;
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -160,9 +161,9 @@ class OpusMultistreamApiTest {
             total[0] += buffer.frames();
         };
         for (var packet : packets) {
-            decoder.decode(packet, sink);
+            Codecs.decode(decoder, packet, sink);
         }
-        decoder.flush(sink);
+        Codecs.finish(decoder, sink);
         var out = new float[channels][total[0]];
         var position = 0;
         for (var block : collected) {
@@ -426,11 +427,13 @@ class OpusMultistreamApiTest {
             var fresh = encode(new OpusEncoder(options), input);
             var reused = new OpusEncoder(options);
             var warm = new ArrayList<Packet>();
-            reused.encode(new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, tones(ChannelLayout.SURROUND_5_1, 48000,
+            Codecs.encode(reused,
+                    new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, tones(ChannelLayout.SURROUND_5_1, 48000,
                     960 * 7), 960 * 7), warm::add);
             reused.reset();
             var again = new ArrayList<Packet>();
-            reused.encode(new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length), again::add);
+            Codecs.encode(reused, new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length),
+                    again::add);
             for (var i = 0; i < again.size(); i++) {
                 assertArrayEquals(fresh.get(i).data(), again.get(i).data(), "packet " + i + " after reset");
             }
@@ -443,10 +446,12 @@ class OpusMultistreamApiTest {
                     .bitrate(384000).bitrateMode(OpusBitrateMode.CBR).build());
             var input = tones(ChannelLayout.SURROUND_5_1, 48000, 960 * 4);
             var high = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length), high::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length),
+                    high::add);
             encoder.setBitrate(96000);
             var low = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length), low::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length),
+                    low::add);
             for (var packet : high) {
                 assertEquals(384000 / 8 / 50, packet.data().length, "CBR packet size at 384 kb/s");
             }
@@ -459,7 +464,8 @@ class OpusMultistreamApiTest {
             encoder.setMaxBandwidth(OpusBandwidth.WIDEBAND);
             encoder.setBitrateMode(OpusBitrateMode.VBR);
             var limited = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length), limited::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length),
+                    limited::add);
             for (var packet : limited) {
                 for (var stream : streams(packet.data(), 4)) {
                     assertTrue(OpusPackets.bandwidth(stream, 0).compareTo(OpusBandwidth.WIDEBAND) <= 0);
@@ -479,7 +485,8 @@ class OpusMultistreamApiTest {
             encoder.setAutomaticBandwidth();
             encoder.setBandwidth(OpusBandwidth.SUPERWIDEBAND);
             var forced = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length), forced::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, input, input[0].length),
+                    forced::add);
             for (var packet : forced) {
                 var streams = streams(packet.data(), 4);
                 for (var s = 0; s < 3; s++) {
@@ -487,7 +494,7 @@ class OpusMultistreamApiTest {
                 }
                 assertEquals(OpusBandwidth.NARROWBAND, OpusPackets.bandwidth(streams.get(3), 0), "the LFE stream");
             }
-            encoder.flush(p -> {
+            Codecs.finish(encoder, p -> {
             });
         }
 
@@ -517,8 +524,8 @@ class OpusMultistreamApiTest {
                 plane[7] = 1e9f;
             }
             var packets = new ArrayList<Packet>();
-            encoder.encode(new AudioBuffer(ChannelLayout.SURROUND_7_1, 48000, planes, 4800), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.SURROUND_7_1, 48000, planes, 4800), packets::add);
+            Codecs.finish(encoder, packets::add);
             var decoded = decode(new OpusDecoder(track(encoder.codecConfig().orElseThrow(), 48000)), packets);
             for (var plane : decoded) {
                 for (var sample : plane) {

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.flac;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -51,7 +52,7 @@ public class FlacEncodeBenchmark {
              var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
             rate = decoder.sampleRate();
             for (Packet packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                 });
                 var size = decoder.lastBlockSize();
                 chunks.add(new int[][]{java.util.Arrays.copyOf(decoder.lastSamples()[0], size),
@@ -79,9 +80,10 @@ public class FlacEncodeBenchmark {
         var encoder = new FlacEncoder(options, implementation);
         var length = samples[0].length;
         for (var position = 0; position < length; position += 4096) {
-            encoder.encode(samples, position, Math.min(4096, length - position), packet -> bytes[0] += packet.size());
+            encoder.encode(samples, position, Math.min(4096, length - position));
+            Codecs.drain(encoder, packet -> bytes[0] += packet.size());
         }
-        encoder.flush(packet -> bytes[0] += packet.size());
+        Codecs.finish(encoder, packet -> bytes[0] += packet.size());
         return bytes[0];
     }
 }

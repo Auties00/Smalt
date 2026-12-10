@@ -11,10 +11,10 @@ import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 /**
@@ -24,7 +24,7 @@ import java.util.stream.IntStream;
  * {@link #codecConfig()}, the form Matroska's {@code CodecPrivate} and Smalt's Ogg muxer take;
  * they are known as soon as the encoder exists. The comment header carries the vendor string
  * {@value #VENDOR} and no comments: muxers write the file's tags. Every packet produced by
- * {@link #encode(AudioBuffer, Consumer)} and {@link #flush(Consumer)} is one audio packet, in
+ * {@link #encode(AudioBuffer)} and {@link #finish()} is one audio packet, in
  * decode order.
  *
  * <p>Vorbis packets have two sizes (the short and long blocks the encoder switches between on
@@ -49,7 +49,7 @@ import java.util.stream.IntStream;
  * identification header carries the minimum, nominal and maximum bitrates.
  *
  * <p>Encoding is deterministic: the same samples and options produce the same packets, however
- * the input is split across {@link #encode(AudioBuffer, Consumer)} calls. The packets are
+ * the input is split across {@link #encode(AudioBuffer)} calls. The packets are
  * byte-identical to those of libvorbis 1.3.7 for the same input fed in 1024-sample chunks, as
  * {@code oggenc} feeds it, and the same settings, bitrate management included (an unset limit given
  * to libvorbis as 0, and bitrates in whole kilobits per second, the unit of part of libvorbis's
@@ -123,9 +123,14 @@ public final class VorbisEncoder implements AudioEncoder {
     private long received;
 
     /**
-     * Whether {@link #flush(Consumer)} ran.
+     * The complete packets not polled yet.
      */
-    private boolean flushed;
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * Whether {@link #finish()} ran.
+     */
+    private boolean finished;
 
     /**
      * Constructs an encoder for 44.1 kHz stereo input at quality 3, the settings of
@@ -213,14 +218,13 @@ public final class VorbisEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalArgumentException if the input's rate or layout differs from the encoder's
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
@@ -243,24 +247,28 @@ public final class VorbisEncoder implements AudioEncoder {
             if (filled == CHUNK) {
                 analyzer.write(chunk, 0, CHUNK);
                 filled = 0;
-                drain(output);
+                drain();
             }
         }
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>After a flush the encoder accepts no further input. Without any input, no packet is
+     * <p>The encoder accepts no further input. Without any input, no packet is
      * produced.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public void finish() {
+        if (finished) {
             return;
         }
-        flushed = true;
+        finished = true;
         if (received == 0) {
             return;
         }
@@ -269,20 +277,18 @@ public final class VorbisEncoder implements AudioEncoder {
             filled = 0;
         }
         analyzer.finish();
-        drain(output);
+        drain();
     }
 
     /**
-     * Emits every packet the analyzer can produce.
-     *
-     * @param output receives the packets
+     * Completes every packet the analyzer can produce.
      */
-    private void drain(Consumer<Packet> output) {
+    private void drain() {
         VorbisAnalyzer.AudioPacket packet;
         while ((packet = analyzer.nextPacket()) != null) {
             var start = granule;
             granule = packet.granule();
-            output.accept(new Packet(0, packet.data(), start, start, granule - start, true));
+            packets.add(new Packet(0, packet.data(), start, start, granule - start, true));
             if (packet.endOfStream()) {
                 return;
             }

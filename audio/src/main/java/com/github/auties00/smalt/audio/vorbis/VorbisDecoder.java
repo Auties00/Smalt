@@ -7,14 +7,15 @@ import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes a Vorbis I audio stream into planar float samples.
@@ -22,7 +23,7 @@ import java.util.function.Consumer;
  * <p>The decoder is configured from the three Vorbis header packets (identification, comment and
  * setup) that {@link AudioTrack#codecConfig()} carries Xiph-laced, exactly as Matroska stores
  * them in {@code CodecPrivate}; Ogg demuxers lace the first three packets of the logical stream
- * the same way. Every audio packet is then passed to {@link #decode(Packet, Consumer)} in stream
+ * the same way. Every audio packet is then passed to {@link #decode(Packet)} in stream
  * order and yields at most one {@link AudioBuffer}, holding
  * {@code previousBlocksize / 4 + currentBlocksize / 4} samples per channel: the span from the
  * center of the previous block to the center of the current one. The first packet only primes
@@ -69,7 +70,7 @@ public final class VorbisDecoder implements AudioDecoder {
     private final ChannelLayout layout;
 
     /**
-     * The output buffer handed to consumers, reused for every packet.
+     * The output block, reused for every packet.
      */
     private final AudioBuffer buffer;
 
@@ -77,6 +78,18 @@ public final class VorbisDecoder implements AudioDecoder {
      * The output plane of each stream channel.
      */
     private final float[][] streamPlanes;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The payload of the packet not decoded yet, or {@code null}.
+     */
+    private byte[] coded;
+
+    /**
+     * The number of concealed blocks still due.
+     */
+    private int concealing;
 
     /**
      * Constructs a decoder for a Vorbis track with the default {@link MediaLimits}.
@@ -189,31 +202,46 @@ public final class VorbisDecoder implements AudioDecoder {
     }
 
     /**
-     * Decodes one audio packet and hands the samples it completes to {@code output}.
+     * {@inheritDoc}
      *
-     * <p>The first packet after construction or {@link #flush(Consumer)} yields nothing; every
-     * later audio packet yields one buffer.
-     *
-     * @param packet the next packet in stream order
-     * @param output receives at most one block, valid only during the call
-     * @throws MediaException.Malformed if the packet is corrupt; the decoder stays usable
+     * <p>The first packet after construction or {@link #finish()} yields nothing; every
+     * later audio packet yields one block.
      */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
+        coded = packet.data();
+        output.open();
+    }
+
+    /** @throws MediaException.Malformed {@inheritDoc} */
+    @Override
+    public AudioBuffer poll() throws MediaException {
+        if (!output.take()) {
+            return null;
+        }
         int samples;
-        try {
-            samples = decoder.decode(packet.data(), streamPlanes);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Vorbis audio packet", exception);
+        if (concealing > 0) {
+            concealing--;
+            samples = concealBlock();
+        } else if (coded != null) {
+            var data = coded;
+            coded = null;
+            try {
+                samples = decoder.decode(data, streamPlanes);
+            } catch (RuntimeException exception) {
+                throw Guards.translate("Vorbis audio packet", exception);
+            }
+        } else {
+            return null;
         }
-        if (samples > 0) {
-            buffer.setFrames(samples);
-            output.accept(buffer);
+        if (samples <= 0) {
+            return null;
         }
+        buffer.setFrames(samples);
+        output.open();
+        return buffer;
     }
 
     /**
@@ -239,37 +267,44 @@ public final class VorbisDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if {@code samples} is not positive
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
         var unit = decoder.concealmentUnit();
         var units = Math.min(Math.max(1, (samples + unit / 2) / unit), Integer.MAX_VALUE / unit);
-        for (var i = 0; i < units; i++) {
-            var produced = decoder.conceal(streamPlanes);
-            if (produced == PacketDecoder.IGNORED) {
-                for (var plane : buffer.planes()) {
-                    Arrays.fill(plane, 0, unit, 0);
-                }
-                produced = unit;
-            }
-            buffer.setFrames(produced);
-            output.accept(buffer);
-        }
+        concealing = units;
+        output.open();
         return units * unit;
+    }
+
+    /**
+     * Synthesizes one concealment unit into the output planes.
+     *
+     * @return the number of samples per channel
+     */
+    private int concealBlock() {
+        var produced = decoder.conceal(streamPlanes);
+        if (produced != PacketDecoder.IGNORED) {
+            return produced;
+        }
+        var unit = decoder.concealmentUnit();
+        for (var plane : buffer.planes()) {
+            Arrays.fill(plane, 0, unit, 0);
+        }
+        return unit;
     }
 
     /**
      * Ends the stream and resets the lapping state.
      *
      * <p>Vorbis buffers no complete samples: the right half of the last block lies past the end
-     * of the stream, so nothing is handed to {@code output}. The next packet starts a new stream
+     * of the stream, so this makes no block due. A packet may follow: it starts a new stream
      * position (after a seek, for example) and only primes the decoder.
-     *
-     * @param output receives nothing
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        output.requireDrained();
         decoder.reset();
+        output.open();
     }
 }

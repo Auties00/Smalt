@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -80,11 +81,12 @@ final class VorbisEncoding {
             for (var c = 0; c < samples.length; c++) {
                 System.arraycopy(samples[c], position, planes[c], 0, count);
             }
-            encoder.encode(new AudioBuffer(encoder.layout(), encoder.sampleRate(), planes, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(encoder.layout(), encoder.sampleRate(), planes, count),
+                    packets::add);
             position += count;
             chunk = Math.min(65536, chunk * 3 + 7);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 

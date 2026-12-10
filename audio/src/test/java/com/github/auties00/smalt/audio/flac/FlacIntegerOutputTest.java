@@ -15,6 +15,7 @@ import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -102,9 +103,9 @@ class FlacIntegerOutputTest {
     static int[][] decodeAll(FlacDecoder decoder, List<Packet> packets, int channels) {
         var blocks = new ArrayList<IntegerAudioBuffer>();
         for (var packet : packets) {
-            decoder.decodeIntegers(packet, block -> blocks.add(block.copy()));
+            Codecs.decodeIntegers(decoder, packet, block -> blocks.add(block.copy()));
         }
-        decoder.flushIntegers(block -> blocks.add(block.copy()));
+        Codecs.finishIntegers(decoder, block -> blocks.add(block.copy()));
         return concat(blocks, channels);
     }
 
@@ -132,11 +133,11 @@ class FlacIntegerOutputTest {
             assertTrue(integers.supportsDoubleOutput());
             assertEquals(bits, integers.bitsPerSample());
             var integerBlocks = collect(encoded.packets(), (Packet packet, Consumer<IntegerAudioBuffer> sink) ->
-                    integers.decodeIntegers(packet, block -> sink.accept(block.copy())));
+                    Codecs.decodeIntegers(integers, packet, block -> sink.accept(block.copy())));
             var doubleBlocks = collect(encoded.packets(), (Packet packet, Consumer<DoubleAudioBuffer> sink) ->
-                    doubles.decodeDoubles(packet, block -> sink.accept(block.copy())));
+                    Codecs.decodeDoubles(doubles, packet, block -> sink.accept(block.copy())));
             var floatBlocks = collect(encoded.packets(), (Packet packet, Consumer<AudioBuffer> sink) ->
-                    floats.decode(packet, block -> sink.accept(block.copy())));
+                    Codecs.decode(floats, packet, block -> sink.accept(block.copy())));
             var decoded = concat(integerBlocks, channels);
             for (var c = 0; c < channels; c++) {
                 assertArrayEquals(samples[c], decoded[c], "channel " + c);
@@ -296,11 +297,12 @@ class FlacIntegerOutputTest {
                 for (var c = 0; c < 2; c++) {
                     planes[c] = Arrays.copyOfRange(samples[c], position, position + count);
                 }
-                encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, bits, planes, count), packets::add);
+                Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, bits, planes, count),
+                        packets::add);
                 position += count;
                 chunk = chunk * 2 + 1;
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return packets;
         }
 
@@ -363,27 +365,32 @@ class FlacIntegerOutputTest {
             var encoder = new FlacEncoder(options(16));
             var bad = new int[][]{{40_000}, {0}};
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 16, bad, 1), packet -> {
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 16, bad, 1),
+                            packet -> {
                     }));
             var shifted = new int[][]{{1 << 12}, {0}};
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 12, shifted, 1), packet -> {
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 12, shifted, 1),
+                            packet -> {
                     }));
             // 2^24 is outside 12 bits, and shifted to 16 bits it would wrap to zero
             var wrapping = new int[][]{{1 << 24}, {0}};
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 12, wrapping, 1), packet -> {
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 12, wrapping, 1),
+                            packet -> {
                     }));
             // 2^27 is outside 28 bits, and rounded to 16 bits it would clamp
             var wide = new int[][]{{1 << 27}, {0}};
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 28, wide, 1), packet -> {
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 28, wide, 1),
+                            packet -> {
                     }));
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 44_100, 16, 4), packet -> {
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 44_100, 16, 4),
+                            packet -> {
                     }));
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.MONO, 48_000, 16, 4), packet -> {
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.MONO, 48_000, 16, 4), packet -> {
                     }));
         }
         @Test
@@ -395,11 +402,13 @@ class FlacIntegerOutputTest {
             var bad = new int[][]{samples[0].clone(), samples[1].clone()};
             bad[1][9_999] = 1 << 20;
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 20, bad, 10_000), packets::add));
+                    () -> Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 20, bad, 10_000),
+                            packets::add));
             assertTrue(packets.isEmpty(), "no frame is coded from a rejected block");
             assertEquals(0, encoder.samplesEncoded());
-            encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 20, samples, 10_000), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48_000, 20, samples, 10_000),
+                    packets::add);
+            Codecs.finish(encoder, packets::add);
             try (var decoder = new FlacDecoder(track(encoder.codecConfig().orElseThrow(), 48_000))) {
                 var decoded = decodeAll(decoder, packets, 2);
                 for (var c = 0; c < 2; c++) {
@@ -438,21 +447,21 @@ class FlacIntegerOutputTest {
                 try (var decoder = new FlacDecoder(track(encoded.config(), 44_100), VERIFY)) {
                     for (var packet : encoded.packets()) {
                         switch (form) {
-                            case 0 -> decoder.decode(packet, block -> {
+                            case 0 -> Codecs.decode(decoder, packet, block -> {
                             });
-                            case 1 -> decoder.decodeIntegers(packet, block -> {
+                            case 1 -> Codecs.decodeIntegers(decoder, packet, block -> {
                             });
-                            default -> decoder.decodeDoubles(packet, block -> {
+                            default -> Codecs.decodeDoubles(decoder, packet, block -> {
                             });
                         }
                         assertFalse(decoder.md5Verified(), "checked only by the flush");
                     }
                     switch (form) {
-                        case 0 -> decoder.flush(block -> {
+                        case 0 -> Codecs.finish(decoder, block -> {
                         });
-                        case 1 -> decoder.flushIntegers(block -> {
+                        case 1 -> Codecs.finishIntegers(decoder, block -> {
                         });
-                        default -> decoder.flushDoubles(block -> {
+                        default -> Codecs.finishDoubles(decoder, block -> {
                         });
                     }
                     assertTrue(decoder.md5Verified(), "form " + form);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.vorbis;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -68,7 +69,8 @@ public class VorbisDecodeBenchmark {
     public void decode60s(Blackhole blackhole) {
         var decoder = new VorbisDecoder(track, com.github.auties00.smalt.MediaLimits.DEFAULT, selected);
         for (var packet : packets) {
-            decoder.decode(packet, (AudioBuffer buffer) -> blackhole.consume(buffer.plane(0)[buffer.frames() - 1]));
+            Codecs.decode(decoder, packet,
+                    (AudioBuffer buffer) -> blackhole.consume(buffer.plane(0)[buffer.frames() - 1]));
         }
     }
 }

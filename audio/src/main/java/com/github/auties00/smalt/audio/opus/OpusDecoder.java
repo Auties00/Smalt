@@ -11,14 +11,14 @@ import com.github.auties00.smalt.audio.opus.internal.OpusStreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.celt.MathOps;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes Opus audio (RFC 6716), either a track into planar float samples or, for real-time uses
@@ -36,7 +36,7 @@ import java.util.function.Consumer;
  * order squared plus two; the other families and counts output
  * {@link com.github.auties00.smalt.audio.Speaker#UNKNOWN} positions. The output gain is applied inside the decoder
  * and the first {@code preSkip} samples (counted at 48 kHz and scaled to the output rate, rounding down)
- * are discarded by {@link #decode(Packet, Consumer)}; trimming the end of the stream is the container's
+ * are discarded by {@link #poll()}; trimming the end of the stream is the container's
  * job (the Ogg end granule position). A decoder created without a track
  * ({@link #OpusDecoder(OpusDecoderOptions)}) decodes a single mono or stereo stream with no pre-skip and
  * no gain.
@@ -49,17 +49,22 @@ import java.util.function.Consumer;
  * non-diegetic pair output the omnidirectional channel. The Vorbis-order stereo downmix is bit-identical
  * to opusfile 0.12's {@code op_read_float_stereo} for every channel count but four.
  *
- * <p>{@link #decode(Packet, Consumer)} accepts every packet form: 1 to 48 frames (codes 0 to 3, with padding and CBR or
+ * <p>{@link #decode(Packet)} accepts every packet form: 1 to 48 frames (codes 0 to 3, with padding and CBR or
  * VBR framing), every mode (SILK-only, hybrid, CELT-only), every bandwidth, every frame size from 2.5 to 60 ms, and
  * mono/stereo switches within a stream. A zero-length packet runs the packet-loss concealment, for the packet's
  * {@link Packet#duration()} when known and for the duration of the previous packet otherwise. The output is not
  * soft-clipped, so samples may slightly exceed {@code [-1, 1]}.
  *
- * <p>The per-packet methods ({@link #decode(byte[], int, int, short[], int, int)},
+ * <p>The array methods ({@link #decode(byte[], int, int, short[], int, int)},
  * {@link #recover(byte[], int, int, short[], int, int)}, {@link #conceal(short[], int, int)} and
  * their float overloads) write {@code layout().channels()} interleaved channels in the order of
  * {@link #layout()} into a caller-owned array, without pre-skip, for a single stream or a
- * multistream alike. Every call names a size in samples per channel, which means one of two things:
+ * multistream alike. Each call takes a packet, or names a span, and has written all of its samples when it
+ * returns, so nothing is polled after it; a call that throws {@link MediaException.Malformed} leaves the
+ * decoder usable for the next packet. The array methods and the pull methods drive the same decoder and may be
+ * mixed between packets: an array method throws {@link IllegalStateException} while blocks of {@link #poll()} are
+ * still due, and like the pull methods ends the validity of the block polled last. Every call
+ * names a size in samples per channel, which means one of two things:
  * <ul>
  * <li>for {@code decode}, the capacity of the output: the packet is decoded whole and the call
  *     returns its duration, which must not exceed the capacity;</li>
@@ -183,6 +188,18 @@ public final class OpusDecoder implements AudioDecoder {
      */
     private final AudioBuffer buffer;
 
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The packet whose block is due, or {@code null}.
+     */
+    private Packet submitted;
+
+    /**
+     * The number of concealed samples per channel still to synthesize.
+     */
+    private int concealing;
+
     /**
      * The number of leading output samples still to discard.
      */
@@ -241,7 +258,7 @@ public final class OpusDecoder implements AudioDecoder {
      *
      * <p>The decoder outputs the options' channel count, or stereo when the options leave it to
      * the stream, at the options' rate; it applies no pre-skip and no gain. Packet durations
-     * passed to {@link #decode(Packet, Consumer)} count samples at 48 kHz.
+     * passed to {@link #decode(Packet)} count samples at 48 kHz.
      *
      * @param options the output rate and channel count
      */
@@ -387,46 +404,82 @@ public final class OpusDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>Each packet yields at most one block; the leading pre-skip samples are dropped, so the
-     * first packets may yield none.
+     * first packets may yield none. Packets may follow {@link #finish()}.
      *
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
      */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        checkOpen();
-        ConsumerFailure.<AudioBuffer>run("Opus packet", output, sink -> decodePacket(packet, sink));
+        checkIdle();
+        submitted = packet;
+        output.open();
     }
 
     /**
-     * Decodes one packet of the track into {@link #buffer} and hands the samples left after the pre-skip to
-     * {@code output}; the caller translates the runtime failures of the decoder.
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the decoder was closed
+     * @throws MediaException.Malformed {@inheritDoc}
      */
-    private void decodePacket(Packet packet, Consumer<AudioBuffer> output) {
+    @Override
+    public AudioBuffer poll() throws MediaException {
+        checkOpen();
+        if (!output.take()) {
+            return null;
+        }
+        if (submitted != null) {
+            var packet = submitted;
+            submitted = null;
+            return trimmed(decodePacket(packet));
+        }
+        while (concealing > 0) {
+            var span = Math.min(concealing, decoder.maxFrameSize());
+            concealing -= span;
+            var result = decodePlanar(null, 0, 0, buffer.planes(), span, false, false);
+            if (result < 0) {
+                throw new IllegalStateException("Opus concealment failed: " + OpusDefines.strerror(result));
+            }
+            var block = trimmed(result);
+            if (block != null) {
+                return block;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Decodes one packet of the track into {@link #buffer}.
+     *
+     * @return the number of samples per channel, pre-skip included
+     */
+    private int decodePacket(Packet packet) {
         var data = packet.data();
         var planes = buffer.planes();
-        int decoded;
-        if (data.length == 0) {
-            decoded = decodePlanar(null, 0, 0, planes, concealmentSize(packet), false, false);
-        } else {
-            decoded = decodePlanar(data, 0, data.length, planes, this.decoder.maxFrameSize(), false, false);
+        int result;
+        try {
+            if (data.length == 0) {
+                result = decodePlanar(null, 0, 0, planes, concealmentSize(packet), false, false);
+            } else {
+                result = decodePlanar(data, 0, data.length, planes, decoder.maxFrameSize(), false, false);
+            }
+        } catch (RuntimeException exception) {
+            throw Guards.translate("Opus packet", exception);
         }
-        if (decoded < 0) {
-            throw new MediaException.Malformed("invalid Opus packet: " + OpusDefines.strerror(decoded));
+        if (result < 0) {
+            throw new MediaException.Malformed("invalid Opus packet: " + OpusDefines.strerror(result));
         }
-        lastDuration = decoded;
-        emit(decoded, output);
+        lastDuration = result;
+        return result;
     }
 
     /**
-     * Hands the samples of {@link #buffer} left after the pre-skip to {@code output}.
+     * Drops the pre-skip samples left from {@link #buffer}.
      *
      * @param decoded the number of samples per channel in {@link #buffer}
-     * @param output receives the block, when samples are left
-     * @return the number of samples per channel handed to {@code output}
+     * @return {@link #buffer}, or {@code null} when no sample is left
      */
-    private int emit(int decoded, Consumer<AudioBuffer> output) {
+    private AudioBuffer trimmed(int decoded) {
         var planes = buffer.planes();
         var start = 0;
         if (skipRemaining > 0) {
@@ -435,7 +488,7 @@ public final class OpusDecoder implements AudioDecoder {
         }
         var frames = decoded - start;
         if (frames <= 0) {
-            return 0;
+            return null;
         }
         if (start > 0) {
             for (var plane : planes) {
@@ -443,8 +496,8 @@ public final class OpusDecoder implements AudioDecoder {
             }
         }
         buffer.setFrames(frames);
-        output.accept(buffer);
-        return frames;
+        output.open();
+        return buffer;
     }
 
     /**
@@ -527,30 +580,17 @@ public final class OpusDecoder implements AudioDecoder {
      * dropped from them as from decoded packets.
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
-        checkOpen();
+        checkIdle();
         var step = sampleRate / 400;
         var units = Math.min(Math.max(1, (samples + step / 2) / step), Integer.MAX_VALUE / step);
-        var total = units * step;
-        var produced = new int[1];
-        ConsumerFailure.<AudioBuffer>run("Opus concealment", output, sink -> {
-            var largest = decoder.maxFrameSize();
-            for (var remaining = total; remaining > 0; ) {
-                var span = Math.min(remaining, largest);
-                var decoded = decodePlanar(null, 0, 0, buffer.planes(), span, false, false);
-                if (decoded < 0) {
-                    throw new IllegalStateException("Opus concealment failed: " + OpusDefines.strerror(decoded));
-                }
-                produced[0] += emit(decoded, sink);
-                remaining -= span;
-            }
-        });
-        return produced[0];
+        concealing = units * step;
+        output.open();
+        return (int) (concealing - Math.min(skipRemaining, concealing));
     }
 
     /**
@@ -578,11 +618,14 @@ public final class OpusDecoder implements AudioDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Opus has no decoder delay beyond the pre-skip, so there is nothing to drain.
+     * <p>No block is ever held back, so this makes none due.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        checkIdle();
+        output.open();
     }
 
     /**
@@ -592,7 +635,7 @@ public final class OpusDecoder implements AudioDecoder {
      */
     private int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int frameSize, boolean fec) {
         Objects.requireNonNull(pcm, "pcm");
-        checkOpen();
+        checkIdle();
         checkSpan(packet, offset, length, pcm.length, pcmOffset, frameSize);
         int result;
         try {
@@ -609,7 +652,7 @@ public final class OpusDecoder implements AudioDecoder {
      */
     private int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int frameSize, boolean fec) {
         Objects.requireNonNull(pcm, "pcm");
-        checkOpen();
+        checkIdle();
         checkSpan(packet, offset, length, pcm.length, pcmOffset, frameSize);
         int result;
         try {
@@ -728,11 +771,12 @@ public final class OpusDecoder implements AudioDecoder {
      * @return the number of samples per channel written, the packet's duration
      * @throws IllegalArgumentException if {@code length} is zero, or {@code maxFrameSize} is not
      * positive or is shorter than the packet
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      */
-    public int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int maxFrameSize) {
+    public int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int maxFrameSize)
+            throws MediaException {
         checkPacket(packet, offset, length);
         return decode(packet, offset, length, pcm, pcmOffset, maxFrameSize, false);
     }
@@ -756,11 +800,12 @@ public final class OpusDecoder implements AudioDecoder {
      * @return the number of samples per channel written, the packet's duration
      * @throws IllegalArgumentException if {@code length} is zero, or {@code maxFrameSize} is not
      * positive or is shorter than the packet
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      */
-    public int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int maxFrameSize) {
+    public int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int maxFrameSize)
+            throws MediaException {
         checkPacket(packet, offset, length);
         return decode(packet, offset, length, pcm, pcmOffset, maxFrameSize, false);
     }
@@ -782,11 +827,12 @@ public final class OpusDecoder implements AudioDecoder {
      * @return the number of samples per channel written, the packet's duration
      * @throws IllegalArgumentException if {@code length} is zero, or {@code maxFrameSize} is not
      * positive or is shorter than the packet
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      */
-    public int decode(byte[] packet, int offset, int length, int[] pcm, int pcmOffset, int maxFrameSize) {
+    public int decode(byte[] packet, int offset, int length, int[] pcm, int pcmOffset, int maxFrameSize)
+            throws MediaException {
         Objects.requireNonNull(pcm, "pcm");
         checkPacket(packet, offset, length);
         checkSpan(packet, offset, length, pcm.length, pcmOffset, maxFrameSize);
@@ -825,11 +871,12 @@ public final class OpusDecoder implements AudioDecoder {
      * @return {@code frameSize}
      * @throws IllegalArgumentException if {@code length} is zero, or {@code frameSize} is not a
      * positive multiple of 2.5 ms
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      */
-    public int recover(byte[] nextPacket, int offset, int length, short[] pcm, int pcmOffset, int frameSize) {
+    public int recover(byte[] nextPacket, int offset, int length, short[] pcm, int pcmOffset, int frameSize)
+            throws MediaException {
         checkPacket(nextPacket, offset, length);
         return decode(nextPacket, offset, length, pcm, pcmOffset, frameSize, true);
     }
@@ -853,11 +900,12 @@ public final class OpusDecoder implements AudioDecoder {
      * @return {@code frameSize}
      * @throws IllegalArgumentException if {@code length} is zero, or {@code frameSize} is not a
      * positive multiple of 2.5 ms
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      */
-    public int recover(byte[] nextPacket, int offset, int length, float[] pcm, int pcmOffset, int frameSize) {
+    public int recover(byte[] nextPacket, int offset, int length, float[] pcm, int pcmOffset, int frameSize)
+            throws MediaException {
         checkPacket(nextPacket, offset, length);
         return decode(nextPacket, offset, length, pcm, pcmOffset, frameSize, true);
     }
@@ -879,8 +927,8 @@ public final class OpusDecoder implements AudioDecoder {
      * @return {@code frameSize}
      * @throws IllegalArgumentException if {@code frameSize} is not a positive multiple of 2.5 ms, or {@code dred}
      * was parsed at another rate
-     * @throws IllegalStateException if the decoder was closed, its complexity is below 5, or it decodes more than
-     * one stream
+     * @throws IllegalStateException if the decoder was closed, blocks of {@link #poll()} are still due, its complexity
+     * is below 5, or it decodes more than one stream
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
      */
     public int recover(OpusDred dred, int offset, short[] pcm, int pcmOffset, int frameSize) {
@@ -916,14 +964,14 @@ public final class OpusDecoder implements AudioDecoder {
      * @return {@code frameSize}
      * @throws IllegalArgumentException if {@code frameSize} is not a positive multiple of 2.5 ms, or {@code dred}
      * was parsed at another rate
-     * @throws IllegalStateException if the decoder was closed, its complexity is below 5, or it decodes more than
-     * one stream
+     * @throws IllegalStateException if the decoder was closed, blocks of {@link #poll()} are still due, its complexity
+     * is below 5, or it decodes more than one stream
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
      */
     public int recover(OpusDred dred, int offset, float[] pcm, int pcmOffset, int frameSize) {
         Objects.requireNonNull(dred, "dred");
         Objects.requireNonNull(pcm, "pcm");
-        checkOpen();
+        checkIdle();
         if (stream == null) {
             throw new IllegalStateException("DRED recovery needs a decoder of a single stream without mixing");
         }
@@ -993,7 +1041,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @param frameSize the number of samples per channel to produce, a multiple of 2.5 ms
      * @return {@code frameSize}
      * @throws IllegalArgumentException if {@code frameSize} is not a positive multiple of 2.5 ms
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
      */
     public int conceal(short[] pcm, int pcmOffset, int frameSize) {
@@ -1010,7 +1058,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @param frameSize the number of samples per channel to produce, a multiple of 2.5 ms
      * @return {@code frameSize}
      * @throws IllegalArgumentException if {@code frameSize} is not a positive multiple of 2.5 ms
-     * @throws IllegalStateException if the decoder was closed
+     * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
      */
     public int conceal(float[] pcm, int pcmOffset, int frameSize) {
@@ -1029,7 +1077,17 @@ public final class OpusDecoder implements AudioDecoder {
     }
 
     /**
-     * Checks the bounds of one per-packet decode call before the decoder reads or writes anything.
+     * Checks that the decoder is open and can take a packet or a span.
+     *
+     * @throws IllegalStateException if the decoder was closed, or its output is not drained
+     */
+    private void checkIdle() {
+        checkOpen();
+        output.requireDrained();
+    }
+
+    /**
+     * Checks the bounds of one array decode call before the decoder reads or writes anything.
      *
      * @param packet the packet buffer, or {@code null}
      * @param pcmLength the length of the output array
@@ -1048,7 +1106,7 @@ public final class OpusDecoder implements AudioDecoder {
     }
 
     /**
-     * Turns the result of one per-packet decode call into a sample count or an exception.
+     * Turns the result of one array decode call into a sample count or an exception.
      *
      * @param result the sample count or a negative {@code OPUS_*} error code
      * @param frameSize the frame size the call used, for the message
@@ -1116,7 +1174,8 @@ public final class OpusDecoder implements AudioDecoder {
     }
 
     /**
-     * Resets the decoding state to that of a new decoder, keeping the gain and the complexity.
+     * Resets the decoding state to that of a new decoder, keeping the gain and the complexity. Output still due is
+     * discarded.
      *
      * <p>Concealment after a reset produces silence until a packet is decoded. Pre-skip samples
      * already discarded are not discarded again. From complexity 5 on, the recurrent state of the deep PLC's
@@ -1124,6 +1183,9 @@ public final class OpusDecoder implements AudioDecoder {
      * after a reset may differ slightly from that of a new decoder.
      */
     public void reset() {
+        output.discard();
+        submitted = null;
+        concealing = 0;
         decoder.reset();
         lastDuration = 0;
     }

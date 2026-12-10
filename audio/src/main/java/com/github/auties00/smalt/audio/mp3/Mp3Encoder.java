@@ -6,11 +6,9 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes planar float samples into MPEG audio Layer III (MP3) frames.
@@ -34,9 +32,9 @@ import java.util.function.Consumer;
  * ({@link Mp3EncoderOptions#freeFormat()}). Frames are bit-exact functions of the input and
  * options: encoding the same samples twice produces the same bytes.
  *
- * <p>The encoder buffers input of any length and emits frames as soon as no later frame can
- * still place reservoir data in them; {@link #flush(Consumer)} pads the input with silence until
- * every input sample is covered and emits the remaining frames. Input samples outside
+ * <p>The encoder buffers input of any length and completes frames as soon as no later frame can
+ * still place reservoir data in them; {@link #finish()} pads the input with silence until
+ * every input sample is covered and completes the remaining frames. Input samples outside
  * {@code [-1, 1]} are clipped; NaN samples are coded as silence.
  *
  * <p>An instance is not thread-safe.
@@ -91,19 +89,14 @@ public final class Mp3Encoder implements AudioEncoder {
     private long frames;
 
     /**
-     * The number of packets emitted.
+     * The complete packets not polled yet.
      */
-    private long emitted;
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
-     * The frames produced but not yet emitted.
+     * Whether {@link #finish()} ran.
      */
-    private final List<byte[]> ready = new ArrayList<>();
-
-    /**
-     * Whether {@link #flush(Consumer)} ran.
-     */
-    private boolean flushed;
+    private boolean finished;
 
     /**
      * Constructs an encoder for 44.1 kHz stereo input at 128 kbit/s constant bitrate, the settings
@@ -121,10 +114,7 @@ public final class Mp3Encoder implements AudioEncoder {
      */
     public Mp3Encoder(Mp3EncoderOptions options) {
         this.options = Objects.requireNonNull(options, "options");
-        this.engine = new Mp3FrameEncoder(options, Mp3EncoderKernel.create(), frame -> {
-            ready.add(frame);
-            frames++;
-        });
+        this.engine = new Mp3FrameEncoder(options, Mp3EncoderKernel.create(), this::complete);
         this.frameSize = engine.frameSize();
         this.granule = new float[options.layout().channels()][576];
     }
@@ -229,14 +219,13 @@ public final class Mp3Encoder implements AudioEncoder {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
-            throw new IllegalStateException("the encoder was flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
@@ -263,21 +252,24 @@ public final class Mp3Encoder implements AudioEncoder {
                 filled = 0;
             }
         }
-        drain(output);
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>After a flush the encoder accepts no further input.
+     * <p>The encoder accepts no further input.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public void finish() {
+        if (finished) {
             return;
         }
-        flushed = true;
+        finished = true;
         if (received == 0) {
             return;
         }
@@ -294,7 +286,6 @@ public final class Mp3Encoder implements AudioEncoder {
             filled = 0;
         }
         engine.finish();
-        drain(output);
     }
 
     /**
@@ -307,16 +298,13 @@ public final class Mp3Encoder implements AudioEncoder {
     }
 
     /**
-     * Emits the frames the engine handed out.
+     * Queues a frame the engine handed out.
      *
-     * @param output receives the packets
+     * @param frame the frame's bytes
      */
-    private void drain(Consumer<Packet> output) {
-        for (var frame : ready) {
-            var timestamp = emitted * frameSize;
-            output.accept(new Packet(0, frame, timestamp, timestamp, frameSize, true));
-            emitted++;
-        }
-        ready.clear();
+    private void complete(byte[] frame) {
+        var timestamp = frames * frameSize;
+        packets.add(new Packet(0, frame, timestamp, timestamp, frameSize, true));
+        frames++;
     }
 }

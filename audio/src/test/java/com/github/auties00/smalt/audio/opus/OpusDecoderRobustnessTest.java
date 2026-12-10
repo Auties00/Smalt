@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -109,7 +110,8 @@ class OpusDecoderRobustnessTest {
                     for (var packet : source.packets()) {
                         var data = random.nextInt(4) == 0 ? mutate(packet, random) : packet;
                         try {
-                            decoder.decode(new Packet(1, data, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
+                            Codecs.decode(decoder,
+                                    new Packet(1, data, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
                                 for (var c = 0; c < buffer.channels(); c++) {
                                     var plane = buffer.plane(c);
                                     for (var i = 0; i < buffer.frames(); i++) {
@@ -133,14 +135,16 @@ class OpusDecoderRobustnessTest {
         try (var decoder = new OpusDecoder(track(OpusHead.family0(1, 0, 48000).toBytes()))) {
             var lengths = new ArrayList<Integer>();
             for (var i = 0; i < 20; i++) {
-                decoder.decode(new Packet(1, packets.get(i).data(), 0, 0, 0, true), buffer -> lengths.add(buffer.frames()));
+                Codecs.decode(decoder, new Packet(1, packets.get(i).data(), 0, 0, 0, true),
+                        buffer -> lengths.add(buffer.frames()));
             }
             var previous = lengths.getLast();
             var concealed = new int[1];
-            decoder.decode(new Packet(1, new byte[0], 0, 0, 0, true), buffer -> concealed[0] = buffer.frames());
+            Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 0, true), buffer -> concealed[0] = buffer.frames());
             assertEquals(previous, concealed[0]);
             var explicit = new int[1];
-            decoder.decode(new Packet(1, new byte[0], 0, 0, 480, true), buffer -> explicit[0] = buffer.frames());
+            Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 480, true),
+                    buffer -> explicit[0] = buffer.frames());
             assertEquals(480, explicit[0]);
         }
     }
@@ -150,22 +154,53 @@ class OpusDecoderRobustnessTest {
     void malformed() {
         try (var decoder = new OpusDecoder(track(OpusHead.family0(2, 0, 48000).toBytes()))) {
             var error = assertThrows(MediaException.Malformed.class,
-                    () -> decoder.decode(new Packet(1, new byte[]{0x0B, 0}, 0, 0, 0, true), buffer -> {
+                    () -> Codecs.decode(decoder, new Packet(1, new byte[]{0x0B, 0}, 0, 0, 0, true), buffer -> {
                     }));
             assertTrue(error.getMessage().contains("Opus"));
         }
     }
 
     @Test
-    @DisplayName("rethrows the output consumer's own exception unchanged")
-    void consumerFailure() {
-        try (var decoder = new OpusDecoder(track(OpusHead.family0(2, 0, 48000).toBytes()))) {
-            var thrown = new IllegalArgumentException("consumer");
-            var error = assertThrows(IllegalArgumentException.class,
-                    () -> decoder.decode(new Packet(1, new byte[0], 0, 0, 960, true), buffer -> {
-                        throw thrown;
-                    }));
-            assertSame(thrown, error);
+    @DisplayName("mixes array and pull calls between packets, with the samples of one form")
+    void arraysAndPolls() {
+        var packets = OpusVectors.readBit(OpusVectors.directory().resolve("testvector02.bit")).subList(0, 40);
+        var head = OpusHead.family0(1, 0, 48000).toBytes();
+        try (var pulled = new OpusDecoder(track(head)); var mixed = new OpusDecoder(track(head))) {
+            var pcm = new float[5760];
+            for (var i = 0; i < packets.size(); i++) {
+                var data = packets.get(i).data();
+                var packet = new Packet(1, data, 0, 0, 0, true);
+                pulled.decode(packet);
+                var block = pulled.poll();
+                var expected = java.util.Arrays.copyOf(block.plane(0), block.frames());
+                assertNull(pulled.poll());
+                if (i % 3 == 0) {
+                    mixed.decode(packet);
+                    assertThrows(IllegalStateException.class, () -> mixed.decode(data, 0, data.length, pcm, 0, 5760));
+                    assertThrows(IllegalStateException.class, () -> mixed.conceal(pcm, 0, 960));
+                    var samples = mixed.poll();
+                    assertArrayEquals(expected, java.util.Arrays.copyOf(samples.plane(0), samples.frames()));
+                    assertThrows(IllegalStateException.class, () -> mixed.conceal(pcm, 0, 960));
+                    assertNull(mixed.poll());
+                } else {
+                    assertEquals(expected.length, mixed.decode(data, 0, data.length, pcm, 0, 5760));
+                    assertArrayEquals(expected, java.util.Arrays.copyOf(pcm, expected.length));
+                    assertNull(mixed.poll());
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a reset gives up the output still due")
+    void resetDiscards() {
+        try (var decoder = new OpusDecoder(track(OpusHead.family0(1, 0, 48000).toBytes()))) {
+            assertEquals(48_000, decoder.conceal(48_000));
+            assertEquals(5760, decoder.poll().frames());
+            decoder.reset();
+            assertNull(decoder.poll());
+            decoder.finish();
+            assertNull(decoder.poll());
         }
     }
 
@@ -184,7 +219,8 @@ class OpusDecoderRobustnessTest {
             try (var decoder = new OpusDecoder(track(stream.head()))) {
                 for (var packet : stream.packets()) {
                     try {
-                        decoder.decode(new Packet(1, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
+                        Codecs.decode(decoder,
+                                new Packet(1, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> {
                             for (var c = 0; c < buffer.channels(); c++) {
                                 var plane = buffer.plane(c);
                                 for (var i = 0; i < buffer.frames(); i++) {

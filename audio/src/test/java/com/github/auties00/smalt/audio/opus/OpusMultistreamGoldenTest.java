@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.opus;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
+import com.github.auties00.smalt.testkit.Codecs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -307,11 +308,11 @@ class OpusMultistreamGoldenTest {
                         planes[wave[v]][i] = (1.0f / 32768) * input[(position + i) * channels + v];
                     }
                 }
-                encoder.encode(new com.github.auties00.smalt.audio.AudioBuffer(encoder.layout(),
+                Codecs.encode(encoder, new com.github.auties00.smalt.audio.AudioBuffer(encoder.layout(),
                         encoder.sampleRate(), planes, count), sink);
                 position += count;
             }
-            encoder.flush(sink);
+            Codecs.finish(encoder, sink);
             for (var i = 0; i < packets.size(); i++) {
                 assertEquals((long) i * encoder.frameSize(), packets.get(i).pts(), "timestamp of packet " + i);
             }

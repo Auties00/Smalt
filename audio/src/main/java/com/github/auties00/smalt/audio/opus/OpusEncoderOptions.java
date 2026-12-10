@@ -327,8 +327,8 @@ public final class OpusEncoderOptions {
 
     /**
      * {@return the duration of each packet the {@linkplain OpusEncoder#encode(
-     * com.github.auties00.smalt.audio.AudioBuffer, java.util.function.Consumer) buffering encode}
-     * emits, in microseconds: 2500, 5000, 10000, 20000, 40000, 60000, 80000, 100000 or 120000; 20000
+     * com.github.auties00.smalt.audio.AudioBuffer) buffering encode}
+     * completes, in microseconds: 2500, 5000, 10000, 20000, 40000, 60000, 80000, 100000 or 120000; 20000
      * by default}
      */
     public int frameDurationMicros() {

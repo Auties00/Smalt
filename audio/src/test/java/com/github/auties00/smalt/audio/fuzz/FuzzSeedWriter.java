@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.opus.OpusBandwidth;
 import com.github.auties00.smalt.audio.opus.OpusEncoder;
 import com.github.auties00.smalt.audio.opus.OpusEncoderOptions;
 import com.github.auties00.smalt.audio.opus.OpusPackets;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzSeeds;
 import com.github.auties00.smalt.track.Codec;
@@ -93,8 +94,9 @@ class FuzzSeedWriter {
         }
         var packets = new ArrayList<byte[]>();
         try (var encoder = new Mp3Encoder(options)) {
-            encoder.encode(new AudioBuffer(ChannelLayout.STEREO, rate, planes, length), packet -> packets.add(packet.data()));
-            encoder.flush(packet -> packets.add(packet.data()));
+            Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, rate, planes, length),
+                    packet -> packets.add(packet.data()));
+            Codecs.finish(encoder, packet -> packets.add(packet.data()));
         }
         var parts = new ArrayList<FuzzPackets.Part>();
         if (joinFirst) {

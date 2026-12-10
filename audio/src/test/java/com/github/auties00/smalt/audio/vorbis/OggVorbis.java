@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.vorbis;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.XiphLacing;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -158,7 +159,8 @@ final class OggVorbis {
             for (var i = 0; i < audio.size(); i++) {
                 var index = i;
                 try {
-                    decoder.decode(new Packet(0, audio.get(i), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
+                    Codecs.decode(decoder,
+                            new Packet(0, audio.get(i), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
                             (AudioBuffer buffer) -> {
                                 var copy = new float[channels][buffer.frames()];
                                 for (var c = 0; c < channels; c++) {

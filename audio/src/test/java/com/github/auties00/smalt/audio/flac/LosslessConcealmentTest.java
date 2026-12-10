@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.alac.AlacDecoder;
 import com.github.auties00.smalt.audio.alac.AlacEncoder;
 import com.github.auties00.smalt.audio.alac.AlacEncoderOptions;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.track.AudioTrack;
 import org.junit.jupiter.api.DisplayName;
@@ -67,7 +68,7 @@ class LosslessConcealmentTest {
         }
         var decoder = new FlacDecoder(encoded.track());
         var handed = new int[1];
-        assertEquals(5000, decoder.conceal(5000, buffer -> {
+        assertEquals(5000, Codecs.conceal(decoder, 5000, buffer -> {
             assertEquals(22050, buffer.sampleRate());
             assertEquals(2, buffer.channels());
             handed[0] += buffer.frames();

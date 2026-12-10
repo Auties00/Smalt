@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.flac.FlacFrameBuilder.Predictor;
 import com.github.auties00.smalt.audio.flac.FlacFrameBuilder.Rice;
 import com.github.auties00.smalt.audio.flac.FlacFrameBuilder.Subframe;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -62,7 +63,7 @@ class FlacDecoderTest {
 
     /** Decodes one frame and returns the integer samples of its channels. */
     static int[][] decode(FlacDecoder decoder, byte[] frame, List<AudioBuffer> blocks) {
-        decoder.decode(packet(frame), buffer -> {
+        Codecs.decode(decoder, packet(frame), buffer -> {
             var copy = new float[buffer.channels()][];
             for (var c = 0; c < buffer.channels(); c++) {
                 copy[c] = Arrays.copyOf(buffer.plane(c), buffer.frames());
@@ -394,19 +395,21 @@ class FlacDecoderTest {
             var frame = validFrame();
             var badCrc = frame.clone();
             badCrc[badCrc.length - 1] ^= 1;
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(badCrc), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(badCrc), buffer -> {
             }));
             var badHeader = frame.clone();
             badHeader[0] = 0;
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(badHeader), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(badHeader), buffer -> {
             }));
             for (var length : new int[]{0, 3, 6, 7, frame.length / 2, frame.length - 1}) {
                 var truncated = Arrays.copyOf(frame, length);
-                assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(truncated), buffer -> {
+                assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(truncated),
+                        buffer -> {
                 }), "truncated to " + length);
                 if (length > 8) {
                     var fixed = withCrc(truncated.clone());
-                    assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(fixed), buffer -> {
+                    assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(fixed),
+                            buffer -> {
                     }), "truncated with valid CRC to " + length);
                 }
             }
@@ -419,7 +422,8 @@ class FlacDecoderTest {
             var frame = validFrame();
             var headerSize = 6;
             frame[headerSize] = (byte) ((frame[headerSize] & 0x81) | type << 1);
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(withCrc(frame)), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(withCrc(frame)),
+                    buffer -> {
             }));
         }
 
@@ -428,7 +432,8 @@ class FlacDecoderTest {
         void subframeFields() {
             var frame = validFrame();
             frame[6] |= (byte) 0x80;
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(withCrc(frame)), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(withCrc(frame)),
+                    buffer -> {
             }));
             var samples = new long[][]{signal(4, 256, 16, 0.02)};
             var lpc = FlacFrameBuilder.frame(false, 0, 44100, 16, 16, 0, samples, 256,
@@ -437,20 +442,23 @@ class FlacDecoderTest {
             var precisionByte = 6 + 1 + 4;
             var reservedPrecision = lpc.clone();
             reservedPrecision[precisionByte] |= (byte) 0xF0;
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(withCrc(reservedPrecision)), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(),
+                    packet(withCrc(reservedPrecision)), buffer -> {
             }));
             var negativeShift = lpc.clone();
             negativeShift[precisionByte] |= 0x08;
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(withCrc(negativeShift)), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(withCrc(negativeShift)),
+                    buffer -> {
             }));
             var odd = FlacFrameBuilder.frame(false, 0, 44100, 16, 16, 0, new long[][]{signal(4, 255, 16, 0.02)}, 255,
                     new Subframe(Predictor.fixed(1), 0, Rice.auto(0, 0)));
             // the 7-byte header is followed by the subframe header byte and the 16-bit warm-up sample; byte 10
             // starts with the 2-bit method and the 4-bit partition order: order 1 cannot split 255 samples
             odd[10] |= 0x04;
-            assertThrows(MediaException.Malformed.class, () -> new FlacDecoder(track(FlacFrameBuilder.config(16, 4096,
-                    44100, 1, 16, 0))).decode(packet(withCrc(odd)), buffer -> {
-            }));
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(
+                    new FlacDecoder(track(FlacFrameBuilder.config(16, 4096, 44100, 1, 16, 0))), packet(withCrc(odd)),
+                    buffer -> {
+                    }));
         }
 
         @Test
@@ -460,7 +468,8 @@ class FlacDecoderTest {
                     Subframe.of(Predictor.verbatim()));
             // byte 7 follows the 7-byte header: swap the verbatim type for fixed order 4 in a 3-sample block
             three[7] = (byte) ((three[7] & 0x81) | 12 << 1);
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(withCrc(three)), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(withCrc(three)),
+                    buffer -> {
             }));
             var wasted = FlacFrameBuilder.frame(false, 0, 44100, 16, 16, 0, new long[][]{filled(16, 0)}, 16,
                     new Subframe(Predictor.constant(), 0, Rice.auto(0, 0)));
@@ -468,7 +477,8 @@ class FlacDecoderTest {
             // the unary count at least sixteen, so every one of the sixteen bits would be wasted
             var bytes = Arrays.copyOf(wasted, wasted.length + 2);
             bytes[7] |= 1;
-            assertThrows(MediaException.Malformed.class, () -> decoder().decode(packet(withCrc(bytes)), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder(), packet(withCrc(bytes)),
+                    buffer -> {
             }));
         }
 
@@ -477,14 +487,15 @@ class FlacDecoderTest {
         void streamInfo() {
             var frame = validFrame();
             var stereoInfo = new FlacDecoder(track(FlacFrameBuilder.config(16, 4096, 44100, 2, 16, 0)));
-            assertThrows(MediaException.Malformed.class, () -> stereoInfo.decode(packet(frame), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(stereoInfo, packet(frame), buffer -> {
             }));
             var smallBlocks = new FlacDecoder(track(FlacFrameBuilder.config(16, 128, 44100, 1, 16, 0)));
-            assertThrows(MediaException.Malformed.class, () -> smallBlocks.decode(packet(frame), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(smallBlocks, packet(frame), buffer -> {
             }));
             var deferred = FlacFrameBuilder.frame(false, 0, 0, 16, 16, 0, new long[][]{signal(5, 256, 16, 0.02)}, 256,
                     Subframe.of(Predictor.fixed(2)));
-            assertThrows(MediaException.Malformed.class, () -> new FlacDecoder(track(null)).decode(packet(deferred), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(new FlacDecoder(track(null)),
+                    packet(deferred), buffer -> {
             }));
         }
     }
@@ -507,7 +518,7 @@ class FlacDecoderTest {
     @DisplayName("flush emits nothing and closing is harmless")
     void flush() {
         var decoder = new FlacDecoder(track(null));
-        decoder.flush(buffer -> fail("unexpected block"));
+        Codecs.finish(decoder, buffer -> fail("unexpected block"));
         decoder.close();
         assertEquals(44100, decoder.sampleRate());
     }

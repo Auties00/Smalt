@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -76,9 +77,10 @@ class OpusDecoderDifferentialTest {
                 if (samples.size() / channels > maxFrames) {
                     break;
                 }
-                decoder.decode(new Packet(1, data, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), buffer -> append(samples, buffer));
+                Codecs.decode(decoder, new Packet(1, data, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
+                        buffer -> append(samples, buffer));
             }
-            decoder.flush(buffer -> append(samples, buffer));
+            Codecs.finish(decoder, buffer -> append(samples, buffer));
         }
         var total = (int) ((stream.finalGranule() - head.preSkip()) * outputRate / 48000);
         var length = Math.min(samples.size(), total * channels);

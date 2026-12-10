@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -84,13 +85,13 @@ public class OpusBenchmark {
             for (var c = 0; c < planes.length; c++) {
                 block[c] = java.util.Arrays.copyOfRange(planes[c], position, position + count);
             }
-            encoder.encode(new AudioBuffer(encoder.layout(), config.sampleRate(), block, count), packet -> {
+            Codecs.encode(encoder, new AudioBuffer(encoder.layout(), config.sampleRate(), block, count), packet -> {
                 if (out != null) {
                     out.add(packet.data());
                 }
             });
         }
-        encoder.flush(packet -> {
+        Codecs.finish(encoder, packet -> {
             if (out != null) {
                 out.add(packet.data());
             }
@@ -105,7 +106,7 @@ public class OpusBenchmark {
         var total = new long[1];
         try (var decoder = new OpusDecoder(track)) {
             for (var data : packets) {
-                decoder.decode(new Packet(1, data, 0, 0, 0, true), buffer -> total[0] += buffer.frames());
+                Codecs.decode(decoder, new Packet(1, data, 0, 0, 0, true), buffer -> total[0] += buffer.frames());
             }
         }
         return total[0];

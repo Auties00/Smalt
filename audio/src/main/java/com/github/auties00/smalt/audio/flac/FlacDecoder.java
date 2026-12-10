@@ -11,6 +11,7 @@ import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
@@ -23,7 +24,6 @@ import com.github.auties00.smalt.track.Packet;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes FLAC frames into planar float samples.
@@ -48,12 +48,12 @@ import java.util.function.Consumer;
  * {@code 2^-(bitsPerSample - 1)}, so full scale maps to {@code [-1, 1)}; samples of up to 24 bits
  * are represented exactly, and wider samples are rounded to the nearest float. The decoded integers
  * themselves, bit for bit at every sample size, are the blocks of
- * {@link #decodeIntegers(Packet, Consumer)}, and {@link #decodeDoubles(Packet, Consumer)} scales them
+ * {@link #pollIntegers()}, and {@link #pollDoubles()} scales them
  * to doubles exactly.
  *
  * <p>With {@link AudioDecoderOptions#verifyIntegrity()}, the decoder computes the MD5 signature of
- * the decoded samples as {@code STREAMINFO} defines it and checks it when flushed, if
- * {@code STREAMINFO} carries one and the first frame decoded starts the stream: the flush raises
+ * the decoded samples as {@code STREAMINFO} defines it and checks it in {@link #finish()}, if
+ * {@code STREAMINFO} carries one and the first frame decoded starts the stream: {@code finish} raises
  * {@link MediaException.Malformed} when the signature differs, when a frame is missing or repeated
  * between the first and the last, or when fewer or more samples than {@code STREAMINFO} declares
  * were decoded. Each frame is hashed in its own channel count and sample size, so a stream that
@@ -66,11 +66,11 @@ import java.util.function.Consumer;
  * (the byte-aligned end of its subframes plus the CRC) is checked instead, so junk that trails the
  * last frame of a file does not reject it.
  *
- * <p>A lost span ({@link #conceal(int, Consumer)}) is produced exactly, its concealment unit being one sample: it
+ * <p>A lost span ({@link #conceal(int)}) is produced exactly, its concealment unit being one sample: it
  * repeats the last pitch period of the decoded signal, from 10 ms on the last two and from 20 ms the last three,
  * fading linearly to silence between 10 and 60 ms, and the blocks that follow it are overlapped with the
  * repetition over 4 to 10 ms, as ITU-T G.711 Appendix I conceals G.711 frames. Concealment continues the float
- * output of {@link #decode(Packet, Consumer)} only: a decoder driven through its integer or double output keeps no
+ * output of {@link #poll()} only: a decoder driven through its integer or double output keeps no
  * history, so it conceals with silence and does not overlap the blocks after the loss.
  *
  * <p>Instances are not thread-safe.
@@ -129,7 +129,7 @@ public final class FlacDecoder implements AudioDecoder {
     private long hashedSamples;
 
     /**
-     * Whether a flush checked the signature and found it equal.
+     * Whether {@link #finish()} checked the signature and found it equal.
      */
     private boolean verified;
 
@@ -217,9 +217,21 @@ public final class FlacDecoder implements AudioDecoder {
     private long[] wide;
 
     /**
-     * The output block handed to consumers, recreated when the format changes.
+     * The output block, recreated when the format changes.
      */
     private AudioBuffer buffer;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The packet whose block is due, or {@code null}.
+     */
+    private Packet coded;
+
+    /**
+     * The number of concealed samples per channel still due, whose blocks are written to {@link #buffer}.
+     */
+    private int concealing;
 
     /**
      * The concealment of lost spans, fed with every float block, or {@code null} before the first.
@@ -376,11 +388,63 @@ public final class FlacDecoder implements AudioDecoder {
         return declaredLayout != null ? declaredLayout : ChannelLayout.MONO;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Every packet yields one block, and packets may follow {@link #finish()}.
+     */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
+    public void decode(Packet packet) {
         Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
+        coded = packet;
+        output.open();
+    }
+
+    /**
+     * Starts a poll of an exact form.
+     *
+     * @return whether a block was due, which is then decoded into {@link #samples}
+     * @throws IllegalStateException if concealed blocks are due
+     */
+    private boolean takeExact() {
+        if (concealing > 0) {
+            throw new IllegalStateException("concealed blocks are due, which only poll() returns");
+        }
+        return output.take() && decodeCoded();
+    }
+
+    /**
+     * Decodes the packet whose block is due into {@link #samples}.
+     *
+     * @return whether a block was due
+     */
+    private boolean decodeCoded() {
+        var packet = coded;
+        if (packet == null) {
+            return false;
+        }
+        coded = null;
         decodePacket(packet);
+        return true;
+    }
+
+    /**
+     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.LimitExceeded {@inheritDoc}
+     */
+    @Override
+    public AudioBuffer poll() throws MediaException {
+        if (!output.take()) {
+            return null;
+        }
+        if (concealing > 0) {
+            return concealBlock();
+        }
+        if (!decodeCoded()) {
+            return null;
+        }
         var blockSize = lastBlockSize;
         var block = outputBuffer(lastChannels, lastRate, blockSize);
         var scale = Math.scalb(1f, 1 - lastBitsPerSample);
@@ -391,7 +455,8 @@ public final class FlacDecoder implements AudioDecoder {
         waveform.recover(block.planes(), blockSize);
         waveform.record(block.planes(), blockSize);
         block.setFrames(blockSize);
-        output.accept(block);
+        output.open();
+        return block;
     }
 
     /**
@@ -411,29 +476,35 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if {@code samples} is not positive
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
         var silent = concealer == null;
         var channels = silent ? layout().channels() : lastChannels;
         var rate = silent ? (sampleRate() > 0 ? sampleRate() : 44100) : lastRate;
-        var chunk = Math.max(Math.max(1, lastBlockSize), rate / 50);
-        var block = outputBuffer(channels, rate, chunk);
-        chunk = block.capacity();
-        for (var remaining = samples; remaining > 0; ) {
-            var frames = Math.min(remaining, chunk);
-            if (silent) {
-                for (var plane : block.planes()) {
-                    Arrays.fill(plane, 0, frames, 0);
-                }
-            } else {
-                concealer.synthesize(block.planes(), 0, frames);
-            }
-            block.setFrames(frames);
-            output.accept(block);
-            remaining -= frames;
-        }
+        outputBuffer(channels, rate, Math.max(Math.max(1, lastBlockSize), rate / 50));
+        concealing = samples;
+        output.open();
         return samples;
+    }
+
+    /**
+     * {@return the next concealed block, silence before the first packet}
+     */
+    private AudioBuffer concealBlock() {
+        var block = buffer;
+        var frames = Math.min(concealing, block.capacity());
+        if (concealer == null) {
+            for (var plane : block.planes()) {
+                Arrays.fill(plane, 0, frames, 0);
+            }
+        } else {
+            concealer.synthesize(block.planes(), 0, frames);
+        }
+        concealing -= frames;
+        block.setFrames(frames);
+        output.open();
+        return block;
     }
 
     /**
@@ -456,13 +527,16 @@ public final class FlacDecoder implements AudioDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>A FLAC decoder buffers no samples between packets, so no block is output; the flush only
-     * checks the {@code STREAMINFO} signature when requested.
+     * <p>No block is ever held back, so this makes none due; it only checks the {@code STREAMINFO} signature when
+     * requested.
+     *
+     * @throws MediaException.Malformed {@inheritDoc}
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() throws MediaException {
+        output.requireDrained();
         checkSignature();
+        output.open();
     }
 
     /**
@@ -501,10 +575,10 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      */
     @Override
-    public void decodeIntegers(Packet packet, Consumer<IntegerAudioBuffer> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        decodePacket(packet);
+    public IntegerAudioBuffer pollIntegers() throws MediaException {
+        if (!takeExact()) {
+            return null;
+        }
         checkRange();
         var block = integers;
         if (block == null || block.channels() != lastChannels || block.sampleRate() != lastRate
@@ -514,19 +588,8 @@ public final class FlacDecoder implements AudioDecoder {
             integers = block;
         }
         block.setFrames(lastBlockSize);
-        output.accept(block);
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * <p>A FLAC decoder buffers no samples between packets, so no block is output; the flush only
-     * checks the {@code STREAMINFO} signature when requested.
-     */
-    @Override
-    public void flushIntegers(Consumer<IntegerAudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
-        checkSignature();
+        output.open();
+        return block;
     }
 
     /**
@@ -539,11 +602,15 @@ public final class FlacDecoder implements AudioDecoder {
         return true;
     }
 
+    /**
+     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Unsupported {@inheritDoc}
+     */
     @Override
-    public void decodeDoubles(Packet packet, Consumer<DoubleAudioBuffer> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        decodePacket(packet);
+    public DoubleAudioBuffer pollDoubles() throws MediaException {
+        if (!takeExact()) {
+            return null;
+        }
         var blockSize = lastBlockSize;
         var block = doubles;
         if (block == null || block.channels() != lastChannels || block.sampleRate() != lastRate
@@ -561,26 +628,15 @@ public final class FlacDecoder implements AudioDecoder {
             }
         }
         block.setFrames(blockSize);
-        output.accept(block);
+        output.open();
+        return block;
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>A FLAC decoder buffers no samples between packets, so no block is output; the flush only
-     * checks the {@code STREAMINFO} signature when requested.
-     */
-    @Override
-    public void flushDoubles(Consumer<DoubleAudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
-        checkSignature();
-    }
-
-    /**
-     * Returns whether a flush compared the {@code STREAMINFO} MD5 signature with the decoded samples
+     * Returns whether {@link #finish()} compared the {@code STREAMINFO} MD5 signature with the decoded samples
      * and found them equal.
      *
-     * <p>It is {@code false} before the flush, without {@link AudioDecoderOptions#verifyIntegrity()},
+     * <p>It is {@code false} before {@code finish}, without {@link AudioDecoderOptions#verifyIntegrity()},
      * and when the decode could not be checked: {@code STREAMINFO} absent or without a signature, or
      * a first frame after the start of the stream.
      *
@@ -633,7 +689,7 @@ public final class FlacDecoder implements AudioDecoder {
     }
 
     /**
-     * Ends the signature check of a decode that started the stream, as a flush does.
+     * Ends the signature check of a decode that started the stream, as {@link #finish()} does.
      *
      * @throws MediaException.Malformed if frames are missing, the sample count differs from
      * {@code STREAMINFO}'s, or the signature differs

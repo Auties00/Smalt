@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.container.raw.RawMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -81,11 +82,11 @@ final class Mp3Encoding {
             for (var c = 0; c < samples.length; c++) {
                 System.arraycopy(samples[c], position, planes[c], 0, count);
             }
-            encoder.encode(new AudioBuffer(layout, encoder.sampleRate(), planes, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(layout, encoder.sampleRate(), planes, count), packets::add);
             position += count;
             chunk = Math.min(65536, chunk * 3 + 7);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
