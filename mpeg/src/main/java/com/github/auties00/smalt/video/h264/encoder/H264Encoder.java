@@ -113,6 +113,11 @@ public final class H264Encoder implements VideoEncoder {
     private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
+     * Whether {@link #finish()} ran and the pictures still held are coded as they are polled.
+     */
+    private boolean finishing;
+
+    /**
      * Constructs an encoder for a picture size with {@link H264EncoderOptions#defaults()}.
      *
      * <p>Odd sizes are handled as {@link #H264Encoder(int, int, H264EncoderOptions)} describes.
@@ -246,15 +251,33 @@ public final class H264Encoder implements VideoEncoder {
     @Override
     public void encode(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
+        if (finishing) {
+            // a frame after finish() continues the stream once the held pictures are coded
+            for (var held = engine.flush(); held != null; held = engine.flush()) {
+                packets.add(held);
+            }
+            finishing = false;
+        }
         var packet = engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData());
         if (packet != null) {
             packets.add(packet);
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
+     * {@link #stats()} are those of the packet polled last.
+     */
     @Override
     public Packet poll() {
-        return packets.poll();
+        var packet = packets.poll();
+        if (packet == null && finishing) {
+            packet = engine.flush();
+            finishing = packet != null;
+        }
+        return packet;
     }
 
     /**
@@ -262,11 +285,15 @@ public final class H264Encoder implements VideoEncoder {
      *
      * <p>Encodes the pictures still held for look-ahead, oldest first. A real-time encoder holds
      * none. Later frames continue the stream.
+     *
+     * @throws IllegalStateException if the encoder is closed
      */
     @Override
     public void finish() {
-        for (var packet = engine.flush(); packet != null; packet = engine.flush()) {
+        var packet = engine.flush();
+        if (packet != null) {
             packets.add(packet);
+            finishing = true;
         }
     }
 
