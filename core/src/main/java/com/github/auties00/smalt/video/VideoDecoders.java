@@ -104,7 +104,7 @@ public final class VideoDecoders {
         }
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.missingCodec(codec, "decodable", Artifacts.decoderOf(codec));
+            throw Artifacts.missingProvider(codec, "decodable", Artifacts.decoderOf(codec));
         }
         if (refused || (dolbyVision == null && reconstructible && !track.hasAlpha()
                 && !options.dolbyVisionBaseLayer())) {

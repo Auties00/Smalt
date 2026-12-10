@@ -128,8 +128,7 @@ public final class IcoDecoder {
      * @return the decoded entry
      * @throws MediaException.Malformed if the file or the entry is invalid
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
-     * @throws MediaException.LimitExceeded if the entry exceeds the limits or decoding runs out of
-     * memory
+     * @throws MediaException.LimitExceeded if the entry exceeds the limits
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -149,8 +148,7 @@ public final class IcoDecoder {
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the file or the entry is invalid
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
-     * @throws MediaException.LimitExceeded if the entry exceeds the limits or decoding runs out of
-     * memory
+     * @throws MediaException.LimitExceeded if the entry exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
@@ -175,8 +173,7 @@ public final class IcoDecoder {
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the file or the entry is invalid
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
-     * @throws MediaException.LimitExceeded if the entry exceeds the limits or decoding runs out of
-     * memory
+     * @throws MediaException.LimitExceeded if the entry exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static DecodedImage decode(MediaSource source, int index, ImageDecoderOptions options) {

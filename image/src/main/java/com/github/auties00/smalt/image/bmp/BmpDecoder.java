@@ -163,8 +163,7 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if the headers are invalid or the pixel data is missing
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
-     * @throws MediaException.LimitExceeded if the image exceeds the default limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if the image exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -189,8 +188,7 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if the headers are invalid or the pixel data is missing
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
-     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options} or
-     * decoding runs out of memory
+     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {

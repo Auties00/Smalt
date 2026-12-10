@@ -71,7 +71,7 @@ public final class AudioDecoders {
         var codec = track.codec();
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.missingCodec(codec, "decodable", Artifacts.decoderOf(codec));
+            throw Artifacts.missingProvider(codec, "decodable", Artifacts.decoderOf(codec));
         }
         return provider.createDecoder(track, options);
     }

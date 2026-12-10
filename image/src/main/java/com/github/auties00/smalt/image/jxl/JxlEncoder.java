@@ -22,7 +22,6 @@ import com.github.auties00.smalt.image.jxl.internal.header.ColorEncoding;
 import com.github.auties00.smalt.image.jxl.internal.header.ExtraChannelInfo;
 import com.github.auties00.smalt.image.jxl.internal.header.ImageHeader;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -78,7 +77,6 @@ public final class JxlEncoder {
      *
      * @param picture the picture to encode
      * @return the JPEG XL file
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @see #encode(Picture, JxlEncoderOptions)
      */
@@ -95,7 +93,6 @@ public final class JxlEncoder {
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the color profile does not describe the picture's channels
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @throws MediaException.Io if writing the sink fails
      */
@@ -114,7 +111,6 @@ public final class JxlEncoder {
      * picture has no CMYK profile, the options have splines and the coding is lossless or the splines exceed
      * what the format allows for the image, the options set a bit depth for floating-point samples, or the
      * preview's channels do not match the picture's
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encode(Picture picture, JxlEncoderOptions options) {
@@ -122,10 +118,8 @@ public final class JxlEncoder {
         Objects.requireNonNull(options, "options");
         checkSize(picture.width(), picture.height());
         try (var _ = ParallelBands.operation()) {
-            return Guards.encoding("JPEG XL image", () -> {
-                var codestream = codestream(picture, options);
-                return wrap(codestream, options, null);
-            });
+            var codestream = codestream(picture, options);
+            return wrap(codestream, options, null);
         }
     }
 
@@ -137,7 +131,6 @@ public final class JxlEncoder {
      * @return the JPEG XL file
      * @throws IllegalArgumentException as {@link #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)}
      * describes
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @see #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)
      */
@@ -163,7 +156,6 @@ public final class JxlEncoder {
      * @return the JPEG XL file
      * @throws IllegalArgumentException as {@link #encode(Picture, JxlEncoderOptions)} describes for either image,
      * or if the binary metadata exceeds 65535 bytes
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JxlEncoderOptions options,
@@ -177,13 +169,11 @@ public final class JxlEncoder {
         var metadata = gainMap.metadata().toByteArray();
         var icc = gainMap.alternateProfile().map(ColorProfile::toByteArray).orElse(null);
         try (var _ = ParallelBands.operation()) {
-            return Guards.encoding("JPEG XL image with a gain map", () -> {
-                var map = codestream(gainMap.image(), gainMapOptions);
-                var bundle = GainMapWriter.write(metadata, icc, map);
-                var main = codestream(picture, options);
-                return CodestreamWriter.container(main, options.exif().orElse(null), options.xmp().orElse(null),
-                        CodestreamWriter.level(main, iccSize(options)), null, null, bundle);
-            });
+            var map = codestream(gainMap.image(), gainMapOptions);
+            var bundle = GainMapWriter.write(metadata, icc, map);
+            var main = codestream(picture, options);
+            return CodestreamWriter.container(main, options.exif().orElse(null), options.xmp().orElse(null),
+                    CodestreamWriter.level(main, iccSize(options)), null, null, bundle);
         }
     }
 
@@ -203,7 +193,6 @@ public final class JxlEncoder {
      * @throws IllegalArgumentException if the canvas size is invalid, there is no layer, the layers' channels
      * differ, a layer uses a blend mode that needs alpha in an image without it, or the options have splines or
      * a preview
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options) {
@@ -224,49 +213,47 @@ public final class JxlEncoder {
             checkSize(layer.picture().width(), layer.picture().height());
         }
         try (var _ = ParallelBands.operation()) {
-            return Guards.encoding("JPEG XL layered image", () -> {
-                var lossless = isLossless(layers.getFirst().picture(), options);
-                var sources = new ArrayList<JxlImageEncoder.Source>();
-                for (var layer : layers) {
-                    var source = depth(source(layer.picture(), options, lossless, false), options);
-                    if (!sources.isEmpty() && !sameChannels(sources.getFirst(), source)) {
-                        throw new IllegalArgumentException("a layer's channels, sample depth or color model differ"
-                                + " from the first layer's");
-                    }
-                    sources.add(source);
+            var lossless = isLossless(layers.getFirst().picture(), options);
+            var sources = new ArrayList<JxlImageEncoder.Source>();
+            for (var layer : layers) {
+                var source = depth(source(layer.picture(), options, lossless, false), options);
+                if (!sources.isEmpty() && !sameChannels(sources.getFirst(), source)) {
+                    throw new IllegalArgumentException("a layer's channels, sample depth or color model differ"
+                            + " from the first layer's");
                 }
-                var first = sources.getFirst();
-                var alpha = alphaIndex(first);
-                var canvas = new JxlImageEncoder.Source(width, height, first.color(), first.depth(), first.extra(),
-                        first.extraInfo(), first.colorEncoding(), first.icc(), first.orientation());
-                var header = JxlImageEncoder.header(canvas, !lossless, null, toneOf(first.colorEncoding()));
-                var out = new JxlBitWriter(4096);
-                JxlImageEncoder.writeHeaders(out, first, header);
-                for (var i = 0; i < layers.size(); i++) {
-                    var layer = layers.get(i);
-                    var mode = layer.blendMode();
-                    if (mode.usesAlpha() && alpha < 0) {
-                        throw new IllegalArgumentException("blend mode " + mode + " needs an alpha channel");
-                    }
-                    var source = sources.get(i);
-                    var frame = new HeaderWriter.Frame();
-                    frame.isLast = i == layers.size() - 1;
-                    frame.saveAsReference = frame.isLast ? 0 : 1;
-                    frame.name = layer.name();
-                    frame.blendMode = mode.code();
-                    frame.blendSource = 1;
-                    frame.blendAlpha = Math.max(alpha, 0);
-                    frame.haveCrop = layer.x() != 0 || layer.y() != 0 || source.width() != width
-                            || source.height() != height;
-                    frame.x0 = layer.x();
-                    frame.y0 = layer.y();
-                    frame.width = source.width();
-                    frame.height = source.height();
-                    var coding = coding(options, lossless, source, false);
-                    JxlImageEncoder.writeFrame(out, coded(source, options, lossless), header, frame, coding);
+                sources.add(source);
+            }
+            var first = sources.getFirst();
+            var alpha = alphaIndex(first);
+            var canvas = new JxlImageEncoder.Source(width, height, first.color(), first.depth(), first.extra(),
+                    first.extraInfo(), first.colorEncoding(), first.icc(), first.orientation());
+            var header = JxlImageEncoder.header(canvas, !lossless, null, toneOf(first.colorEncoding()));
+            var out = new JxlBitWriter(4096);
+            JxlImageEncoder.writeHeaders(out, first, header);
+            for (var i = 0; i < layers.size(); i++) {
+                var layer = layers.get(i);
+                var mode = layer.blendMode();
+                if (mode.usesAlpha() && alpha < 0) {
+                    throw new IllegalArgumentException("blend mode " + mode + " needs an alpha channel");
                 }
-                return wrap(out.toByteArray(), options, null);
-            });
+                var source = sources.get(i);
+                var frame = new HeaderWriter.Frame();
+                frame.isLast = i == layers.size() - 1;
+                frame.saveAsReference = frame.isLast ? 0 : 1;
+                frame.name = layer.name();
+                frame.blendMode = mode.code();
+                frame.blendSource = 1;
+                frame.blendAlpha = Math.max(alpha, 0);
+                frame.haveCrop = layer.x() != 0 || layer.y() != 0 || source.width() != width
+                        || source.height() != height;
+                frame.x0 = layer.x();
+                frame.y0 = layer.y();
+                frame.width = source.width();
+                frame.height = source.height();
+                var coding = coding(options, lossless, source, false);
+                JxlImageEncoder.writeFrame(out, coded(source, options, lossless), header, frame, coding);
+            }
+            return wrap(out.toByteArray(), options, null);
         }
     }
 
@@ -310,7 +297,7 @@ public final class JxlEncoder {
      * @throws MediaException.Malformed if the JPEG file is invalid or truncated
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
-     * @throws MediaException.LimitExceeded if the file exceeds the default limits or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
      */
@@ -339,7 +326,7 @@ public final class JxlEncoder {
      * @throws MediaException.Malformed if the JPEG file is invalid or truncated
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
-     * @throws MediaException.LimitExceeded if the file exceeds the default limits or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) {
@@ -357,8 +344,7 @@ public final class JxlEncoder {
      * @throws MediaException.Malformed if the JPEG file is invalid or truncated
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
-     * @throws MediaException.LimitExceeded if the file or the image exceeds the limits, or encoding runs out of
-     * memory
+     * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options, MediaLimits limits) {
@@ -367,8 +353,7 @@ public final class JxlEncoder {
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
             var data = SourceBytes.readAll(jpeg, limits, false);
-            return Guards.encoding("JPEG XL recompressed JPEG", () -> JpegRecompressor.recompress(data,
-                    options.effort(), limits));
+            return JpegRecompressor.recompress(data, options.effort(), limits);
         }
     }
 

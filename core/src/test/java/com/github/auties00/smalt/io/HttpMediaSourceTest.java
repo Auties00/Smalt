@@ -452,8 +452,10 @@ class HttpMediaSourceTest {
             var options = FAST.toBuilder().streamOptions(StreamSourceOptions.memoryOnly().toBuilder()
                     .memoryBudget(64 << 10).build()).build();
             try (var source = MediaSource.of(server.uri("/budget.bin"), options)) {
-                assertThrows(MediaException.LimitExceeded.class, () -> source.readFully(0, new byte[1 << 20], 0,
+                var failure = assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[1 << 20], 0,
                         1 << 20));
+                assertInstanceOf(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
+                        failure.getCause());
             }
         }
     }

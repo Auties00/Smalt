@@ -20,6 +20,11 @@ final class Coverage {
      */
     static final long MAX_PIXELS = 1L << 26;
 
+    /**
+     * The most line segments an outline may have.
+     */
+    static final int MAX_SEGMENTS = 1 << 24;
+
     int left;
     int top;
     int width;
@@ -28,7 +33,8 @@ final class Coverage {
 
     Coverage(int left, int top, int width, int height) {
         if ((long) width * height > MAX_PIXELS) {
-            throw new MediaException.LimitExceeded("a subtitle mask of " + width + "x" + height + " is too large");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS, (long) width * height,
+                    MAX_PIXELS, "a subtitle mask of " + width + "x" + height + " is too large");
         }
         this.left = left;
         this.top = top;
@@ -78,8 +84,10 @@ final class Coverage {
                 return;
             }
             if (count + 4 > lines.length) {
-                if (lines.length >= 1 << 26) {
-                    throw new MediaException.LimitExceeded("a subtitle outline has too many segments");
+                if (lines.length >= MAX_SEGMENTS * 4) {
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.ENTRIES,
+                            MAX_SEGMENTS + 1L, MAX_SEGMENTS, "a subtitle outline has more than " + MAX_SEGMENTS
+                            + " segments");
                 }
                 lines = Arrays.copyOf(lines, 2 * lines.length);
             }

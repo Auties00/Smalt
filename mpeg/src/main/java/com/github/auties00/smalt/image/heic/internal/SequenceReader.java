@@ -688,8 +688,6 @@ public final class SequenceReader implements AnimationReader {
             return frame;
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding a HEIC sequence");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed HEIC sequence", exception);
         }
@@ -770,8 +768,6 @@ public final class SequenceReader implements AnimationReader {
             seekFrom(Math.max(0, micros));
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while seeking a HEIC sequence");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed HEIC sequence", exception);
         }

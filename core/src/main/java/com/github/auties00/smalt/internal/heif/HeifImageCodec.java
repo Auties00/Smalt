@@ -343,7 +343,7 @@ public interface HeifImageCodec {
     static HeifImageCodec require(ImageFormat format) {
         var codec = find(format);
         if (codec == null) {
-            throw Artifacts.missingCodec(format, "decodable", Artifacts.imageDecoderOf(format));
+            throw Artifacts.missingProvider(format, "decodable", Artifacts.imageDecoderOf(format));
         }
         return codec;
     }

@@ -55,7 +55,7 @@ public final class WriterSupport {
                 throw new IllegalArgumentException(container + " files cannot carry " + codec.displayName());
             }
             if (!encodable.test(codec)) {
-                throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
+                throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
             }
             return codec;
         }
@@ -68,7 +68,7 @@ public final class WriterSupport {
             throw new IllegalArgumentException(container + " files cannot carry " + kind);
         }
         var first = defaults.getFirst();
-        throw Artifacts.missingCodec(first, "encodable", Artifacts.encoderOf(first));
+        throw Artifacts.missingProvider(first, "encodable", Artifacts.encoderOf(first));
     }
 
     /**
@@ -83,7 +83,7 @@ public final class WriterSupport {
     public static Codec codec(Optional<Codec> requested, Predicate<Codec> encodable) {
         var codec = requested.orElseThrow(() -> new IllegalArgumentException("a writer over a muxer needs a codec"));
         if (!encodable.test(codec)) {
-            throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
+            throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
         }
         return codec;
     }

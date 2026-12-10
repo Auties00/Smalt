@@ -88,7 +88,6 @@ public final class PngDecoder {
      * @return the image summary
      * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
-     * @throws MediaException.LimitExceeded if probing runs out of memory
      * @throws MediaException.Io if reading the source fails
      */
     public static ImageInfo probe(MediaSource source) {
@@ -136,7 +135,6 @@ public final class PngDecoder {
      * @return the chunks
      * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
-     * @throws MediaException.LimitExceeded if reading runs out of memory
      * @throws MediaException.Io if reading the source fails
      */
     public static PngAncillaryChunks readAncillaryChunks(MediaSource source, ImageDecoderOptions options) {
@@ -161,8 +159,7 @@ public final class PngDecoder {
      * @return the decoded image
      * @throws MediaException.Malformed if the datastream is invalid, truncated or corrupt
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
-     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options} or
-     * decoding runs out of memory
+     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -187,8 +184,7 @@ public final class PngDecoder {
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the datastream is invalid, truncated or corrupt
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
-     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options} or
-     * decoding runs out of memory
+     * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {

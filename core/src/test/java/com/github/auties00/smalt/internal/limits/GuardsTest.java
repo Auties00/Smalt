@@ -11,8 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Covers the failure translation of the decoder and encoder entry points and the unlimited probe
- * limits.
+ * Covers the failure translation of the decoder entry points and the unlimited probe limits.
  */
 class GuardsTest {
     @Nested
@@ -46,16 +45,14 @@ class GuardsTest {
         }
 
         @Test
-        @DisplayName("turns running out of memory or stack into LimitExceeded")
-        void limits() {
-            var memory = assertThrows(MediaException.LimitExceeded.class, () -> Guards.malformed("GIF datastream", () -> {
+        @DisplayName("never translates running out of memory or stack")
+        void errors() {
+            assertThrows(OutOfMemoryError.class, () -> Guards.malformed("GIF datastream", () -> {
                 throw new OutOfMemoryError();
             }));
-            assertEquals("GIF datastream needs more memory than is available", memory.getMessage());
-            var stack = assertThrows(MediaException.LimitExceeded.class, () -> Guards.malformed("raw file", () -> {
+            assertThrows(StackOverflowError.class, () -> Guards.malformed("JPEG stream", () -> {
                 throw new StackOverflowError();
             }));
-            assertEquals("raw file nests too deeply", stack.getMessage());
         }
 
         @Test
@@ -82,30 +79,14 @@ class GuardsTest {
         }
     }
 
-    @Nested
-    @DisplayName("encoder policy")
-    class Encoder {
-        @Test
-        @DisplayName("lets programming errors propagate and turns only running out of memory into LimitExceeded")
-        void policy() {
-            assertThrows(IllegalStateException.class, () -> Guards.encoding("WebP image", () -> {
-                throw new IllegalStateException();
-            }));
-            assertThrows(MediaException.LimitExceeded.class, () -> Guards.encoding("WebP image", () -> {
-                throw new OutOfMemoryError();
-            }));
-            assertThrows(StackOverflowError.class, () -> Guards.encoding("WebP image", () -> {
-                throw new StackOverflowError();
-            }));
-        }
-    }
-
     @Test
     @DisplayName("the unlimited probe limits accept the largest sizes and equal the probes' former copies")
     void unlimited() {
         assertEquals(MediaLimits.builder().maxDimension(Integer.MAX_VALUE).maxPixels(Long.MAX_VALUE)
-                .maxFrames(Integer.MAX_VALUE).maxChannels(Integer.MAX_VALUE).maxBytes(Long.MAX_VALUE).build(),
-                LimitChecks.UNLIMITED);
+                .maxFrames(Integer.MAX_VALUE).maxChannels(Integer.MAX_VALUE).maxBytes(Long.MAX_VALUE)
+                .maxEntries(Integer.MAX_VALUE).maxDepth(Integer.MAX_VALUE).build(), LimitChecks.UNLIMITED);
+        LimitChecks.checkEntries(LimitChecks.UNLIMITED, Integer.MAX_VALUE, "entries");
+        LimitChecks.checkDepth(LimitChecks.UNLIMITED, Integer.MAX_VALUE, "levels");
         LimitChecks.checkPicture(LimitChecks.UNLIMITED, Integer.MAX_VALUE, 1);
         LimitChecks.checkChannels(LimitChecks.UNLIMITED, 255);
         LimitChecks.checkFrames(LimitChecks.UNLIMITED, Integer.MAX_VALUE);

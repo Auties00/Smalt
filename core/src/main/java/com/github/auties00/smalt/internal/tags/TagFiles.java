@@ -78,7 +78,7 @@ public final class TagFiles {
         if (opener == null) {
             var provider = editor(format, name);
             if (provider == null) {
-                throw Artifacts.unsupportedContainer(name, "tag-editable", provided(format, name) ? null
+                throw Artifacts.missingProvider(format, name, "tag-editable", provided(format, name) ? null
                         : Artifacts.containerOf(format));
             }
             opener = (input, bounds) -> new ProvidedTagFile(provider, input, bounds);

@@ -58,7 +58,6 @@ public interface AnimationWriter extends AutoCloseable {
      *                                      the duration is negative or exceeds what the format
      *                                      stores
      * @throws IllegalStateException        if the writer is finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     void write(RgbaPicture picture, long durationMicros);
 
@@ -75,7 +74,6 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws IllegalArgumentException     if the picture size differs from the canvas size, or
      *                                      the duration exceeds what the format stores
      * @throws IllegalStateException        if the writer is finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     default void write(AnimationFrame frame) {
         write(ImageOps.toRgba(frame.picture()), frame.durationMicros());

@@ -1097,7 +1097,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param keyId the key identifier
      * @return the cipher
      * @throws MediaException.MissingKey if the keys do not know the key
-     * @throws MediaException.Unsupported if the key the keys return is not 16 bytes long
+     * @throws IllegalStateException if the key the keys return is not 16 bytes long
      */
     private CencCipher cipher(byte[] keyId) {
         var cipher = ciphers.get(keyId);
@@ -1110,8 +1110,8 @@ public final class Mp4Demuxer implements Demuxer {
             var key = keys.find(keyId.clone()).orElseThrow(() -> new MediaException.MissingKey(keyId,
                     "no decryption key for key ID " + HexFormat.of().formatHex(keyId)));
             if (key.length != 16) {
-                throw new MediaException.Unsupported.Feature("mp4 encryption", "the key of key ID "
-                        + HexFormat.of().formatHex(keyId) + " is " + key.length + " bytes, not 16");
+                throw new IllegalStateException("the decryption keys returned a key of " + key.length
+                        + " bytes, not 16, for key ID " + HexFormat.of().formatHex(keyId));
             }
             cipher = new CencCipher(key);
             ciphersById.put(id, cipher);

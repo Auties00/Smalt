@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -96,7 +97,7 @@ class HlsDemuxerTest {
                     #EXT-X-KEY:METHOD=AES-128,URI="k.bin",IV=0x1F
                     #EXTINF:2,
                     sub/next.ts
-                    """), "media/index.m3u8");
+                    """, MediaLimits.DEFAULT), "media/index.m3u8", MediaLimits.DEFAULT);
             var segments = playlist.segments();
             assertEquals(3, segments.size(), "the gap is skipped");
             assertEquals(new HlsPlaylist.Segment("media/all.ts", 50, 100, 2_000_000, null, null, 7, 0, 0,
@@ -157,7 +158,7 @@ class HlsDemuxerTest {
                     #EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://last",KEYFORMAT="com.apple.streamingkeydelivery"
                     #EXTINF:2,
                     e.mp4
-                    """), "");
+                    """, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var keys = playlist.segments().stream().map(segment -> segment.key() == null ? "clear"
                     : segment.key().uri()).toList();
             assertEquals(List.of("one.bin", "one.bin", "two.bin", "clear", "skd://last"), keys);

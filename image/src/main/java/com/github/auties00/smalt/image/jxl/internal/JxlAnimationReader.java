@@ -170,8 +170,6 @@ public final class JxlAnimationReader implements AnimationReader {
             return frame;
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding a JPEG XL frame");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed JPEG XL frame", exception);
         }

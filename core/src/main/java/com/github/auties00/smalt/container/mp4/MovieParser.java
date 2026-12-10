@@ -41,11 +41,6 @@ final class MovieParser {
     static final int PCM_FRAMES_PER_PACKET = 1024;
 
     /**
-     * The largest number of tracks accepted in one movie.
-     */
-    private static final int MAX_TRACKS = 1024;
-
-    /**
      * The limits bounding sample counts, picture sizes and channel counts.
      */
     private final MediaLimits limits;
@@ -165,9 +160,7 @@ final class MovieParser {
                     sawHeader = true;
                 }
                 case BoxTypes.TRAK -> {
-                    if (tracks.size() >= MAX_TRACKS) {
-                        throw new MediaException.LimitExceeded("movie has more than " + MAX_TRACKS + " tracks");
-                    }
+                    LimitChecks.checkEntries(limits, tracks.size() + 1L, "tracks of an MP4 movie");
                     var track = parseTrack(box);
                     if (track != null) {
                         tracks.add(track);

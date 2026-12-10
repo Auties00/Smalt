@@ -106,8 +106,7 @@ public final class JxlDecoder {
      * @param source the file
      * @return the summary
      * @throws MediaException.Malformed if the headers are invalid or truncated
-     * @throws MediaException.LimitExceeded if the file exceeds the default byte limit or probing runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if the file exceeds the default byte limit
      * @throws MediaException.Io if reading the source fails
      */
     public static ImageInfo probe(MediaSource source) {
@@ -129,8 +128,7 @@ public final class JxlDecoder {
      * @return the decoded image
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -163,8 +161,7 @@ public final class JxlDecoder {
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
@@ -196,8 +193,7 @@ public final class JxlDecoder {
      * @return the preview, or empty when the file has none
      * @throws MediaException.Malformed if the file or its preview frame is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      * @see #decodePreview(MediaSource, ImageDecoderOptions)
      */
@@ -218,8 +214,7 @@ public final class JxlDecoder {
      * @return the preview, whose source size is the size of the full image, or empty when the file has none
      * @throws MediaException.Malformed if the file or its preview frame is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static Optional<DecodedImage> decodePreview(MediaSource source, ImageDecoderOptions options) {
@@ -244,8 +239,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file, its {@code jhgm} box or the gain map codestream is invalid,
      * corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
@@ -266,8 +260,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file, its {@code jhgm} box or the gain map codestream is invalid,
      * corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static Optional<JxlGainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) {
@@ -461,8 +454,7 @@ public final class JxlDecoder {
      * @param source the file
      * @return the planes of every channel
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      * @see #decodeFloat(MediaSource, ImageDecoderOptions)
      */
@@ -480,8 +472,7 @@ public final class JxlDecoder {
      * @param options the limits; the other options are ignored
      * @return the planes of every channel
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static JxlFloatImage decodeFloat(MediaSource source, ImageDecoderOptions options) {

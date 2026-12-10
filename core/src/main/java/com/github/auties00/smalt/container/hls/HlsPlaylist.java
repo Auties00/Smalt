@@ -1,7 +1,9 @@
 package com.github.auties00.smalt.container.hls;
 
 import com.github.auties00.smalt.container.internal.Uris;
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -28,16 +30,6 @@ import java.util.regex.Pattern;
  */
 final class HlsPlaylist {
     /**
-     * The most lines a playlist may have.
-     */
-    private static final int MAX_LINES = 1 << 20;
-
-    /**
-     * The most segments a media playlist may list.
-     */
-    private static final int MAX_SEGMENTS = 1 << 16;
-
-    /**
      * The forms of an {@code EXT-X-PROGRAM-DATE-TIME}: an ISO 8601 offset date and time, and the same with an offset
      * without a colon ({@code +0100}), which servers also write.
      */
@@ -56,11 +48,6 @@ final class HlsPlaylist {
     private static final Set<String> PLAIN_TAGS = Set.of("#EXT-X-VERSION", "#EXT-X-TARGETDURATION",
             "#EXT-X-MEDIA-SEQUENCE", "#EXT-X-DISCONTINUITY-SEQUENCE", "#EXT-X-PROGRAM-DATE-TIME",
             "#EXT-X-PLAYLIST-TYPE", "#EXT-X-BYTERANGE", "#EXT-X-BITRATE", "#EXT-X-DEFINE");
-
-    /**
-     * The most variables a playlist may define.
-     */
-    private static final int MAX_VARIABLES = 1 << 12;
 
     private HlsPlaylist() {
         throw new AssertionError();
@@ -262,11 +249,12 @@ final class HlsPlaylist {
      * Splits playlist text into its lines.
      *
      * @param text the text, a byte order mark removed
+     * @param limits bounds the entries of the playlist
      * @return the lines without their line ends and trailing blanks
      * @throws MediaException.Malformed if the first line is not {@code #EXTM3U}
      * @throws MediaException.LimitExceeded if the playlist has too many lines
      */
-    static List<String> lines(String text) {
+    static List<String> lines(String text, MediaLimits limits) {
         var lines = new ArrayList<String>();
         var start = 0;
         while (start <= text.length()) {
@@ -276,9 +264,7 @@ final class HlsPlaylist {
             }
             var line = text.substring(start, end).stripTrailing();
             lines.add(line);
-            if (lines.size() > MAX_LINES) {
-                throw new MediaException.LimitExceeded("an HLS playlist of more than " + MAX_LINES + " lines");
-            }
+            LimitChecks.checkEntries(limits, lines.size(), "lines of an HLS playlist");
             start = end + 1;
         }
         if (lines.isEmpty() || !lines.getFirst().equals("#EXTM3U")) {
@@ -347,12 +333,13 @@ final class HlsPlaylist {
      * @param lines the playlist lines
      * @param uri the location of the playlist, whose query {@code QUERYPARAM} reads; empty when unknown
      * @param imported the variables of the master playlist, or {@code null} when the playlist is the master playlist
+     * @param limits bounds the entries of the playlist
      * @return the substituted lines and the variables
      * @throws MediaException.Malformed if a definition is malformed or repeated, or a reference names no variable
      * defined before it
      * @throws MediaException.LimitExceeded if the playlist defines too many variables
      */
-    static Defined define(List<String> lines, String uri, Map<String, String> imported) {
+    static Defined define(List<String> lines, String uri, Map<String, String> imported, MediaLimits limits) {
         var defines = false;
         for (var line : lines) {
             if (line.startsWith("#EXT-X-DEFINE:") || line.contains("{$")) {
@@ -367,7 +354,7 @@ final class HlsPlaylist {
         var result = new ArrayList<String>(lines.size());
         for (var line : lines) {
             if (line.startsWith("#EXT-X-DEFINE:")) {
-                define(attributes(line.substring("#EXT-X-DEFINE:".length())), uri, imported, variables);
+                define(attributes(line.substring("#EXT-X-DEFINE:".length())), uri, imported, variables, limits);
                 result.add(line);
             } else if (line.isBlank() || line.startsWith("#") && !line.startsWith("#EXT")) {
                 result.add(line);
@@ -393,9 +380,10 @@ final class HlsPlaylist {
      * @param uri the location of the playlist
      * @param imported the variables of the master playlist, or {@code null} in the master playlist
      * @param variables the variables defined so far, which receive it
+     * @param limits bounds the variables defined
      */
     private static void define(Map<String, String> attributes, String uri, Map<String, String> imported,
-                               Map<String, String> variables) {
+                               Map<String, String> variables, MediaLimits limits) {
         var forms = (attributes.containsKey("NAME") ? 1 : 0) + (attributes.containsKey("IMPORT") ? 1 : 0)
                 + (attributes.containsKey("QUERYPARAM") ? 1 : 0);
         if (forms != 1) {
@@ -436,9 +424,7 @@ final class HlsPlaylist {
         if (variables.putIfAbsent(name, value) != null) {
             throw new MediaException.Malformed("two EXT-X-DEFINE of " + name);
         }
-        if (variables.size() > MAX_VARIABLES) {
-            throw new MediaException.LimitExceeded("an HLS playlist of more than " + MAX_VARIABLES + " variables");
-        }
+        LimitChecks.checkEntries(limits, variables.size(), "variables of an HLS playlist");
     }
 
     /**
@@ -573,11 +559,12 @@ final class HlsPlaylist {
      *
      * @param lines the playlist lines, its variables substituted
      * @param base the location of the playlist, against which its URIs resolve
+     * @param limits bounds the entries of the playlist
      * @return the playlist
      * @throws MediaException.Malformed if a tag or a byte range is malformed
      * @throws MediaException.LimitExceeded if the playlist lists too many segments or parts
      */
-    static MediaPlaylist media(List<String> lines, String base) {
+    static MediaPlaylist media(List<String> lines, String base, MediaLimits limits) {
         var segments = new ArrayList<Segment>();
         var ends = new HashMap<String, Long>();
         var sequence = 0L;
@@ -704,10 +691,7 @@ final class HlsPlaylist {
                             sequence, discontinuity, add(position, partOffset),
                             date == Segment.NO_DATE ? date : add(date, partOffset)), partIndex,
                             "YES".equals(attributes.get("INDEPENDENT")), position));
-                    if (parts.size() > MAX_SEGMENTS) {
-                        throw new MediaException.LimitExceeded("an HLS media playlist of more than " + MAX_SEGMENTS
-                                + " parts");
-                    }
+                    LimitChecks.checkEntries(limits, parts.size(), "partial segments of an HLS media playlist");
                 }
                 partIndex++;
                 partOffset = add(partOffset, partDuration);
@@ -752,10 +736,7 @@ final class HlsPlaylist {
                 if (!gap) {
                     segments.add(new Segment(uri, offset, length, duration, section, inForce(keys), sequence,
                             discontinuity, position, date));
-                    if (segments.size() > MAX_SEGMENTS) {
-                        throw new MediaException.LimitExceeded("an HLS media playlist of more than " + MAX_SEGMENTS
-                                + " segments");
-                    }
+                    LimitChecks.checkEntries(limits, segments.size(), "segments of an HLS media playlist");
                 }
                 sequence = add(sequence, 1);
                 position = add(position, duration);

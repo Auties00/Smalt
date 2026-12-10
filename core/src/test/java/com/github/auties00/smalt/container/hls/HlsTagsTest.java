@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -41,11 +42,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("HLS playlist tags")
 class HlsTagsTest {
     private static List<String> lines(String text) {
-        return HlsPlaylist.lines(text);
+        return HlsPlaylist.lines(text, MediaLimits.DEFAULT);
     }
 
     private static HlsPlaylist.MediaPlaylist media(String text) {
-        return HlsPlaylist.media(HlsPlaylist.define(lines(text), "", Map.of()).lines(), "");
+        return HlsPlaylist.media(HlsPlaylist.define(lines(text), "", Map.of(), MediaLimits.DEFAULT).lines(), "", MediaLimits.DEFAULT);
     }
 
     /** A resolver of in-memory files that ignores the query of a location, and records every location asked. */
@@ -124,9 +125,9 @@ class HlsTagsTest {
                     #EXT-X-KEY:METHOD=AES-128,URI="{$dir}/k.bin",IV=0x{$iv}
                     #EXTINF:2,a {$title} b
                     {$dir}/s.ts
-                    """), "", Map.of());
+                    """), "", Map.of(), MediaLimits.DEFAULT);
             assertEquals(Map.of("dir", "media", "iv", "1F"), defined.variables());
-            var playlist = HlsPlaylist.media(defined.lines(), "");
+            var playlist = HlsPlaylist.media(defined.lines(), "", MediaLimits.DEFAULT);
             assertEquals("media/s.ts", playlist.segments().getFirst().uri());
             assertEquals("media/k.bin", playlist.segments().getFirst().key().uri());
             assertEquals(0x1F, playlist.segments().getFirst().key().iv()[15]);
@@ -142,7 +143,7 @@ class HlsTagsTest {
                     #EXT-X-DEFINE:QUERYPARAM="token"
                     #EXT-X-STREAM-INF:BANDWIDTH=1
                     {$cdn}/v.m3u8?token={$token}
-                    """), "https://origin.example/master.m3u8?a=1&token=x%2Fy", null);
+                    """), "https://origin.example/master.m3u8?a=1&token=x%2Fy", null, MediaLimits.DEFAULT);
             assertEquals("https://cdn.example/v.m3u8?token=x/y", HlsPlaylist.master(master.lines(), "",
                     master.variables()).variants().getFirst().uri());
             var media = HlsPlaylist.define(lines("""
@@ -150,8 +151,8 @@ class HlsTagsTest {
                     #EXT-X-DEFINE:IMPORT="cdn"
                     #EXTINF:1,
                     {$cdn}/s.ts
-                    """), "v.m3u8", master.variables());
-            assertEquals("https://cdn.example/s.ts", HlsPlaylist.media(media.lines(), "").segments().getFirst().uri());
+                    """), "v.m3u8", master.variables(), MediaLimits.DEFAULT);
+            assertEquals("https://cdn.example/s.ts", HlsPlaylist.media(media.lines(), "", MediaLimits.DEFAULT).segments().getFirst().uri());
         }
 
         @ParameterizedTest(name = "{0}")
@@ -164,7 +165,7 @@ class HlsTagsTest {
         void malformed(String tags) {
             var text = "#EXTM3U\n" + tags + "\n";
             var uri = tags.contains("\"t\"") ? "v.m3u8?t=%2" : "v.m3u8";
-            assertThrows(MediaException.Malformed.class, () -> HlsPlaylist.define(lines(text), uri, Map.of()));
+            assertThrows(MediaException.Malformed.class, () -> HlsPlaylist.define(lines(text), uri, Map.of(), MediaLimits.DEFAULT));
         }
 
         @Test

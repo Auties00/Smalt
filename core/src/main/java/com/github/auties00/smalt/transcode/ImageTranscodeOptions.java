@@ -226,7 +226,7 @@ public final class ImageTranscodeOptions {
      * when even its smallest size does not fit, the steps are repeated keeping every second frame,
      * then every fourth and so on, each kept frame shown for the time of the frames it replaces, so
      * the animation keeps its duration. A budget no encoding fits fails the transcode with a
-     * {@link com.github.auties00.smalt.exception.MediaException.LimitExceeded}.
+     * {@link com.github.auties00.smalt.exception.MediaException.TargetUnreachable}.
      */
     public OptionalLong maxBytes() {
         return maxBytes == 0 ? OptionalLong.empty() : OptionalLong.of(maxBytes);

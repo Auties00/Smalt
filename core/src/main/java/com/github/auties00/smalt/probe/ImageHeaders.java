@@ -87,7 +87,6 @@ final class ImageHeaders {
      * @param format the format recognized from its leading bytes
      * @return the picture description
      * @throws MediaException.Malformed if the headers are corrupt or declare no picture size
-     * @throws MediaException.LimitExceeded if the headers need more memory than is available
      * @throws MediaException.Io if reading the source fails
      */
     static Header read(MediaSource source, ImageFormat format) {

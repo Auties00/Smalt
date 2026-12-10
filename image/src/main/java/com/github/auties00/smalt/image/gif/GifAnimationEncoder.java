@@ -90,7 +90,6 @@ public final class GifAnimationEncoder {
      * @param sink the output; not closed
      * @return the writer
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas buffers do not fit in memory
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
      * {@link Integer#MAX_VALUE} pixels
      */
@@ -107,7 +106,6 @@ public final class GifAnimationEncoder {
      * @param canvasWidth the canvas width, from 1 to 65535
      * @param canvasHeight the canvas height, from 1 to 65535
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas buffers do not fit in memory
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
      * {@link Integer#MAX_VALUE} pixels
      * @see #GifAnimationEncoder(int, int, GifEncoderOptions)
@@ -123,7 +121,6 @@ public final class GifAnimationEncoder {
      * @param canvasHeight the canvas height, from 1 to 65535
      * @param options the palette, dithering, transparency, lossless and loop settings
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas buffers do not fit in memory
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
      * {@link Integer#MAX_VALUE} pixels
      */
@@ -135,12 +132,7 @@ public final class GifAnimationEncoder {
         GifEncoder.checkDimensions(canvasWidth, canvasHeight);
         this.canvasWidth = canvasWidth;
         this.canvasHeight = canvasHeight;
-        try {
-            this.core = new GifEncoderCore(canvasWidth, canvasHeight, options);
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("a GIF canvas of " + canvasWidth + "x" + canvasHeight
-                    + " does not fit in memory");
-        }
+        this.core = new GifEncoderCore(canvasWidth, canvasHeight, options);
     }
 
     /**
@@ -155,7 +147,6 @@ public final class GifAnimationEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot
      * be coded exactly
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(RgbaPicture frame, int delayCentiseconds) {
         try (var _ = ParallelBands.operation(operation)) {
@@ -170,11 +161,7 @@ public final class GifAnimationEncoder {
             if (delayCentiseconds < 0 || delayCentiseconds > GifEncoderCore.MAX_DELAY) {
                 throw new IllegalArgumentException("delay " + delayCentiseconds + " is outside 0..65535");
             }
-            try {
-                core.add(frame.pixels(), frame.stride(), frame.hasAlpha(), delayCentiseconds);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding a GIF animation");
-            }
+            core.add(frame.pixels(), frame.stride(), frame.hasAlpha(), delayCentiseconds);
             hasFrames = true;
         }
     }
@@ -193,7 +180,6 @@ public final class GifAnimationEncoder {
      * duration is negative, or the delay exceeds 65535 hundredths of a second
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot be coded exactly
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(Picture frame, Duration duration) {
         Objects.requireNonNull(frame, "frame");
@@ -213,7 +199,6 @@ public final class GifAnimationEncoder {
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.Io if writing the sink fails
      */
     public void finish(MediaSink sink) {
@@ -228,7 +213,6 @@ public final class GifAnimationEncoder {
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public byte[] finish() {
         try (var _ = ParallelBands.operation(operation)) {
@@ -239,11 +223,7 @@ public final class GifAnimationEncoder {
                 throw new IllegalStateException("no frame was added");
             }
             finished = true;
-            try {
-                return core.finish();
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding a GIF animation");
-            }
+            return core.finish();
         }
     }
 

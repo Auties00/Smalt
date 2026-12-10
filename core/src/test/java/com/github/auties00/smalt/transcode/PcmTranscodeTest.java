@@ -227,14 +227,14 @@ class PcmTranscodeTest {
         @DisplayName("name the artifact of a missing encoder before writing anything")
         void missingEncoder() {
             var output = MediaSink.memory();
-            var opus = assertThrows(MediaException.Unsupported.MissingCodec.class, () -> Transcoder.transcode(MediaSource.of(wav()), output,
+            var opus = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Transcoder.transcode(MediaSource.of(wav()), output,
                     TranscodeOptions.of(OutputContainer.OGG)));
             assertEquals("smalt-audio", opus.artifact().orElseThrow());
-            var aac = assertThrows(MediaException.Unsupported.MissingCodec.class, () -> Transcoder.transcode(MediaSource.of(wav()), output,
+            var aac = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Transcoder.transcode(MediaSource.of(wav()), output,
                     TranscodeOptions.of(OutputContainer.ADTS)));
             assertEquals("smalt-mpeg", aac.artifact().orElseThrow());
             // M4A carries no PCM, so the default policy encodes AAC; MP4 carries it and copies it
-            var m4a = assertThrows(MediaException.Unsupported.MissingCodec.class,
+            var m4a = assertThrows(MediaException.Unsupported.MissingProvider.class,
                     () -> Transcoder.transcode(MediaSource.of(wav()), output,
                             TranscodeOptions.of(OutputContainer.M4A)));
             assertEquals("smalt-mpeg", m4a.artifact().orElseThrow());
@@ -250,7 +250,7 @@ class PcmTranscodeTest {
         void transportStream() {
             // the 44.1 kHz input has no transport stream carriage, so the default policy encodes AAC
             var output = MediaSink.memory();
-            var aac = assertThrows(MediaException.Unsupported.MissingCodec.class, () -> Transcoder.transcode(MediaSource.of(wav()),
+            var aac = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Transcoder.transcode(MediaSource.of(wav()),
                     output, TranscodeOptions.of(OutputContainer.MPEG_TS)));
             assertEquals("smalt-mpeg", aac.artifact().orElseThrow());
             var tone = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 48_000);

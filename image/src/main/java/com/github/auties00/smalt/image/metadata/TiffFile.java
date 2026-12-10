@@ -99,7 +99,7 @@ final class TiffFile implements ImageFile {
      * The directory policy: up to 65536 entries, a directory cut off by the end of the file
      * clamped to its whole entries, unknown types kept with an unknown size.
      */
-    static final Ifd.Policy POLICY = new Ifd.Policy(1 << 16, true, 0, Long.MAX_VALUE);
+    static final Ifd.Policy POLICY = new Ifd.Policy(1 << 16, true, 0);
 
     /**
      * The tags of TIFF 6.0, its technical notes and the extensions in common use that lay out or

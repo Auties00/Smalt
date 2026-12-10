@@ -182,8 +182,10 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param source the playlist, master or media, not closed by the demuxer
      * @param options the limits, the resolver of the files the playlist names, and the decryption keys
-     * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, or a key method or format
-     * cannot be decrypted
+     * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, or a key method cannot be
+     * decrypted
+     * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
+     * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails
@@ -200,8 +202,10 @@ public final class HlsDemuxer implements Demuxer {
      * @param source the playlist, master or media, not closed by the demuxer
      * @param options the limits, the resolver of the files the playlist names, and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
-     * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, a key method or format
-     * cannot be decrypted, or a live media playlist read on its own is to be followed
+     * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, a key method cannot be
+     * decrypted, or a live media playlist read on its own is to be followed
+     * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
+     * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
@@ -223,13 +227,13 @@ public final class HlsDemuxer implements Demuxer {
      */
     private HlsDemuxer(String playlistText, String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions) {
         Objects.requireNonNull(hlsOptions, "hlsOptions");
-        var lines = HlsPlaylist.lines(playlistText);
+        var lines = HlsPlaylist.lines(playlistText, options.limits());
         var resolver = options.dataReferences();
         var keys = new HashMap<String, byte[]>();
         var planned = new ArrayList<Planned>();
         HlsPlaylist.Start start = null;
         if (HlsPlaylist.isMaster(lines)) {
-            var defined = HlsPlaylist.define(lines, uri, null);
+            var defined = HlsPlaylist.define(lines, uri, null, options.limits());
             var master = HlsPlaylist.master(defined.lines(), uri, defined.variables());
             this.variants = master.variants().stream().map(HlsVariant::of).toList();
             for (var key : master.sessionKeys()) {
@@ -260,7 +264,8 @@ public final class HlsDemuxer implements Demuxer {
             start = master.start();
         } else {
             this.variants = List.of();
-            var playlist = HlsPlaylist.media(HlsPlaylist.define(lines, uri, Map.of()).lines(), uri);
+            var playlist = HlsPlaylist.media(HlsPlaylist.define(lines, uri, Map.of(), options.limits()).lines(), uri,
+                    options.limits());
             planned.add(new Planned(uri, playlist, null, playlistText, Map.of()));
         }
         if (!hlsOptions.honorsStart()) {
@@ -836,8 +841,10 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param playlist the master or media playlist
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method or
-     * format cannot be decrypted
+     * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
+     * cannot be decrypted
+     * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
+     * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails
@@ -853,8 +860,10 @@ public final class HlsDemuxer implements Demuxer {
      * @param playlist the master or media playlist
      * @param options the limits and the decryption keys
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method or
-     * format cannot be decrypted
+     * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
+     * cannot be decrypted
+     * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
+     * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails
@@ -871,8 +880,10 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method or
-     * format cannot be decrypted
+     * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
+     * cannot be decrypted
+     * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
+     * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
@@ -910,8 +921,10 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits, the resolver of the playlist and the files it names, and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if the playlist or a file it names cannot be resolved, or a key method or
-     * format cannot be decrypted
+     * @throws MediaException.Unsupported if the playlist or a file it names cannot be resolved, or a key method
+     * cannot be decrypted
+     * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
+     * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
@@ -988,12 +1001,12 @@ public final class HlsDemuxer implements Demuxer {
     private static Planned readPlaylist(String uri, HlsPlaylist.Media media, DataReferenceResolver resolver,
                                         DemuxerOptions options, Map<String, String> imported) {
         var text = fetch(uri, resolver, options);
-        var lines = HlsPlaylist.lines(text);
+        var lines = HlsPlaylist.lines(text, options.limits());
         if (HlsPlaylist.isMaster(lines)) {
             throw new MediaException.Malformed("the media playlist " + uri + " is a master playlist");
         }
-        return new Planned(uri, HlsPlaylist.media(HlsPlaylist.define(lines, uri, imported).lines(), uri), media, text,
-                imported);
+        return new Planned(uri, HlsPlaylist.media(HlsPlaylist.define(lines, uri, imported, options.limits()).lines(),
+                uri, options.limits()), media, text, imported);
     }
 
     /**
@@ -1239,7 +1252,10 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits and the keys
      * @param fetched the keys read so far, by URI
      * @return the key
-     * @throws MediaException.Unsupported if the method is not {@code SAMPLE-AES} or no key is known
+     * @throws IllegalStateException if the keys of the options return a key that is not 16 bytes long
+     * @throws MediaException.Unsupported if the method is not {@code SAMPLE-AES}
+     * @throws MediaException.MissingKey if the options give no key and the key format is not {@code identity} or
+     * the key has no URI
      */
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
                                              DemuxerOptions options, Map<String, byte[]> fetched) {
@@ -1251,13 +1267,14 @@ public final class HlsDemuxer implements Demuxer {
         var given = options.decryptionKeys().find(new byte[16]).orElse(null);
         if (given == null) {
             if (key.uri() == null || !key.format().equals("identity")) {
-                throw new MediaException.Unsupported.Feature("hls", "the SAMPLE-AES key format " + key.format()
-                        + (key.uri() == null ? " without a URI" : "") + " and no key in the options");
+                throw new MediaException.MissingKey(null, key.format(), key.uri(), "no decryption key for the "
+                        + "SAMPLE-AES key of format " + key.format() + (key.uri() == null ? " without a URI" : " at "
+                        + key.uri()) + ": supply it through DemuxerOptions.decryptionKeys");
             }
             given = fetched.computeIfAbsent(key.uri(), uri -> keyBytes(uri, resolver, options));
-        }
-        if (given.length != 16) {
-            throw new MediaException.Malformed("a SAMPLE-AES key of " + given.length + " bytes, not 16");
+        } else if (given.length != 16) {
+            throw new IllegalStateException("the decryption keys returned a SAMPLE-AES key of " + given.length
+                    + " bytes, not 16");
         }
         return SampleAesKey.of(given, key.iv() != null ? key.iv() : sequenceIv(sequence));
     }

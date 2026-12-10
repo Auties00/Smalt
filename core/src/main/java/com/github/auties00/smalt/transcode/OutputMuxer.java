@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.TagCarry;
@@ -33,11 +34,6 @@ import java.util.function.Supplier;
  * <p>An instance is not thread-safe.
  */
 final class OutputMuxer implements AutoCloseable {
-    /**
-     * The largest payload held before every track is declared, in bytes.
-     */
-    private static final long MAX_HELD_BYTES = 64L << 20;
-
     /**
      * Creates the muxer once every track is declared.
      */
@@ -82,6 +78,11 @@ final class OutputMuxer implements AutoCloseable {
     private TagMode tagMode;
 
     /**
+     * The limits, whose byte bound caps the payload held.
+     */
+    private final MediaLimits limits;
+
+    /**
      * The tags of the options, or {@code null}.
      */
     private MediaTags givenTags;
@@ -91,9 +92,12 @@ final class OutputMuxer implements AutoCloseable {
      *
      * @param factory creates the muxer, which this instance then owns
      * @param capacity the number of output tracks
+     * @param limits the limits, whose {@link MediaLimits#maxBytes()} bounds the payload held before every track is
+     * declared
      */
-    OutputMuxer(Supplier<Muxer> factory, int capacity) {
+    OutputMuxer(Supplier<Muxer> factory, int capacity, MediaLimits limits) {
         this.factory = Objects.requireNonNull(factory, "factory");
+        this.limits = Objects.requireNonNull(limits, "limits");
         this.tracks = new Track[capacity];
         this.held = new ArrayDeque<>();
     }
@@ -196,7 +200,7 @@ final class OutputMuxer implements AutoCloseable {
      * Writes a packet of a declared or reserved track.
      *
      * @param packet the packet, addressed to its output track
-     * @throws MediaException.LimitExceeded if more than {@value #MAX_HELD_BYTES} bytes are held
+     * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxBytes()} bytes are held
      * before every track is declared
      */
     void write(Packet packet) {
@@ -205,8 +209,9 @@ final class OutputMuxer implements AutoCloseable {
             return;
         }
         heldBytes += packet.size();
-        if (heldBytes > MAX_HELD_BYTES) {
-            throw new MediaException.LimitExceeded("more than " + MAX_HELD_BYTES + " bytes of media precede the first "
+        if (heldBytes > limits.maxBytes()) {
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, heldBytes,
+                    limits.maxBytes(), "more than " + limits.maxBytes() + " bytes of media precede the first "
                     + "decodable video frame");
         }
         held.addLast(packet);

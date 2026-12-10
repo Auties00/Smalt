@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.exception;
 
+import com.github.auties00.smalt.MediaFormat;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.track.Codec;
 
@@ -16,12 +18,13 @@ import java.util.OptionalLong;
  * <ul>
  *   <li>{@link Malformed}: the input violates its format specification, ends early or is internally
  *       inconsistent;</li>
- *   <li>{@link Unsupported}: well-formed input or a requested output needs a codec that is not available
- *       ({@link Unsupported.MissingCodec}) or a coding feature that is not implemented
+ *   <li>{@link Unsupported}: well-formed input or a requested output needs a format that has no provider
+ *       ({@link Unsupported.MissingProvider}) or a coding feature that is not implemented
  *       ({@link Unsupported.Feature});</li>
- *   <li>{@link MissingKey}: the input is encrypted and the key it names was not supplied;</li>
+ *   <li>{@link MissingKey}: the input is encrypted and its key was not supplied;</li>
  *   <li>{@link LimitExceeded}: the input declares a size above a bound of the active {@link MediaLimits};</li>
  *   <li>{@link CapacityExceeded}: the output would exceed what its format can represent;</li>
+ *   <li>{@link TargetUnreachable}: no encoding of the output fits the size target the caller set;</li>
  *   <li>{@link Io}: reading the byte source or writing the byte sink failed.</li>
  * </ul>
  * Retrying the same operation on the same input never succeeds, except after an {@link Io} failure.
@@ -30,7 +33,8 @@ import java.util.OptionalLong;
  */
 public abstract sealed class MediaException extends RuntimeException
         permits MediaException.Malformed, MediaException.Unsupported, MediaException.MissingKey,
-        MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.Io {
+        MediaException.LimitExceeded, MediaException.CapacityExceeded, MediaException.TargetUnreachable,
+        MediaException.Io {
     /**
      * Constructs an exception with the given detail message and cause.
      *
@@ -124,13 +128,13 @@ public abstract sealed class MediaException extends RuntimeException
     }
 
     /**
-     * Signals well-formed input, or a requested output, that needs a codec or a coding feature that is not
-     * available.
+     * Signals well-formed input, or a requested output, that needs a format provider or a coding feature that is
+     * not available.
      *
      * <p>This sealed type is closed: new subtypes come only in a major release.
      */
     public abstract static sealed class Unsupported extends MediaException
-            permits Unsupported.MissingCodec, Unsupported.Feature {
+            permits Unsupported.MissingProvider, Unsupported.Feature {
         /**
          * Constructs an exception with the given detail message and cause.
          *
@@ -142,85 +146,55 @@ public abstract sealed class MediaException extends RuntimeException
         }
 
         /**
-         * Signals that no decoder or encoder of a codec or image format is available.
+         * Signals that no provider of a format is available: no decoder or encoder of a track codec or an image
+         * format, or no demuxer, muxer or tag editor of a container format.
          *
-         * <p>Exactly one of {@link #codec()} and {@link #format()} is present. When a Smalt artifact that is not
-         * on the module or class path implements the codec, {@link #artifact()} names it, so that the caller can
-         * suggest adding it.
+         * <p>{@link #format()} names the missing format; a {@code switch} over it tells the three kinds apart. When
+         * a Smalt artifact that is not on the module or class path provides the format, {@link #artifact()} names
+         * it, so that the caller can suggest adding it.
          */
-        public static final class MissingCodec extends Unsupported {
+        public static final class MissingProvider extends Unsupported {
             /**
-             * The missing codec of a track, or {@code null} for an image format.
+             * The format that has no provider.
              *
              * @serial
              */
-            private final Codec codec;
+            private final MediaFormat format;
 
             /**
-             * The image format whose codec is missing, or {@code null} for a track codec.
-             *
-             * @serial
-             */
-            private final ImageFormat format;
-
-            /**
-             * The artifact id of the Smalt artifact that implements the codec, or {@code null}.
+             * The artifact id of the Smalt artifact that provides the format, or {@code null}.
              *
              * @serial
              */
             private final String artifact;
 
             /**
-             * Constructs the exception for a track codec that has no decoder or encoder.
+             * Constructs the exception for a format that has no provider.
              *
-             * @param codec the codec
+             * @param format the track codec, image format or container format that has no provider
              * @param message the detail message
-             * @param artifact the artifact id of the Smalt artifact that implements the codec, such as
+             * @param artifact the artifact id of the Smalt artifact that provides the format, such as
              * {@code "smalt-mpeg"}, or {@code null} when none does or it is present
              */
-            public MissingCodec(Codec codec, String message, String artifact) {
+            public MissingProvider(MediaFormat format, String message, String artifact) {
                 super(message, null);
-                this.codec = Objects.requireNonNull(codec, "codec");
-                this.format = null;
-                this.artifact = artifact;
-            }
-
-            /**
-             * Constructs the exception for an image format that has no decoder or encoder.
-             *
-             * @param format the image format
-             * @param message the detail message
-             * @param artifact the artifact id of the Smalt artifact that implements the format, such as
-             * {@code "smalt-image"}, or {@code null} when none does or it is present
-             */
-            public MissingCodec(ImageFormat format, String message, String artifact) {
-                super(message, null);
-                this.codec = null;
                 this.format = Objects.requireNonNull(format, "format");
                 this.artifact = artifact;
             }
 
             /**
-             * {@return the track codec that has no decoder or encoder, or empty when the missing codec is that of
-             * an image format}
+             * {@return the track codec ({@link Codec}), image format ({@link ImageFormat}) or container format
+             * ({@link ContainerFormat}) that has no provider}
              */
-            public Optional<Codec> codec() {
-                return Optional.ofNullable(codec);
+            public MediaFormat format() {
+                return format;
             }
 
             /**
-             * {@return the image format that has no decoder or encoder, or empty when the missing codec is that of
-             * a track}
-             */
-            public Optional<ImageFormat> format() {
-                return Optional.ofNullable(format);
-            }
-
-            /**
-             * Returns the Smalt artifact that implements the codec, when one does and it is missing.
+             * Returns the Smalt artifact that provides the format, when one does and it is missing.
              *
-             * <p>An artifact is reported only when the codec is unavailable because that artifact is missing at run
-             * time; a codec no Smalt artifact implements, or one whose artifact is present but cannot handle the
+             * <p>An artifact is reported only when the format is unavailable because that artifact is missing at
+             * run time; a format no Smalt artifact provides, or one whose artifact is present but cannot handle the
              * request, reports none.
              *
              * @return the artifact id (for example {@code "smalt-mpeg"}), or empty
@@ -278,15 +252,31 @@ public abstract sealed class MediaException extends RuntimeException
     /**
      * Signals encrypted input whose decryption key was not supplied.
      *
-     * <p>Supplying the key named by {@link #keyId()} and repeating the operation can succeed.
+     * <p>The input names the key by an identifier ({@link #keyId()}), as Common Encryption and WebM encryption do,
+     * or by a key format and a URI ({@link #keyFormat()}, {@link #uri()}), as an HLS {@code EXT-X-KEY} tag does.
+     * Supplying the key and repeating the operation can succeed.
      */
     public static final class MissingKey extends MediaException {
         /**
-         * The identifier of the missing key.
+         * The identifier of the missing key, or {@code null} when the input names none.
          *
          * @serial
          */
         private final byte[] keyId;
+
+        /**
+         * The key format the input names, or {@code null}.
+         *
+         * @serial
+         */
+        private final String keyFormat;
+
+        /**
+         * The URI the input names for the key, or {@code null}.
+         *
+         * @serial
+         */
+        private final String uri;
 
         /**
          * Constructs the exception for the key of the given identifier.
@@ -295,16 +285,44 @@ public abstract sealed class MediaException extends RuntimeException
          * @param message the detail message
          */
         public MissingKey(byte[] keyId, String message) {
+            this(Objects.requireNonNull(keyId, "keyId"), null, null, message);
+        }
+
+        /**
+         * Constructs the exception for a key described by any of an identifier, a key format and a URI.
+         *
+         * @param keyId the identifier of the missing key, copied, or {@code null} when the input names none
+         * @param keyFormat the key format the input names, such as an HLS {@code KEYFORMAT}, or {@code null}
+         * @param uri the URI the input names for the key, or {@code null}
+         * @param message the detail message
+         */
+        public MissingKey(byte[] keyId, String keyFormat, String uri, String message) {
             super(message, null);
-            this.keyId = keyId.clone();
+            this.keyId = keyId == null ? null : keyId.clone();
+            this.keyFormat = keyFormat;
+            this.uri = uri;
         }
 
         /**
          * {@return a copy of the identifier of the missing key, as the input names it (16 bytes for Common
-         * Encryption)}
+         * Encryption), or empty when the input names the key otherwise}
          */
-        public byte[] keyId() {
-            return keyId.clone();
+        public Optional<byte[]> keyId() {
+            return keyId == null ? Optional.empty() : Optional.of(keyId.clone());
+        }
+
+        /**
+         * {@return the key format the input names, such as the {@code KEYFORMAT} of an HLS key, or empty}
+         */
+        public Optional<String> keyFormat() {
+            return Optional.ofNullable(keyFormat);
+        }
+
+        /**
+         * {@return the URI the input names for the key, as written in the input, or empty}
+         */
+        public Optional<String> uri() {
+            return Optional.ofNullable(uri);
         }
     }
 
@@ -317,21 +335,21 @@ public abstract sealed class MediaException extends RuntimeException
      */
     public static final class LimitExceeded extends MediaException {
         /**
-         * The exceeded bound, or {@code null} for a failure raised through the transitional constructor.
+         * The exceeded bound.
          *
          * @serial
          */
         private final Limit limit;
 
         /**
-         * The value the input asked for, or -1.
+         * The value the input asked for.
          *
          * @serial
          */
         private final long requested;
 
         /**
-         * The value the bound allows, or -1.
+         * The value the bound allows.
          *
          * @serial
          */
@@ -357,23 +375,7 @@ public abstract sealed class MediaException extends RuntimeException
         }
 
         /**
-         * Constructs the exception without naming the bound.
-         *
-         * <p>This constructor is transitional: it serves the failures whose bound the exception model does not
-         * settle yet, and it is removed before the 1.0 release.
-         *
-         * @param message the detail message
-         */
-        public LimitExceeded(String message) {
-            super(message, null);
-            this.limit = null;
-            this.requested = -1;
-            this.allowed = -1;
-        }
-
-        /**
-         * {@return the exceeded bound, or {@code null} only for a failure raised through the transitional
-         * constructor}
+         * {@return the exceeded bound}
          */
         public Limit limit() {
             return limit;
@@ -421,7 +423,17 @@ public abstract sealed class MediaException extends RuntimeException
             /**
              * The size of a single allocation, in bytes: {@link MediaLimits#maxBytes()}.
              */
-            BYTES
+            BYTES,
+
+            /**
+             * The number of entries of one structure: {@link MediaLimits#maxEntries()}.
+             */
+            ENTRIES,
+
+            /**
+             * The nesting depth of one structure: {@link MediaLimits#maxDepth()}.
+             */
+            DEPTH
         }
     }
 
@@ -440,6 +452,65 @@ public abstract sealed class MediaException extends RuntimeException
          */
         public CapacityExceeded(String message) {
             super(message, null);
+        }
+    }
+
+    /**
+     * Signals that no encoding of an output fits the size target the caller set, such as
+     * {@link com.github.auties00.smalt.transcode.ImageTranscodeOptions#maxBytes()}, even at the lowest quality and the
+     * smallest size the operation tries.
+     *
+     * <p>The input is valid; a larger target, or a format that compresses the content better, can succeed.
+     */
+    public static final class TargetUnreachable extends MediaException {
+        /**
+         * The target, in bytes.
+         *
+         * @serial
+         */
+        private final long target;
+
+        /**
+         * The size of the smallest encoding tried, in bytes.
+         *
+         * @serial
+         */
+        private final long smallest;
+
+        /**
+         * Constructs the exception for a size target that no encoding reaches.
+         *
+         * @param target the size target, in bytes
+         * @param smallest the size of the smallest encoding tried, in bytes, or a lower bound of it
+         * @param message the detail message
+         * @throws IllegalArgumentException if {@code target} is negative or {@code smallest} is not greater than
+         * {@code target}
+         */
+        public TargetUnreachable(long target, long smallest, String message) {
+            super(message, null);
+            if (target < 0) {
+                throw new IllegalArgumentException("target is negative: " + target);
+            }
+            if (smallest <= target) {
+                throw new IllegalArgumentException("smallest " + smallest + " does not exceed target " + target);
+            }
+            this.target = target;
+            this.smallest = smallest;
+        }
+
+        /**
+         * {@return the size target, in bytes}
+         */
+        public long target() {
+            return target;
+        }
+
+        /**
+         * {@return the size of the smallest encoding tried, in bytes, greater than {@link #target()}; a lower bound
+         * of it when the encoder stopped as soon as the output passed the target, as an animation encoding does}
+         */
+        public long smallest() {
+            return smallest;
         }
     }
 

@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
@@ -344,9 +343,9 @@ class WebpEncoderOptionsTest {
         @DisplayName("rejects formats without an animation encoder, bad sizes and misuse")
         void rejects() {
             assertFalse(Images.isAnimationEncodable(ImageFormat.JPEG));
-            var unsupported = assertThrows(MediaException.Unsupported.MissingCodec.class,
+            var unsupported = assertThrows(MediaException.Unsupported.MissingProvider.class,
                     () -> Images.openAnimationWriter(ImageFormat.JPEG, 24, 16, MediaSink.memory()));
-            assertEquals(Optional.of(ImageFormat.JPEG), unsupported.format());
+            assertEquals(ImageFormat.JPEG, unsupported.format());
             assertThrows(IllegalArgumentException.class,
                     () -> Images.openAnimationWriter(ImageFormat.WEBP, 0, 16, MediaSink.memory()));
             assertThrows(IllegalArgumentException.class, () -> Images.openAnimationWriter(ImageFormat.WEBP, 24, 16,

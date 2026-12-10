@@ -188,7 +188,7 @@ public final class HeicDecoder {
      */
     public static ImageInfo probe(MediaSource source) {
         Objects.requireNonNull(source, "source");
-        return guarded("probing a HEIC file", () -> HeicFiles.probe(source, MediaLimits.DEFAULT));
+        return guarded(() -> HeicFiles.probe(source, MediaLimits.DEFAULT));
     }
 
     /**
@@ -230,7 +230,7 @@ public final class HeicDecoder {
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return guarded("decoding a HEIC file", () -> HeicFiles.decode(source, options));
+        return guarded(() -> HeicFiles.decode(source, options));
     }
 
     /**
@@ -369,8 +369,6 @@ public final class HeicDecoder {
             return operation.get();
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding a HEIC file");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed HEIC file", exception);
         }
@@ -424,7 +422,7 @@ public final class HeicDecoder {
         if (view != 0 && view != 1) {
             throw new IllegalArgumentException("stereo view must be 0 (left) or 1 (right): " + view);
         }
-        return guarded("decoding a HEIC stereo view", () -> HeicFiles.decodeStereoView(source, view, options));
+        return guarded(() -> HeicFiles.decodeStereoView(source, view, options));
     }
 
     /**
@@ -464,7 +462,7 @@ public final class HeicDecoder {
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return guarded("opening a HEIC animation", () -> HeicFiles.openAnimation(source, options));
+        return guarded(() -> HeicFiles.openAnimation(source, options));
     }
 
     /**
@@ -514,26 +512,22 @@ public final class HeicDecoder {
     public static PageReader openPages(MediaSource source, ImageDecoderOptions options) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return guarded("opening the pages of a HEIC file", () -> HeifPages.open(source, options, ImageFormat.HEIC));
+        return guarded(() -> HeifPages.open(source, options, ImageFormat.HEIC));
     }
 
     /**
      * Runs one operation on the shared pool and translates its failures: a {@link MediaException}
-     * passes through, running out of memory becomes {@link MediaException.LimitExceeded}, and any
-     * other runtime exception becomes {@link MediaException.Malformed}.
+     * passes through, and any other runtime exception becomes {@link MediaException.Malformed}.
      *
-     * @param action the operation, for the out-of-memory message, such as {@code "decoding a HEIC file"}
      * @param operation computes the result
      * @param <T> the type of the result
      * @return the result of the operation
      */
-    private static <T> T guarded(String action, Supplier<T> operation) {
+    private static <T> T guarded(Supplier<T> operation) {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while " + action);
         } catch (RegionOutsideImageException exception) {
             throw exception;
         } catch (RuntimeException exception) {

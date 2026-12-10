@@ -27,6 +27,9 @@ public interface DecryptionKeys {
     /**
      * Returns the key of a key identifier.
      *
+     * <p>Implementations must return a key of exactly 16 bytes; a demuxer that receives a key of another length
+     * throws {@link IllegalStateException} from the operation that asked for it.
+     *
      * @param keyId the key identifier, 16 bytes for MP4 files, which the caller may modify after the call
      * @return the 16-byte AES key, or an empty {@code Optional} when the key is not known
      */

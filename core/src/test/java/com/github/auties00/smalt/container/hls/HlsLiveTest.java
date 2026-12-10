@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.packaging.PackageOutput;
@@ -201,7 +202,7 @@ class HlsLiveTest {
 
         /** Returns whether a playlist version holds a segment, or a part of it. */
         private static boolean holds(String playlist, long sequence, int part) {
-            var parsed = HlsPlaylist.media(HlsPlaylist.lines(playlist), "");
+            var parsed = HlsPlaylist.media(HlsPlaylist.lines(playlist, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             if (parsed.ended()) {
                 return true;
             }
@@ -349,7 +350,7 @@ class HlsLiveTest {
             var files = new HashMap<>(recording.files());
             assertSamePackets(ended(files, "master.m3u8"), followed);
             var target = HlsPlaylist.media(HlsPlaylist.lines(recording.versions().get(playlists.getFirst())
-                    .getLast()), "").targetMicros();
+                    .getLast(), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT).targetMicros();
             assertFalse(waits.waits.isEmpty());
             for (var wait : waits.waits) {
                 assertEquals(Duration.ofNanos(target * 1000), wait, "each reload found the playlist changed");
@@ -370,7 +371,7 @@ class HlsLiveTest {
             var server = new Server(recording.files(), recording.versions(), first, 1);
             var followed = follow(server, playlist, HlsLiveTest.live(new Waits()).build());
             // RFC 8216 clause 6.3.3: the last segment that starts at least three target durations before the end
-            var start = HlsPlaylist.media(HlsPlaylist.lines(versions.get(first)), "");
+            var start = HlsPlaylist.media(HlsPlaylist.lines(versions.get(first), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var end = start.endMicros();
             var chosen = start.segments().getFirst();
             for (var segment : start.segments()) {
@@ -395,13 +396,13 @@ class HlsLiveTest {
             var followed = follow(server, playlist, HlsLiveTest.live(new Waits()).liveFromFirstSegment(true).build());
             var read = new ArrayList<Long>();
             for (var index = 0; index < versions.size(); index += 8) {
-                for (var segment : HlsPlaylist.media(HlsPlaylist.lines(versions.get(index)), "").segments()) {
+                for (var segment : HlsPlaylist.media(HlsPlaylist.lines(versions.get(index), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT).segments()) {
                     if (read.isEmpty() || segment.sequence() > read.getLast()) {
                         read.add(segment.sequence());
                     }
                 }
             }
-            var last = HlsPlaylist.media(HlsPlaylist.lines(versions.getLast()), "").segments();
+            var last = HlsPlaylist.media(HlsPlaylist.lines(versions.getLast(), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT).segments();
             for (var segment : last) {
                 if (segment.sequence() > read.getLast()) {
                     read.add(segment.sequence());
@@ -453,7 +454,7 @@ class HlsLiveTest {
             var server = new Server(recording.files(), Map.of(playlist, List.of(frozen, frozen)), 0, 0);
             var waits = new Waits();
             var followed = follow(server, playlist, HlsLiveTest.live(waits).liveFromFirstSegment(true).build());
-            var parsed = HlsPlaylist.media(HlsPlaylist.lines(frozen), "");
+            var parsed = HlsPlaylist.media(HlsPlaylist.lines(frozen, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var files = new HashMap<>(recording.files());
             files.put("frozen.m3u8", (frozen + "#EXT-X-ENDLIST\n").getBytes(StandardCharsets.UTF_8));
             assertSamePackets(ended(files, "frozen.m3u8"), followed);
@@ -503,7 +504,7 @@ class HlsLiveTest {
             var first = versions.size() / 2;
             var server = new Server(recording.files(), Map.of(playlist, versions), first, 1);
             var followed = follow(server, playlist, HlsLiveTest.live(new Waits()).honorStart(true).build());
-            var start = HlsPlaylist.media(HlsPlaylist.lines(versions.get(first)), "");
+            var start = HlsPlaylist.media(HlsPlaylist.lines(versions.get(first), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var target = start.endMicros() - 1_200_000;
             var chosen = start.segments().getFirst();
             for (var segment : start.segments()) {
@@ -710,7 +711,7 @@ class HlsLiveTest {
          */
         private static List<String> versions(Map<String, byte[]> files, String playlist, List<String> source,
                                              boolean blocking, int partsKept) {
-            var parsed = HlsPlaylist.media(HlsPlaylist.lines(source.getLast()), "");
+            var parsed = HlsPlaylist.media(HlsPlaylist.lines(source.getLast(), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var segments = parsed.segments();
             var map = segments.getFirst().section();
             var partTarget = segments.stream().mapToLong(HlsPlaylist.Segment::durationMicros).max().orElseThrow();
@@ -779,7 +780,7 @@ class HlsLiveTest {
             var files = new HashMap<>(recording.files());
             files.put(playlist, versions.get(playlist).getLast().getBytes(StandardCharsets.UTF_8));
             assertSamePackets(ended(files, playlist), followed);
-            var partTarget = HlsPlaylist.media(HlsPlaylist.lines(versions.get(playlist).getFirst()), "")
+            var partTarget = HlsPlaylist.media(HlsPlaylist.lines(versions.get(playlist).getFirst(), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT)
                     .partTargetMicros();
             if (blocking) {
                 assertEquals(List.of(), waits.waits);
@@ -844,7 +845,7 @@ class HlsLiveTest {
             var first = list.size() / 2 + (list.size() / 2 % 2 == 0 ? 1 : 0);
             var server = new Server(recording.files(), versions, first, 1);
             var followed = follow(server, playlist, HlsLiveTest.live(new Waits()).build());
-            var start = HlsPlaylist.media(HlsPlaylist.lines(list.get(first)), "");
+            var start = HlsPlaylist.media(HlsPlaylist.lines(list.get(first), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var target = start.endMicros() - start.control().partHoldBackMicros();
             HlsPlaylist.Part chosen = null;
             for (var candidate : start.parts()) {
@@ -859,7 +860,7 @@ class HlsLiveTest {
             var all = ended(files, playlist);
             var partFile = chosen.segment().uri();
             var skipped = new ArrayList<HlsPlaylist.Segment>();
-            for (var segment : HlsPlaylist.media(HlsPlaylist.lines(recording.versions().get(playlist).getLast()), "")
+            for (var segment : HlsPlaylist.media(HlsPlaylist.lines(recording.versions().get(playlist).getLast(), MediaLimits.DEFAULT), "", MediaLimits.DEFAULT)
                     .segments()) {
                 if (segment.uri().equals(partFile)) {
                     break;

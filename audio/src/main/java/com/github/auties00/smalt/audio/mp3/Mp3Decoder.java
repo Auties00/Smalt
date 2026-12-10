@@ -380,7 +380,7 @@ public final class Mp3Decoder implements AudioDecoder {
                 if (offset == 0) {
                     var message = "MPEG audio Layer " + MpegAudioHeader.layer(header) + " frame in an MP3 track";
                     if (MpegAudioHeader.layer(header) == 2) {
-                        throw new MediaException.Unsupported.MissingCodec(Codec.MP2, message, null);
+                        throw new MediaException.Unsupported.MissingProvider(Codec.MP2, message, null);
                     }
                     throw new MediaException.Unsupported.Feature("mpeg audio layer "
                             + MpegAudioHeader.layer(header), message);

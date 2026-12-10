@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image;
 
+import com.github.auties00.smalt.MediaFormat;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 
 import java.nio.charset.StandardCharsets;
@@ -20,7 +21,7 @@ import java.util.Optional;
  *
  * <p>Instances are immutable and thread-safe.
  */
-public enum ImageFormat {
+public enum ImageFormat implements MediaFormat {
     /**
      * JPEG (JFIF, EXIF, Adobe), magic {@code FF D8 FF}.
      */

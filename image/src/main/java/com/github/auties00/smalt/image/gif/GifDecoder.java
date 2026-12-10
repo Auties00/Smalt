@@ -81,7 +81,6 @@ public final class GifDecoder {
      * @param source the input, read from offset zero
      * @return the image summary
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
-     * @throws MediaException.LimitExceeded if probing runs out of memory
      * @throws MediaException.Io if reading the source fails
      */
     public static ImageInfo probe(MediaSource source) {
@@ -101,8 +100,7 @@ public final class GifDecoder {
      * @param source the input, read from offset zero
      * @return the decoded image
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
-     * @throws MediaException.LimitExceeded if the canvas or the image exceeds the default limits, or
-     * decoding runs out of memory
+     * @throws MediaException.LimitExceeded if the canvas or the image exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -134,8 +132,7 @@ public final class GifDecoder {
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
-     * @throws MediaException.LimitExceeded if the canvas or the image exceeds the limits, or
-     * decoding runs out of memory
+     * @throws MediaException.LimitExceeded if the canvas or the image exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {

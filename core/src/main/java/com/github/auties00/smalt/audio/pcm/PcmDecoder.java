@@ -162,7 +162,7 @@ public final class PcmDecoder implements AudioDecoder {
             throw new IllegalArgumentException(codec + " is not a PCM codec");
         }
         if (codec == Codec.PCM_ALAW || codec == Codec.PCM_MULAW) {
-            throw new MediaException.Unsupported.MissingCodec(codec, "G.711 is not decoded", null);
+            throw new MediaException.Unsupported.MissingProvider(codec, "G.711 is not decoded", null);
         }
         if (track.sampleRate() <= 0) {
             throw new MediaException.Malformed("PCM track without a sample rate");

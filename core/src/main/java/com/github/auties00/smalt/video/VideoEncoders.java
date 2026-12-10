@@ -132,7 +132,7 @@ public final class VideoEncoders {
         }
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
+            throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
         }
         if (options.alpha() && !provider.encodesAlphaInBand(codec) && !provider.encodesAlpha(codec)) {
             throw new MediaException.Unsupported.Feature("alpha", codec.displayName() + " cannot code alpha");

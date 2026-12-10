@@ -228,10 +228,10 @@ public final class CafMuxer implements Muxer {
      *
      * @throws IllegalArgumentException if the track is not an audio track of a codec {@link #supports(Codec)} accepts,
      * declares no sample rate or layout, lacks the configuration of AAC, ALAC, Opus or FLAC, or is an AMR track of
-     * more than one channel or (AMR-NB at 8 kHz, AMR-WB at 16 kHz) of another rate
+     * more than one channel or (AMR-NB at 8 kHz, AMR-WB at 16 kHz) of another rate, or is not PCM, whose packets
+     * have variable size and need a packet table after the data, while the sink is not
+     * {@linkplain MediaSink#isSeekable() seekable}
      * @throws IllegalStateException if a track was already declared or the muxer is finished
-     * @throws MediaException.Unsupported if the codec is not PCM, whose packets have variable size, and the sink is
-     * not seekable
      */
     @Override
     public void addTrack(Track track) {
@@ -276,8 +276,8 @@ public final class CafMuxer implements Muxer {
             }
         }
         if (!codec.isPcm() && !output.isSeekable()) {
-            throw new MediaException.Unsupported.Feature("non-seekable output", "a CAF file of " + codec.displayName()
-                    + " needs a seekable output: its packet table follows the audio data");
+            throw new IllegalArgumentException("a CAF file of " + codec.displayName()
+                    + " needs a seekable sink: its packet table follows the audio data");
         }
         this.rate = codec == Codec.OPUS ? 48_000 : audio.sampleRate();
         var declared = audio.layout().get();

@@ -213,8 +213,7 @@ public final class TiffDecoder {
      * {@link ImageInfo#animated()} is {@code false}
      * @throws MediaException.Malformed if the header or the first directory is invalid
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
-     * @throws MediaException.LimitExceeded if the page count exceeds the frame limit, or probing
-     * runs out of memory
+     * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException.Io if reading the source fails
      */
     public static ImageInfo probe(MediaSource source) {
