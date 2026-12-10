@@ -195,7 +195,7 @@ public final class CafDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public CafDemuxer(MediaSource source) {
+    public CafDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -210,7 +210,7 @@ public final class CafDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public CafDemuxer(MediaSource source, DemuxerOptions options) {
+    public CafDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -827,7 +827,7 @@ public final class CafDemuxer implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         var frame = micros <= 0 ? 0 : micros >= Long.MAX_VALUE / rate ? Long.MAX_VALUE : micros * rate / 1_000_000;
         if (frames == null) {
             var index = frame / packetFrames;
@@ -918,7 +918,7 @@ public final class CafDemuxer implements Demuxer {
      * @throws MediaException.Io {@inheritDoc}
      */
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             if (packetIndex >= packetCount) {
                 return null;

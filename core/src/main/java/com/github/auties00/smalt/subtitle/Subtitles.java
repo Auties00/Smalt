@@ -147,12 +147,12 @@ public final class Subtitles {
      * file with a text subtitle or caption track
      * @return the cues in start order, their text in the track's markup
      * ({@link SubtitleReader#markup()})
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no
      * subtitle track
-     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<SubtitleCue> read(MediaSource source) {
+    public static List<SubtitleCue> read(MediaSource source) throws MediaException {
         return read(source, SubtitleReaderOptions.defaults());
     }
 
@@ -162,12 +162,12 @@ public final class Subtitles {
      * @param source the input
      * @param options the track to read, the markup to convert to, the text encoding and the limits
      * @return the cues in start order
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      * selected subtitle track
-     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) {
+    public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws MediaException {
         var cues = new ArrayList<SubtitleCue>();
         try (var reader = SubtitleReader.open(source, options)) {
             for (var cue = reader.read(); cue != null; cue = reader.read()) {
@@ -184,12 +184,12 @@ public final class Subtitles {
      * file with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
      * samples
      * @return the cues in start order
-     * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<BitmapCue> readBitmaps(MediaSource source) {
+    public static List<BitmapCue> readBitmaps(MediaSource source) throws MediaException {
         return readBitmaps(source, SubtitleReaderOptions.defaults());
     }
 
@@ -206,13 +206,13 @@ public final class Subtitles {
      * @param source the input
      * @param options the track to read and the limits
      * @return the cues in start order
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected bitmap
      * subtitle track, or a TTML image is neither in the input nor supplied by the resolver, or is not a PNG image
-     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) {
+    public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits())
@@ -305,9 +305,11 @@ public final class Subtitles {
      * @throws NullPointerException if a cue is {@code null}
      * @throws IllegalArgumentException if the container is not a text subtitle file format that core or a provider
      * on the module or class path writes
+     * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.Io if writing fails
      */
-    public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, String container, MediaSink sink) {
+    public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, String container, MediaSink sink)
+            throws MediaException.Unsupported {
         Objects.requireNonNull(container, "container");
         var format = ContainerFormat.ofShortName(container);
         if (format.isPresent()) {

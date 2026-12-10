@@ -49,7 +49,7 @@ public interface CameraControls {
      * @throws CaptureException.Unsupported if the camera does not offer the control
      * @throws CaptureException if the camera refuses the request
      */
-    State get(CameraControl control);
+    State get(CameraControl control) throws CaptureException;
 
     /**
      * Sets a control to a manual value, leaving its automatic mode.
@@ -65,7 +65,7 @@ public interface CameraControls {
      * @throws CaptureException.Unsupported if the camera does not offer a manual value for the control
      * @throws CaptureException if the camera refuses the request
      */
-    void set(CameraControl control, long value);
+    void set(CameraControl control, long value) throws CaptureException;
 
     /**
      * Switches the automatic mode of a control on or off.
@@ -77,7 +77,7 @@ public interface CameraControls {
      * @throws CaptureException.Unsupported if the camera has no automatic mode for the control
      * @throws CaptureException if the camera refuses the request
      */
-    void setAutomatic(CameraControl control, boolean automatic);
+    void setAutomatic(CameraControl control, boolean automatic) throws CaptureException;
 
     /**
      * Describes what a camera offers for one control.

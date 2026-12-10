@@ -186,7 +186,7 @@ public interface AudioEncoder extends AutoCloseable {
      * mode
      * @throws MediaException.Unsupported if the encoder cannot change its bitrate while running
      */
-    default void setTargetBitrate(long bitsPerSecond) {
+    default void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         throw new MediaException.Unsupported.Feature("bitrate change",
                 codec().displayName() + " encoder cannot change its bitrate while running");
     }

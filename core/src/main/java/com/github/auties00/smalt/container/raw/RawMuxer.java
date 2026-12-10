@@ -254,7 +254,7 @@ public final class RawMuxer implements Muxer {
      * @throws IllegalStateException if a track was already declared or the muxer is finished
      */
     @Override
-    public void addTrack(Track track) {
+    public void addTrack(Track track) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         if (finished || started) {
             throw new IllegalStateException("tracks must be declared before the first packet");
@@ -311,7 +311,7 @@ public final class RawMuxer implements Muxer {
      * ID3v2 tag or one of its frames outgrows the 256 MiB its size holds
      */
     @Override
-    public void setTags(MediaTags tags) {
+    public void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -336,7 +336,8 @@ public final class RawMuxer implements Muxer {
      * @throws MediaException.Unsupported if the packet changes the codec configuration
      */
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -568,7 +569,8 @@ public final class RawMuxer implements Muxer {
      * @throws IllegalStateException if no track was declared or the muxer is already finished
      */
     @Override
-    public void finish() {
+    public void finish()
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

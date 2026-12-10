@@ -83,7 +83,7 @@ public final class WebpContainer {
      * @throws MediaException.Malformed if the RIFF header is invalid, the file is truncated, or a
      * chunk overruns the declared end
      */
-    public static List<Chunk> parse(byte[] file) {
+    public static List<Chunk> parse(byte[] file) throws MediaException {
         Objects.requireNonNull(file, "file");
         var end = riffEnd(file);
         var chunks = new ArrayList<Chunk>();
@@ -119,7 +119,7 @@ public final class WebpContainer {
      * @return a copy of the EXIF payload, or empty when the file has no {@code EXIF} chunk
      * @throws MediaException.Malformed if the chunk structure is invalid
      */
-    public static Optional<byte[]> exif(byte[] file) {
+    public static Optional<byte[]> exif(byte[] file) throws MediaException {
         return Optional.ofNullable(payload(file, "EXIF"));
     }
 
@@ -155,7 +155,7 @@ public final class WebpContainer {
      * the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
-    public static byte[] withExif(byte[] file, byte[] exifPayload) {
+    public static byte[] withExif(byte[] file, byte[] exifPayload) throws MediaException {
         Objects.requireNonNull(exifPayload, "exifPayload");
         return rebuild(file, true, exifPayload, false, null, false, null);
     }
@@ -176,7 +176,7 @@ public final class WebpContainer {
      * the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
-    public static byte[] withIccProfile(byte[] file, byte[] profile) {
+    public static byte[] withIccProfile(byte[] file, byte[] profile) throws MediaException {
         Objects.requireNonNull(profile, "profile");
         return rebuild(file, false, null, true, profile, false, null);
     }
@@ -188,7 +188,7 @@ public final class WebpContainer {
      * @return a copy of the XMP packet bytes, or empty when the file has no {@code XMP } chunk
      * @throws MediaException.Malformed if the chunk structure is invalid
      */
-    public static Optional<byte[]> xmp(byte[] file) {
+    public static Optional<byte[]> xmp(byte[] file) throws MediaException {
         return Optional.ofNullable(payload(file, "XMP "));
     }
 
@@ -199,7 +199,7 @@ public final class WebpContainer {
      * @return a copy of the ICC profile, or empty when the file has no {@code ICCP} chunk
      * @throws MediaException.Malformed if the chunk structure is invalid
      */
-    public static Optional<byte[]> iccProfile(byte[] file) {
+    public static Optional<byte[]> iccProfile(byte[] file) throws MediaException {
         return Optional.ofNullable(payload(file, "ICCP"));
     }
 
@@ -216,7 +216,7 @@ public final class WebpContainer {
      * @return the rebuilt file
      * @throws MediaException.Malformed if the RIFF structure is invalid or holds no image data
      */
-    public static byte[] withXmp(byte[] file, byte[] xmp) {
+    public static byte[] withXmp(byte[] file, byte[] xmp) throws MediaException {
         Objects.requireNonNull(xmp, "xmp");
         return rebuild(file, false, null, false, null, true, xmp);
     }
@@ -234,7 +234,7 @@ public final class WebpContainer {
      * invalid, or the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
-    public static byte[] removeExif(byte[] file) {
+    public static byte[] removeExif(byte[] file) throws MediaException {
         return rebuild(file, true, null, false, null, false, null);
     }
 
@@ -251,7 +251,7 @@ public final class WebpContainer {
      * invalid, or the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
-    public static byte[] removeXmp(byte[] file) {
+    public static byte[] removeXmp(byte[] file) throws MediaException {
         return rebuild(file, false, null, false, null, true, null);
     }
 
@@ -268,7 +268,7 @@ public final class WebpContainer {
      * invalid, or the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
-    public static byte[] removeIccProfile(byte[] file) {
+    public static byte[] removeIccProfile(byte[] file) throws MediaException {
         return rebuild(file, false, null, true, null, false, null);
     }
 

@@ -103,7 +103,7 @@ public final class WebpAnimationEncoder {
      * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
     public static AnimationWriter openAnimationWriter(int width, int height, WebpAnimationEncoderOptions options,
-                                                      MediaSink sink) {
+                                                      MediaSink sink) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         return new WebpAnimationWriter(new WebpAnimationEncoder(width, height, options), width, height, sink);
@@ -117,7 +117,7 @@ public final class WebpAnimationEncoder {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
-    public WebpAnimationEncoder(int canvasWidth, int canvasHeight) {
+    public WebpAnimationEncoder(int canvasWidth, int canvasHeight) throws MediaException.CapacityExceeded {
         this(canvasWidth, canvasHeight, WebpAnimationEncoderOptions.defaults());
     }
 
@@ -130,7 +130,8 @@ public final class WebpAnimationEncoder {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
-    public WebpAnimationEncoder(int canvasWidth, int canvasHeight, WebpAnimationEncoderOptions options) {
+    public WebpAnimationEncoder(int canvasWidth, int canvasHeight, WebpAnimationEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         if (canvasWidth <= 0 || canvasHeight <= 0) {
             throw new IllegalArgumentException("invalid canvas size " + canvasWidth + "x" + canvasHeight);
@@ -158,7 +159,7 @@ public final class WebpAnimationEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
      */
-    public void addFrame(RgbaPicture frame, int durationMillis) {
+    public void addFrame(RgbaPicture frame, int durationMillis) throws MediaException.Unsupported {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -191,8 +192,10 @@ public final class WebpAnimationEncoder {
      * duration is negative, or the delay exceeds 16777215 milliseconds
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
-    public void addFrame(Picture frame, Duration duration) {
+    public void addFrame(Picture frame, Duration duration)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -211,7 +214,7 @@ public final class WebpAnimationEncoder {
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      * @throws MediaException.Io if writing the sink fails
      */
-    public void finish(MediaSink sink) {
+    public void finish(MediaSink sink) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }
@@ -226,7 +229,7 @@ public final class WebpAnimationEncoder {
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      */
-    public byte[] finish() {
+    public byte[] finish() throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");

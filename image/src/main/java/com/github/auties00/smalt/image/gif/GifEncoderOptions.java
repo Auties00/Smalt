@@ -495,7 +495,7 @@ public final class GifEncoderOptions {
          * cannot carry (a UTF-16 or UTF-32 packet)
          * @throws MediaException.Unsupported if the color profile does not describe an RGB color space
          */
-        public GifEncoderOptions build() {
+        public GifEncoderOptions build() throws MediaException.Unsupported {
             Checks.inRange("sample factor", sampleFactor, 1, 30);
             if (xmp != null) {
                 for (var value : xmp) {

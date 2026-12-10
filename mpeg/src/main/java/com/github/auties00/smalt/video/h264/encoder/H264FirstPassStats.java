@@ -64,7 +64,7 @@ public final class H264FirstPassStats {
      * @throws MediaException.Malformed if {@code data} is not the serialized form of first pass statistics of
      * this version
      */
-    public static H264FirstPassStats fromByteArray(byte[] data) {
+    public static H264FirstPassStats fromByteArray(byte[] data) throws MediaException {
         if (data.length < HEADER) {
             throw new MediaException.Malformed("h264 first pass statistics are truncated");
         }

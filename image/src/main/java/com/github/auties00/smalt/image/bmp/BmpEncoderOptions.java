@@ -385,7 +385,7 @@ public final class BmpEncoderOptions {
          * {@link HeaderVersion#V4} with a color profile)
          * @throws MediaException.Unsupported if the color profile describes a color space other than RGB
          */
-        public BmpEncoderOptions build() {
+        public BmpEncoderOptions build() throws MediaException.Unsupported {
             if (density != null && density.isPhysical()) {
                 DensityTerms.rounded(density, PixelDensity.Unit.DOTS_PER_METER, Integer.MAX_VALUE);
             }

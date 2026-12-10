@@ -175,7 +175,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
      * @throws MediaException.Unsupported if {@code minimum_version} is not 0, or the backward direction flag is
      * set with a base headroom below the alternate one
      */
-    public static GainMapMetadata parse(byte[] data) {
+    public static GainMapMetadata parse(byte[] data) throws MediaException {
         Objects.requireNonNull(data, "data");
         var reader = new Reader(data);
         var minimumVersion = reader.u16();
@@ -263,7 +263,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
      * @throws MediaException.Malformed if a property is not a number, a per-channel property has another count
      * than 1 or 3, {@code hdrgm:HDRCapacityMax} is missing, or the values are out of range
      */
-    public static Optional<GainMapMetadata> fromXmp(XmpPacket xmp) {
+    public static Optional<GainMapMetadata> fromXmp(XmpPacket xmp) throws MediaException {
         Objects.requireNonNull(xmp, "xmp");
         if (xmp.text(XMP_NAMESPACE, "Version").isEmpty() || xmp.get(XMP_NAMESPACE, "GainMapMax").isEmpty()) {
             return Optional.empty();

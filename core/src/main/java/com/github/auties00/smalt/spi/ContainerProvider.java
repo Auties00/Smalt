@@ -136,12 +136,12 @@ public interface ContainerProvider {
      * @param source the input, read from offset zero by the returned demuxer and not closed by it
      * @param options the limits the demuxer enforces
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if the file uses a feature the demuxer lacks
      * @throws MediaException.Malformed if the container is corrupt
+     * @throws MediaException.Unsupported if the file uses a feature the demuxer lacks
      * @throws MediaException.LimitExceeded if a size the container declares exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    default Demuxer openDemuxer(MediaSource source, DemuxerOptions options) {
+    default Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " reads no container");
     }
 
@@ -182,7 +182,7 @@ public interface ContainerProvider {
      * @throws MediaException.Unsupported if the sink cannot hold the file
      * @throws MediaException.Io if the sink position cannot be read
      */
-    default Muxer openMuxer(MediaSink sink) {
+    default Muxer openMuxer(MediaSink sink) throws MediaException.Unsupported {
         throw new UnsupportedOperationException(getClass().getName() + " writes no container");
     }
 
@@ -211,7 +211,7 @@ public interface ContainerProvider {
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    default MediaTags readTags(MediaSource source, MediaLimits limits) {
+    default MediaTags readTags(MediaSource source, MediaLimits limits) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " edits no tags");
     }
 
@@ -230,12 +230,12 @@ public interface ContainerProvider {
      * @param tags the tags, pictures and chapters to store
      * @param options how to write them
      * @return the plan of the output
-     * @throws MediaException.Unsupported if the format cannot store the tags this way
      * @throws MediaException.Malformed if the metadata structure is corrupt
+     * @throws MediaException.Unsupported if the format cannot store the tags this way
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.Io if reading fails
      */
-    default TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) {
+    default TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " edits no tags");
     }
 }

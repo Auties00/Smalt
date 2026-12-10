@@ -127,7 +127,7 @@ public final class H264Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the size is out of range or exceeds every H.264 level
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      */
-    public H264Encoder(int width, int height) {
+    public H264Encoder(int width, int height) throws MediaException.LimitExceeded {
         this(width, height, H264EncoderOptions.defaults());
     }
 
@@ -152,7 +152,7 @@ public final class H264Encoder implements VideoEncoder {
      * 2^24 periods of the 90 kHz clock or more at the maximum bitrate
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public H264Encoder(int width, int height, H264EncoderOptions options) {
+    public H264Encoder(int width, int height, H264EncoderOptions options) throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         var config = EncoderConfig.of(width, height, options);
         var stats = options.firstPassStats().orElse(null);
@@ -308,7 +308,7 @@ public final class H264Encoder implements VideoEncoder {
      * that precede it in presentation order.
      */
     @Override
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
         engine.requestKeyframe();
     }
 
@@ -334,7 +334,7 @@ public final class H264Encoder implements VideoEncoder {
      * {@linkplain H264EncoderOptions#hrd() hypothetical reference decoder}
      */
     @Override
-    public void setTargetBitrate(long bitsPerSecond) {
+    public void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         if (bitsPerSecond <= 0 || bitsPerSecond > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("bitrate must be between 1 and " + Integer.MAX_VALUE + ", got "
                     + bitsPerSecond);

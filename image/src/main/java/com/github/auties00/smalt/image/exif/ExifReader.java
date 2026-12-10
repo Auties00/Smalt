@@ -107,7 +107,7 @@ public final class ExifReader {
      * @throws MediaException.Malformed if the block has no valid TIFF header or its IFD0 offset
      * lies outside the block
      */
-    public static ExifData parse(byte[] tiff) {
+    public static ExifData parse(byte[] tiff) throws MediaException {
         Objects.requireNonNull(tiff, "tiff");
         var header = header(tiff);
         if (header == null) {

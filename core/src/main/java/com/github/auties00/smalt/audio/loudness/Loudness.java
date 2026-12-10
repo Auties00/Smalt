@@ -37,11 +37,11 @@ public final class Loudness {
      * @return the measurements
      * @throws NullPointerException       if {@code source} is {@code null}
      * @throws IllegalArgumentException   if the track's sampling rate is below 8 kHz
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed   if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Io          if reading the source fails
      */
-    public static LoudnessStats measure(MediaSource source) {
+    public static LoudnessStats measure(MediaSource source) throws MediaException {
         return measure(source, LoudnessMeterOptions.defaults());
     }
 
@@ -54,11 +54,11 @@ public final class Loudness {
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the track's sampling rate is below 8 kHz, or the options
      *                                    have explicit weights for another number of channels
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed   if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Io          if reading the source fails
      */
-    public static LoudnessStats measure(MediaSource source, LoudnessMeterOptions options) {
+    public static LoudnessStats measure(MediaSource source, LoudnessMeterOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var reader = AudioReader.open(source)) {
@@ -78,11 +78,12 @@ public final class Loudness {
      * @return the gain in decibels ({@link LoudnessNormalization#gainDb(LoudnessStats)})
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the track's sampling rate is below 8 kHz
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed   if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Io          if reading the source fails
      */
-    public static double normalizationGainDb(MediaSource source, LoudnessNormalization normalization) {
+    public static double normalizationGainDb(MediaSource source, LoudnessNormalization normalization)
+            throws MediaException {
         Objects.requireNonNull(normalization, "normalization");
         return normalization.gainDb(measure(source));
     }
@@ -93,11 +94,11 @@ public final class Loudness {
      * @param file the media file, opened for the call and closed before it returns
      * @return the measurements
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static LoudnessStats measure(Path file) {
+    public static LoudnessStats measure(Path file) throws MediaException {
         return measure(file, LoudnessMeterOptions.defaults());
     }
 
@@ -109,11 +110,11 @@ public final class Loudness {
      * @return the measurements
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz, or the options
      * have explicit weights for another number of channels
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static LoudnessStats measure(Path file, LoudnessMeterOptions options) {
+    public static LoudnessStats measure(Path file, LoudnessMeterOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return measure(source, options);
@@ -127,11 +128,11 @@ public final class Loudness {
      * @param normalization the target and the true-peak ceiling
      * @return the gain in decibels ({@link LoudnessNormalization#gainDb(LoudnessStats)})
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static double normalizationGainDb(Path file, LoudnessNormalization normalization) {
+    public static double normalizationGainDb(Path file, LoudnessNormalization normalization) throws MediaException {
         Objects.requireNonNull(normalization, "normalization");
         try (var source = MediaSource.of(file)) {
             return normalizationGainDb(source, normalization);
@@ -144,11 +145,11 @@ public final class Loudness {
      *
      * @param source the input
      * @return the silences in order, unmodifiable
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<SilenceRange> detectSilence(MediaSource source) {
+    public static List<SilenceRange> detectSilence(MediaSource source) throws MediaException {
         return detectSilence(source, SilenceDetectorOptions.defaults());
     }
 
@@ -160,11 +161,12 @@ public final class Loudness {
      * @param source the input
      * @param options the threshold and the minimum duration
      * @return the silences in order, unmodifiable
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<SilenceRange> detectSilence(MediaSource source, SilenceDetectorOptions options) {
+    public static List<SilenceRange> detectSilence(MediaSource source, SilenceDetectorOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var reader = AudioReader.open(source)) {
@@ -182,11 +184,11 @@ public final class Loudness {
      *
      * @param file the media file, opened for the call and closed before it returns
      * @return the silences in order, unmodifiable
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static List<SilenceRange> detectSilence(Path file) {
+    public static List<SilenceRange> detectSilence(Path file) throws MediaException {
         return detectSilence(file, SilenceDetectorOptions.defaults());
     }
 
@@ -196,11 +198,11 @@ public final class Loudness {
      * @param file the media file, opened for the call and closed before it returns
      * @param options the threshold and the minimum duration
      * @return the silences in order, unmodifiable
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Io if the file cannot be opened or read
      */
-    public static List<SilenceRange> detectSilence(Path file, SilenceDetectorOptions options) {
+    public static List<SilenceRange> detectSilence(Path file, SilenceDetectorOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return detectSilence(source, options);
@@ -217,11 +219,11 @@ public final class Loudness {
      * @return one entry per file in the same order, unmodifiable
      * @throws NullPointerException if a file is {@code null}
      * @throws IllegalArgumentException if a track's sampling rate is below 8 kHz
-     * @throws MediaException.Unsupported if a file has no decodable audio track
      * @throws MediaException.Malformed if a file is corrupt
+     * @throws MediaException.Unsupported if a file has no decodable audio track
      * @throws MediaException.Io if a file cannot be opened or read
      */
-    public static List<ReplayGain> replayGain(List<Path> album) {
+    public static List<ReplayGain> replayGain(List<Path> album) throws MediaException {
         var scanner = new ReplayGainScanner();
         for (var file : List.copyOf(album)) {
             try (var source = MediaSource.of(file)) {
@@ -244,12 +246,12 @@ public final class Loudness {
      * @return one entry per file in the same order, unmodifiable
      * @throws NullPointerException if a file is {@code null}
      * @throws IllegalArgumentException if a track's sampling rate is below 8 kHz
+     * @throws MediaException.Malformed if a file or its metadata is corrupt
      * @throws MediaException.Unsupported if a file has no decodable audio track or its container's
      * tags cannot be written ({@link TagEditor#isSupported})
-     * @throws MediaException.Malformed if a file or its metadata is corrupt
      * @throws MediaException.Io if a file cannot be read or written
      */
-    public static List<ReplayGain> writeReplayGain(List<Path> album) {
+    public static List<ReplayGain> writeReplayGain(List<Path> album) throws MediaException {
         var files = List.copyOf(album);
         var formats = new ArrayList<ReplayGain.TagFormat>(files.size());
         for (var file : files) {

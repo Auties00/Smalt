@@ -89,7 +89,7 @@ public final class OpusDred {
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet framing or its extensions are invalid
      */
-    public int parse(byte[] packet, int offset, int length, int maxSamples, int sampleRate) {
+    public int parse(byte[] packet, int offset, int length, int maxSamples, int sampleRate) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         Objects.checkFromIndexSize(offset, length, packet.length);
         if (length == 0) {

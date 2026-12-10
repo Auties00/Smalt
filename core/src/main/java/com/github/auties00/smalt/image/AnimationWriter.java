@@ -58,8 +58,11 @@ public interface AnimationWriter extends AutoCloseable {
      *                                      the duration is negative or exceeds what the format
      *                                      stores
      * @throws IllegalStateException        if the writer is finished
+     * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      */
-    void write(RgbaPicture picture, long durationMicros);
+    void write(RgbaPicture picture, long durationMicros)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded;
 
     /**
      * Adds a frame, using its picture and duration; its timestamp is ignored, since frames are
@@ -74,8 +77,10 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws IllegalArgumentException     if the picture size differs from the canvas size, or
      *                                      the duration exceeds what the format stores
      * @throws IllegalStateException        if the writer is finished
+     * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      */
-    default void write(AnimationFrame frame) {
+    default void write(AnimationFrame frame) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         write(ImageOps.toRgba(frame.picture()), frame.durationMicros());
     }
 
@@ -83,9 +88,11 @@ public interface AnimationWriter extends AutoCloseable {
      * Completes the animation and writes the rest of the file to the sink.
      *
      * @throws IllegalStateException if no frame was written or the writer is already finished
+     * @throws MediaException.Unsupported if the format cannot code the frames held back under the writer's options
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws MediaException.Io     if writing the sink fails
      */
-    void finish();
+    void finish() throws MediaException.Unsupported, MediaException.CapacityExceeded;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

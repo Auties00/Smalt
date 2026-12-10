@@ -186,7 +186,7 @@ public final class Vp9Decoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -301,7 +301,7 @@ public final class Vp9Decoder implements VideoDecoder {
      * <p>No frame is ever held back, so this makes none due.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         output.open();
     }

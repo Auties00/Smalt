@@ -152,7 +152,7 @@ public final class Vp8Encoder implements VideoEncoder {
      * header can carry
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      */
-    public Vp8Encoder(int width, int height) {
+    public Vp8Encoder(int width, int height) throws MediaException.LimitExceeded {
         this(width, height, Vp8EncoderOptions.defaults());
     }
 
@@ -169,7 +169,7 @@ public final class Vp8Encoder implements VideoEncoder {
      * @throws MediaException.LimitExceeded if the picture or the encoder's frame buffers exceed
      * the options' limits
      */
-    public Vp8Encoder(int width, int height, Vp8EncoderOptions options) {
+    public Vp8Encoder(int width, int height, Vp8EncoderOptions options) throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
@@ -449,7 +449,7 @@ public final class Vp8Encoder implements VideoEncoder {
      * good-quality usage, the next picture passed to {@link #encode} becomes a key frame.
      */
     @Override
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
         clock.requestKeyframe();
     }
 
@@ -509,7 +509,7 @@ public final class Vp8Encoder implements VideoEncoder {
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void setTargetBitrate(long bitrate) {
+    public void setTargetBitrate(long bitrate) throws MediaException.Unsupported {
         reconfigure(options.toBuilder().bitrate(bitrate).build());
     }
 

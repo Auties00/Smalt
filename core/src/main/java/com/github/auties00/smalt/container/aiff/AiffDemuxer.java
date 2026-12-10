@@ -155,7 +155,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public AiffDemuxer(MediaSource source) {
+    public AiffDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -169,7 +169,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public AiffDemuxer(MediaSource source, DemuxerOptions options) {
+    public AiffDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -497,7 +497,7 @@ public final class AiffDemuxer implements Demuxer {
      * for a compressed type it is the packet of a sequential read that holds that frame.
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         var frame = frameAt(micros, track.sampleRate()) / frameSamples;
         frameIndex = frame >= totalFrames ? totalFrames : frameSamples > 1 ? frame / packetFrames * packetFrames : frame;
     }
@@ -521,7 +521,7 @@ public final class AiffDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             if (frameIndex >= totalFrames) {
                 return null;

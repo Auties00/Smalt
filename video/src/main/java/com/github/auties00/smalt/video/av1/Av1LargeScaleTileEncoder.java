@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -138,7 +139,8 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
-    public Av1LargeScaleTileEncoder(int width, int height, Av1EncoderOptions options) {
+    public Av1LargeScaleTileEncoder(int width, int height, Av1EncoderOptions options)
+            throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);

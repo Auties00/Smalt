@@ -60,7 +60,7 @@ public final class ClosedCaptions {
      * when the packet carries no captions or the codec cannot
      * @throws MediaException.Malformed if the packet's structure is corrupt beyond what the reader skips
      */
-    public static byte[] ccData(Track track, Packet packet) {
+    public static byte[] ccData(Track track, Packet packet) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(packet, "packet");
         return Guards.malformed("closed captions", () -> read(track, packet));

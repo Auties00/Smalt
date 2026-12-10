@@ -366,7 +366,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public WavDemuxer(MediaSource source) {
+    public WavDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -380,7 +380,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public WavDemuxer(MediaSource source, DemuxerOptions options) {
+    public WavDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -964,11 +964,11 @@ public final class WavDemuxer implements Demuxer {
      *
      * @param format the parsed {@code fmt } chunk, of an ADPCM tag
      * @param header receives the codec, the frame layout and the configuration
+     * @throws MediaException.Malformed if the format has no channels, or its block alignment or G.726 code size is
+     * invalid
      * @throws MediaException.Unsupported if the format uses a variant that is not readable: IMA ADPCM of other than 2
      * to 5 bits per sample, Microsoft or Yamaha ADPCM of other than 4, GSM 06.10 in blocks of other than 65 bytes,
      * G.722, G.726 or GSM 06.10 of more than one channel, Yamaha ADPCM of more than two
-     * @throws MediaException.Malformed if the format has no channels, or its block alignment or G.726 code size is
-     * invalid
      */
     private static void parseAdpcm(WaveFormat format, Header header) {
         var tag = format.tag();
@@ -1539,7 +1539,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws UnsupportedOperationException if the elementary stream cannot seek
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (coded != null) {
             coded.seek(micros);
             return;
@@ -1621,7 +1621,7 @@ public final class WavDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         if (coded != null) {
             return coded.read();
         }

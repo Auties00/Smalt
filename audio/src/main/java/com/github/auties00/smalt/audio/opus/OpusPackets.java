@@ -86,7 +86,7 @@ public final class OpusPackets {
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if a code 3 packet lacks its frame count byte
      */
-    public static int frames(byte[] packet, int offset, int length) {
+    public static int frames(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
         var frames = OpusPacket.getNbFrames(packet, offset, length);
         if (frames < 0) {
@@ -109,7 +109,7 @@ public final class OpusPackets {
      * @throws MediaException.Malformed if a code 3 packet lacks its frame count byte or the packet
      * is longer than 120 ms
      */
-    public static int samples(byte[] packet, int offset, int length, int sampleRate) {
+    public static int samples(byte[] packet, int offset, int length, int sampleRate) throws MediaException {
         checkPacket(packet, offset, length);
         checkRate(sampleRate);
         var samples = OpusPacket.getNbSamples(packet, offset, length, sampleRate);
@@ -136,7 +136,7 @@ public final class OpusPackets {
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet framing is invalid
      */
-    public static boolean hasInbandFec(byte[] packet, int offset, int length) {
+    public static boolean hasInbandFec(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
         var result = OpusPacket.hasLbrr(packet, offset, length, new OpusPacket.Layout());
         if (result < 0) {
@@ -157,7 +157,7 @@ public final class OpusPackets {
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet framing or its padding extensions are invalid
      */
-    public static boolean hasDred(byte[] packet, int offset, int length) {
+    public static boolean hasDred(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
         var result = Dred.findPayload(packet, offset, length, new OpusPacket.Layout(), new int[3]);
         if (result < 0) {
@@ -180,7 +180,7 @@ public final class OpusPackets {
      * @throws MediaException.Malformed if a packet is invalid, differs in configuration from the
      * first, or the frames exceed 120 ms
      */
-    public static byte[] merge(List<byte[]> packets) {
+    public static byte[] merge(List<byte[]> packets) throws MediaException {
         Objects.requireNonNull(packets, "packets");
         if (packets.isEmpty()) {
             throw new IllegalArgumentException("no Opus packets to merge");
@@ -249,7 +249,7 @@ public final class OpusPackets {
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet is invalid
      */
-    public static List<byte[]> split(byte[] packet, int offset, int length) {
+    public static List<byte[]> split(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
         var repacketizer = new Repacketizer();
         var result = repacketizer.cat(packet, offset, length);

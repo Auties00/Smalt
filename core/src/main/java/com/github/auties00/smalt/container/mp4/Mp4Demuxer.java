@@ -603,7 +603,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public Mp4Demuxer(MediaSource source) {
+    public Mp4Demuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -620,7 +620,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public Mp4Demuxer(MediaSource source, DemuxerOptions options) {
+    public Mp4Demuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits(), new DataReferences(options.dataReferences()), options.decryptionKeys(),
                 options.keepsEncryption());
     }
@@ -823,10 +823,10 @@ public final class Mp4Demuxer implements Demuxer {
      * whose samples are decrypted or passed through encrypted.
      *
      * @param tracks every track of the movie
-     * @throws MediaException.MissingKey if a track is protected with a default key, the encryption is not kept and
-     * the keys are {@link DecryptionKeys#none()}
      * @throws MediaException.Unsupported if a track is protected without a default key, the encryption is not kept
      * and the keys are {@link DecryptionKeys#none()}
+     * @throws MediaException.MissingKey if a track is protected with a default key, the encryption is not kept and
+     * the keys are {@link DecryptionKeys#none()}
      */
     private void checkKeys(List<Mp4Track> tracks) {
         for (var track : tracks) {
@@ -1993,7 +1993,7 @@ public final class Mp4Demuxer implements Demuxer {
      * {@code sidx} are never needed.
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         try {
             loadAllFragments();
             var starts = new int[active.length];
@@ -2086,7 +2086,7 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             while (true) {
                 var pending = pendingCues.pollFirst();

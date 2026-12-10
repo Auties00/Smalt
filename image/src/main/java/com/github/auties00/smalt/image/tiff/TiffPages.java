@@ -112,7 +112,7 @@ public final class TiffPages implements PageReader {
      * @throws MediaException.LimitExceeded if a tag's values exceed the byte limit, or reading
      * @throws MediaException.Io if reading the source fails
      */
-    public TiffPage page(int index) {
+    public TiffPage page(int index) throws MediaException {
         Objects.checkIndex(index, pages.length);
         if (pages[index] == null) {
             pages[index] = Guards.malformed("TIFF file", () -> TiffPage.of(index, file.pages().get(index)));
@@ -134,7 +134,7 @@ public final class TiffPages implements PageReader {
      * @throws MediaException.LimitExceeded if the values of an entry exceed the byte limit
      * @throws MediaException.Io if reading the source fails
      */
-    public List<TiffTag> tags(int index) {
+    public List<TiffTag> tags(int index) throws MediaException {
         Objects.checkIndex(index, pages.length);
         var directory = file.pages().get(index);
         return Guards.malformed("TIFF file", () -> {
@@ -157,7 +157,7 @@ public final class TiffPages implements PageReader {
      * {@link ImageInfo#animated()} is always {@code false}: TIFF pages are not frames.
      */
     @Override
-    public ImageInfo probe(int index) {
+    public ImageInfo probe(int index) throws MediaException {
         var page = page(index);
         if (page.width() <= 0 || page.height() <= 0) {
             throw new MediaException.Malformed("the TIFF page has no valid size");
@@ -216,15 +216,15 @@ public final class TiffPages implements PageReader {
      * @return the decoded page
      * @throws IndexOutOfBoundsException    if {@code index} is out of range
      * @throws IllegalArgumentException     if the region of the options does not lie inside the page
+     * @throws MediaException.Malformed     if the page is corrupt
      * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks, or if a separated
      *                                      page of an ink set other than CMYK has no embedded ICC profile
      *                                      with one channel per ink that converts to sRGB
-     * @throws MediaException.Malformed     if the page is corrupt
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
     @Override
-    public DecodedImage read(int index) {
+    public DecodedImage read(int index) throws MediaException {
         Objects.checkIndex(index, pages.length);
         return Guards.malformed("TIFF file", () -> decode(index));
     }

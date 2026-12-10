@@ -124,7 +124,7 @@ public final class VideoEncoders {
      * ({@link #encodesAlpha(Codec)}), a chroma format ({@link #chromaFormats(Codec)}), a constant quality
      * ({@link #encodesQuality(Codec)}) or a profile ({@link #profiles(Codec)}) the codec cannot code
      */
-    public static VideoEncoder create(Codec codec, VideoEncoderOptions options) {
+    public static VideoEncoder create(Codec codec, VideoEncoderOptions options) throws MediaException.Unsupported {
         Objects.requireNonNull(codec, "codec");
         Objects.requireNonNull(options, "options");
         if (codec.kind() != TrackKind.VIDEO) {

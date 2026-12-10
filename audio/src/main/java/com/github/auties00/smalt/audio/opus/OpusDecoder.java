@@ -225,7 +225,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the header uses an unsupported version
      * @throws MediaException.LimitExceeded if the channel count exceeds the default limits
      */
-    public OpusDecoder(AudioTrack track) {
+    public OpusDecoder(AudioTrack track) throws MediaException {
         this(track, OpusDecoderOptions.defaults());
     }
 
@@ -240,7 +240,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the header uses an unsupported version
      * @throws MediaException.LimitExceeded if the channel count of the header exceeds the options' limits
      */
-    public OpusDecoder(AudioTrack track, OpusDecoderOptions options) {
+    public OpusDecoder(AudioTrack track, OpusDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.OPUS) {
@@ -409,7 +409,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         checkIdle();
         submitted = packet;
@@ -624,7 +624,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         checkIdle();
         output.open();
     }

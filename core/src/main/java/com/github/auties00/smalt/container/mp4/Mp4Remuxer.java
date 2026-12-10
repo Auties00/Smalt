@@ -84,14 +84,14 @@ public final class Mp4Remuxer {
      * @param input the input; not closed
      * @param output the sink to write, from its position; not closed
      * @return what was written
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input container is not recognized, it has no
      * selectable track, or a selected track's codec cannot be stored in MP4
-     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException.Io if reading the input or writing the output fails
      * @see #remux(MediaSource, MediaSink, RemuxOptions)
      */
-    public static RemuxResult remux(MediaSource input, MediaSink output) {
+    public static RemuxResult remux(MediaSource input, MediaSink output) throws MediaException {
         return remux(input, output, RemuxOptions.defaults());
     }
 
@@ -107,13 +107,13 @@ public final class Mp4Remuxer {
      * @throws IllegalArgumentException if a selected track identifier does not name a track of the
      * right kind (a subtitle track, see {@link RemuxOptions#includesSubtitles()}, for a subtitle
      * selection)
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input container is not recognized, it has no
      * selectable track, or a selected track's codec cannot be stored in MP4
-     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException.Io if reading the input or writing the output fails
      */
-    public static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options) {
+    public static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options) throws MediaException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");

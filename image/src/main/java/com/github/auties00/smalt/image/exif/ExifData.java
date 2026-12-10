@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.exif;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 
 import java.nio.ByteOrder;
@@ -384,7 +385,7 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the block has no valid TIFF header
      * or its IFD0 offset lies outside the block
      */
-    public static ExifData parse(byte[] tiff) {
+    public static ExifData parse(byte[] tiff) throws MediaException {
         return ExifReader.parse(tiff);
     }
 
@@ -396,7 +397,7 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      * offsets address
      * @see ExifWriter#write(ExifData)
      */
-    public byte[] toBytes() {
+    public byte[] toBytes() throws MediaException.CapacityExceeded {
         return ExifWriter.write(this);
     }
 
@@ -409,7 +410,7 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      * offsets address
      * @see ExifWriter#write(ExifData, ByteOrder)
      */
-    public byte[] toBytes(ByteOrder order) {
+    public byte[] toBytes(ByteOrder order) throws MediaException.CapacityExceeded {
         return ExifWriter.write(this, order);
     }
 

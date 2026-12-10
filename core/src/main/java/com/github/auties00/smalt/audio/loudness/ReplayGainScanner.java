@@ -59,11 +59,11 @@ public final class ReplayGainScanner {
      * @param source the input, read and not closed
      * @return the track's gains, without album values
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Io if reading the source fails
      */
-    public ReplayGain addTrack(MediaSource source) {
+    public ReplayGain addTrack(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         try (var reader = AudioReader.open(source)) {
             var meter = new LoudnessMeter(reader.layout(), reader.sampleRate());

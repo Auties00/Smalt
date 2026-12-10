@@ -79,7 +79,7 @@ public final class RawVideoDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the configuration names an unknown pixel format
      * @throws MediaException.LimitExceeded if the picture size exceeds the limits
      */
-    public RawVideoDecoder(VideoTrack track, VideoDecoderOptions options) {
+    public RawVideoDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.RAW_VIDEO) {
@@ -120,7 +120,7 @@ public final class RawVideoDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the configuration names an unknown pixel format
      * @throws MediaException.LimitExceeded if the picture size exceeds the limits
      */
-    public RawVideoDecoder(VideoTrack track) {
+    public RawVideoDecoder(VideoTrack track) throws MediaException {
         this(track, VideoDecoderOptions.defaults());
     }
 
@@ -137,7 +137,7 @@ public final class RawVideoDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the packet is shorter than one frame
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         var length = packet.data().length;
@@ -150,7 +150,7 @@ public final class RawVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public VideoFrame poll() {
+    public VideoFrame poll() throws MediaException {
         if (!output.take() || coded == null) {
             return null;
         }
@@ -176,7 +176,7 @@ public final class RawVideoDecoder implements VideoDecoder {
      * <p>No frame is ever held back, so this makes none due.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         output.open();
     }

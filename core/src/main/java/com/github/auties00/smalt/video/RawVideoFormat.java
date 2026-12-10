@@ -371,7 +371,7 @@ public final class RawVideoFormat {
      * @throws MediaException.Malformed if the configuration is truncated or invalid
      * @throws MediaException.Unsupported if it names a pixel format or layout version this release does not know
      */
-    public static RawVideoFormat fromCodecConfig(byte[] config) {
+    public static RawVideoFormat fromCodecConfig(byte[] config) throws MediaException {
         Objects.requireNonNull(config, "config");
         if (config.length < 6 || !Arrays.equals(config, 0, 4, MAGIC, 0, 4)) {
             throw new MediaException.Malformed("not a raw video configuration");

@@ -261,8 +261,9 @@ public final class SubtitleDecoder {
      * sample, which clears the screen, or a packet whose text is blank)
      * @throws IllegalStateException if the track is a TTML track, whose packets hold several cues, or a caption
      * track, whose cues end at later packets ({@link #decodeAll(Packet)})
+     * @throws MediaException.Malformed if the packet's subtitle data is corrupt
      */
-    public SubtitleCue decode(Packet packet) {
+    public SubtitleCue decode(Packet packet) throws MediaException {
         return decode(packet, markup());
     }
 
@@ -276,8 +277,9 @@ public final class SubtitleDecoder {
      * @return the cue, or {@code null} when the packet shows nothing
      * @throws IllegalStateException if the track is a TTML track, whose packets hold several cues, or a caption
      * track
+     * @throws MediaException.Malformed if the packet's subtitle data is corrupt
      */
-    public SubtitleCue decode(Packet packet, SubtitleMarkup markup) {
+    public SubtitleCue decode(Packet packet, SubtitleMarkup markup) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         Objects.requireNonNull(markup, "markup");
         if (track.codec() == Codec.TTML) {
@@ -299,7 +301,7 @@ public final class SubtitleDecoder {
      * @throws MediaException.Malformed if a TTML packet is not a well-formed document
      * @throws MediaException.LimitExceeded if a TTML packet is a document above the limits
      */
-    public List<SubtitleCue> decodeAll(Packet packet) {
+    public List<SubtitleCue> decodeAll(Packet packet) throws MediaException {
         return decodeAll(packet, markup());
     }
 
@@ -312,7 +314,7 @@ public final class SubtitleDecoder {
      * @throws MediaException.Malformed if a TTML packet is not a well-formed document
      * @throws MediaException.LimitExceeded if a TTML packet is a document above the limits
      */
-    public List<SubtitleCue> decodeAll(Packet packet, SubtitleMarkup markup) {
+    public List<SubtitleCue> decodeAll(Packet packet, SubtitleMarkup markup) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         Objects.requireNonNull(markup, "markup");
         var timeBase = track.timeBase();

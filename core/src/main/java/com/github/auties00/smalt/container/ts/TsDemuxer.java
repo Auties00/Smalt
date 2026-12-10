@@ -378,7 +378,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
      * @throws MediaException.Io if reading fails
      */
-    public TsDemuxer(MediaSource source) {
+    public TsDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -390,7 +390,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
      * @throws MediaException.Io if reading fails
      */
-    public TsDemuxer(MediaSource source, DemuxerOptions options) {
+    public TsDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, TsDemuxerOptions.builder().limits(options.limits()).build());
     }
 
@@ -399,12 +399,12 @@ public final class TsDemuxer implements Demuxer {
      *
      * @param source the input, read by this demuxer; not closed by it
      * @param options the program selection, probe window and resource bounds
-     * @throws MediaException.Unsupported if the requested program does not exist
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is
      * found
+     * @throws MediaException.Unsupported if the requested program does not exist
      * @throws MediaException.Io if reading fails
      */
-    public TsDemuxer(MediaSource source, TsDemuxerOptions options) {
+    public TsDemuxer(MediaSource source, TsDemuxerOptions options) throws MediaException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         this.limits = options.limits();
@@ -1062,8 +1062,8 @@ public final class TsDemuxer implements Demuxer {
         /**
          * Reads the probe window, then looks for program map changes in the rest of the file.
          *
-         * @throws MediaException.Unsupported if the requested program does not exist
          * @throws MediaException.Malformed if no program is found
+         * @throws MediaException.Unsupported if the requested program does not exist
          */
         void run() {
             var end = geometry.first() + options.probeBytes();
@@ -2090,7 +2090,7 @@ public final class TsDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             if (filter != null) {
                 while (true) {
@@ -2159,7 +2159,7 @@ public final class TsDemuxer implements Demuxer {
      * down to the start of the file; it then restarts at the earliest of the tracks' key frames.
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("mpeg-ts demuxing cannot seek a source of unknown size");
         }

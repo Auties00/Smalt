@@ -92,9 +92,10 @@ public final class JpegEncoder {
      * @param picture the picture; its alpha channel, if any, is ignored
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture is wider or taller than 65535 pixels
+     * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.CapacityExceeded {
         return encode(picture, JpegEncoderOptions.defaults());
     }
 
@@ -111,7 +112,8 @@ public final class JpegEncoder {
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -128,7 +130,7 @@ public final class JpegEncoder {
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, GainMap, JpegEncoderOptions, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) {
+    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.CapacityExceeded {
         return encode(picture, gainMap, JpegEncoderOptions.defaults(), JpegEncoderOptions.ofQuality(95));
     }
 
@@ -148,7 +150,8 @@ public final class JpegEncoder {
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
-                              JpegEncoderOptions gainMapOptions, MediaSink sink) {
+                              JpegEncoderOptions gainMapOptions, MediaSink sink)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }
@@ -192,7 +195,7 @@ public final class JpegEncoder {
      * packet cannot be split into Extended XMP segments
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
-                                JpegEncoderOptions gainMapOptions) {
+                                JpegEncoderOptions gainMapOptions) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -253,7 +256,7 @@ public final class JpegEncoder {
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments, or the
      * XMP packet cannot be split into Extended XMP segments
      */
-    public static byte[] encode(Picture picture, JpegEncoderOptions options) {
+    public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

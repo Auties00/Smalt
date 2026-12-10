@@ -81,10 +81,11 @@ public final class BmpEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete file
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
      * @see #encode(Picture, BmpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, BmpEncoderOptions.defaults());
     }
 
@@ -94,9 +95,11 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @return the complete file
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
      */
-    public static byte[] encode(Picture picture, BmpEncoderOptions options) {
+    public static byte[] encode(Picture picture, BmpEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -111,10 +114,12 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @param sink the output, written from its position; not closed
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");

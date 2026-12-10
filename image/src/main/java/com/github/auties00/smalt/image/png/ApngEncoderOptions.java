@@ -288,7 +288,7 @@ public final class ApngEncoderOptions {
          * @throws MediaException.Unsupported if the color profile is an ICC profile of a color space
          * other than RGB
          */
-        public ApngEncoderOptions build() {
+        public ApngEncoderOptions build() throws MediaException.Unsupported {
             Checks.inRange("compression level", compressionLevel, 0, 9);
             Checks.nonNegative("loop count", loopCount);
             if (colorProfile != null && colorProfile.colorSpace() != ProfileColorSpace.RGB) {

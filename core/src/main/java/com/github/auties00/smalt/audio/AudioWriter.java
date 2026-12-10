@@ -155,7 +155,7 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Io if writing the sink fails
      * @see #open(MediaSink, OutputContainer, AudioWriterOptions)
      */
-    public static AudioWriter open(MediaSink output, OutputContainer container) {
+    public static AudioWriter open(MediaSink output, OutputContainer container) throws MediaException.Unsupported {
         return open(output, container, AudioWriterOptions.defaults());
     }
 
@@ -176,7 +176,8 @@ public final class AudioWriter implements AutoCloseable {
      * empty and the profile cannot store tags
      * @throws MediaException.Io if writing the sink fails
      */
-    public static AudioWriter open(MediaSink output, OutputContainer container, AudioWriterOptions options) {
+    public static AudioWriter open(MediaSink output, OutputContainer container, AudioWriterOptions options)
+            throws MediaException.Unsupported {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(container, "container");
         Objects.requireNonNull(options, "options");
@@ -214,7 +215,7 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if no encoder is available for the codec, or the tags are not
      * empty and the muxer cannot store tags
      */
-    public static AudioWriter open(Muxer muxer, AudioWriterOptions options) {
+    public static AudioWriter open(Muxer muxer, AudioWriterOptions options) throws MediaException.Unsupported {
         Objects.requireNonNull(muxer, "muxer");
         Objects.requireNonNull(options, "options");
         var codec = WriterSupport.codec(options.codec(), AudioEncoders::isSupported);
@@ -306,7 +307,7 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if the muxer cannot store a change of the codec configuration
      * @throws MediaException.Io if writing the output fails
      */
-    public void write(AudioBuffer input) {
+    public void write(AudioBuffer input) throws MediaException.Unsupported {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         try {
@@ -339,7 +340,7 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if the muxer cannot store a change of the codec configuration
      * @throws MediaException.Io if writing the output fails
      */
-    public void write(IntegerAudioBuffer input) {
+    public void write(IntegerAudioBuffer input) throws MediaException.Unsupported {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         try {
@@ -379,7 +380,7 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if the muxer cannot store a change of the codec configuration
      * @throws MediaException.Io if writing the output fails
      */
-    public void write(DoubleAudioBuffer input) {
+    public void write(DoubleAudioBuffer input) throws MediaException.Unsupported {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         try {
@@ -548,9 +549,10 @@ public final class AudioWriter implements AutoCloseable {
      * container can store it.
      *
      * @throws IllegalStateException if the writer is already finished or an earlier call failed
+     * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
      * @throws MediaException.Io if writing the output fails
      */
-    public void finish() {
+    public void finish() throws MediaException.CapacityExceeded {
         requireOpen();
         try {
             if (resampler != null) {

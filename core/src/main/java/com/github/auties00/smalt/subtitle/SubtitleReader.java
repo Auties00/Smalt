@@ -120,12 +120,12 @@ public final class SubtitleReader implements AutoCloseable {
      * file with a subtitle or caption track
      * @return the reader, which the caller closes
      * @throws NullPointerException       if {@code source} is {@code null}
+     * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no text
      *                                    subtitle track
-     * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Io          if reading the source fails
      */
-    public static SubtitleReader open(MediaSource source) {
+    public static SubtitleReader open(MediaSource source) throws MediaException {
         return open(source, SubtitleReaderOptions.defaults());
     }
 
@@ -136,12 +136,12 @@ public final class SubtitleReader implements AutoCloseable {
      * @param options the track to read, the markup to convert to, the text encoding and the limits
      * @return the reader, which the caller closes
      * @throws NullPointerException       if an argument is {@code null}
+     * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      *                                    selected text subtitle track
-     * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Io          if reading the source fails
      */
-    public static SubtitleReader open(MediaSource source, SubtitleReaderOptions options) {
+    public static SubtitleReader open(MediaSource source, SubtitleReaderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxerOptions = DemuxerOptions.builder().limits(options.limits())
@@ -246,7 +246,7 @@ public final class SubtitleReader implements AutoCloseable {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Io        if reading the source fails
      */
-    public SubtitleCue read() {
+    public SubtitleCue read() throws MediaException {
         while (ready.isEmpty() && !ended) {
             var packet = demuxer.read();
             if (packet == null) {
@@ -298,9 +298,11 @@ public final class SubtitleReader implements AutoCloseable {
      *
      * @param micros the target time in microseconds
      * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws MediaException.Malformed if the index needed to seek is corrupt
+     * @throws MediaException.Unsupported if seeking to this target needs data the container can no longer read
      * @throws MediaException.Io if reading the source fails
      */
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         demuxer.seek(micros);
         restart();
     }

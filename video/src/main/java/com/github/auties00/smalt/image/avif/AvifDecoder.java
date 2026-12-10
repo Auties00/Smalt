@@ -153,7 +153,7 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
      * @throws MediaException.Io          if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return AvifFiles.probe(source, MediaLimits.DEFAULT);
@@ -176,7 +176,7 @@ public final class AvifDecoder {
      * @throws MediaException.Io            if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -200,7 +200,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -225,7 +225,7 @@ public final class AvifDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source) {
+    public static Optional<GainMap> decodeGainMap(MediaSource source) throws MediaException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -251,7 +251,8 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) {
+    public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return auxiliaryGuarded(() -> AvifFiles.decodeGainMap(source, options));
@@ -267,7 +268,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws MediaException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -286,7 +287,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) {
+    public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         return auxiliaryGuarded(() -> List.copyOf(AvifFiles.auxiliaryImages(source, limits)));
@@ -306,7 +307,7 @@ public final class AvifDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) {
+    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws MediaException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -326,7 +327,8 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) {
+    public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var image = auxiliaryGuarded(() -> AvifFiles.decodeAuxiliaryImage(source, index, options));
@@ -365,7 +367,7 @@ public final class AvifDecoder {
      * @throws MediaException.Io            if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) {
+    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -387,7 +389,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException.Io            if reading the source fails
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -411,7 +413,7 @@ public final class AvifDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
-    public static PageReader openPages(MediaSource source) {
+    public static PageReader openPages(MediaSource source) throws MediaException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -445,7 +447,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

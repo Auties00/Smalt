@@ -119,12 +119,12 @@ public final class Packager {
      * @param directory the output directory, created when needed
      * @param options the packaging options
      * @return the description of what was written
+     * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no video or audio track the segment format
      * carries
-     * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Io if reading or writing fails
      */
-    public static PackagingResult pack(Path input, Path directory, PackagingOptions options) {
+    public static PackagingResult pack(Path input, Path directory, PackagingOptions options) throws MediaException {
         Objects.requireNonNull(input, "input");
         try (var source = MediaSource.of(input)) {
             return pack(List.of(Rendition.of(source)), PackageOutput.directory(directory), options);
@@ -146,13 +146,14 @@ public final class Packager {
      * @throws IllegalArgumentException if there is no variant or audio rendition, two renditions share a name, two
      * audio or two subtitle renditions share a label, a rendition declares its tracks instead of reading a file, or
      * two streams of the presentation would have the same file names
+     * @throws MediaException.Malformed if an input is corrupt
      * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
      * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
-     * @throws MediaException.Malformed if an input is corrupt
      * @throws MediaException.Io if reading or writing fails
      */
-    public static PackagingResult pack(List<Rendition> renditions, PackageOutput output, PackagingOptions options) {
+    public static PackagingResult pack(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
+            throws MediaException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var names = names(renditions);
@@ -213,7 +214,8 @@ public final class Packager {
      * segment format
      * @throws MediaException.Io if writing the key file fails
      */
-    public static PackageWriter open(List<Rendition> renditions, PackageOutput output, PackagingOptions options) {
+    public static PackageWriter open(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
+            throws MediaException.Unsupported {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var names = names(renditions);

@@ -461,7 +461,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer
      */
-    public HevcDecoder(VideoTrack track) {
+    public HevcDecoder(VideoTrack track) throws MediaException {
         this(track, HevcDecoderOptions.defaults());
     }
 
@@ -475,7 +475,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer and {@link HevcDecoderOptions#dolbyVisionBaseLayer()} is clear
      */
-    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) {
+    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.HEVC) {
@@ -549,7 +549,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
@@ -641,7 +641,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         ensureOpen();
         output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {

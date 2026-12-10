@@ -52,7 +52,7 @@ public final class HevcFirstPass {
      * {@link HevcEncoder#HevcEncoder(int, int, HevcEncoderOptions)} rejects
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public HevcFirstPass(int width, int height, HevcEncoderOptions options) {
+    public HevcFirstPass(int width, int height, HevcEncoderOptions options) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         if (options.rateControl() != HevcRateControl.AVERAGE_BITRATE || options.realtime() || options.lossless()
                 || options.profile().stillPicture()) {

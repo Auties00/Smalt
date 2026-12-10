@@ -109,7 +109,8 @@ public final class Transcoder {
      * @throws MediaException.Io            if reading the input or writing the output fails
      * @see TranscodeJob#run()
      */
-    public static TranscodeResult transcode(MediaSource input, MediaSink output, TranscodeOptions options) {
+    public static TranscodeResult transcode(MediaSource input, MediaSink output, TranscodeOptions options)
+            throws MediaException {
         return job(input, output, options).run();
     }
 
@@ -132,7 +133,7 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException.Io            if reading or writing a file fails
      */
-    public static TranscodeResult transcode(Path input, Path output) {
+    public static TranscodeResult transcode(Path input, Path output) throws MediaException {
         Objects.requireNonNull(output, "output");
         var container = OutputContainer.forFileName(output.getFileName().toString())
                 .orElseThrow(() -> new IllegalArgumentException("no output container has the extension of " + output));
@@ -160,7 +161,7 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException.Io            if reading or writing a file fails
      */
-    public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) {
+    public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws MediaException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
@@ -215,7 +216,8 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if an input exceeds the limits
      * @throws MediaException.Io            if reading an input or writing the output fails
      */
-    public static TranscodeResult transcode(List<TranscodeInput> inputs, MediaSink output, TranscodeOptions options) {
+    public static TranscodeResult transcode(List<TranscodeInput> inputs, MediaSink output, TranscodeOptions options)
+            throws MediaException {
         return job(inputs, List.of(new TranscodeOutput(output, options))).run();
     }
 
@@ -237,7 +239,8 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException.Io            if reading the input or writing an output fails
      */
-    public static List<TranscodeResult> transcode(MediaSource input, List<TranscodeOutput> outputs) {
+    public static List<TranscodeResult> transcode(MediaSource input, List<TranscodeOutput> outputs)
+            throws MediaException {
         return job(List.of(TranscodeInput.of(input)), outputs).runAll();
     }
 
@@ -258,7 +261,8 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if an input exceeds the limits
      * @throws MediaException.Io            if reading an input or writing an output fails
      */
-    public static List<TranscodeResult> transcode(List<TranscodeInput> inputs, List<TranscodeOutput> outputs) {
+    public static List<TranscodeResult> transcode(List<TranscodeInput> inputs, List<TranscodeOutput> outputs)
+            throws MediaException {
         return job(inputs, outputs).runAll();
     }
 
@@ -293,7 +297,8 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if a file exceeds the limits
      * @throws MediaException.Io            if reading a file or writing the output fails
      */
-    public static TranscodeResult concat(List<MediaSource> inputs, MediaSink output, TranscodeOptions options) {
+    public static TranscodeResult concat(List<MediaSource> inputs, MediaSink output, TranscodeOptions options)
+            throws MediaException {
         return transcode(List.of(TranscodeInput.concat(inputs)), output, options);
     }
 
@@ -316,7 +321,8 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if a file exceeds the limits
      * @throws MediaException.Io            if reading or writing a file fails
      */
-    public static TranscodeResult concatFiles(List<Path> inputs, Path output, TranscodeOptions options) {
+    public static TranscodeResult concatFiles(List<Path> inputs, Path output, TranscodeOptions options)
+            throws MediaException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var sources = new ArrayList<MediaSource>();
@@ -357,15 +363,16 @@ public final class Transcoder {
      * @return what was written
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IllegalArgumentException     if the crop region is not inside the picture
+     * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the input is not a decodable image or the output
      *                                      format is not encodable (the exception names the
      *                                      artifact to add)
-     * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException.Io            if reading the input or writing the output fails
      */
-    public static ImageTranscodeResult transcodeImage(MediaSource input, MediaSink output, ImageTranscodeOptions options) {
+    public static ImageTranscodeResult transcodeImage(MediaSource input, MediaSink output, ImageTranscodeOptions options)
+            throws MediaException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
@@ -382,14 +389,15 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws IllegalArgumentException if the crop region is not inside the picture
+     * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the input is not a decodable image or the output format
      *     is not encodable (the exception names the artifact to add)
-     * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException.Io if reading or writing a file fails
      */
-    public static ImageTranscodeResult transcodeImage(Path input, Path output, ImageTranscodeOptions options) {
+    public static ImageTranscodeResult transcodeImage(Path input, Path output, ImageTranscodeOptions options)
+            throws MediaException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");

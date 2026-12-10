@@ -75,12 +75,12 @@ public final class Waveform {
      *
      * @param source the audio file or video, read from offset zero; not closed
      * @return the waveform
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Waveform measure(MediaSource source) {
+    public static Waveform measure(MediaSource source) throws MediaException {
         return measure(source, WaveformOptions.defaults());
     }
 
@@ -94,12 +94,12 @@ public final class Waveform {
      * @param source the audio file or video, read from offset zero; not closed
      * @param options the bucket layout, channel mode, decoding rate and limits
      * @return the waveform
-     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
-    public static Waveform measure(MediaSource source, WaveformOptions options) {
+    public static Waveform measure(MediaSource source, WaveformOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         var readerOptions = AudioReaderOptions.builder().limits(options.limits());
         options.sampleRate().ifPresent(readerOptions::sampleRate);
@@ -121,12 +121,12 @@ public final class Waveform {
      *
      * @param file the audio file or video
      * @return the waveform
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException.Io if the file cannot be read
      */
-    public static Waveform measure(Path file) {
+    public static Waveform measure(Path file) throws MediaException {
         return measure(file, WaveformOptions.defaults());
     }
 
@@ -138,12 +138,12 @@ public final class Waveform {
      * @param file the audio file or video
      * @param options the bucket layout, channel mode, decoding rate and limits
      * @return the waveform
-     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.Malformed if the file is corrupt
+     * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws MediaException.Io if the file cannot be read
      */
-    public static Waveform measure(Path file, WaveformOptions options) {
+    public static Waveform measure(Path file, WaveformOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return measure(source, options);

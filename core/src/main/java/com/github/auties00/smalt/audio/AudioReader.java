@@ -135,7 +135,7 @@ public final class AudioReader implements AutoCloseable {
      * its audio codec is not decodable
      * @throws MediaException.Io if reading the source fails
      */
-    public static AudioReader open(MediaSource source) {
+    public static AudioReader open(MediaSource source) throws MediaException {
         return open(source, AudioReaderOptions.defaults());
     }
 
@@ -153,7 +153,7 @@ public final class AudioReader implements AutoCloseable {
      * codec has no integer output
      * @throws MediaException.Io if reading the source fails
      */
-    public static AudioReader open(MediaSource source, AudioReaderOptions options) {
+    public static AudioReader open(MediaSource source, AudioReaderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build());
@@ -282,7 +282,7 @@ public final class AudioReader implements AutoCloseable {
      * requested
      * @throws MediaException.Io if reading the source fails
      */
-    public AudioBuffer read() {
+    public AudioBuffer read() throws MediaException {
         requireFormat(SampleFormat.FLOAT);
         fill();
         var frames = decoder.read(block.planes(), 0, blockFrames);
@@ -314,7 +314,7 @@ public final class AudioReader implements AutoCloseable {
      * requested
      * @throws MediaException.Io if reading the source fails
      */
-    public IntegerAudioBuffer readIntegers() {
+    public IntegerAudioBuffer readIntegers() throws MediaException {
         requireFormat(SampleFormat.INTEGER);
         fill();
         if (decoder.available() == 0) {
@@ -340,7 +340,7 @@ public final class AudioReader implements AutoCloseable {
      * requested
      * @throws MediaException.Io if reading the source fails
      */
-    public DoubleAudioBuffer readDoubles() {
+    public DoubleAudioBuffer readDoubles() throws MediaException {
         requireFormat(SampleFormat.DOUBLE);
         fill();
         var frames = decoder.readDoubles(doubleBlock.planes(), 0, blockFrames);
@@ -423,7 +423,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Io if reading the source fails
      */
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (!demuxer.isSeekable()) {
             throw new UnsupportedOperationException(demuxer.format().name().toLowerCase(Locale.ROOT)
                     + " input cannot seek");

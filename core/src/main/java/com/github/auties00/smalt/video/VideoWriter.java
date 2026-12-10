@@ -185,7 +185,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.Io if writing the sink fails
      * @see #open(MediaSink, OutputContainer, VideoWriterOptions)
      */
-    public static VideoWriter open(MediaSink output, OutputContainer container) {
+    public static VideoWriter open(MediaSink output, OutputContainer container) throws MediaException.Unsupported {
         return open(output, container, VideoWriterOptions.defaults());
     }
 
@@ -208,7 +208,8 @@ public final class VideoWriter implements AutoCloseable {
      * alpha and the codec cannot code it, or the tags are not empty and the profile cannot store tags
      * @throws MediaException.Io if writing the sink fails
      */
-    public static VideoWriter open(MediaSink output, OutputContainer container, VideoWriterOptions options) {
+    public static VideoWriter open(MediaSink output, OutputContainer container, VideoWriterOptions options)
+            throws MediaException.Unsupported {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(container, "container");
         Objects.requireNonNull(options, "options");
@@ -249,7 +250,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if no encoder is available for the codec, the options ask for
      * alpha and the codec cannot code it, or the tags are not empty and the muxer cannot store tags
      */
-    public static VideoWriter open(Muxer muxer, VideoWriterOptions options) {
+    public static VideoWriter open(Muxer muxer, VideoWriterOptions options) throws MediaException.Unsupported {
         Objects.requireNonNull(muxer, "muxer");
         Objects.requireNonNull(options, "options");
         var codec = WriterSupport.codec(options.codec(), VideoEncoders::isSupported);
@@ -437,7 +438,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if the encoder cannot force a key frame
      * @see VideoEncoder#requestKeyframe()
      */
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
         requireOpen();
         if (encoder == null) {
             keyframePending = true;
@@ -611,9 +612,10 @@ public final class VideoWriter implements AutoCloseable {
      *
      * @throws IllegalStateException if the writer is already finished, an earlier call failed, or
      * no picture was written and the options left the size to the first picture
+     * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
      * @throws MediaException.Io if writing the output fails
      */
-    public void finish() {
+    public void finish() throws MediaException.CapacityExceeded {
         requireOpen();
         if (encoder == null) {
             throw new IllegalStateException("no picture was written, so the coded size is unknown");

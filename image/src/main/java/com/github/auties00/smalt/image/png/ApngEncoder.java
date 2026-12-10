@@ -193,7 +193,7 @@ public final class ApngEncoder {
      * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, ApngEncoderOptions options,
-                                                      MediaSink sink) {
+                                                      MediaSink sink) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         return new ApngAnimationWriter(new ApngEncoder(width, height, options), width, height, sink);
@@ -207,7 +207,7 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
-    public ApngEncoder(int canvasWidth, int canvasHeight) {
+    public ApngEncoder(int canvasWidth, int canvasHeight) throws MediaException.CapacityExceeded {
         this(canvasWidth, canvasHeight, ApngEncoderOptions.defaults());
     }
 
@@ -220,7 +220,8 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
-    public ApngEncoder(int canvasWidth, int canvasHeight, ApngEncoderOptions options) {
+    public ApngEncoder(int canvasWidth, int canvasHeight, ApngEncoderOptions options)
+            throws MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         if (canvasWidth <= 0 || canvasHeight <= 0) {
             throw new IllegalArgumentException("invalid canvas size " + canvasWidth + "x" + canvasHeight);
@@ -374,7 +375,7 @@ public final class ApngEncoder {
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws MediaException.Io if writing the sink fails
      */
-    public void finish(MediaSink sink) {
+    public void finish(MediaSink sink) throws MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }
@@ -388,7 +389,7 @@ public final class ApngEncoder {
      * finished
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public byte[] finish() {
+    public byte[] finish() throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (frames.isEmpty()) {

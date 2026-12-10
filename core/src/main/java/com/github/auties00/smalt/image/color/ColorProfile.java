@@ -222,7 +222,7 @@ public final class ColorProfile {
      * @throws MediaException.LimitExceeded if the directory holds more tags than the
      * {@link com.github.auties00.smalt.MediaLimits#maxEntries()} of the default limits
      */
-    public static ColorProfile parse(byte[] data) {
+    public static ColorProfile parse(byte[] data) throws MediaException {
         Objects.requireNonNull(data, "data");
         return new ColorProfile(data.clone());
     }
@@ -832,7 +832,7 @@ public final class ColorProfile {
      * @throws MediaException.Malformed if the profile is a named color profile whose {@code ncl2} tag is missing or
      * damaged
      */
-    public List<NamedColor> namedColors() {
+    public List<NamedColor> namedColors() throws MediaException {
         var colors = namedColors;
         if (colors == null) {
             if (icc.deviceClass != IccReader.signature("nmcl")) {
@@ -864,7 +864,7 @@ public final class ColorProfile {
      * @return the colorants, an unmodifiable list; empty when the profile has no colorant table
      * @throws MediaException.Malformed if the {@code clrt} tag is damaged
      */
-    public List<Colorant> colorants() {
+    public List<Colorant> colorants() throws MediaException {
         return colorants(IccReader.signature("clrt"), icc.pcs == IccReader.signature("XYZ ")
                 && icc.deviceClass != IccReader.signature("link"));
     }
@@ -879,7 +879,7 @@ public final class ColorProfile {
      * {@link ProfileClass#DEVICE_LINK} with a colorant table for its output
      * @throws MediaException.Malformed if the {@code clot} tag is damaged
      */
-    public List<Colorant> outputColorants() {
+    public List<Colorant> outputColorants() throws MediaException {
         if (icc.deviceClass != IccReader.signature("link")) {
             return List.of();
         }
@@ -917,7 +917,7 @@ public final class ColorProfile {
      * @throws MediaException.Malformed if the profile is a named color profile whose {@code ncl2} tag is missing or
      * damaged
      */
-    public Optional<NamedColor> namedColor(String name) {
+    public Optional<NamedColor> namedColor(String name) throws MediaException {
         Objects.requireNonNull(name, "name");
         for (var color : namedColors()) {
             if (color.rootName().equalsIgnoreCase(name) || color.name().equalsIgnoreCase(name)) {

@@ -42,10 +42,12 @@ public final class ImageQuantization {
      *
      * @param picture the picture to reduce
      * @return the quantized image
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the work arrays do not fit one Java array
      * @see QuantizeOptions#defaults()
      */
-    public static QuantizedImage quantize(Picture picture) {
+    public static QuantizedImage quantize(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return quantize(picture, QuantizeOptions.defaults());
     }
 
@@ -55,9 +57,11 @@ public final class ImageQuantization {
      * @param picture the picture to reduce
      * @param options the palette size, algorithm, dithering and alpha threshold
      * @return the quantized image
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the work arrays do not fit one Java array
      */
-    public static QuantizedImage quantize(Picture picture, QuantizeOptions options) {
+    public static QuantizedImage quantize(Picture picture, QuantizeOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");

@@ -101,11 +101,13 @@ public final class PngEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete PNG datastream
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @see #encode(Picture, PngEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, PngEncoderOptions.defaults());
     }
 
@@ -119,11 +121,13 @@ public final class PngEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, PngEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, PngEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -144,10 +148,12 @@ public final class PngEncoder {
      * @return the complete PNG datastream
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
+     * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
-    public static byte[] encode(Picture picture, PngEncoderOptions options) {
+    public static byte[] encode(Picture picture, PngEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

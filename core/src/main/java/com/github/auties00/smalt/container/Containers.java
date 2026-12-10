@@ -258,12 +258,12 @@ public final class Containers {
      *
      * @param source the input, read by the returned demuxer and not closed by it
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.Malformed if the container is corrupt
+     * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Demuxer openDemuxer(MediaSource source) {
+    public static Demuxer openDemuxer(MediaSource source) throws MediaException {
         return openDemuxer(source, DemuxerOptions.defaults());
     }
 
@@ -274,12 +274,12 @@ public final class Containers {
      * @param source the input, read by the returned demuxer and not closed by it
      * @param options the demuxing options
      * @return the demuxer, which the caller closes
-     * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.Malformed if the container is corrupt
+     * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) {
+    public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         return open(source, options);
     }
@@ -506,7 +506,7 @@ public final class Containers {
      * module or class path
      * @throws MediaException.Io if the sink position cannot be read
      */
-    public static Muxer openMuxer(String name, MediaSink output) {
+    public static Muxer openMuxer(String name, MediaSink output) throws MediaException.Unsupported {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(output, "output");
         var format = ContainerFormat.ofShortName(name).orElse(null);
@@ -568,7 +568,7 @@ public final class Containers {
      * @throws MediaException.Unsupported if the sink cannot hold the file
      * @throws MediaException.Io if the sink position cannot be read
      */
-    public static Muxer openMuxer(OutputContainer container, MediaSink output) {
+    public static Muxer openMuxer(OutputContainer container, MediaSink output) throws MediaException.Unsupported {
         Objects.requireNonNull(container, "container");
         Objects.requireNonNull(output, "output");
         return switch (container) {

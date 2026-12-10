@@ -95,7 +95,7 @@ public interface AudioCaptureSession extends AutoCloseable {
      * @throws CaptureException if the device failed, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    AudioBuffer read() throws InterruptedException;
+    AudioBuffer read() throws CaptureException, InterruptedException;
 
     /**
      * Reads interleaved float samples, blocking until {@code frames} frames have arrived.
@@ -114,7 +114,7 @@ public interface AudioCaptureSession extends AutoCloseable {
      * @throws InterruptedException if the calling thread is interrupted before any frame was
      * read; the queued audio stays queued
      */
-    int read(float[] samples, int offset, int frames) throws InterruptedException;
+    int read(float[] samples, int offset, int frames) throws CaptureException, InterruptedException;
 
     /**
      * Reads interleaved signed 16-bit samples, blocking until {@code frames} frames have arrived.
@@ -133,7 +133,7 @@ public interface AudioCaptureSession extends AutoCloseable {
      * @throws InterruptedException if the calling thread is interrupted before any frame was
      * read; the queued audio stays queued
      */
-    int read(short[] samples, int offset, int frames) throws InterruptedException;
+    int read(short[] samples, int offset, int frames) throws CaptureException, InterruptedException;
 
     /**
      * Returns the number of frames a read can return without blocking.

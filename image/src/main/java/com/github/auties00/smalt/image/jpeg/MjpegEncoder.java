@@ -122,7 +122,7 @@ public final class MjpegEncoder implements VideoEncoder {
      * @throws IllegalArgumentException if a dimension is out of range
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      */
-    public MjpegEncoder(int width, int height) {
+    public MjpegEncoder(int width, int height) throws MediaException.LimitExceeded {
         this(width, height, MjpegEncoderOptions.defaults());
     }
 
@@ -136,7 +136,7 @@ public final class MjpegEncoder implements VideoEncoder {
      * @throws IllegalArgumentException if a dimension is out of range
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public MjpegEncoder(int width, int height, MjpegEncoderOptions options) {
+    public MjpegEncoder(int width, int height, MjpegEncoderOptions options) throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         var minHeight = options.fieldOrder().isInterlaced() ? 2 : 1;
         if (width < 1 || height < minHeight || width > MAX_DIMENSION || height > MAX_DIMENSION) {
@@ -245,7 +245,7 @@ public final class MjpegEncoder implements VideoEncoder {
      * Does nothing: every Motion-JPEG frame is coded independently, so every packet is a key frame.
      */
     @Override
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
     }
 
     /**
@@ -259,7 +259,7 @@ public final class MjpegEncoder implements VideoEncoder {
      * {@link MjpegEncoderOptions#bitrate()}
      */
     @Override
-    public void setTargetBitrate(long bitsPerSecond) {
+    public void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         if (bitsPerSecond <= 0) {
             throw new IllegalArgumentException("bitrate " + bitsPerSecond + " is not positive");
         }

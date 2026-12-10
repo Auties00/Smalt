@@ -282,7 +282,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no MPEG audio frame is found
      * @throws MediaException.Io if reading the source fails
      */
-    public MpegAudioDemuxer(MediaSource source) {
+    public MpegAudioDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -294,7 +294,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no MPEG audio frame is found
      * @throws MediaException.Io if reading the source fails
      */
-    public MpegAudioDemuxer(MediaSource source, DemuxerOptions options) {
+    public MpegAudioDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -559,11 +559,6 @@ public final class MpegAudioDemuxer implements Demuxer {
         return durationMicros;
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @throws MediaException.Malformed if the stream is corrupt beyond resynchronization
-     */
     @Override
     public List<Chapter> chapters() {
         return chapters;
@@ -587,10 +582,10 @@ public final class MpegAudioDemuxer implements Demuxer {
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported if the size of the source is unknown
+     * @throws UnsupportedOperationException if the size of the source is unknown
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an MPEG audio stream of unknown size cannot seek");
         }
@@ -762,7 +757,7 @@ public final class MpegAudioDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             if (replaying) {
                 var packet = kept.poll();

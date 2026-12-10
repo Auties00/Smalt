@@ -669,10 +669,10 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param track the track to decode
      * @return the decoder, which the caller closes
      * @throws NullPointerException       if {@code track} is {@code null}
-     * @throws MediaException.Unsupported if the codec is not decodable
      * @throws MediaException.Malformed   if the track's configuration is corrupt
+     * @throws MediaException.Unsupported if the codec is not decodable
      */
-    public static AudioStreamDecoder create(AudioTrack track) {
+    public static AudioStreamDecoder create(AudioTrack track) throws MediaException {
         return create(track, AudioStreamDecoderOptions.defaults());
     }
 
@@ -686,11 +686,11 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the sample format is not {@link SampleFormat#FLOAT} and
      * the options ask for a rate or layout other than the codec's
+     * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable, or the sample format is
      * {@link SampleFormat#INTEGER} and the codec has no integer output
-     * @throws MediaException.Malformed if the track's configuration is corrupt
      */
-    public static AudioStreamDecoder create(AudioTrack track, AudioStreamDecoderOptions options) {
+    public static AudioStreamDecoder create(AudioTrack track, AudioStreamDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         var decoderOptions = AudioDecoderOptions.builder().limits(options.limits())
@@ -739,7 +739,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Unsupported if the codec is not decodable
      * @throws MediaException.Io if reading the source fails
      */
-    public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options) {
+    public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(demuxer, "demuxer");
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
@@ -914,7 +915,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the silence filling a gap before a packet needs more bytes
      *                                  than {@link AudioStreamDecoderOptions#limits()} allow
      */
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the stream is finished");
@@ -1094,7 +1095,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the silence filling a gap before the last packet needs more
      * bytes than {@link AudioStreamDecoderOptions#limits()} allow
      */
-    public void finish() {
+    public void finish() throws MediaException {
         if (finished) {
             return;
         }
@@ -1288,9 +1289,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * use goes on.
      *
      * @param newConfig the configuration of the packets from the one being decoded on
+     * @throws MediaException.Malformed if the configuration is corrupt
      * @throws MediaException.Unsupported if the codec cannot be created for the configuration, or
      * has no integer output when the output is integer
-     * @throws MediaException.Malformed if the configuration is corrupt
      */
     private void reconfigure(byte[] newConfig) {
         var builder = track.toBuilder().codecConfig(newConfig);

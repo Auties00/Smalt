@@ -118,7 +118,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static Thumbnail at(MediaSource source, long micros) {
+    public static Thumbnail at(MediaSource source, long micros) throws MediaException {
         return at(source, micros, ThumbnailOptions.defaults());
     }
 
@@ -141,7 +141,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
-    public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) {
+    public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (Images.detect(source).isPresent()) {
@@ -165,7 +165,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException.Io if the file cannot be read
      */
-    public static Thumbnail at(Path file, long micros) {
+    public static Thumbnail at(Path file, long micros) throws MediaException {
         return at(file, micros, ThumbnailOptions.defaults());
     }
 
@@ -183,7 +183,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws MediaException.Io if the file cannot be read
      */
-    public static Thumbnail at(Path file, long micros, ThumbnailOptions options) {
+    public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return at(source, micros, options);
@@ -205,7 +205,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<Thumbnail> evenly(MediaSource source, int count) {
+    public static List<Thumbnail> evenly(MediaSource source, int count) throws MediaException {
         return evenly(source, count, ThumbnailOptions.defaults());
     }
 
@@ -223,7 +223,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException.Io if the file cannot be read
      */
-    public static List<Thumbnail> evenly(Path file, int count) {
+    public static List<Thumbnail> evenly(Path file, int count) throws MediaException {
         return evenly(file, count, ThumbnailOptions.defaults());
     }
 
@@ -243,7 +243,7 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws MediaException.Io if the file cannot be read
      */
-    public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) {
+    public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         if (count <= 0) {
             throw new IllegalArgumentException("thumbnail count must be positive: " + count);
@@ -280,7 +280,8 @@ public final class Thumbnails {
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
-    public static List<Thumbnail> evenly(MediaSource source, int count, ThumbnailOptions options) {
+    public static List<Thumbnail> evenly(MediaSource source, int count, ThumbnailOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (count <= 0) {

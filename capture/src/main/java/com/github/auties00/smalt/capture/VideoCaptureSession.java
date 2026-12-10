@@ -68,7 +68,7 @@ public interface VideoCaptureSession extends AutoCloseable {
      * @throws CaptureException if the device fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    Frame read() throws InterruptedException;
+    Frame read() throws CaptureException, InterruptedException;
 
     /**
      * Returns the token that shares the same source again without asking the user.

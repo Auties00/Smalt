@@ -64,7 +64,7 @@ public interface CompressedCaptureSession extends AutoCloseable {
      * @throws CaptureException if the camera fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    Packet read() throws InterruptedException;
+    Packet read() throws CaptureException, InterruptedException;
 
     /**
      * Returns the number of frames the session dropped because the reader fell behind.

@@ -90,7 +90,7 @@ public final class PngDecoder {
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws MediaException.Io if reading the source fails
      */
-    public static ImageInfo probe(MediaSource source) {
+    public static ImageInfo probe(MediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return Guards.malformed("PNG datastream", () -> {
@@ -115,7 +115,7 @@ public final class PngDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #readAncillaryChunks(MediaSource, ImageDecoderOptions)
      */
-    public static PngAncillaryChunks readAncillaryChunks(MediaSource source) {
+    public static PngAncillaryChunks readAncillaryChunks(MediaSource source) throws MediaException {
         return readAncillaryChunks(source, ImageDecoderOptions.defaults());
     }
 
@@ -137,7 +137,8 @@ public final class PngDecoder {
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws MediaException.Io if reading the source fails
      */
-    public static PngAncillaryChunks readAncillaryChunks(MediaSource source, ImageDecoderOptions options) {
+    public static PngAncillaryChunks readAncillaryChunks(MediaSource source, ImageDecoderOptions options)
+            throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -163,7 +164,7 @@ public final class PngDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MediaSource source) {
+    public static DecodedImage decode(MediaSource source) throws MediaException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -187,7 +188,7 @@ public final class PngDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return ImageRegions.decode(options, null, whole -> decodeWhole(source, whole));
@@ -252,7 +253,7 @@ public final class PngDecoder {
      * @throws MediaException.Io if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
-    public static AnimationReader openAnimation(MediaSource source) {
+    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -291,7 +292,7 @@ public final class PngDecoder {
      * limits of {@code options}
      * @throws MediaException.Io if reading the source fails
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return Guards.malformed("PNG datastream", () -> {

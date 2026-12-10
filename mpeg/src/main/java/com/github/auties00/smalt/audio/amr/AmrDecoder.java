@@ -143,7 +143,7 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if the track is not an AMR track
      * @throws MediaException.Unsupported if the track has more than 15 channels
      */
-    public AmrDecoder(AudioTrack track) {
+    public AmrDecoder(AudioTrack track) throws MediaException.Unsupported {
         this(track, AudioDecoderOptions.defaults());
     }
 
@@ -162,7 +162,7 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the track has more than 15 channels, the most a multichannel storage
      * file holds
      */
-    public AmrDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public AmrDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException.Unsupported {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         this.wideband = switch (track.codec()) {
@@ -236,7 +236,7 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -381,7 +381,7 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         checkOpen();
         output.requireDrained();
         output.open();

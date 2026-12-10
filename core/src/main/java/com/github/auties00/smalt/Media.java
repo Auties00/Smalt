@@ -41,13 +41,13 @@ public final class Media {
      * @param source the input, read from offset zero; not closed
      * @return the description
      * @throws NullPointerException         if {@code source} is {@code null}
+     * @throws MediaException.Malformed     if the headers are corrupt
      * @throws MediaException.Unsupported   if the input is neither a recognized image nor a
      *                                      recognized container
-     * @throws MediaException.Malformed     if the headers are corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
      * @throws MediaException.Io            if reading the source fails
      */
-    public static MediaInfo probe(MediaSource source) {
+    public static MediaInfo probe(MediaSource source) throws MediaException {
         return probe(source, ProbeOptions.defaults());
     }
 
@@ -58,14 +58,14 @@ public final class Media {
      * @param options the limits and what to read beyond the headers
      * @return the description
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws MediaException.Malformed     if the headers are corrupt
      * @throws MediaException.Unsupported   if the input is neither a recognized image nor a
      *                                      recognized container
-     * @throws MediaException.Malformed     if the headers are corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of
      *                                      {@code options}
      * @throws MediaException.Io            if reading the source fails
      */
-    public static MediaInfo probe(MediaSource source, ProbeOptions options) {
+    public static MediaInfo probe(MediaSource source, ProbeOptions options) throws MediaException {
         return ProbeAccess.probe(source, options);
     }
 
@@ -75,13 +75,13 @@ public final class Media {
      *
      * @param file the file, opened and closed by this method
      * @return the description
+     * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the file is neither a recognized image nor a recognized
      *     container
-     * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
      * @throws MediaException.Io if the file cannot be read
      */
-    public static MediaInfo probe(Path file) {
+    public static MediaInfo probe(Path file) throws MediaException {
         return probe(file, ProbeOptions.defaults());
     }
 
@@ -91,13 +91,13 @@ public final class Media {
      * @param file the file, opened and closed by this method
      * @param options the limits and what to read beyond the headers
      * @return the description
+     * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the file is neither a recognized image nor a recognized
      *     container
-     * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
      * @throws MediaException.Io if the file cannot be read
      */
-    public static MediaInfo probe(Path file, ProbeOptions options) {
+    public static MediaInfo probe(Path file, ProbeOptions options) throws MediaException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return probe(source, options);

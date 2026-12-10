@@ -200,7 +200,7 @@ public final class MjpegDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         var config = packet.sideData().newCodecConfig();
@@ -251,7 +251,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
-    public Picture decodeFrame(byte[] data, int offset, int length) {
+    public Picture decodeFrame(byte[] data, int offset, int length) throws MediaException {
         Objects.requireNonNull(data, "data");
         Objects.checkFromIndexSize(offset, length, data.length);
         try (var _ = ParallelBands.operation(operation)) {
@@ -437,7 +437,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * <p>No frame is ever held back, so this makes none due; packets may follow.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         output.open();
     }

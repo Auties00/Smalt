@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.ico;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Picture;
@@ -48,9 +49,11 @@ public final class IcoEncoder {
      * @param picture the picture, at most 256 by 256 pixels
      * @return the complete file
      * @throws IllegalArgumentException if the picture is larger than 256 by 256 pixels
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      * @see #encode(Picture, IcoEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return encode(picture, IcoEncoderOptions.defaults());
     }
 
@@ -61,8 +64,11 @@ public final class IcoEncoder {
      * @param options the entry encoding, the entry sizes and the cursor hotspot
      * @return the complete file
      * @throws IllegalArgumentException if an entry would be larger than 256 by 256 pixels
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
-    public static byte[] encode(Picture picture, IcoEncoderOptions options) {
+    public static byte[] encode(Picture picture, IcoEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encode(picture, options, sink);
         return sink.toByteArray();
@@ -77,9 +83,12 @@ public final class IcoEncoder {
      * @param options the entry encoding, the entry sizes and the cursor hotspot
      * @param sink the output, written from its position; not closed
      * @throws IllegalArgumentException if an entry would be larger than 256 by 256 pixels
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, IcoEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, IcoEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
@@ -105,8 +114,11 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, a picture is larger than 256
      * by 256 pixels, or the options set sizes
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
-    public static byte[] encode(List<? extends Picture> pictures, IcoEncoderOptions options) {
+    public static byte[] encode(List<? extends Picture> pictures, IcoEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encode(pictures, options, sink);
         return sink.toByteArray();
@@ -123,9 +135,12 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, a picture is larger than 256
      * by 256 pixels, or the options set sizes
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
      */
-    public static void encode(List<? extends Picture> pictures, IcoEncoderOptions options, MediaSink sink) {
+    public static void encode(List<? extends Picture> pictures, IcoEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(pictures, "pictures");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
@@ -152,9 +167,12 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture or a hotspot is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, the lists differ in size, a picture is
      * larger than 256 by 256 pixels, a hotspot coordinate is negative, or the options set sizes
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static byte[] encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
-                                      IcoEncoderOptions options) {
+                                      IcoEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         var sink = MediaSink.memory();
         encodeCursor(pictures, hotspots, options, sink);
         return sink.toByteArray();
@@ -172,10 +190,13 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture or a hotspot is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, the lists differ in size, a picture is
      * larger than 256 by 256 pixels, a hotspot coordinate is negative, or the options set sizes
+     * @throws MediaException.Unsupported if the picture holds ink separations
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
      */
     public static void encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
-                                    IcoEncoderOptions options, MediaSink sink) {
+                                    IcoEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(pictures, "pictures");
         Objects.requireNonNull(hotspots, "hotspots");
         Objects.requireNonNull(options, "options");

@@ -60,11 +60,14 @@ public final class HeicEncoder {
      *
      * @param picture the image to encode
      * @return the HEIC file
-     * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if the picture exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
+     * images than the file's 65535 items hold, or the file would exceed 2 GiB
      * @see #encode(Picture, HeicEncoderOptions)
      */
-    public static byte[] encode(Picture picture) {
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, HeicEncoderOptions.defaults());
     }
 
@@ -78,13 +81,14 @@ public final class HeicEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @return the HEIC file
+     * @throws MediaException.Unsupported if the picture's color description cannot be coded: a YCgCo-R matrix, or
+     * the identity matrix without lossless 4:4:4 coding
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
-     * @throws MediaException.Unsupported if the picture's color description cannot be coded: a YCgCo-R matrix, or
-     * the identity matrix without lossless 4:4:4 coding
      */
-    public static byte[] encode(Picture picture, HeicEncoderOptions options) {
+    public static byte[] encode(Picture picture, HeicEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -101,11 +105,14 @@ public final class HeicEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @param sink the output; not closed
-     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
+     * images than the file's 65535 items hold, or the file would exceed 2 GiB
      * @throws MediaException.Io if writing the sink fails
      */
-    public static void encode(Picture picture, HeicEncoderOptions options, MediaSink sink) {
+    public static void encode(Picture picture, HeicEncoderOptions options, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -121,13 +128,14 @@ public final class HeicEncoder {
      * @param auxiliaryImages the auxiliary images, in item order
      * @param options the encoder settings, of the auxiliary images too
      * @return the HEIC file
+     * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, the file
      * would hold more than 65535 items, or the file would exceed 2 GiB
-     * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, List<HeicAuxiliaryPicture> auxiliaryImages,
-                                HeicEncoderOptions options) {
+                                HeicEncoderOptions options)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(auxiliaryImages, "auxiliaryImages");
         Objects.requireNonNull(options, "options");
@@ -149,11 +157,14 @@ public final class HeicEncoder {
      * @param gainMap the gain map of the picture
      * @return the HEIC file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a picture exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
+     * images than the file's 65535 items hold, or the file would exceed 2 GiB
      * @see #encode(Picture, GainMap, HeicEncoderOptions, HeicEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) {
+    public static byte[] encode(Picture picture, GainMap gainMap)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         return encode(picture, gainMap, HeicEncoderOptions.defaults(), HeicEncoderOptions.defaults());
     }
 
@@ -181,13 +192,14 @@ public final class HeicEncoder {
      * grid and threads
      * @return the HEIC file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
+     * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, GainMap gainMap, HeicEncoderOptions options,
-                                HeicEncoderOptions gainMapOptions) {
+                                HeicEncoderOptions gainMapOptions)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -211,12 +223,15 @@ public final class HeicEncoder {
      * @param gainMapOptions the encoder settings of the gain map image
      * @param sink the output; not closed
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
+     * images than the file's 65535 items hold, or the file would exceed 2 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, GainMap gainMap, HeicEncoderOptions options,
-                              HeicEncoderOptions gainMapOptions, MediaSink sink) {
+                              HeicEncoderOptions gainMapOptions, MediaSink sink)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }
@@ -243,7 +258,7 @@ public final class HeicEncoder {
      * throws {@link MediaException.CapacityExceeded} when the file would exceed 2 GiB
      */
     public static AnimationWriter openAnimationWriter(int width, int height, HeicEncoderOptions options,
-                                                      MediaSink sink) {
+                                                      MediaSink sink) throws MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         if (width < 1 || height < 1) {

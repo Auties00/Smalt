@@ -40,7 +40,7 @@ public interface CameraCaptureSession extends VideoCaptureSession {
      * @throws CaptureException if the camera fails, stops or the session is closed before a frame arrives
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    default YuvPicture capturePhoto() throws InterruptedException {
+    default YuvPicture capturePhoto() throws CaptureException, InterruptedException {
         var frame = read();
         if (frame == null) {
             throw new CaptureException.DeviceUnavailable("the camera " + device().name()

@@ -247,7 +247,7 @@ public final class Av1Encoder implements VideoEncoder {
      * pass statistics} measured pictures of another size
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public Av1Encoder(int width, int height, Av1EncoderOptions options) {
+    public Av1Encoder(int width, int height, Av1EncoderOptions options) throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         options.filmGrain().ifPresent(table -> table.entries().forEach(entry -> entry.grain()
                 .ifPresent(grain -> StreamFormat.checkFilmGrain(grain, options.chromaFormat()))));
@@ -271,7 +271,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if a dimension is not positive
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      */
-    public Av1Encoder(int width, int height) {
+    public Av1Encoder(int width, int height) throws MediaException.LimitExceeded {
         this(width, height, Av1EncoderOptions.defaults());
     }
 
@@ -740,7 +740,7 @@ public final class Av1Encoder implements VideoEncoder {
      * to {@link #encode} becomes a key frame; in the intra-only usage, every frame already is one.
      */
     @Override
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
         clock.requestKeyframe();
     }
 
@@ -754,7 +754,7 @@ public final class Av1Encoder implements VideoEncoder {
      * {@link Av1EncoderOptions#quality()}
      */
     @Override
-    public void setTargetBitrate(long bitrate) {
+    public void setTargetBitrate(long bitrate) throws MediaException.Unsupported {
         checkOpen();
         if (options.quality().isPresent()) {
             throw new IllegalStateException("an av1 encoder coding at a constant quality has no target bitrate");
@@ -847,7 +847,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalStateException if the encoder is closed
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public void reconfigure(int width, int height) {
+    public void reconfigure(int width, int height) throws MediaException.LimitExceeded {
         checkOpen();
         if (width == this.width && height == this.height) {
             return;

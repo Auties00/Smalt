@@ -100,7 +100,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if a header uses a reserved type value
      * @throws MediaException.LimitExceeded if the stream exceeds the default limits
      */
-    public VorbisDecoder(AudioTrack track) {
+    public VorbisDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
     }
 
@@ -120,7 +120,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if a header uses a reserved type value
      * @throws MediaException.LimitExceeded if the stream exceeds the options' limits
      */
-    public VorbisDecoder(AudioTrack track, AudioDecoderOptions options) {
+    public VorbisDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         this(track, options.limits(), VorbisKernel.INSTANCE);
     }
 
@@ -208,7 +208,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * later audio packet yields one block.
      */
     @Override
-    public void decode(Packet packet) {
+    public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet.data();
@@ -304,7 +304,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * position (after a seek, for example) and only primes the decoder.
      */
     @Override
-    public void finish() {
+    public void finish() throws MediaException {
         output.requireDrained();
         decoder.reset();
         output.open();

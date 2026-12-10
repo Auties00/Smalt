@@ -64,7 +64,7 @@ public final class BitmapSubtitleDecoder {
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
      * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
      */
-    public BitmapSubtitleDecoder(Track track) {
+    public BitmapSubtitleDecoder(Track track) throws MediaException.Unsupported {
         this(track, MediaLimits.defaults());
     }
 
@@ -76,7 +76,7 @@ public final class BitmapSubtitleDecoder {
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
      * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
      */
-    public BitmapSubtitleDecoder(Track track, MediaLimits limits) {
+    public BitmapSubtitleDecoder(Track track, MediaLimits limits) throws MediaException.Unsupported {
         this(track, limits, DataReferenceResolver.none());
     }
 
@@ -91,7 +91,8 @@ public final class BitmapSubtitleDecoder {
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
      * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
      */
-    public BitmapSubtitleDecoder(Track track, MediaLimits limits, DataReferenceResolver images) {
+    public BitmapSubtitleDecoder(Track track, MediaLimits limits, DataReferenceResolver images)
+            throws MediaException.Unsupported {
         this(track, BitmapSubtitleDecoderOptions.builder()
                 .limits(Objects.requireNonNull(limits, "limits"))
                 .images(Objects.requireNonNull(images, "images"))
@@ -106,7 +107,7 @@ public final class BitmapSubtitleDecoder {
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
      * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
      */
-    public BitmapSubtitleDecoder(Track track, BitmapSubtitleDecoderOptions options) {
+    public BitmapSubtitleDecoder(Track track, BitmapSubtitleDecoderOptions options) throws MediaException.Unsupported {
         this.track = Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         var limits = options.limits();
@@ -140,7 +141,7 @@ public final class BitmapSubtitleDecoder {
      * @throws MediaException.Malformed if the packet is corrupt beyond what the decoder skips
      * @throws MediaException.LimitExceeded if a canvas or picture exceeds the limits
      */
-    public List<BitmapCue> decode(Packet packet) {
+    public List<BitmapCue> decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
         return Guards.malformed(track.codec().displayName() + " packet", () -> decodePacket(packet));
     }

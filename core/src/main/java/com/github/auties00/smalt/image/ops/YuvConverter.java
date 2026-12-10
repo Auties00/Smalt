@@ -123,7 +123,7 @@ public final class YuvConverter {
      * a picture this converter owns, valid until the next call
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public YuvPicture convert(Picture picture) {
+    public YuvPicture convert(Picture picture) throws MediaException.CapacityExceeded {
         return ImageOps.toYuv(picture, chromaFormat, color, downsampling, buffers);
     }
 

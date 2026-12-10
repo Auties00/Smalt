@@ -51,7 +51,7 @@ public final class AudioEncoders {
      * @throws IllegalArgumentException   if {@code codec} is not an audio codec
      * @throws MediaException.Unsupported if the codec is not encodable
      */
-    public static AudioEncoder create(Codec codec) {
+    public static AudioEncoder create(Codec codec) throws MediaException.Unsupported {
         return create(codec, AudioEncoderOptions.defaults());
     }
 
@@ -66,7 +66,7 @@ public final class AudioEncoders {
      *                                    code the input format or bitrate
      * @throws MediaException.Unsupported if the codec is not encodable
      */
-    public static AudioEncoder create(Codec codec, AudioEncoderOptions options) {
+    public static AudioEncoder create(Codec codec, AudioEncoderOptions options) throws MediaException.Unsupported {
         Objects.requireNonNull(codec, "codec");
         Objects.requireNonNull(options, "options");
         if (codec.kind() != TrackKind.AUDIO) {

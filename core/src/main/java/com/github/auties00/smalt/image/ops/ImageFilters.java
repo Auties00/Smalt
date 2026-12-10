@@ -65,7 +65,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code sigma} is out of range or not finite
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture gaussianBlur(Picture picture, double sigma) {
+    public static Picture gaussianBlur(Picture picture, double sigma) throws MediaException.CapacityExceeded {
         return gaussianBlur(picture, sigma, BlurMethod.AUTO);
     }
 
@@ -84,7 +84,8 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code sigma} is out of range or not finite
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture gaussianBlur(Picture picture, double sigma, BlurMethod method) {
+    public static Picture gaussianBlur(Picture picture, double sigma, BlurMethod method)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(method, "method");
@@ -112,7 +113,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code radius} is out of range or not finite
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture boxBlur(Picture picture, double radius) {
+    public static Picture boxBlur(Picture picture, double radius) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireRadius(radius, "radius");
@@ -140,7 +141,8 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if an argument is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture unsharpMask(Picture picture, double sigma, double amount, int threshold) {
+    public static Picture unsharpMask(Picture picture, double sigma, double amount, int threshold)
+            throws MediaException.CapacityExceeded {
         return unsharpMask(picture, sigma, amount, threshold, BlurMethod.AUTO);
     }
 
@@ -165,7 +167,8 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if an argument is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture unsharpMask(Picture picture, double sigma, double amount, int threshold, BlurMethod method) {
+    public static Picture unsharpMask(Picture picture, double sigma, double amount, int threshold, BlurMethod method)
+            throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(method, "method");
@@ -194,7 +197,7 @@ public final class ImageFilters {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see ConvolutionKernel#sharpen()
      */
-    public static Picture sharpen(Picture picture) {
+    public static Picture sharpen(Picture picture) throws MediaException.CapacityExceeded {
         return convolve(picture, ConvolutionKernel.sharpen());
     }
 
@@ -213,7 +216,7 @@ public final class ImageFilters {
      * @return the filtered picture
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture convolve(Picture picture, ConvolutionKernel kernel) {
+    public static Picture convolve(Picture picture, ConvolutionKernel kernel) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(kernel, "kernel");
@@ -239,7 +242,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code radius} is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture median(Picture picture, int radius) {
+    public static Picture median(Picture picture, int radius) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             if (radius < 1 || radius > MAX_MEDIAN_RADIUS) {
@@ -267,7 +270,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code radius} is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture minimum(Picture picture, int radius) {
+    public static Picture minimum(Picture picture, int radius) throws MediaException.CapacityExceeded {
         return rank(picture, radius, 0);
     }
 
@@ -285,7 +288,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code radius} is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture maximum(Picture picture, int radius) {
+    public static Picture maximum(Picture picture, int radius) throws MediaException.CapacityExceeded {
         // an out-of-range radius is rejected by rank before the rank is checked
         var side = 2 * radius + 1;
         return rank(picture, radius, side * side - 1);
@@ -308,7 +311,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code radius} or {@code rank} is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture rank(Picture picture, int radius, int rank) {
+    public static Picture rank(Picture picture, int radius, int rank) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireWindow(radius);
@@ -340,7 +343,7 @@ public final class ImageFilters {
      * @throws IllegalArgumentException if {@code radius} is out of range
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
-    public static Picture mode(Picture picture, int radius) {
+    public static Picture mode(Picture picture, int radius) throws MediaException.CapacityExceeded {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             requireWindow(radius);

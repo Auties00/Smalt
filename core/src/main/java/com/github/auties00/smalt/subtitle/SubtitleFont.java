@@ -48,7 +48,7 @@ public final class SubtitleFont {
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
-    public static SubtitleFont of(byte[] data) {
+    public static SubtitleFont of(byte[] data) throws MediaException {
         return of(data, MediaLimits.DEFAULT);
     }
 
@@ -66,7 +66,7 @@ public final class SubtitleFont {
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the limits
      */
-    public static SubtitleFont of(byte[] data, MediaLimits limits) {
+    public static SubtitleFont of(byte[] data, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(limits, "limits");
         var copy = Arrays.copyOf(data, data.length);
@@ -82,7 +82,7 @@ public final class SubtitleFont {
      * @throws MediaException.Unsupported if PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the fonts exceed the {@linkplain MediaLimits#defaults() default limits}
      */
-    public static List<SubtitleFont> allOf(byte[] data) {
+    public static List<SubtitleFont> allOf(byte[] data) throws MediaException {
         return allOf(data, MediaLimits.DEFAULT);
     }
 
@@ -97,7 +97,7 @@ public final class SubtitleFont {
      * @throws MediaException.LimitExceeded if the collection holds more than {@link MediaLimits#maxEntries()} fonts, or
      * the fonts together need more than {@link MediaLimits#maxBytes()} of memory besides the file
      */
-    public static List<SubtitleFont> allOf(byte[] data, MediaLimits limits) {
+    public static List<SubtitleFont> allOf(byte[] data, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(limits, "limits");
         var copy = Arrays.copyOf(data, data.length);
@@ -125,7 +125,7 @@ public final class SubtitleFont {
      * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
      * @throws MediaException.Io if reading the source fails
      */
-    public static SubtitleFont read(MediaSource source) {
+    public static SubtitleFont read(MediaSource source) throws MediaException {
         return read(source, MediaLimits.DEFAULT);
     }
 
@@ -142,7 +142,7 @@ public final class SubtitleFont {
      * exceeds another limit
      * @throws MediaException.Io if reading the source fails
      */
-    public static SubtitleFont read(MediaSource source, MediaLimits limits) {
+    public static SubtitleFont read(MediaSource source, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         var data = SourceBytes.readAll(source, limits, false);

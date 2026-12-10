@@ -64,10 +64,10 @@ public interface VideoCodecProvider {
      * @param track the track to decode, of a codec {@link #decodes(Codec)} accepts
      * @param options the limits and the thread count
      * @return the decoder, which the caller closes
-     * @throws MediaException.Unsupported if the track uses a feature the decoder lacks
      * @throws MediaException.Malformed if the track's configuration is corrupt
+     * @throws MediaException.Unsupported if the track uses a feature the decoder lacks
      */
-    default VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) {
+    default VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no codec");
     }
 

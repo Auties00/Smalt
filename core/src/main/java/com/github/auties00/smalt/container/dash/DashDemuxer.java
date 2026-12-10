@@ -135,11 +135,11 @@ public final class DashDemuxer implements Demuxer {
      * fails, so a presentation is read with {@link #DashDemuxer(MediaSource, DemuxerOptions)} and a resolver.
      *
      * @param source the manifest
-     * @throws MediaException.Unsupported if a segment cannot be resolved
      * @throws MediaException.Malformed if the manifest or a segment is malformed
+     * @throws MediaException.Unsupported if a segment cannot be resolved
      * @throws MediaException.Io if reading fails
      */
-    public DashDemuxer(MediaSource source) {
+    public DashDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -148,13 +148,13 @@ public final class DashDemuxer implements Demuxer {
      *
      * @param source the manifest, not closed by the demuxer
      * @param options the limits, the resolver of the segments, and the decryption keys
+     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if a segment cannot be resolved, a live manifest addresses segments by
      * duration without a publish time, or a representation's segments are in no container Smalt reads
-     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public DashDemuxer(MediaSource source, DemuxerOptions options) {
+    public DashDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options, DashDemuxerOptions.defaults());
     }
 
@@ -166,15 +166,16 @@ public final class DashDemuxer implements Demuxer {
      * @param source the manifest, not closed by the demuxer
      * @param options the limits, the resolver of the segments, and the decryption keys
      * @param dashOptions the representations to read, and how a dynamic manifest is followed
+     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if a segment cannot be resolved, a live manifest addresses segments by
      * duration without a publish time, a representation's segments are in no container Smalt reads, or a dynamic
      * manifest to follow cannot be reloaded
-     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed manifest is interrupted
      * @throws IllegalStateException if the representation selector returns no representation it was offered
      */
-    public DashDemuxer(MediaSource source, DemuxerOptions options, DashDemuxerOptions dashOptions) {
+    public DashDemuxer(MediaSource source, DemuxerOptions options, DashDemuxerOptions dashOptions)
+            throws MediaException {
         this(text(SourceBytes.readAll(Objects.requireNonNull(source, "source"),
                 Objects.requireNonNull(options, "options").limits(), true)), "", options, dashOptions);
     }
@@ -245,13 +246,13 @@ public final class DashDemuxer implements Demuxer {
      *
      * @param manifest the manifest file
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if a segment is not in the manifest's directory, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
-     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public static DashDemuxer open(Path manifest) {
+    public static DashDemuxer open(Path manifest) throws MediaException {
         return open(manifest, DemuxerOptions.defaults());
     }
 
@@ -262,13 +263,13 @@ public final class DashDemuxer implements Demuxer {
      * @param manifest the manifest file
      * @param options the limits and the decryption keys
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if a segment is not in the manifest's directory, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
-     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
      * @throws MediaException.Io if reading fails
      */
-    public static DashDemuxer open(Path manifest, DemuxerOptions options) {
+    public static DashDemuxer open(Path manifest, DemuxerOptions options) throws MediaException {
         return open(manifest, options, DashDemuxerOptions.defaults());
     }
 
@@ -281,14 +282,15 @@ public final class DashDemuxer implements Demuxer {
      * @param options the limits and the decryption keys
      * @param dashOptions the representations to read, and how a dynamic manifest is followed
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if a segment is not in the manifest's directory, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
-     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed manifest is interrupted
      * @throws IllegalStateException if the representation selector returns no representation it was offered
      */
-    public static DashDemuxer open(Path manifest, DemuxerOptions options, DashDemuxerOptions dashOptions) {
+    public static DashDemuxer open(Path manifest, DemuxerOptions options, DashDemuxerOptions dashOptions)
+            throws MediaException {
         Objects.requireNonNull(manifest, "manifest");
         Objects.requireNonNull(options, "options");
         var directory = manifest.toAbsolutePath().getParent();
@@ -318,14 +320,15 @@ public final class DashDemuxer implements Demuxer {
      * @param options the limits, the resolver of the manifest and the files it names, and the decryption keys
      * @param dashOptions the representations to read, and how a dynamic manifest is followed
      * @return the demuxer, which the caller closes
+     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if the manifest or a segment cannot be resolved, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
-     * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
      * @throws MediaException.Io if reading fails, or the wait for a followed manifest is interrupted
      * @throws IllegalStateException if the representation selector returns no representation it was offered
      */
-    public static DashDemuxer open(String uri, DemuxerOptions options, DashDemuxerOptions dashOptions) {
+    public static DashDemuxer open(String uri, DemuxerOptions options, DashDemuxerOptions dashOptions)
+            throws MediaException {
         Objects.requireNonNull(uri, "uri");
         Objects.requireNonNull(options, "options");
         return new DashDemuxer(fetch(uri, options.dataReferences(), options), uri, options, dashOptions);
@@ -644,7 +647,7 @@ public final class DashDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         return merge.read();
     }
 
@@ -654,7 +657,7 @@ public final class DashDemuxer implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (live != null) {
             throw new UnsupportedOperationException("seeking a followed dynamic manifest");
         }

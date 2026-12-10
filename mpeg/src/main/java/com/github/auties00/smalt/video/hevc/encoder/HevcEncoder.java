@@ -116,7 +116,7 @@ public final class HevcEncoder implements VideoEncoder {
      * @throws IllegalArgumentException if the size is out of range or exceeds every HEVC level
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      */
-    public HevcEncoder(int width, int height) {
+    public HevcEncoder(int width, int height) throws MediaException.LimitExceeded {
         this(width, height, HevcEncoderOptions.defaults());
     }
 
@@ -141,7 +141,7 @@ public final class HevcEncoder implements VideoEncoder {
      * the {@linkplain HevcEncoderOptions#firstPassStats() first pass statistics} were measured at another size
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      */
-    public HevcEncoder(int width, int height, HevcEncoderOptions options) {
+    public HevcEncoder(int width, int height, HevcEncoderOptions options) throws MediaException.LimitExceeded {
         this.options = Objects.requireNonNull(options, "options");
         var stats = options.firstPassStats().orElse(null);
         if (stats != null && (stats.width() != width || stats.height() != height)) {
@@ -247,7 +247,7 @@ public final class HevcEncoder implements VideoEncoder {
      * before the next frame produce one IDR picture. The frames held for B pictures are coded before it.
      */
     @Override
-    public void requestKeyframe() {
+    public void requestKeyframe() throws MediaException.Unsupported {
         engine.requestKeyframe();
     }
 
@@ -267,7 +267,7 @@ public final class HevcEncoder implements VideoEncoder {
      * {@linkplain HevcEncoderOptions#hrd() hypothetical reference decoder}, whose parameters are fixed
      */
     @Override
-    public void setTargetBitrate(long bitsPerSecond) {
+    public void setTargetBitrate(long bitsPerSecond) throws MediaException.Unsupported {
         if (bitsPerSecond <= 0 || bitsPerSecond > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("bitrate must be between 1 and " + Integer.MAX_VALUE + ", got "
                     + bitsPerSecond);

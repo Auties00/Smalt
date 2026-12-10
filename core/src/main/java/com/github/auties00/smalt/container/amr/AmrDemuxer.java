@@ -222,7 +222,7 @@ public final class AmrDemuxer implements Demuxer {
      * multichannel file declares no channels
      * @throws MediaException.Io if reading fails
      */
-    public AmrDemuxer(MediaSource source) {
+    public AmrDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -236,7 +236,7 @@ public final class AmrDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits of {@code options}
      * @throws MediaException.Io if reading fails
      */
-    public AmrDemuxer(MediaSource source, DemuxerOptions options) {
+    public AmrDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -548,10 +548,10 @@ public final class AmrDemuxer implements Demuxer {
      * the first seek by walking its frame headers, so the next packet is exactly the frame holding
      * the target sample.
      *
-     * @throws MediaException.Unsupported if the size of the source is unknown
+     * @throws UnsupportedOperationException if the size of the source is unknown
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AMR file of unknown size cannot seek");
         }
@@ -602,7 +602,7 @@ public final class AmrDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             if (replaying) {
                 var packet = kept.poll();

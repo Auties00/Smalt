@@ -310,7 +310,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no ADTS frame is found
      * @throws MediaException.Io if reading fails
      */
-    public AdtsDemuxer(MediaSource source) {
+    public AdtsDemuxer(MediaSource source) throws MediaException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -322,7 +322,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no ADTS frame is found
      * @throws MediaException.Io if reading fails
      */
-    public AdtsDemuxer(MediaSource source, DemuxerOptions options) {
+    public AdtsDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
         this(source, options.limits());
     }
 
@@ -1026,10 +1026,10 @@ public final class AdtsDemuxer implements Demuxer {
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported if the size of the source is unknown
+     * @throws UnsupportedOperationException if the size of the source is unknown
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws MediaException {
         if (audioEnd < 0) {
             throw new UnsupportedOperationException("an ADTS stream of unknown size cannot seek");
         }
@@ -1140,7 +1140,7 @@ public final class AdtsDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws MediaException {
         try {
             while (pending.isEmpty()) {
                 if (finished || !readFrame()) {

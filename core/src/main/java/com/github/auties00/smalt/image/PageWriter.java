@@ -34,10 +34,11 @@ public interface PageWriter extends AutoCloseable {
      * @throws IllegalStateException if the writer is finished
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options (a
      * lossless writer given more bits per sample than the format holds)
-     * @throws MediaException.LimitExceeded if the file would exceed what the format addresses
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws MediaException.Io if writing the sink fails
      */
-    void write(Picture picture);
+    void write(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded;
 
     /**
      * Adds a decoded page, with the metadata the format can carry: its orientation, color profile,
@@ -50,10 +51,11 @@ public interface PageWriter extends AutoCloseable {
      * @throws IllegalArgumentException if the format cannot hold the page
      * @throws IllegalStateException if the writer is finished
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options
-     * @throws MediaException.LimitExceeded if the file would exceed what the format addresses
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws MediaException.Io if writing the sink fails
      */
-    default void write(DecodedImage page) {
+    default void write(DecodedImage page)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded {
         write(page.picture());
     }
 
@@ -66,9 +68,10 @@ public interface PageWriter extends AutoCloseable {
      * Completes the file and writes the rest of it to the sink.
      *
      * @throws IllegalStateException if no page was written or the writer is already finished
+     * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws MediaException.Io if writing the sink fails
      */
-    void finish();
+    void finish() throws MediaException.CapacityExceeded;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left
