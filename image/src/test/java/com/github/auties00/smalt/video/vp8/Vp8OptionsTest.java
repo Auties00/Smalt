@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
@@ -140,8 +141,8 @@ class Vp8OptionsTest {
                         b.reconfigure(b.options().toBuilder().bitrate(80_000).build());
                     }
                     var frame = new VideoFrame(frames.get(i), i * 3000L, 3000, false);
-                    a.encode(frame, viaSetter::add);
-                    b.encode(frame, viaReconfigure::add);
+                    Codecs.encode(a, frame, viaSetter::add);
+                    Codecs.encode(b, frame, viaReconfigure::add);
                 }
                 assertEquals(80_000, a.options().bitrate());
             }
@@ -163,7 +164,7 @@ class Vp8OptionsTest {
             try (var encoder = new Vp8Encoder(320, 240, Vp8EncoderOptions.forRealtime().toBuilder().bitrate(600_000)
                     .build())) {
                 for (var i = 0; i < frames.size(); i++) {
-                    encoder.encode(new VideoFrame(frames.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(frames.get(i), i * 3000L, 3000, false), packets::add);
                 }
             }
             assertEquals(decode(packets, VideoDecoderOptions.defaults()),
@@ -176,7 +177,7 @@ class Vp8OptionsTest {
                 assertEquals(options.limits(), decoder.options().limits());
                 assertEquals(options.threads(), decoder.options().threads());
                 for (var packet : packets) {
-                    decoder.decode(packet, frame -> digests.add(java.util.HexFormat.of()
+                    Codecs.decode(decoder, packet, frame -> digests.add(java.util.HexFormat.of()
                             .formatHex(Ivf.i420((com.github.auties00.smalt.image.YuvPicture) frame.picture()))));
                 }
             }
@@ -302,7 +303,7 @@ class Vp8OptionsTest {
             var scaled = new Packet(packet.trackId(), data, packet.pts(), packet.dts(), packet.duration(), true);
             try (var decoder = new Vp8Decoder(Vp8VideoEncoderTest.track(64, 48))) {
                 assertEquals(Vp8Scale.NONE, decoder.horizontalScaling());
-                decoder.decode(scaled, frame -> { });
+                Codecs.decode(decoder, scaled, frame -> { });
                 assertEquals(Vp8Scale.FIVE_FOURTHS, decoder.horizontalScaling());
                 assertEquals(Vp8Scale.TWO, decoder.verticalScaling());
             }

@@ -317,7 +317,7 @@ Open a block for the exact profiles and options of each codec.
 
 - VP8 decodes to 8-bit 4:2:0 only; key-frame scale fields are reported, not applied.
 - VP8 encodes sizes up to 16383 px; real-time mode is CBR only.
-- VP8 good-quality mode looks ahead up to 25 frames, so the last packets arrive at flush.
+- VP8 good-quality mode looks ahead up to 25 frames, so the last packets arrive after `finish`.
 - The Motion-JPEG encoder writes baseline frames only.
 
 </details>

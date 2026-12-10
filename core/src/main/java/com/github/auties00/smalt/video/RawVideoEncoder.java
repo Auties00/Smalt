@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -80,7 +81,8 @@ public final class RawVideoEncoder implements VideoEncoder {
             throw new IllegalArgumentException("invalid frame rate " + frameRate);
         }
         this.frameSize = format.frameSize(width, height);
-        if (frameSize > Integer.MAX_VALUE - 16) {
+        LimitChecks.checkEncoderSize(width, height);
+        if (frameSize > LimitChecks.MAX_ARRAY_BYTES) {
             throw new IllegalArgumentException("a " + width + "x" + height + " frame is too large");
         }
         this.width = width;

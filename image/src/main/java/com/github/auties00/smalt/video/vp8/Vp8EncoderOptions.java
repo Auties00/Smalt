@@ -213,7 +213,7 @@ public final class Vp8EncoderOptions {
      * {@link Vp8EncoderSpeed#SPEED_2} speed.
      *
      * @apiNote The encoder holds pictures back until its lookahead is full, so the last packets
-     * arrive only at {@link Vp8Encoder#flush}. The bitrate is met over the stream, not per frame;
+     * arrive only at {@link Vp8Encoder#finish()}. The bitrate is met over the stream, not per frame;
      * for a bounded buffer, use {@link #forRealtime()}. A first pass ({@link Vp8FirstPass}) lets
      * the bitrate follow the content of the whole clip.
      * @param bitrate the target bitrate in bits per second, from 1 to {@link Integer#MAX_VALUE}

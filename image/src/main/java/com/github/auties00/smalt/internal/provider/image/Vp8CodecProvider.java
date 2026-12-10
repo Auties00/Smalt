@@ -28,8 +28,8 @@ import com.github.auties00.smalt.video.vp8.Vp8EncoderSpeed;
  *             <li>otherwise, for a file or an on-demand stream:
  *                 {@link Vp8EncoderOptions#ofBitrate(long)} at the bitrate, with the frame rate and the
  *                 {@link Vp8EncoderSpeed#SPEED_4} speed, libvpx's good-quality usage at
- *                 {@code cpu-used} 4; the lookahead holds frames back, which
- *                 {@link VideoEncoder#flush} drains;</li>
+ *                 {@code cpu-used} 4; the lookahead holds frames back until
+ *                 {@link VideoEncoder#finish()};</li>
  *             <li>a key frame interval: {@link Vp8EncoderOptions.Builder#keyframeInterval(int)}, and
  *                 no periodic key frames: {@link Vp8EncoderOptions.Builder#noPeriodicKeyframes()},
  *                 in place of the preset's;</li>

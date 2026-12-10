@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.support.ImageMagick;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -110,9 +111,9 @@ class MjpegDecoderTest {
         var jpeg = jpeg(ChromaFormat.YUV422);
         var frames = new ArrayList<VideoFrame>();
         try (var decoder = new MjpegDecoder(track(Codec.MJPEG))) {
-            decoder.decode(new Packet(1, jpeg, 40, 40, 20, false), frames::add);
-            decoder.decode(new Packet(1, jpeg, 60, 60, 20, false), frames::add);
-            decoder.flush(frames::add);
+            Codecs.decode(decoder, new Packet(1, jpeg, 40, 40, 20, false), frames::add);
+            Codecs.decode(decoder, new Packet(1, jpeg, 60, 60, 20, false), frames::add);
+            Codecs.finish(decoder, frames::add);
         }
         assertEquals(2, frames.size());
         assertEquals(40, frames.get(0).pts());
@@ -210,7 +211,7 @@ class MjpegDecoderTest {
             try (var decoder = VideoDecoders.create(track, VideoDecoderOptions.defaults())) {
                 for (var packet = demuxer.read(); packet != null && decoded.size() < limit; packet = demuxer.read()) {
                     if (packet.trackId() == track.id()) {
-                        decoder.decode(packet, frame -> decoded.add((YuvPicture) frame.picture()));
+                        Codecs.decode(decoder, packet, frame -> decoded.add((YuvPicture) frame.picture()));
                     }
                 }
             }
@@ -326,7 +327,7 @@ class MjpegDecoderTest {
         assertEquals(frames.size() * frameSamples, theirs.length);
         for (var f = 0; f < frames.size(); f++) {
             var picture = new RgbaPicture[1];
-            decoder.decode(new Packet(1, frames.get(f), f * 40L, f * 40L, 40, true),
+            Codecs.decode(decoder, new Packet(1, frames.get(f), f * 40L, f * 40L, 40, true),
                     frame -> picture[0] = (RgbaPicture) frame.picture());
             var ours = com.github.auties00.smalt.testkit.image.RasterTesting.tight(picture[0]);
             // ImageMagick decodes each frame with libjpeg-turbo's accurate IDCT and converts CMYK to RGB without color

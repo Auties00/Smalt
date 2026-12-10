@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp8.internal;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -147,7 +148,7 @@ class RtEncoderTest {
                     count++;
                     var expected = recons.get(i);
                     var label = "layers up to " + top + ", frame " + i;
-                    decoder.decode(new Packet(1, packets.get(i), i, i, 1, false), frame -> {
+                    Codecs.decode(decoder, new Packet(1, packets.get(i), i, i, 1, false), frame -> {
                         decoded[0]++;
                         assertTrue(samePlanes(expected, (YuvPicture) frame.picture()), label);
                     });
@@ -174,7 +175,7 @@ class RtEncoderTest {
                     var data = encoder.encode(scene(96, 64, i), i * TICK, (i + 1) * TICK, false);
                     encoder.copyReconstruction(recon);
                     out.clear();
-                    decoder.decode(new Packet(1, data, i, i, 1, false), frame -> out.add((YuvPicture) frame.picture()));
+                    Codecs.decode(decoder, new Packet(1, data, i, i, 1, false), frame -> out.add((YuvPicture) frame.picture()));
                     assertEquals(1, out.size());
                     assertTrue(samePlanes(recon, out.getFirst()), "speed " + speed + ", frame " + i);
                 }

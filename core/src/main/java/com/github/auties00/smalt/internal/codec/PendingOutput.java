@@ -31,6 +31,13 @@ public final class PendingOutput {
     }
 
     /**
+     * Gives up the output still due, when the decoder is reset.
+     */
+    public void discard() {
+        open = false;
+    }
+
+    /**
      * Starts a poll.
      *
      * @return whether output may be due; {@code false} makes the poll return {@code null}

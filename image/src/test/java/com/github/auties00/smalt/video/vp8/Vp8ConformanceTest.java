@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -52,7 +53,7 @@ class Vp8ConformanceTest {
         var actual = new ArrayList<String>();
         try (var decoder = new Vp8Decoder(track(ivf.width(), ivf.height()))) {
             for (var frame : ivf.frames()) {
-                decoder.decode(new Packet(1, frame.data(), frame.pts(), frame.pts(), 0, false),
+                Codecs.decode(decoder, new Packet(1, frame.data(), frame.pts(), frame.pts(), 0, false),
                         out -> actual.add(Ivf.md5(Ivf.i420((YuvPicture) out.picture()))));
             }
         }
@@ -88,7 +89,7 @@ class Vp8ConformanceTest {
             var ivf = Ivf.parse(data);
             try (var decoder = new Vp8Decoder(track(ivf.width(), ivf.height()))) {
                 for (var frame : ivf.frames()) {
-                    decoder.decode(new Packet(1, frame.data(), frame.pts(), frame.pts(), 0, false),
+                    Codecs.decode(decoder, new Packet(1, frame.data(), frame.pts(), frame.pts(), 0, false),
                             out -> actual.add(Ivf.md5(Ivf.i420((YuvPicture) out.picture()))));
                 }
             }
@@ -100,7 +101,8 @@ class Vp8ConformanceTest {
                 try (var decoder = new Vp8Decoder(track)) {
                     for (var packet = read(demuxer, name); packet != null; packet = read(demuxer, name)) {
                         if (packet.trackId() == track.id()) {
-                            decoder.decode(packet, out -> actual.add(Ivf.md5(Ivf.i420((YuvPicture) out.picture()))));
+                            Codecs.decode(decoder, packet,
+                                    out -> actual.add(Ivf.md5(Ivf.i420((YuvPicture) out.picture()))));
                         }
                     }
                 }

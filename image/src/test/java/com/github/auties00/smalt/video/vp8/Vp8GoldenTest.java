@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.webp.WebpDecoder;
 import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -142,9 +143,9 @@ class Vp8GoldenTest {
                 if (events && i == 24) {
                     encoder.setTargetBitrate(120_000);
                 }
-                encoder.encode(new VideoFrame(source.get(i), i * step, step, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(source.get(i), i * step, step, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -163,9 +164,9 @@ class Vp8GoldenTest {
         var sha = sha256();
         try (var decoder = new Vp8Decoder(Vp8VideoEncoderTest.track(setup.width(), setup.height()))) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> update(sha, frame.picture()));
+                Codecs.decode(decoder, packet, frame -> update(sha, frame.picture()));
             }
-            decoder.flush(frame -> update(sha, frame.picture()));
+            Codecs.finish(decoder, frame -> update(sha, frame.picture()));
         }
         return HexFormat.of().formatHex(sha.digest());
     }

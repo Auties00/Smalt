@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -13,7 +14,6 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.vp8.internal.Vp8FrameDecoder;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes a VP8 video stream (RFC 6386) into pictures.
@@ -21,13 +21,13 @@ import java.util.function.Consumer;
  * <p>Every packet holds exactly one compressed frame, as stored in WebM and IVF. Frames are never
  * reordered: a packet yields one frame, carrying the packet's timestamps, unless its
  * {@code show_frame} flag is clear (an invisible alternate reference frame) or it is empty (a
- * dropped frame), in which cases it yields none. {@link #flush(Consumer)} has nothing to drain.
+ * dropped frame), in which cases it yields none. Nothing is held back for {@link #finish()}, and
+ * packets may follow it.
  *
  * <p>Pictures are 8-bit 4:2:0 {@link YuvPicture}s cropped to the frame size, in limited-range
  * BT.601 unless the track declares a color description. Key frames may change the frame size;
  * the scale fields of the key frame header are reported by {@link #horizontalScaling()} and
- * {@link #verticalScaling()} but not applied. The picture handed to the consumer is recycled and
- * valid only until the consumer returns.
+ * {@link #verticalScaling()} but not applied.
  *
  * <p>A corrupt packet raises {@link MediaException.Malformed}. The decoder then rejects inter
  * frames, each with {@link MediaException.Malformed}, until the next key frame restores valid
@@ -62,6 +62,13 @@ public final class Vp8Decoder implements VideoDecoder {
      * The recycled output picture.
      */
     private YuvPicture picture;
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The packet whose frame is due, or {@code null}.
+     */
+    private Packet coded;
 
     /**
      * The operation the calls of this decoder form, whose computing time decides how long a call
@@ -136,6 +143,14 @@ public final class Vp8Decoder implements VideoDecoder {
         return Vp8Scale.of(decoder.verticalScale());
     }
 
+    @Override
+    public void decode(Packet packet) {
+        Objects.requireNonNull(packet, "packet");
+        output.requireDrained();
+        coded = packet;
+        output.open();
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -146,15 +161,18 @@ public final class Vp8Decoder implements VideoDecoder {
      * @throws MediaException.LimitExceeded if a key frame exceeds the decoder's limits
      */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
+    public VideoFrame poll() throws MediaException {
+        if (!output.take() || coded == null) {
+            return null;
+        }
+        var packet = coded;
+        coded = null;
         try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(packet, "packet");
-            Objects.requireNonNull(output, "output");
             var data = packet.data();
             decoder.setOutput(picture);
             decoder.decode(data, 0, data.length);
             if (!decoder.showFrame()) {
-                return;
+                return null;
             }
             try {
                 picture = decoder.copyPicture(picture);
@@ -173,25 +191,27 @@ public final class Vp8Decoder implements VideoDecoder {
                         .chroma(picture.u(), picture.v(), picture.uvStride())
                         .build();
             }
-            output.accept(new VideoFrame(shown, packet.pts(),
-                    packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, decoder.keyFrame()));
+            output.open();
+            return new VideoFrame(shown, packet.pts(),
+                    packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, decoder.keyFrame());
         }
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>VP8 frames are never held back, so this emits nothing.
+     * <p>No frame is ever held back, so this makes none due.
      */
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        output.requireDrained();
+        output.open();
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>The decoder owns no threads, and no work of it runs once a call to {@link #decode} has
+     * <p>The decoder owns no threads, and no work of it runs once a call to {@link #poll()} has
      * returned, so this does nothing.
      */
     @Override

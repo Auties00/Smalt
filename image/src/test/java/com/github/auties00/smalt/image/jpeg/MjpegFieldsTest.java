@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Interlacing;
@@ -65,7 +66,8 @@ class MjpegFieldsTest {
 
     private static Picture decode(VideoTrack track, byte[] frame) {
         var pictures = new ArrayList<Picture>();
-        new MjpegDecoder(track).decode(new Packet(1, frame, 0, 0, 1, true), video -> pictures.add(video.picture()));
+        Codecs.decode(new MjpegDecoder(track), new Packet(1, frame, 0, 0, 1, true),
+                video -> pictures.add(video.picture()));
         return pictures.getFirst();
     }
 
@@ -173,7 +175,7 @@ class MjpegFieldsTest {
         var pictures = new ArrayList<Picture>();
         try (var decoder = VideoDecoders.create(stream.track())) {
             for (var packet : stream.packets()) {
-                decoder.decode(packet, frame -> pictures.add(frame.picture()));
+                Codecs.decode(decoder, packet, frame -> pictures.add(frame.picture()));
             }
         }
         for (var i = 0; i < frames.size(); i++) {

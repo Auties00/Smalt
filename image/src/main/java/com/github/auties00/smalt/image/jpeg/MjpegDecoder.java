@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.jpeg.internal.JpegReader;
 import com.github.auties00.smalt.image.jpeg.internal.LosslessOutput;
 import com.github.auties00.smalt.image.jpeg.internal.MotionJpegFields;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
@@ -25,7 +26,6 @@ import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes Motion-JPEG video, as found in AVI, MOV and Matroska files and in UVC camera streams,
@@ -92,8 +92,8 @@ import java.util.function.Consumer;
  * and missing quantization tables make the frame {@link MediaException.Malformed}.
  *
  * <p>A decoder reads either the packets of a {@link Codec#MJPEG} track through
- * {@link #decode(Packet, Consumer)}, where every packet yields one key frame with the packet's
- * timestamps and {@link #flush(Consumer)} has nothing to drain, or frames that come with no
+ * {@link #decode(Packet)} and {@link #poll()}, where every packet yields one key frame with the packet's
+ * timestamps, or frames that come with no
  * track (a camera's buffers) through {@link #decodeFrame(byte[], int, int)}, which treats a frame
  * as if its track declared no size and no scan. A corrupt frame raises
  * {@link MediaException.Malformed} and does not affect the next one, since frames share no state.
@@ -127,6 +127,13 @@ public final class MjpegDecoder implements VideoDecoder {
      * The bounds of the fields of the frame being decoded.
      */
     private final int[] bounds = new int[4];
+
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The packet whose frame is due, or {@code null}.
+     */
+    private Packet coded;
 
     /**
      * The tables the current sample description declares, or {@code null} for none.
@@ -192,28 +199,40 @@ public final class MjpegDecoder implements VideoDecoder {
         return track;
     }
 
+    @Override
+    public void decode(Packet packet) {
+        Objects.requireNonNull(packet, "packet");
+        output.requireDrained();
+        var config = packet.sideData().newCodecConfig();
+        if (config.isPresent()) {
+            defaultTables = MotionJpegFields.defaultTables(config.get());
+        }
+        coded = packet;
+        output.open();
+    }
+
     /**
-     * Decodes one packet holding one Motion-JPEG frame.
+     * {@inheritDoc}
      *
-     * @param packet the next packet
-     * @param output receives the frame, a key frame carrying the packet's timestamps
+     * <p>Every packet yields one frame, a key frame carrying the packet's timestamps.
+     *
      * @throws MediaException.Malformed if the frame is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the frame uses a coding feature {@link JpegDecoder}
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        var config = packet.sideData().newCodecConfig();
-        if (config.isPresent()) {
-            defaultTables = MotionJpegFields.defaultTables(config.get());
+    public VideoFrame poll() throws MediaException {
+        if (!output.take() || coded == null) {
+            return null;
         }
+        var packet = coded;
+        coded = null;
         var data = packet.data();
         var picture = decodeFrame(data, 0, data.length);
-        output.accept(new VideoFrame(picture, packet.pts(),
-                packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, true));
+        output.open();
+        return new VideoFrame(picture, packet.pts(),
+                packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, true);
     }
 
     /**
@@ -413,12 +432,13 @@ public final class MjpegDecoder implements VideoDecoder {
     }
 
     /**
-     * Does nothing: Motion-JPEG frames are never held back.
+     * {@inheritDoc}
      *
-     * @param output ignored
+     * <p>No frame is ever held back, so this makes none due; packets may follow.
      */
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        output.requireDrained();
+        output.open();
     }
 }

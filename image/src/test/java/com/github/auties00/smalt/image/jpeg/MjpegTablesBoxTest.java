@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import org.junit.jupiter.api.DisplayName;
@@ -86,7 +87,7 @@ class MjpegTablesBoxTest {
         var pictures = new ArrayList<Picture>();
         var decoder = new MjpegDecoder(stream.track());
         for (var packet : stream.packets()) {
-            decoder.decode(packet, frame -> pictures.add(frame.picture()));
+            Codecs.decode(decoder, packet, frame -> pictures.add(frame.picture()));
         }
         return pictures;
     }
@@ -266,7 +267,8 @@ class MjpegTablesBoxTest {
             var other = MotionJpegTesting.demux(resource("tables-0.mov")).track().codecConfig().orElseThrow();
             var bare = stream.track().toBuilder().codecConfig(null).build();
             var first = stream.packets().getFirst();
-            assertThrows(MediaException.Malformed.class, () -> new MjpegDecoder(bare).decode(first, ignored -> { }));
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(new MjpegDecoder(bare), first,
+                    ignored -> { }));
 
             var decoder = new MjpegDecoder(stream.track().toBuilder().codecConfig(other).build());
             var actual = new ArrayList<byte[]>();
@@ -275,7 +277,7 @@ class MjpegTablesBoxTest {
                 if (i == 0) {
                     packet = packet.withSideData(PacketSideData.builder().newCodecConfig(tables).build());
                 }
-                decoder.decode(packet, frame -> actual.add(MotionJpegTesting.planes(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> actual.add(MotionJpegTesting.planes(frame.picture())));
             }
             assertEquals(expected.size(), actual.size());
             for (var i = 0; i < expected.size(); i++) {
@@ -284,7 +286,7 @@ class MjpegTablesBoxTest {
 
             var reverted = new MjpegDecoder(stream.track());
             var cleared = first.withSideData(PacketSideData.builder().newCodecConfig(new byte[0]).build());
-            assertThrows(MediaException.Malformed.class, () -> reverted.decode(cleared, ignored -> { }));
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(reverted, cleared, ignored -> { }));
         }
 
         @Test
@@ -381,7 +383,7 @@ class MjpegTablesBoxTest {
                     mutated[random.nextInt(mutated.length)] = (byte) random.nextInt(256);
                 }
                 var track = stream.track().toBuilder().codecConfig(mutated).build();
-                onlyMediaExceptions(() -> new MjpegDecoder(track).decode(frame, ignored -> { }));
+                onlyMediaExceptions(() -> Codecs.decode(new MjpegDecoder(track), frame, ignored -> { }));
             }
         }
     }
