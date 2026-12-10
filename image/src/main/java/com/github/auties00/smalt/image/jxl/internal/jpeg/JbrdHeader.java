@@ -2,8 +2,10 @@
    contributors; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.jpeg;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,11 +21,6 @@ import java.util.Set;
  * Brotli-compressed.
  */
 final class JbrdHeader {
-    /**
-     * The largest number of markers accepted.
-     */
-    private static final int MAX_MARKERS = 1 << 16;
-
     /**
      * The largest block index a reset point or zero run may name.
      */
@@ -154,9 +151,11 @@ final class JbrdHeader {
      * Parses the header.
      *
      * @param br the reader over the box
+     * @param limits the bound of the markers
      * @throws MediaException.Malformed if the header is invalid or truncated
+     * @throws MediaException.LimitExceeded if it lists more than {@link MediaLimits#maxEntries()} markers
      */
-    JbrdHeader(JxlBitReader br) {
+    JbrdHeader(JxlBitReader br, MediaLimits limits) {
         this.gray = br.readBool();
         var markerList = new ArrayList<Integer>();
         var apps = 0;
@@ -165,9 +164,7 @@ final class JbrdHeader {
         var intermarkers = 0;
         var hasDri = false;
         while (markerList.isEmpty() || markerList.getLast() != 0xD9) {
-            if (markerList.size() >= MAX_MARKERS) {
-                throw malformed("too many JPEG markers");
-            }
+            LimitChecks.checkEntries(limits, markerList.size() + 1L, "markers of a recompressed JPEG file");
             var marker = br.readBits(6) + 0xC0;
             if (marker >= 0xE0 && marker <= 0xEF) {
                 apps++;

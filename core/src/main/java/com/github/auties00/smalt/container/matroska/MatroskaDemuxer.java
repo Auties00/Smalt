@@ -818,7 +818,8 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     /**
-     * Decodes every edition of the {@code Chapters} element for playback; damaged chapters and chapters above the limits leave none.
+     * Decodes every edition of the {@code Chapters} element for playback; damaged chapters and chapters above the
+     * limits leave none.
      *
      * @param header the parsed header
      * @return the editions

@@ -2,10 +2,12 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.header;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.entropy.EntropyDecoder;
 import com.github.auties00.smalt.image.jxl.internal.entropy.Permutations;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 /**
  * Holds the table of contents of a frame (ISO/IEC 18181-1 section C.3): where each section of the
@@ -28,16 +30,16 @@ public record Toc(long[] offsets, int[] sizes, long end) {
      * @param br the bitstream, positioned after the frame header
      * @param header the frame header
      * @param frameOffset the byte offset of the bitstream's range within the codestream
+     * @param limits the bound of the sections
      * @return the table
      * @throws MediaException.Malformed if the table is invalid
+     * @throws MediaException.LimitExceeded if the frame has more than {@link MediaLimits#maxEntries()} sections
      */
-    public static Toc read(JxlBitReader br, FrameHeader header, long frameOffset) {
+    public static Toc read(JxlBitReader br, FrameHeader header, long frameOffset, MediaLimits limits) {
         var numGroups = header.numGroups();
         var numPasses = header.numPasses;
         long count = numGroups == 1 && numPasses == 1 ? 1 : 1L + header.numLfGroups() + 1 + (long) numGroups * numPasses;
-        if (count > 65536) {
-            throw new MediaException.Malformed("too many JPEG XL TOC entries: " + count);
-        }
+        LimitChecks.checkEntries(limits, count, "sections of a JPEG XL frame");
         var entries = (int) count;
         int[] permutation = null;
         if (br.readBool()) {

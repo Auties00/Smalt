@@ -58,7 +58,8 @@ public final class TtmlMetadata {
     }
 
     /**
-     * Rewrites the text of a document with new metadata elements, as {@link #apply(byte[], Map, MediaLimits)} describes.
+     * Rewrites the text of a document with new metadata elements, as {@link #apply(byte[], Map, MediaLimits)}
+     * describes.
      *
      * @param text the document text
      * @param values the new text by local name

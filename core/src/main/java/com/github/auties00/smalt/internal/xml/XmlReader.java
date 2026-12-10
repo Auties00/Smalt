@@ -16,7 +16,8 @@ import java.util.Map;
  * <p>Elements, attributes, character data, CDATA sections, comments and processing instructions
  * are supported, with namespace declarations, the five predefined entities and numeric character
  * references. Document type declarations are rejected, so no external entity is ever resolved
- * and no entity can expand; the nesting and the number of elements are bounded by the {@link MediaLimits}. Control characters XML 1.0 cannot hold (C0 controls
+ * and no entity can expand; the nesting and the number of elements are bounded by the {@link MediaLimits}. Control
+ * characters XML 1.0 cannot hold (C0 controls
  * other than tab, line feed and carriage return) are dropped from character data and attribute
  * values, as {@link #escape} drops them, so that a parsed value survives being written back.
  */

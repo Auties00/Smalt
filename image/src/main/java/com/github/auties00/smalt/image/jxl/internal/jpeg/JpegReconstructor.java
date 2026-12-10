@@ -264,12 +264,13 @@ public final class JpegReconstructor {
      * the {@code Exif} box payload after its four-byte offset field, and the {@code xml } box.
      *
      * @param jbrd the payload of the {@code jbrd} box
+     * @param limits the bounds of the header
      * @return the EXIF and XMP lengths, in that order, 0 for a kind the original JPEG file did not
      * hold
      * @throws MediaException.Malformed if the box header is invalid
      */
-    public static long[] metadataLengths(byte[] jbrd) {
-        var header = new JbrdHeader(new JxlBitReader(jbrd, 0, jbrd.length));
+    public static long[] metadataLengths(byte[] jbrd, MediaLimits limits) {
+        var header = new JbrdHeader(new JxlBitReader(jbrd, 0, jbrd.length), limits);
         return new long[]{header.expectedExifLength(), header.expectedXmpLength()};
     }
 
@@ -284,7 +285,7 @@ public final class JpegReconstructor {
      */
     public static byte[] reconstruct(JxlCodestream codestream, MediaLimits limits) {
         var box = codestream.container().jbrd();
-        var header = new JbrdHeader(new JxlBitReader(box, 0, box.length));
+        var header = new JbrdHeader(new JxlBitReader(box, 0, box.length), limits);
         var expected = header.expectedDataLength();
         var data = BrotliDecoder.decompress(box, header.dataOffset, box.length - header.dataOffset,
                 Math.min(expected, limits.maxBytes()));
