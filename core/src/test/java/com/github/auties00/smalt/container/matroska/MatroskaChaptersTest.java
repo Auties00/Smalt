@@ -509,7 +509,11 @@ class MatroskaChaptersTest {
                 chapter = chapter.children().getFirst();
                 depth++;
             }
-            assertEquals(15, depth, "nesting stops after 16 levels");
+            assertEquals(19, depth, "every level is read");
+            var shallow = DemuxerOptions.builder().limits(MediaLimits.builder().maxDepth(10).build()).build();
+            try (var demuxer = new MatroskaDemuxer(MediaSource.of(file), shallow)) {
+                assertEquals(List.of(), demuxer.chapterEditions(), "chapters above the limits leave the file playable");
+            }
         }
 
         @Test

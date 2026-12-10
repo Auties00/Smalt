@@ -284,7 +284,7 @@ final class JxlFile implements ImageFile {
         }
         long[] lengths;
         try {
-            lengths = JpegReconstructor.metadataLengths(jbrd);
+            lengths = JpegReconstructor.metadataLengths(jbrd, limits);
         } catch (MediaException.Malformed exception) {
             // reconstruction data that does not parse cannot be reconstructed anyway
             return;

@@ -526,7 +526,7 @@ public final class VarDctFrame {
         numPresets = br.readBits(bits) + 1;
         passes = new HfPass[frame.numPasses];
         for (var p = 0; p < frame.numPasses; p++) {
-            passes[p] = HfPass.read(br, numPresets, globals.numBlockClusters());
+            passes[p] = HfPass.read(br, numPresets, globals.numBlockClusters(), limits);
         }
     }
 

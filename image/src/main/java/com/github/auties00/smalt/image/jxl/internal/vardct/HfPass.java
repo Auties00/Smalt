@@ -2,10 +2,12 @@
    MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.vardct;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.entropy.EntropyDecoder;
 import com.github.auties00.smalt.image.jxl.internal.entropy.Permutations;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -68,10 +70,12 @@ public final class HfPass {
      * @param br the bitstream
      * @param numPresets the number of HF presets
      * @param numBlockClusters the number of block contexts
+     * @param limits the bound of the context map
      * @return the pass
      * @throws MediaException.Malformed if a permutation is invalid
+     * @throws MediaException.LimitExceeded if the context map exceeds the byte limit
      */
-    public static HfPass read(JxlBitReader br, int numPresets, int numBlockClusters) {
+    public static HfPass read(JxlBitReader br, int numPresets, int numBlockClusters, MediaLimits limits) {
         var used = br.readU32(0x5F, 0, 0x13, 0, 0, 0, 0, 13);
         var orders = new int[13][][];
         if (used != 0) {
@@ -95,9 +99,7 @@ public final class HfPass {
             decoder.checkFinalState();
         }
         var contexts = (long) 495 * numPresets * numBlockClusters;
-        if (contexts > 1 << 24) {
-            throw new MediaException.Malformed("too many HF contexts");
-        }
+        LimitChecks.checkAllocation(limits, contexts * Integer.BYTES);
         var hfDecoder = EntropyDecoder.read(br, (int) contexts);
         return new HfPass(orders, hfDecoder);
     }

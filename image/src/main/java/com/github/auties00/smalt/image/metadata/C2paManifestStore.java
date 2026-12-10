@@ -97,7 +97,8 @@ public final class C2paManifestStore {
      * @return the store
      * @throws MediaException.Malformed if the bytes are not a JUMBF superbox of type
      * {@link #TYPE}
-     * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default
+     * limits}
      */
     public static C2paManifestStore parse(byte[] jumbf) {
         return parse(jumbf, MediaLimits.DEFAULT);

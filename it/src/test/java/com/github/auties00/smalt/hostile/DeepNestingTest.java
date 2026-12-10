@@ -123,10 +123,11 @@ class DeepNestingTest {
         @DisplayName("nested 100000 elements deep is rejected by the depth check, not by running out of stack")
         void depthChecked() {
             var thrown = Hostile.onSmallStack("XMP", () -> com.github.auties00.smalt.metadata.XmpPacket.parse(xml(100_000)));
-            if (!(thrown instanceof MediaException.Malformed malformed)) {
-                throw new AssertionError("expected Malformed, got " + thrown, thrown);
+            if (!(thrown instanceof MediaException.LimitExceeded exceeded)) {
+                throw new AssertionError("expected LimitExceeded, got " + thrown, thrown);
             }
-            Hostile.assertNoHiddenFailure("XMP", malformed);
+            assertEquals(MediaException.LimitExceeded.Limit.DEPTH, exceeded.limit());
+            Hostile.assertNoHiddenFailure("XMP", exceeded);
         }
     }
 

@@ -218,7 +218,7 @@ class TtmlDocumentTest {
             assertThrows(MediaException.Malformed.class, () -> parse("<html><body/></html>"));
             assertThrows(MediaException.Malformed.class, () -> parse("<!DOCTYPE tt [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>"
                     + "<tt " + NAMESPACES + "><body><div><p begin=\"0s\" end=\"1s\">&x;</p></div></body></tt>"));
-            assertThrows(MediaException.Malformed.class, () -> parse("<tt " + NAMESPACES + ">"
+            assertThrows(MediaException.LimitExceeded.class, () -> parse("<tt " + NAMESPACES + ">"
                     + "<span>".repeat(100) + "</span>".repeat(100) + "</tt>"));
         }
 

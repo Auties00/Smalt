@@ -198,7 +198,7 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 <summary><b>AVIF</b></summary>
 
 - The encoder has no 4:4:0; automatic chroma codes 4:4:0 input as 4:4:4.
-- More than 256 grid images per side, or a file over 2 GiB, throws `LimitExceeded`.
+- More than 256 grid images per side, or a file over 2 GiB, throws `MediaException.CapacityExceeded`.
 - Sequence alpha frames are always key frames.
 - The decoder ignores EXIF orientation and reports `irot`/`imir` without applying them.
 - An unknown essential property throws `Unsupported`; sequences ignore the reduced-size hint.

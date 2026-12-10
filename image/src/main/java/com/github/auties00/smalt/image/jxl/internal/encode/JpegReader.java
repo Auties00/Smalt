@@ -278,9 +278,6 @@ final class JpegReader {
         if (huffman.isEmpty()) {
             throw malformed("no Huffman table");
         }
-        if (huffman.size() >= 512) {
-            throw malformed("too many Huffman tables");
-        }
     }
 
     private int processSegment(int pos, List<byte[]> into) {

@@ -140,7 +140,8 @@ public final class JumbfBox {
      * @param box the bytes of the {@code jumb} box, header included; the box must fill them
      * @return the superbox
      * @throws MediaException.Malformed if the bytes are not one well-formed JUMBF superbox
-     * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default
+     * limits}
      */
     public static JumbfBox parse(byte[] box) {
         return parse(box, MediaLimits.DEFAULT);

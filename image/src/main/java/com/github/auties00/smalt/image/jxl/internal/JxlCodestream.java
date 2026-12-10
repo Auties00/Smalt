@@ -202,7 +202,7 @@ public final class JxlCodestream {
             preview = offset;
             var frame = FrameHeader.read(br, header, true);
             // The reader counts from the start of the codestream, so the TOC offsets need no base.
-            var toc = Toc.read(br, frame, 0);
+            var toc = Toc.read(br, frame, 0, limits);
             offset = toc.end();
         }
         return new JxlCodestream(container, header, icc, preview, offset, limits);
@@ -318,7 +318,7 @@ public final class JxlCodestream {
         var start = nextFrame;
         var br = readerAt(nextFrame);
         var frame = FrameHeader.read(br, header, false);
-        var toc = Toc.read(br, frame, nextFrame);
+        var toc = Toc.read(br, frame, nextFrame, limits);
         var result = new FrameStart(start, frameIndex, keyframes, lastKeyframe, frame);
         nextFrame = toc.end();
         if (frame.isKeyframe()) {
@@ -358,7 +358,7 @@ public final class JxlCodestream {
     public DecodedFrame decodeFirstFrameCoefficients() {
         var br = readerAt(firstFrame);
         var frame = FrameHeader.read(br, header, false);
-        var toc = Toc.read(br, frame, firstFrame);
+        var toc = Toc.read(br, frame, firstFrame, limits);
         if (frame.hasFlag(FrameHeader.FLAG_USE_LF_FRAME)) {
             throw new MediaException.Malformed("a recompressed JPEG frame cannot use an LF frame");
         }
@@ -381,7 +381,7 @@ public final class JxlCodestream {
         }
         var br = readerAt(previewFrame);
         var frame = FrameHeader.read(br, header, true);
-        var toc = Toc.read(br, frame, previewFrame);
+        var toc = Toc.read(br, frame, previewFrame, limits);
         if (!frame.isNormalFrame() || frame.haveCrop || !frame.resetsCanvas
                 || frame.hasFlag(FrameHeader.FLAG_USE_LF_FRAME) || frame.hasFlag(FrameHeader.FLAG_PATCHES)) {
             throw new MediaException.Malformed("a JPEG XL preview frame must replace a whole canvas on its own");
@@ -549,7 +549,7 @@ public final class JxlCodestream {
                 }
                 var br = readerAt(nextFrame);
                 var frame = FrameHeader.read(br, header, false);
-                var toc = Toc.read(br, frame, nextFrame);
+                var toc = Toc.read(br, frame, nextFrame, limits);
                 var sections = new Sections(container.codestream(), container.codestreamOffset(),
                         container.codestreamLength(), toc, frame);
                 nextFrame = toc.end();
@@ -702,7 +702,7 @@ public final class JxlCodestream {
         while (!finished) {
             var br = readerAt(nextFrame);
             var frame = FrameHeader.read(br, header, false);
-            var toc = Toc.read(br, frame, nextFrame);
+            var toc = Toc.read(br, frame, nextFrame, limits);
             var sections = new Sections(container.codestream(), container.codestreamOffset(),
                     container.codestreamLength(), toc, frame);
             nextFrame = toc.end();

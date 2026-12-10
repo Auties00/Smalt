@@ -165,7 +165,7 @@ public final class Artifacts {
      * Builds the failure raised when no provider decodes or encodes a track codec, naming the missing artifact
      * when one implements it.
      *
-     * @param codec the codec
+     * @param codec the codec no provider codes
      * @param what what was attempted, completing the sentence "the format is not ..." (for
      * example {@code "decodable"})
      * @param artifact the artifact id that implements the codec, or {@code null}

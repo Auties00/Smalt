@@ -122,7 +122,7 @@ class HeifFileTest {
         }
 
         @Test
-        @DisplayName("stops following item references at the depth limit, so cycles fail")
+        @DisplayName("rejects an item constructed from itself")
         void cyclicConstruction() {
             var builder = new HeifBuilder();
             var a = builder.item("av01", new byte[0]);
@@ -134,7 +134,7 @@ class HeifFileTest {
             var file = parse(data);
             var failure = assertThrows(MediaException.Malformed.class,
                     () -> file.readItem(MediaSource.of(data), file.item(a), MediaLimits.DEFAULT));
-            assertTrue(failure.getMessage().contains("nested"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("itself"), failure.getMessage());
         }
 
         @Test

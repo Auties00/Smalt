@@ -213,7 +213,7 @@ class XmpPacketTest {
         @DisplayName("rejects nesting deeper than the bound instead of overflowing the stack")
         void deep() {
             var xml = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" + "<a>".repeat(100_000);
-            assertThrows(MediaException.Malformed.class, () -> XmpPacket.parse(xml));
+            assertThrows(MediaException.LimitExceeded.class, () -> XmpPacket.parse(xml));
         }
 
         @Test
