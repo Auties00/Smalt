@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.video.h264;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;

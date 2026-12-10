@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.dash;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -13,6 +12,7 @@ import com.github.auties00.smalt.container.internal.WebVttSegmentReader;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.TrackEncryption;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -202,7 +202,8 @@ public final class DashDemuxer implements Demuxer {
         var streamOffsets = new ArrayList<Long>();
         if (follow && manifest.dynamic()) {
             if (manifest.minimumUpdateMicros() >= 0 && manifest.location() == null && uri.isEmpty()) {
-                throw new MediaException.Unsupported.Feature("dash", "following a dynamic manifest that changes, read from "
+                throw new MediaException.Unsupported.Feature("dash",
+                        "following a dynamic manifest that changes, read from "
                         + "a source: open it by its location to reload it");
             }
             this.live = new LiveState(text, context, manifest, options, dashOptions, inner);

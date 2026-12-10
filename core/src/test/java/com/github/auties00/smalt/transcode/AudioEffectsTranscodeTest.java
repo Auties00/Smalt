@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.loudness.SilenceDetectorOptions;
 import com.github.auties00.smalt.audio.process.Biquad;
 import com.github.auties00.smalt.audio.process.BiquadFilter;
 import com.github.auties00.smalt.audio.process.TimeStretcher;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;

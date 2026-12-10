@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.heic;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;

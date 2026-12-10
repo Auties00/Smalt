@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.heic.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;

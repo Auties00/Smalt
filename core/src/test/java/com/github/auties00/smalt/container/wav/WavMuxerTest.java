@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.PcmPackets;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;

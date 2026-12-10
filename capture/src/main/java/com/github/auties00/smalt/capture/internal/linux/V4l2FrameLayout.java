@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.lang.foreign.MemorySegment;
@@ -155,7 +155,8 @@ final class V4l2FrameLayout {
         this.alternate = field == V4l2.FIELD_ALTERNATE;
         var frameRows = fieldRows ? 2L * bufferRows : bufferRows;
         if (frameRows > Integer.MAX_VALUE) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, frameRows, MediaLimits.DEFAULT.maxDimension(), "v4l2 frame of " + width + "x" + frameRows);
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, frameRows,
+                    MediaLimits.DEFAULT.maxDimension(), "v4l2 frame of " + width + "x" + frameRows);
         }
         LimitChecks.checkPicture(MediaLimits.DEFAULT, width, (int) frameRows);
         if (width < 2 || frameRows < 2 || bufferRows < 1) {

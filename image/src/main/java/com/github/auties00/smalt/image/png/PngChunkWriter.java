@@ -283,7 +283,7 @@ final class PngChunkWriter {
      * @param data the array holding the rest of the chunk data
      * @param offset the index of the first data byte
      * @param length the number of data bytes
-     * @throws MediaException.LimitExceeded if the datastream would exceed the size limit
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the size limit
      */
     void chunk(int type, int sequence, byte[] data, int offset, int length) {
         var prefix = sequence >= 0 ? 4 : 0;

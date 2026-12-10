@@ -31,7 +31,7 @@ public final class GainMaps {
      * @return the rendered image, as {@link #apply(DecodedImage, GainMap, GainMapOptions)} describes
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.Malformed if a color profile is damaged
-     * @throws MediaException.LimitExceeded if a converted picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
      */
     public static DecodedImage apply(DecodedImage base, GainMap gainMap) {
         return apply(base, gainMap, GainMapOptions.defaults());
@@ -72,7 +72,7 @@ public final class GainMaps {
      * @return the rendered image
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.Malformed if a color profile is damaged
-     * @throws MediaException.LimitExceeded if a converted picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
      */
     public static DecodedImage apply(DecodedImage base, GainMap gainMap, GainMapOptions options) {
         Objects.requireNonNull(base, "base");
@@ -92,7 +92,7 @@ public final class GainMaps {
      * @throws IllegalArgumentException if the renditions differ in size
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.Malformed if a color profile is damaged
-     * @throws MediaException.LimitExceeded if a converted picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
      */
     public static GainMap compute(DecodedImage base, DecodedImage alternate) {
         return compute(base, alternate, GainMapComputeOptions.defaults());
@@ -124,7 +124,7 @@ public final class GainMaps {
      * @throws IllegalArgumentException if the renditions differ in size
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.Malformed if a color profile is damaged
-     * @throws MediaException.LimitExceeded if a converted picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
      */
     public static GainMap compute(DecodedImage base, DecodedImage alternate, GainMapComputeOptions options) {
         Objects.requireNonNull(base, "base");

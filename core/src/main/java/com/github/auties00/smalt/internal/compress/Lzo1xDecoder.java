@@ -1,8 +1,8 @@
 /* Ports lzokay (lzokay.cpp, decompress). Copyright (c) 2018 Jack Andersen; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.compress;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.Arrays;

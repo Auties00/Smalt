@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.loudness.ReplayGain;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -162,7 +162,8 @@ public final class AudioReader implements AutoCloseable {
                     .filter(candidate -> candidate.kind() == TrackKind.AUDIO)
                     .map(AudioTrack.class::cast)
                     .findFirst()
-                    .orElseThrow(() -> new MediaException.Unsupported.Feature("no audio", "the input has no audio track"));
+                    .orElseThrow(() -> new MediaException.Unsupported.Feature("no audio",
+                            "the input has no audio track"));
             var decoderOptions = decoderOptions(options);
             var gain = replayGain(source, demuxer.format(), options);
             var decoder = AudioStreamDecoder.create(track, decoderOptions);

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.metadata.XmpValue;

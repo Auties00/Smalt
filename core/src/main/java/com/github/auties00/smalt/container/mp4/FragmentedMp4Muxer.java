@@ -834,7 +834,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * frame rate and the address is not a drop-frame one
      * @throws IllegalStateException if the muxer is already finished, or a VP9 or AV1 track has no
      * configuration and no key frame it can be derived from
-     * @throws MediaException.Unsupported if a fragment is too large for a segment index reference
+     * @throws MediaException.CapacityExceeded if a fragment is too large for a segment index reference
      * (more than {@code 2^31 - 1} bytes, or more than {@code 2^32 - 1} ticks of the reference
      * track), or a single segment index of more than 65535 fragments cannot group them under
      * references that each fit those limits
@@ -1589,7 +1589,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * {@value #MAX_INDEX_REFERENCES} references. A reference to a group declares that it starts
      * with a stream access point only when every fragment of the group does.
      *
-     * @throws MediaException.Unsupported if one fragment is larger than {@code 2^31 - 1} bytes or
+     * @throws MediaException.CapacityExceeded if one fragment is larger than {@code 2^31 - 1} bytes or
      * lasts more than {@code 2^32 - 1} ticks of the reference track's timescale, or the fragments
      * are so long that groups of them cannot reduce the references to
      * {@value #MAX_INDEX_REFERENCES}
@@ -1600,7 +1600,8 @@ public final class FragmentedMp4Muxer implements Muxer {
         for (var index = 0; index < spooledCount; index++) {
             var at = 7 * index;
             if (spooled[at + 1] > MAX_REFERENCED_SIZE || spooled[at + 3] > 0xFFFFFFFFL) {
-                throw new MediaException.CapacityExceeded("fragment " + (index + 1) + " is too large for a segment index");
+                throw new MediaException.CapacityExceeded("fragment " + (index + 1)
+                        + " is too large for a segment index");
             }
             leaves.sizes[index] = spooled[at + 1];
             leaves.durations[index] = spooled[at + 3];
@@ -1776,7 +1777,7 @@ public final class FragmentedMp4Muxer implements Muxer {
          *
          * @param leaves the level of the fragments
          * @return the levels, fragments first
-         * @throws MediaException.Unsupported if a node is too large to fit in a group alone, or a
+         * @throws MediaException.CapacityExceeded if a node is too large to fit in a group alone, or a
          * level cannot be grouped into fewer nodes
          */
         static List<IndexLevel> tree(IndexLevel leaves) {
@@ -1802,7 +1803,7 @@ public final class FragmentedMp4Muxer implements Muxer {
          * {@code sidx} (ISO/IEC 14496-12 clause 8.16.3.3).
          *
          * @return the level of the groups
-         * @throws MediaException.Unsupported if a node is too large to fit in a group alone
+         * @throws MediaException.CapacityExceeded if a node is too large to fit in a group alone
          */
         IndexLevel group() {
             var firsts = new int[count];

@@ -307,7 +307,7 @@ public final class RawMuxer implements Muxer {
      * The tags are encoded here, so a tag the stream cannot hold is rejected before any packet is written.
      *
      * @throws MediaException.Unsupported if no track is declared
-     * @throws MediaException.LimitExceeded if a FLAC metadata block outgrows the 16 MiB its length holds, or the
+     * @throws MediaException.CapacityExceeded if a FLAC metadata block outgrows the 16 MiB its length holds, or the
      * ID3v2 tag or one of its frames outgrows the 256 MiB its size holds
      */
     @Override

@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.internal.Native;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;

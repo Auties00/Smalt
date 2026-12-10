@@ -108,8 +108,7 @@ public final class JpegEncoder {
      * @param sink the output; not closed
      * @throws IllegalArgumentException if the picture is wider or taller than 65535 pixels, or the settings
      * do not fit it as {@link #encode(Picture, JpegEncoderOptions)} describes
-     * @throws MediaException.LimitExceeded if the color profile needs more than 255
-     * {@code APP2} segments
+     * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink) {
@@ -126,7 +125,7 @@ public final class JpegEncoder {
      * @return the JPEG file
      * @throws IllegalArgumentException if a picture is wider or taller than 65535 pixels, or a metadata value is
      * too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a color profile needs more than 255 {@code APP2} segments
+     * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments
      * @see #encode(Picture, GainMap, JpegEncoderOptions, JpegEncoderOptions)
      */
     public static byte[] encode(Picture picture, GainMap gainMap) {
@@ -144,8 +143,8 @@ public final class JpegEncoder {
      * @throws IllegalArgumentException if a picture is wider or taller than 65535 pixels, the settings do not
      * fit a picture, a metadata value is too large for a 32-bit fraction, or an XMP packet of the options does
      * not parse
-     * @throws MediaException.LimitExceeded if a color profile needs more than 255 {@code APP2} segments, or an
-     * XMP packet cannot be split into Extended XMP segments
+     * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
+     * packet cannot be split into Extended XMP segments
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
@@ -189,8 +188,8 @@ public final class JpegEncoder {
      * @throws IllegalArgumentException if a picture is wider or taller than 65535 pixels, the settings do not
      * fit a picture as {@link #encode(Picture, JpegEncoderOptions)} describes, a metadata value is too large
      * for a 32-bit fraction, or an XMP packet of the options does not parse
-     * @throws MediaException.LimitExceeded if a color profile needs more than 255 {@code APP2} segments, or an
-     * XMP packet cannot be split into Extended XMP segments
+     * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
+     * packet cannot be split into Extended XMP segments
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
                                 JpegEncoderOptions gainMapOptions) {
@@ -251,8 +250,8 @@ public final class JpegEncoder {
      * precision, sampling factors that do not divide the largest ones or put more than 10 data units in an
      * MCU, a progressive bit position beyond the limit of the precision, a lossless restart interval
      * that is not a whole number of MCU rows, or an XMP packet too large for one segment that does not parse
-     * @throws MediaException.LimitExceeded if the color profile needs more than 255
-     * {@code APP2} segments, or the XMP packet cannot be split into Extended XMP segments
+     * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments, or the
+     * XMP packet cannot be split into Extended XMP segments
      */
     public static byte[] encode(Picture picture, JpegEncoderOptions options) {
         Objects.requireNonNull(picture, "picture");

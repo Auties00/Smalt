@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.MjpegReducer;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;

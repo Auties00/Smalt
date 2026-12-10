@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.video.vp8.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -95,7 +95,7 @@ public final class Vp8 {
      * @param options the encoder settings
      * @return the encoded frame
      * @throws IllegalArgumentException if the picture is not 4:2:0 or exceeds 16383 pixels per side
-     * @throws MediaException.Unsupported if the first partition exceeds the 512 KiB the format
+     * @throws MediaException.CapacityExceeded if the first partition exceeds the 512 KiB the format
      * allows, which only extremely large pictures reach
      */
     public static byte[] encodeKeyFrame(YuvPicture picture, Vp8KeyFrameSettings options) {

@@ -798,7 +798,8 @@ class CafTest {
             assertEquals("unknown", ContainerProbe.probe(file).streams().getFirst().codecName());
             try (var source = MediaSource.of(file)) {
                 var error = org.junit.jupiter.api.Assertions.assertThrows(
-                        com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> new CafDemuxer(source));
+                        com.github.auties00.smalt.exception.MediaException.Unsupported.class,
+                                () -> new CafDemuxer(source));
                 assertTrue(error.getMessage().contains("usac"), error.getMessage());
             }
         }

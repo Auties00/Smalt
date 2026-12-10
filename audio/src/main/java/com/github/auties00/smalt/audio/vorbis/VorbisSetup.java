@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.vorbis.internal.Ilog;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -230,7 +230,8 @@ final class VorbisSetup {
             var mapping = reader.read(8);
             checkNotTruncated(reader);
             if (windowType != 0 || transformType != 0) {
-                throw new MediaException.Unsupported.Feature("vorbis window/transform type " + windowType + "/" + transformType,
+                throw new MediaException.Unsupported.Feature("vorbis window/transform type " + windowType + "/"
+                        + transformType,
                         "Vorbis window type " + windowType + " or transform type " + transformType + " is reserved");
             }
             if (mapping >= mappings.length) {

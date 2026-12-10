@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.subtitle.bitmap.BitmapStream;

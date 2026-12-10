@@ -200,7 +200,7 @@ public final class HeifWriter {
      * @param hidden whether the item is hidden
      * @param properties the item's properties, in association order
      * @return the item identifier
-     * @throws MediaException.LimitExceeded if the file already holds {@value #MAX_ITEMS} items
+     * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
     public int addItem(String type, byte[] data, boolean hidden, Property... properties) {
         return add(new Item(items.size() + 1, type, data, null, false, hidden), properties);
@@ -214,7 +214,7 @@ public final class HeifWriter {
      * @param length the length of the data
      * @param properties the item's properties, in association order
      * @return the item identifier
-     * @throws MediaException.LimitExceeded if the file already holds {@value #MAX_ITEMS} items
+     * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
     public int addSampleItem(String type, long offset, int length, Property... properties) {
         var item = new Item(items.size() + 1, type, new byte[0], null, false, false);
@@ -245,7 +245,7 @@ public final class HeifWriter {
      * @param data the item data
      * @param properties the item's properties, in association order
      * @return the item identifier
-     * @throws MediaException.LimitExceeded if the file already holds {@value #MAX_ITEMS} items
+     * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
     public int addIdatItem(String type, byte[] data, Property... properties) {
         return addIdatItem(type, data, false, properties);
@@ -259,7 +259,7 @@ public final class HeifWriter {
      * @param hidden whether the item is hidden
      * @param properties the item's properties, in association order
      * @return the item identifier
-     * @throws MediaException.LimitExceeded if the file already holds {@value #MAX_ITEMS} items
+     * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
     public int addIdatItem(String type, byte[] data, boolean hidden, Property... properties) {
         return add(new Item(items.size() + 1, type, data, null, true, hidden), properties);
@@ -271,7 +271,7 @@ public final class HeifWriter {
      * @param contentType the content type, for example {@code "application/rdf+xml"}
      * @param data the item data
      * @return the item identifier
-     * @throws MediaException.LimitExceeded if the file already holds {@value #MAX_ITEMS} items
+     * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
     public int addMimeItem(String contentType, byte[] data) {
         return add(new Item(items.size() + 1, "mime", data, contentType, false, false));
@@ -283,7 +283,7 @@ public final class HeifWriter {
      * @param item the new item, whose identifier follows the last one
      * @param properties the properties, in association order
      * @return the item identifier
-     * @throws MediaException.LimitExceeded if the file already holds {@value #MAX_ITEMS} items
+     * @throws MediaException.CapacityExceeded if the file already holds {@value #MAX_ITEMS} items
      */
     private int add(Item item, Property... properties) {
         if (item.id > MAX_ITEMS) {
@@ -323,7 +323,7 @@ public final class HeifWriter {
      * {@code "prem"}
      * @param from the referencing item
      * @param to the referenced items, in order
-     * @throws MediaException.LimitExceeded if more than {@value #MAX_ITEMS} items are referenced
+     * @throws MediaException.CapacityExceeded if more than {@value #MAX_ITEMS} items are referenced
      */
     public void reference(String type, int from, int... to) {
         if (to.length > MAX_ITEMS) {
@@ -388,7 +388,7 @@ public final class HeifWriter {
      * Writes the file.
      *
      * @return the file bytes
-     * @throws MediaException.LimitExceeded if the file would exceed 2 GiB
+     * @throws MediaException.CapacityExceeded if the file would exceed 2 GiB
      */
     public byte[] write() {
         var ftyp = ftyp();

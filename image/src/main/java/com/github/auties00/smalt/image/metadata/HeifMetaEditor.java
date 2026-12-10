@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -955,7 +955,7 @@ final class HeifMetaEditor {
          * @param out the destination
          * @param value the unsigned value
          * @param size the field size, 4 or 8
-         * @throws MediaException.LimitExceeded if the value does not fit
+         * @throws MediaException.CapacityExceeded if the value does not fit
          */
         private static void writeChecked(ByteWriter out, long value, int size) {
             if (size == 4 && (value < 0 || value > 0xFFFFFFFFL)) {

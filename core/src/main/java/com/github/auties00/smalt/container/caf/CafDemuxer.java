@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.caf;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -9,6 +8,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.AacExtensions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
@@ -693,7 +693,8 @@ public final class CafDemuxer implements Demuxer {
                     case 64 -> little ? Codec.PCM_S64LE : Codec.PCM_S64BE;
                     case 132 -> little ? Codec.PCM_F32LE : Codec.PCM_F32BE;
                     case 164 -> little ? Codec.PCM_F64LE : Codec.PCM_F64BE;
-                    default -> throw new MediaException.Unsupported.Feature("caf lpcm " + bits + (floating ? "-bit float"
+                    default -> throw new MediaException.Unsupported.Feature("caf lpcm " + bits
+                            + (floating ? "-bit float"
                             : "-bit integer"), "CAF linear PCM of " + bits + "-bit " + (floating ? "floats"
                             : "integers") + " is not supported");
                 };

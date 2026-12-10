@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.ChildJvm;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.BeforeAll;

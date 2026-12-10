@@ -358,7 +358,8 @@ public final class ColorTransform {
      */
     private static void requireDeviceProfile(ColorProfile profile) {
         switch (profile.deviceClass()) {
-            case DEVICE_LINK, ABSTRACT, NAMED_COLOR -> throw new MediaException.Unsupported.Feature("icc", "ICC profile class "
+            case DEVICE_LINK, ABSTRACT, NAMED_COLOR -> throw new MediaException.Unsupported.Feature("icc",
+                    "ICC profile class "
                     + IccReader.name(profile.icc().deviceClass) + " cannot convert between device values and the "
                     + "connection space; chain it with ColorTransform.create(List)");
             default -> {

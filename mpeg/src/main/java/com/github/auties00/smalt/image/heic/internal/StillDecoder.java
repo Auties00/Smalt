@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.heic.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -315,7 +315,8 @@ public final class StillDecoder {
      */
     static void requireDecodable(HeifItem item) {
         if (!CODED_TYPES.contains(item.type()) && !isDerived(item)) {
-            throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '" + item.type() + "'");
+            throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '" + item.type()
+                    + "'");
         }
         requireSupported(item);
     }

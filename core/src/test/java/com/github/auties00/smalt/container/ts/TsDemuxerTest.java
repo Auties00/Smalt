@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.Media;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
@@ -9,6 +8,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.Mutations;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -577,7 +577,7 @@ class TsDemuxerTest {
             try (var demuxer = new TsDemuxer(new UnsizedSource(data, 4096), TsDemuxerOptions.defaults())) {
                 assertFalse(demuxer.isSeekable());
                 assertEquals(-1, demuxer.durationMicros());
-                assertThrows(MediaException.Unsupported.class, () -> demuxer.seek(1_000_000));
+                assertThrows(UnsupportedOperationException.class, () -> demuxer.seek(1_000_000));
                 var count = 0;
                 while (demuxer.read() != null) {
                     count++;

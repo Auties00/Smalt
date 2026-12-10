@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;

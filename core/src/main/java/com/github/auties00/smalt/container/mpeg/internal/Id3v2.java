@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.mpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.internal.Annotations;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.io.MediaSource;
 

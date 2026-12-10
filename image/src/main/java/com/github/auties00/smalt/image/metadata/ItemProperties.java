@@ -113,7 +113,7 @@ final class ItemProperties {
      * @param maps the association boxes, updated
      * @param primary the identifier of the primary item
      * @param icc the new profile, or {@code null} to remove it
-     * @throws MediaException.LimitExceeded if the new property cannot be indexed
+     * @throws MediaException.CapacityExceeded if the new property cannot be indexed
      */
     private static void changeIcc(List<byte[]> properties, List<Ipma> maps, long primary, byte[] icc) {
         var entry = primaryEntry(maps, primary, icc != null);
@@ -137,7 +137,8 @@ final class ItemProperties {
                 iccAssociations.removeFirst();
             } else {
                 if (properties.size() >= MAX_INDEX) {
-                    throw new MediaException.CapacityExceeded("a HEIF ipco box with " + properties.size() + " properties");
+                    throw new MediaException.CapacityExceeded("a HEIF ipco box with " + properties.size()
+                            + " properties");
                 }
                 properties.add(box);
                 index = properties.size();
@@ -193,7 +194,8 @@ final class ItemProperties {
             return null;
         }
         if (maps.isEmpty()) {
-            throw new MediaException.Unsupported.Feature("heif", "a HEIF file without property associations cannot gain an ICC "
+            throw new MediaException.Unsupported.Feature("heif",
+                    "a HEIF file without property associations cannot gain an ICC "
                     + "profile");
         }
         var map = maps.getFirst();
@@ -394,7 +396,7 @@ final class ItemProperties {
          * Writes the box, widening its identifiers or property indices when an entry needs it.
          *
          * @param out the destination
-         * @throws MediaException.LimitExceeded if an entry has more than 255 associations
+         * @throws MediaException.CapacityExceeded if an entry has more than 255 associations
          */
         void encode(ByteWriter out) {
             var newVersion = version;

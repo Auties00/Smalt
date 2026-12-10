@@ -39,7 +39,7 @@ public final class GifOutput {
      * Appends one byte.
      *
      * @param value the byte, in its low 8 bits
-     * @throws MediaException.LimitExceeded if the datastream would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public void write(int value) {
         if (size == buffer.length) {
@@ -52,7 +52,7 @@ public final class GifOutput {
      * Appends a 16-bit little-endian value.
      *
      * @param value the value, in its low 16 bits
-     * @throws MediaException.LimitExceeded if the datastream would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public void write16(int value) {
         reserve(2);
@@ -67,7 +67,7 @@ public final class GifOutput {
      * @param data the source
      * @param offset the index of the first byte
      * @param length the number of bytes
-     * @throws MediaException.LimitExceeded if the datastream would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public void write(byte[] data, int offset, int length) {
         reserve(length);
@@ -97,7 +97,7 @@ public final class GifOutput {
      * Grows the buffer to hold {@code extra} more bytes.
      *
      * @param extra the number of bytes about to be appended
-     * @throws MediaException.LimitExceeded if the datastream would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     private void reserve(long extra) {
         var needed = size + extra;

@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
@@ -10,6 +9,7 @@ import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.PictureExchange;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.capture.internal.ScreenAudio;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.Rational;

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.edit.EditPlan;
@@ -41,7 +41,8 @@ final class ImageFiles {
      */
     static ImageFile open(MediaSource source, MediaLimits limits) {
         var format = Images.detect(source)
-                .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown", "the input is not a recognized image"));
+                .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
+                        "the input is not a recognized image"));
         return switch (format) {
             case JPEG -> new JpegFile(source, limits);
             case PNG -> new PngFile(source, limits);

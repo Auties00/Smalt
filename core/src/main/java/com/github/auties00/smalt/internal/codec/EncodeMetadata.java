@@ -152,7 +152,8 @@ public final class EncodeMetadata {
     public static void requireUpright(ImageEncoderOptions options, String format) {
         var orientation = displayOrientation(options);
         if (orientation != Orientation.NORMAL) {
-            throw new MediaException.Unsupported.Feature(format, "an animation cannot record the orientation " + orientation);
+            throw new MediaException.Unsupported.Feature(format, "an animation cannot record the orientation "
+                    + orientation);
         }
     }
 

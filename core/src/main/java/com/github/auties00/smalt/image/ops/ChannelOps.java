@@ -669,7 +669,8 @@ final class ChannelOps {
      * @return the exception to throw
      */
     static MediaException.Unsupported unsupported(ChannelPicture picture) {
-        return new MediaException.Unsupported.Feature("channel picture", "this operation needs RGBA or Y'CbCr pixels, not "
+        return new MediaException.Unsupported.Feature("channel picture",
+                "this operation needs RGBA or Y'CbCr pixels, not "
                 + picture.layout().colorModel() + " channels; convert the picture with ImageOps.toRgba or toRgba16"
                 + " first");
     }

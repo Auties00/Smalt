@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.io.MediaSource;

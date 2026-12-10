@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import java.util.Arrays;
@@ -148,7 +148,9 @@ final class SampleTable {
         }
         LimitChecks.checkAllocation(limits, capacity * 8);
         if (capacity * BYTES_PER_SAMPLE > limits.maxBytes()) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, capacity * BYTES_PER_SAMPLE, limits.maxBytes(), "sample table of " + capacity + " samples exceeds the "
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES,
+                    capacity * BYTES_PER_SAMPLE, limits.maxBytes(), "sample table of " + capacity
+                    + " samples exceeds the "
                     + limits.maxBytes() + " byte limit");
         }
     }

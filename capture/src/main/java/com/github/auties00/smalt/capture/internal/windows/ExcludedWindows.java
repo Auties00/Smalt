@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
@@ -85,7 +85,8 @@ final class ExcludedWindows {
             previous[i] = Math.max(WDA_NONE, TopWindows.displayAffinity(handle));
             if (!TopWindows.setDisplayAffinity(handle, WDA_EXCLUDEFROMCAPTURE)) {
                 new ExcludedWindows(handles.subList(0, i), previous).restore();
-                throw new MediaException.Unsupported.Feature("excluded windows", "the system refused to leave the window "
+                throw new MediaException.Unsupported.Feature("excluded windows",
+                        "the system refused to leave the window "
                         + windows.get(i).name() + " out of captures; WDA_EXCLUDEFROMCAPTURE needs Windows 10 2004 or later");
             }
         }

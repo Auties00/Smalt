@@ -3,8 +3,8 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.render;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.color.ColorConverter;
 import com.github.auties00.smalt.image.jxl.internal.frame.DecodedFrame;
 import com.github.auties00.smalt.image.jxl.internal.header.BitDepth;

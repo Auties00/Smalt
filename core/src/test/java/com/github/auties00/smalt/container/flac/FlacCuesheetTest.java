@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.flac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.raw.RawMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.FlacCuesheet;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;

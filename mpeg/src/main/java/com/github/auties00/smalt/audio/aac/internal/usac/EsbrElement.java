@@ -3,8 +3,8 @@
    (use in products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Decodes the enhanced spectral band replication of one USAC element: it reads {@code UsacSbrData()} and turns

@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.io.IOException;

@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.ContentLightLevel;
@@ -477,13 +477,13 @@ class Mp4EdgeCaseTest {
         }
 
         @Test
-        @DisplayName("rejects encrypted tracks without keys as unsupported, and without a sinf as malformed")
+        @DisplayName("rejects encrypted tracks without keys as missing a key, and without a sinf as malformed")
         void encrypted() {
             var protection = Mp4Builder.sinf("avc1", "cenc", Mp4Builder.tenc(0, 0, 0, true, 8, new byte[16], null));
             var data = file(zeros(4), mvhd(1000, 0), trak(1, "vide", 1000, 0,
                     Mp4Builder.visualEntry("encv", 64, 48, protection),
                     table("stts", 0, 2), table("stsc", 0, 3), stsz(0), table("stco", 0, 1)));
-            assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.Feature.class, () -> demux(data)).feature());
+            assertThrows(MediaException.MissingKey.class, () -> demux(data));
             var other = Mp4Builder.sinf("avc1", "adkm", Mp4Builder.tenc(0, 0, 0, true, 8, new byte[16], null));
             var otherScheme = file(zeros(4), mvhd(1000, 0), trak(1, "vide", 1000, 0,
                     Mp4Builder.visualEntry("encv", 64, 48, other),

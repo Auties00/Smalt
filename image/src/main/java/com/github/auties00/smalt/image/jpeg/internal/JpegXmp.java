@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -244,7 +244,7 @@ public final class JpegXmp {
      * @param packet the XMP packet
      * @param serializer serializes the properties that stay in the main packet into the bytes of that packet
      * @return the payloads, the main one first
-     * @throws MediaException.LimitExceeded if the packet cannot be split to fit
+     * @throws MediaException.CapacityExceeded if the packet cannot be split to fit
      */
     public static List<byte[]> payloads(XmpPacket packet, Function<XmpPacket, byte[]> serializer) {
         var cleaned = packet.without(XmpPacket.XMP_NOTE, HAS_EXTENDED);

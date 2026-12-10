@@ -80,7 +80,7 @@ public final class GifLzwEncoder {
      * @param minCodeSize the LZW minimum code size, from 2 to 8; every index must be below
      * {@code 1 << minCodeSize}
      * @param out the datastream
-     * @throws MediaException.LimitExceeded if the datastream would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public void encode(byte[] indices, int offset, int length, int minCodeSize, GifOutput out) {
         out.write(minCodeSize);
@@ -168,7 +168,7 @@ public final class GifLzwEncoder {
      * Appends a byte to {@link #packed}.
      *
      * @param value the byte, in its low 8 bits
-     * @throws MediaException.LimitExceeded if the packed codes would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the packed codes would exceed the largest Java array
      */
     private void put(int value) {
         if (packedSize == packed.length) {

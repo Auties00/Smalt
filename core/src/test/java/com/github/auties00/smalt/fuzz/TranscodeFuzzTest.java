@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.audio.process.Biquad;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;

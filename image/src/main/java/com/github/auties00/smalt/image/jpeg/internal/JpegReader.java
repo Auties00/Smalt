@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -299,7 +299,8 @@ public final class JpegReader {
                 case 0xDE -> throw new MediaException.Unsupported.Feature("jpeg hierarchical",
                         "hierarchical JPEG images are not supported");
                 case 0xDF -> throw new MediaException.Malformed("JPEG EXP segment outside hierarchical coding");
-                case 0xF7, 0xF9 -> throw new MediaException.Unsupported.Feature("jpeg-ls", "JPEG-LS images are not supported");
+                case 0xF7, 0xF9 -> throw new MediaException.Unsupported.Feature("jpeg-ls",
+                        "JPEG-LS images are not supported");
                 case 0xF8 -> skipSegment();
                 case 0xFE -> skipSegment();
                 case 0x01, 0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7 -> {

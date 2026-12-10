@@ -36,7 +36,7 @@ public final class WebpWriter {
      * @param fourCc the chunk tag, packed big-endian
      * @param payload the payload bytes
      * @return the chunk bytes, padded to an even length
-     * @throws MediaException.LimitExceeded if the chunk would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the chunk would exceed the largest Java array
      */
     public static byte[] chunk(int fourCc, byte[] payload) {
         return chunk(fourCc, payload, 0, payload.length);
@@ -50,7 +50,7 @@ public final class WebpWriter {
      * @param offset the index of the first payload byte
      * @param length the payload size in bytes
      * @return the chunk bytes, padded to an even length
-     * @throws MediaException.LimitExceeded if the chunk would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the chunk would exceed the largest Java array
      */
     public static byte[] chunk(int fourCc, byte[] payload, int offset, int length) {
         var size = diskSize(length);
@@ -69,7 +69,7 @@ public final class WebpWriter {
      *
      * @param chunks the chunks, each already padded
      * @return the file
-     * @throws MediaException.LimitExceeded if the file would exceed the RIFF size limit
+     * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      */
     public static byte[] riff(List<byte[]> chunks) {
         long total = 12;

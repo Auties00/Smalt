@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.bmp.internal.BmpHeader;
 import com.github.auties00.smalt.internal.edit.EditPlan;

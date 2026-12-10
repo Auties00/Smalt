@@ -227,8 +227,9 @@ final class TiffRewriter {
      * @return the plan of the whole output
      * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
      * @throws MediaException.Malformed if IFD0 is truncated
-     * @throws MediaException.LimitExceeded if a directory has too many entries, the output exceeds
-     * what classic TIFF offsets address, or the file has too many directories to check
+     * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
+     * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
+     * TIFF offsets address
      */
     EditPlan plan() {
         if (!file.ifd0Complete) {
@@ -721,7 +722,8 @@ final class TiffRewriter {
                 continue;
             }
             if (visited.size() > budget) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, visited.size(), budget, "the TIFF file has more than " + budget + " directories");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, visited.size(),
+                        budget, "the TIFF file has more than " + budget + " directories");
             }
             Ifd ifd;
             try {
@@ -902,7 +904,7 @@ final class TiffRewriter {
      *
      * @param tables the new directories, the rebuilt pages first, IFD0 among them
      * @return the plan
-     * @throws MediaException.LimitExceeded if the output exceeds what classic TIFF offsets address
+     * @throws MediaException.CapacityExceeded if the output exceeds what classic TIFF offsets address
      */
     private EditPlan assemble(List<Table> tables) {
         var tail = freed.last();

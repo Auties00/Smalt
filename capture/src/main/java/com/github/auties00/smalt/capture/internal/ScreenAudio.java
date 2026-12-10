@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Objects;
 import java.util.Optional;

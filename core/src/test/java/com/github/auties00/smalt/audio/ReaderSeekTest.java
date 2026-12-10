@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.wav.WavDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -161,7 +161,7 @@ class ReaderSeekTest {
             var file = Fixtures.tone("aac", 440, 48_000, 1, 0.2, List.of("-c:a", "aac", "-f", "adts"));
             try (var demuxer = Containers.openDemuxer(new UnsizedSource(Fixtures.read(file), 4096))) {
                 assertFalse(demuxer.isSeekable());
-                assertThrows(MediaException.Unsupported.class, () -> demuxer.seek(0));
+                assertThrows(UnsupportedOperationException.class, () -> demuxer.seek(0));
                 assertTrue(demuxer.read() != null);
             }
         }

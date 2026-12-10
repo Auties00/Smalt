@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -62,7 +62,7 @@ final class OpChecks {
      * Checks that an array of the given length can be allocated.
      *
      * @param length the number of array elements, not negative
-     * @throws MediaException.LimitExceeded if {@code length} exceeds the largest Java array
+     * @throws MediaException.CapacityExceeded if {@code length} exceeds the largest Java array
      */
     static void checkArray(long length) {
         if (length > MAX_ARRAY_LENGTH) {

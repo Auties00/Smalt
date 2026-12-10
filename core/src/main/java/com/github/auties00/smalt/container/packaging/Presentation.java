@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.Segment;
@@ -11,6 +10,7 @@ import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -1591,7 +1591,8 @@ final class Presentation implements AutoCloseable {
         try {
             muxer.addTrack(track);
         } catch (IllegalArgumentException exception) {
-            throw new MediaException.Unsupported.Feature("packaging", "rendition " + rendition + ": " + exception.getMessage());
+            throw new MediaException.Unsupported.Feature("packaging", "rendition " + rendition + ": "
+                    + exception.getMessage());
         }
     }
 

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -776,7 +776,7 @@ final class OggTagFile implements TagFile {
      * @param type the block type
      * @param body the block body
      * @return the packet
-     * @throws MediaException.LimitExceeded if the body exceeds a block's 24-bit length
+     * @throws MediaException.CapacityExceeded if the body exceeds a block's 24-bit length
      */
     private static byte[] flacBlock(int type, byte[] body) {
         if (body.length >= 1 << 24) {

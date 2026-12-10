@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -190,7 +190,8 @@ final class TsTagFile implements TagFile {
     @Override
     public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
         if (!newTags.pictures().isEmpty() || !newTags.chapters().isEmpty() || newTags.xmp().isPresent()) {
-            throw new MediaException.Unsupported.Feature("mpeg-ts", "transport streams store no pictures, chapters or XMP:"
+            throw new MediaException.Unsupported.Feature("mpeg-ts",
+                    "transport streams store no pictures, chapters or XMP:"
                     + " only the names and audio types of their tracks and the name and provider of their service");
         }
         var changed = new HashMap<Integer, TrackTags>();
@@ -290,7 +291,8 @@ final class TsTagFile implements TagFile {
      */
     private List<Rewrite> serviceRewrites(String name, String provider, List<byte[]> rebuilt) {
         if (usedPids.contains(TsDescriptors.SDT_PID)) {
-            throw new MediaException.Unsupported.Feature("mpeg-ts", "PID 0x11 carries a program's stream rather than the"
+            throw new MediaException.Unsupported.Feature("mpeg-ts",
+                    "PID 0x11 carries a program's stream rather than the"
                     + " service description table that names a service");
         }
         var sections = new ArrayList<Occurrence>();
@@ -383,7 +385,7 @@ final class TsTagFile implements TagFile {
      * @param section the whole section, its CRC valid
      * @param changed the new tags of the changed tracks, by PID
      * @return the rebuilt section, its CRC included
-     * @throws MediaException.LimitExceeded if the descriptors of a stream or the section outgrow their length fields
+     * @throws MediaException.CapacityExceeded if the descriptors of a stream or the section outgrow their length fields
      */
     private byte[] rebuild(byte[] section, Map<Integer, TrackTags> changed) {
         var end = section.length - 4;

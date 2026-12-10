@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.FlacPicture;
 import com.github.auties00.smalt.internal.tags.VorbisComment;
 

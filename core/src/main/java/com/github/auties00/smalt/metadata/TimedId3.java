@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;

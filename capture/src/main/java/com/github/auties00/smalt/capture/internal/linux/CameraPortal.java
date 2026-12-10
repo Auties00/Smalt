@@ -47,7 +47,8 @@ final class CameraPortal {
     static int open(PortalBus bus) {
         try (var portal = new PortalClient(bus, CAMERA, "camera")) {
             if (!(portal.property("IsCameraPresent") instanceof Boolean present)) {
-                throw new MediaException.Unsupported.Feature("camera", "the camera portal does not report IsCameraPresent");
+                throw new MediaException.Unsupported.Feature("camera",
+                        "the camera portal does not report IsCameraPresent");
             }
             if (!present) {
                 return -1;

@@ -3,6 +3,7 @@
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Decodes the algebraic vector quantizer of USAC: the rotated Gosset lattice RE8 with its Voronoi extension
@@ -40,7 +41,7 @@ final class Avq {
         while (reader.readBit() == 1) {
             qn++;
             if (qn > 64) {
-                throw new com.github.auties00.smalt.exception.MediaException.Malformed("USAC AVQ codebook number overflows");
+                throw new MediaException.Malformed("USAC AVQ codebook number overflows");
             }
         }
         if (qn != 0) {
@@ -163,7 +164,7 @@ final class Avq {
             do {
                 j++;
                 if (j >= 8) {
-                    throw new com.github.auties00.smalt.exception.MediaException.Malformed("USAC AVQ rank out of range");
+                    throw new MediaException.Malformed("USAC AVQ rank out of range");
                 }
                 target -= w[j] * factor;
             } while (target >= 0);

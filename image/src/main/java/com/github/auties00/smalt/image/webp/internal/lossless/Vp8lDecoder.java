@@ -2,8 +2,8 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.webp.internal.lossless;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaFilters;
 
 import com.github.auties00.smalt.internal.limits.LimitChecks;

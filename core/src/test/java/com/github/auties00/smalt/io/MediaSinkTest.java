@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.MemoryChannel;
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

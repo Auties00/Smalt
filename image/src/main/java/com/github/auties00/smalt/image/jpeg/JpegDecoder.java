@@ -729,7 +729,8 @@ public final class JpegDecoder {
                 if (model != ColorModel.INK) {
                     throw exception;
                 }
-                throw new MediaException.Unsupported.Feature("jpeg ink set", "the embedded ICC profile of the JPEG image of "
+                throw new MediaException.Unsupported.Feature("jpeg ink set",
+                        "the embedded ICC profile of the JPEG image of "
                         + count + " inks does not convert to sRGB");
             }
         }

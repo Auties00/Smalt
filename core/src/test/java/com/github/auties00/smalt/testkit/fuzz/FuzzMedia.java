@@ -643,7 +643,7 @@ public final class FuzzMedia {
                     if (count == 4) {
                         try {
                             demuxer.seek(target);
-                        } catch (MediaException.Unsupported refused) {
+                        } catch (MediaException.Unsupported | UnsupportedOperationException refused) {
                             // a stream read once seeks only forward, and only when it is timestamped
                         }
                     }

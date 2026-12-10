@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

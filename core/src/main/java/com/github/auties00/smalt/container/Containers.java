@@ -299,10 +299,12 @@ public final class Containers {
         var detection = recognize(source);
         if (detection == null) {
             if (isTak(source)) {
-                throw new MediaException.Unsupported.Feature("tak", "TAK files are not supported: the format has no public"
+                throw new MediaException.Unsupported.Feature("tak",
+                        "TAK files are not supported: the format has no public"
                         + " specification");
             }
-            throw new MediaException.Unsupported.Feature("unknown container", "the input is not a recognized media container");
+            throw new MediaException.Unsupported.Feature("unknown container",
+                    "the input is not a recognized media container");
         }
         var format = detection.format();
         var demuxer = openBuiltIn(format, source, options);

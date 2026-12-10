@@ -106,7 +106,7 @@ public interface Muxer extends AutoCloseable {
      * @throws IllegalStateException if a packet was already written
      * @throws MediaException.Unsupported if the container cannot store tags, or cannot store a value of the tags in
      * its form
-     * @throws MediaException.LimitExceeded if a value outgrows what the container's form holds
+     * @throws MediaException.CapacityExceeded if a value outgrows what the container's form holds
      */
     default void setTags(MediaTags tags) {
         throw new MediaException.Unsupported.Feature("container", getClass().getSimpleName() + " cannot store tags");

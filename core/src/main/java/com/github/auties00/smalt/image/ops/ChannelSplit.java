@@ -247,7 +247,8 @@ final class ChannelSplit {
     private static ChannelPicture putAlpha(ChannelPicture picture, Values alpha) {
         var layout = picture.layout();
         if (layout.isAlphaPremultiplied()) {
-            throw new MediaException.Unsupported.Feature("premultiplied alpha", "replacing a premultiplied alpha channel"
+            throw new MediaException.Unsupported.Feature("premultiplied alpha",
+                    "replacing a premultiplied alpha channel"
                     + " would leave the colors multiplied by the old alpha; convert the picture first");
         }
         var index = layout.alphaIndex();

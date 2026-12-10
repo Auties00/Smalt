@@ -99,7 +99,8 @@ final class PortalClient implements AutoCloseable {
             if (failure.getMessage() != null && failure.getMessage().contains("UnknownProperty")) {
                 return null;
             }
-            throw new MediaException.Unsupported.Feature(feature, "no xdg-desktop-portal " + feature + " portal answers on the"
+            throw new MediaException.Unsupported.Feature(feature, "no xdg-desktop-portal " + feature
+                    + " portal answers on the"
                     + " session bus: " + failure.getMessage());
         }
         return !reply.body().isEmpty() && reply.body().getFirst() instanceof DBusMessage.Variant variant ? variant.value() : null;

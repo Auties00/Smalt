@@ -90,8 +90,9 @@ public final class GifAnimationEncoder {
      * @param sink the output; not closed
      * @return the writer
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535, the canvas has more than
-     * {@link Integer#MAX_VALUE} pixels, or the canvas buffers do not fit in memory
+     * @throws MediaException.LimitExceeded if the canvas buffers do not fit in memory
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
+     * {@link Integer#MAX_VALUE} pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, GifEncoderOptions options,
                                                       MediaSink sink) {
@@ -106,8 +107,9 @@ public final class GifAnimationEncoder {
      * @param canvasWidth the canvas width, from 1 to 65535
      * @param canvasHeight the canvas height, from 1 to 65535
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535, the canvas has more than
-     * {@link Integer#MAX_VALUE} pixels, or the canvas buffers do not fit in memory
+     * @throws MediaException.LimitExceeded if the canvas buffers do not fit in memory
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
+     * {@link Integer#MAX_VALUE} pixels
      * @see #GifAnimationEncoder(int, int, GifEncoderOptions)
      */
     public GifAnimationEncoder(int canvasWidth, int canvasHeight) {
@@ -121,8 +123,9 @@ public final class GifAnimationEncoder {
      * @param canvasHeight the canvas height, from 1 to 65535
      * @param options the palette, dithering, transparency, lossless and loop settings
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535, the canvas has more than
-     * {@link Integer#MAX_VALUE} pixels, or the canvas buffers do not fit in memory
+     * @throws MediaException.LimitExceeded if the canvas buffers do not fit in memory
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
+     * {@link Integer#MAX_VALUE} pixels
      */
     public GifAnimationEncoder(int canvasWidth, int canvasHeight, GifEncoderOptions options) {
         Objects.requireNonNull(options, "options");

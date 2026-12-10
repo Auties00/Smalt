@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.audio.amr;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.amr.internal.AmrFrameDecoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -151,7 +151,8 @@ public final class AmrDecoder implements AudioDecoder {
         this.layout = track.layout().orElse(ChannelLayout.MONO);
         this.channels = layout.channels();
         if (channels > 15) {
-            throw new MediaException.Unsupported.Feature("amr", "an AMR track holds at most 15 channels, not " + channels);
+            throw new MediaException.Unsupported.Feature("amr", "an AMR track holds at most 15 channels, not "
+                    + channels);
         }
         this.frames = new AmrFrameDecoder[channels];
         this.frameSamples = wideband ? 320 : 160;

@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.pcm.PcmEncoder;
 import com.github.auties00.smalt.audio.pcm.PcmEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;

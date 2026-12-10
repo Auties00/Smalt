@@ -150,7 +150,8 @@ class SampleAspectTranscodeTest {
     @DisplayName("refuses to copy a stream whose samples must be made square")
     void copyApply(@TempDir Path directory) {
         var output = directory.resolve("out.mp4");
-        assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> transcode(anamorphic(), output,
+        assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> transcode(anamorphic(),
+                output,
                 TranscodeOptions.of(OutputContainer.MP4).toBuilder().video(VideoTranscodeOptions.copy().toBuilder()
                         .sampleAspect(SampleAspectMode.APPLY).build()).build()));
         transcode(anamorphic(), output, TranscodeOptions.of(OutputContainer.MP4).toBuilder().video(VideoTranscodeOptions
@@ -165,7 +166,8 @@ class SampleAspectTranscodeTest {
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
         var wide = Fixtures.ffmpeg("mp4", List.of("-i", square.toString()), List.of("-c", "copy", "-aspect", "1000:1"));
         var output = directory.resolve("out.mp4");
-        assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class, () -> transcode(wide, output,
+        assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class, () -> transcode(wide,
+                output,
                 TranscodeOptions.of(OutputContainer.MP4).toBuilder().video(VideoTranscodeOptions.encode(
                         com.github.auties00.smalt.track.Codec.H264).toBuilder().sampleAspect(SampleAspectMode.APPLY).build())
                         .build()));

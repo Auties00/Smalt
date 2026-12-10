@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;

@@ -88,7 +88,7 @@ final class Mp4Boxes {
      * @param out the destination
      * @param type the four-character type
      * @param payload the box payload
-     * @throws MediaException.LimitExceeded if the box exceeds 4 GiB
+     * @throws MediaException.CapacityExceeded if the box exceeds 4 GiB
      */
     static void box(ByteWriter out, String type, byte[] payload) {
         var size = 8L + payload.length;

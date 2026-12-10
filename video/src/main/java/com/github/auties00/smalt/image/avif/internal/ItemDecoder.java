@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.avif.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.video.av1.internal.Av1Context;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;

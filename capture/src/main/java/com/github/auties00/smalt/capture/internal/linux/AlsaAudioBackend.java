@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -11,6 +10,7 @@ import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.PollingDeviceWatch;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -331,7 +331,8 @@ public final class AlsaAudioBackend implements AudioBackend {
      * @throws MediaException.Unsupported if the device is an ALSA device the server does not stand behind
      */
     private static String target(AudioDevice device) {
-        return PulseDevices.serverTarget(device).orElseThrow(() -> new MediaException.Unsupported.Feature("audio device volume",
+        return PulseDevices.serverTarget(device).orElseThrow(() -> new MediaException.Unsupported.Feature(
+                "audio device volume",
                 "the ALSA device " + device.name() + " (" + device.id() + ") has no volume control of its own; its card's mixer"
                 + " controls are the driver's, and a device of the PulseAudio or PipeWire sound server has the volume"));
     }
@@ -407,7 +408,8 @@ public final class AlsaAudioBackend implements AudioBackend {
      */
     private static void checkShared(AudioDevice device, AudioStreamOptions options) {
         if (options.shareMode() == AudioShareMode.EXCLUSIVE) {
-            throw new MediaException.Unsupported.Feature("audio share mode", "the sound server's streams of " + device.name()
+            throw new MediaException.Unsupported.Feature("audio share mode", "the sound server's streams of "
+                    + device.name()
                     + " have no exclusive mode");
         }
     }

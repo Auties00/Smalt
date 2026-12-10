@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.packaging.PackageOutput;
 import com.github.auties00.smalt.container.packaging.Packager;
 import com.github.auties00.smalt.container.packaging.PackagingOptions;
 import com.github.auties00.smalt.container.packaging.Rendition;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
@@ -343,7 +343,7 @@ class HlsLiveTest {
                     HlsLiveTest.live(waits).liveFromFirstSegment(true).build());
             assertEquals(-1, demuxer.durationMicros());
             assertFalse(demuxer.isSeekable());
-            assertThrows(MediaException.Unsupported.class, () -> demuxer.seek(0));
+            assertThrows(UnsupportedOperationException.class, () -> demuxer.seek(0));
             var followed = read(demuxer);
             // the last version of each playlist ends and lists every segment
             var files = new HashMap<>(recording.files());

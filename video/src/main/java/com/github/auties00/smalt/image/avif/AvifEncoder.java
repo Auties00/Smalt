@@ -82,8 +82,9 @@ public final class AvifEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @return the AVIF file
-     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits, needs a grid of more
-     * than 256 images per side, or the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, AvifEncoderOptions options) {
@@ -127,8 +128,9 @@ public final class AvifEncoder {
      * @param auxiliaryImages the auxiliary images, in item order
      * @param options the encoder settings, of the auxiliary images too
      * @return the AVIF file
-     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits, needs a grid of more
-     * than 256 images per side, or the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, List<AvifAuxiliaryPicture> auxiliaryImages,
@@ -164,8 +166,9 @@ public final class AvifEncoder {
      * @param options the encoder settings of every picture
      * @return the AVIF file
      * @throws IllegalArgumentException if {@code pictures} is empty
-     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits, needs a grid of more
-     * than 256 images per side, the file would hold more than 65535 items, or it would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, the file
+     * would hold more than 65535 items, or it would exceed 2 GiB
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(List<? extends Picture> pictures, AvifEncoderOptions options) {
@@ -256,8 +259,9 @@ public final class AvifEncoder {
      * threads
      * @return the AVIF file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options, needs a grid of more than
-     * 256 images per side, or the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
+     * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, GainMap gainMap, AvifEncoderOptions options,
@@ -314,8 +318,8 @@ public final class AvifEncoder {
      * @param sink the output, written from its position when the writer finishes; not closed
      * @return the writer, which the caller finishes and closes
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas exceeds the options' limits; the writer's
-     * {@code finish} throws it when the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if the canvas exceeds the options' limits; the writer's {@code finish}
+     * throws {@link MediaException.CapacityExceeded} when the file would exceed 2 GiB
      */
     public static AnimationWriter openAnimationWriter(int width, int height, AvifEncoderOptions options,
                                                       MediaSink sink) {

@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.nio.file.DirectoryIteratorException;

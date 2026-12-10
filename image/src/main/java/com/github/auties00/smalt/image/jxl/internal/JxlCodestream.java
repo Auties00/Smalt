@@ -2,8 +2,8 @@
    Wonwoo Choi and the jxl-oxide contributors; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlContainer;
 import com.github.auties00.smalt.image.jxl.internal.color.IccStream;
@@ -447,7 +447,8 @@ public final class JxlCodestream {
             var scanned = 0L;
             while (!finished) {
                 if (++scanned > frameBound()) {
-                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, scanned, frameBound(), "too many JPEG XL frames");
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, scanned,
+                            frameBound(), "too many JPEG XL frames");
                 }
                 var frame = skipFrame();
                 if (frame.isNormalFrame()) {
@@ -543,7 +544,8 @@ public final class JxlCodestream {
             var decodedFrames = 0L;
             while (!finished) {
                 if (++decodedFrames > frameBound()) {
-                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, decodedFrames, frameBound(), "too many JPEG XL frames");
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, decodedFrames,
+                            frameBound(), "too many JPEG XL frames");
                 }
                 var br = readerAt(nextFrame);
                 var frame = FrameHeader.read(br, header, false);
@@ -826,7 +828,8 @@ public final class JxlCodestream {
         var frames = new ArrayList<FrameStart>();
         while (!finished) {
             if (frames.size() >= maxFrames) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, frames.size() + 1L, maxFrames, "too many JPEG XL frames");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, frames.size() + 1L,
+                        maxFrames, "too many JPEG XL frames");
             }
             frames.add(skipFrameStart());
         }

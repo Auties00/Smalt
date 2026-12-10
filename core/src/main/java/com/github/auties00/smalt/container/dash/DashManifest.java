@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.container.dash;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.internal.SegmentSource;
 import com.github.auties00.smalt.container.internal.Uris;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.internal.xml.XmlReader;

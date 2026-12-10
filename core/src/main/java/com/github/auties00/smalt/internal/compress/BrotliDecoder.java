@@ -865,7 +865,8 @@ public final class BrotliDecoder {
     private void ensureCapacity(int more) {
         var needed = (long) size + more + 64;
         if ((long) size + more > maxOutput) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, (long) size + more, maxOutput, "Brotli output larger than " + maxOutput + " bytes");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, (long) size + more,
+                    maxOutput, "Brotli output larger than " + maxOutput + " bytes");
         }
         if (needed > output.length) {
             var grown = Math.max(needed, Math.min((long) output.length * 2, maxOutput + 64));

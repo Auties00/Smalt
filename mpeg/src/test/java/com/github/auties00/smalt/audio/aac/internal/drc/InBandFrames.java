@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.audio.aac.internal.drc;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
 import java.util.List;

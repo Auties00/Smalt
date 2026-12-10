@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.testkit.container;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.io.Behaviors;
@@ -800,7 +800,7 @@ public final class DemuxerAsserts {
                     var seekable = demuxer.isSeekable();
                     try {
                         seek(demuxer, target);
-                    } catch (MediaException.Unsupported refused) {
+                    } catch (MediaException.Unsupported | UnsupportedOperationException refused) {
                         if (seekable && !variant.isReadOnce()) {
                             throw new AssertionFailedError(variant + ": isSeekable() is true but seek(" + target
                                     + ") failed: " + refused, refused);

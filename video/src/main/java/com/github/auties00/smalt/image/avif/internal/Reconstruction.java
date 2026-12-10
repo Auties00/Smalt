@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.avif.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
@@ -247,7 +247,8 @@ final class Reconstruction {
                     case "grid", "iden", "iovl" -> {
                     }
                     case "sato" -> sampleTransformOf(source, file, item, limits);
-                    default -> throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '"
+                    default -> throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id()
+                            + " is coded as '"
                             + item.type() + "', not AV1");
                 }
                 for (var id : item.references("dimg")) {

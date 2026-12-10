@@ -2,9 +2,9 @@
    Amazon.com, Inc.; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.audio.opus;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.dnn.Dred;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Objects;
 

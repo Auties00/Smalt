@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.audio.ac3.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.Ac3ObjectAnchor;
 import com.github.auties00.smalt.audio.ac3.Ac3ObjectUpdate;
 import com.github.auties00.smalt.audio.ac3.Ac3ZoneConstraint;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 

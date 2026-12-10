@@ -3,8 +3,8 @@
  * License. Modified for Smalt. */
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ProtectionSystem;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.Av1Tiles;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
@@ -277,7 +277,7 @@ final class TrackEncryptor {
      * @param result receives the encryption of the sample
      * @return the encrypted sample
      * @throws MediaException.Malformed if a NAL unit length runs past the sample
-     * @throws MediaException.Unsupported if the sample needs so many subsamples that its auxiliary information
+     * @throws MediaException.CapacityExceeded if the sample needs so many subsamples that its auxiliary information
      * exceeds the 255 bytes a {@code saiz} box describes
      */
     byte[] encrypt(byte[] data, int offset, int length, long micros, Encrypted result) {
@@ -295,7 +295,7 @@ final class TrackEncryptor {
             map = finishMap();
         }
         if (map != null && ivSize + 2 + 3 * map.length > MAX_INFO) {
-            throw new MediaException.Unsupported.Feature("mp4 encryption", "a " + track.codec().displayName() + " sample of "
+            throw new MediaException.CapacityExceeded("a " + track.codec().displayName() + " sample of "
                     + map.length / 2 + " subsamples, whose auxiliary information exceeds the " + MAX_INFO
                     + " bytes of a saiz entry");
         }
@@ -324,7 +324,7 @@ final class TrackEncryptor {
      * @param result receives the encryption of the sample
      * @throws IllegalArgumentException if the encryption names another scheme than the track's, its subsamples do
      * not cover the sample
-     * @throws MediaException.Unsupported if its auxiliary information exceeds the 255 bytes a {@code saiz} box
+     * @throws MediaException.CapacityExceeded if its auxiliary information exceeds the 255 bytes a {@code saiz} box
      * describes
      */
     void store(int length, SampleEncryption encryption, Encrypted result) {
@@ -362,7 +362,7 @@ final class TrackEncryptor {
             result.group = group.equals(new Group(defaultProtected, ivSize, defaultKeyId, constantIv, crypt, skip))
                     ? null : group(group);
             if (result.iv.length + (result.subsamples == null ? 0 : 2 + 3 * result.subsamples.length) > MAX_INFO) {
-                throw new MediaException.Unsupported.Feature("mp4 encryption", "a sample of " + subsamples.size()
+                throw new MediaException.CapacityExceeded("a sample of " + subsamples.size()
                         + " subsamples, whose auxiliary information exceeds the " + MAX_INFO
                         + " bytes of a saiz entry");
             }

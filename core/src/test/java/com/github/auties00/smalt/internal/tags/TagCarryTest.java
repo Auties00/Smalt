@@ -395,15 +395,15 @@ class TagCarryTest {
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").addPicture(huge).build();
             try (var muxer = new RawMuxer(MediaSink.memory())) {
                 muxer.addTrack(source.tracks().getFirst());
-                assertThrows(MediaException.LimitExceeded.class, () -> muxer.setTags(tags));
+                assertThrows(MediaException.CapacityExceeded.class, () -> muxer.setTags(tags));
             }
             var read = handOver(source, RawMuxer::new, tags, TagMode.COPY, null);
             assertEquals(List.of("Kept"), read.getAll(StandardTag.TITLE));
             assertTrue(read.pictures().isEmpty());
             var given = MediaTags.builder().addPicture(huge).build();
-            assertThrows(MediaException.LimitExceeded.class,
+            assertThrows(MediaException.CapacityExceeded.class,
                     () -> handOver(source, RawMuxer::new, given, TagMode.REPLACE, given));
-            assertThrows(MediaException.LimitExceeded.class,
+            assertThrows(MediaException.CapacityExceeded.class,
                     () -> handOver(source, RawMuxer::new, tags, TagMode.MERGE, given));
         }
 
@@ -417,7 +417,7 @@ class TagCarryTest {
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").addPicture(first).addPicture(second).build();
             try (var muxer = new OggMuxer(MediaSink.memory())) {
                 muxer.addTrack(source.tracks().getFirst());
-                assertThrows(MediaException.LimitExceeded.class, () -> muxer.setTags(tags));
+                assertThrows(MediaException.CapacityExceeded.class, () -> muxer.setTags(tags));
             }
             var read = handOver(source, OggMuxer::new, tags, TagMode.COPY, null);
             assertEquals(List.of("Kept"), read.getAll(StandardTag.TITLE));
@@ -443,7 +443,7 @@ class TagCarryTest {
             var source = new ContainerProbe.Demuxed(tracks, Map.of(), packets, Map.of(), -1);
             try (var muxer = new TsMuxer(MediaSink.memory())) {
                 tracks.forEach(muxer::addTrack);
-                assertThrows(MediaException.LimitExceeded.class, () -> muxer.setTags(tags.build()));
+                assertThrows(MediaException.CapacityExceeded.class, () -> muxer.setTags(tags.build()));
             }
             var read = handOver(source, TsMuxer::new, tags.build(), TagMode.COPY, null);
             // a section of 1021 bytes holds three component name descriptors of a 247-byte name, not four

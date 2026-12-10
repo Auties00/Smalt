@@ -3,8 +3,8 @@
    Copyright 2001-2015 International Telecommunication Union; ITU disclaimer of warranty. Modified for Smalt. */
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ContentLightLevel;

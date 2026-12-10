@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.container.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.CueMerger;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.subtitle.SubtitleCue;

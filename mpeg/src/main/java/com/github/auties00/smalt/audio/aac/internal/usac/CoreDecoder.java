@@ -3,10 +3,10 @@
    reference software licence (use in products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 import com.github.auties00.smalt.audio.aac.internal.AacKernel;
 import com.github.auties00.smalt.audio.aac.internal.Codebooks;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 

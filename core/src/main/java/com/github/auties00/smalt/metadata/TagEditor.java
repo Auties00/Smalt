@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.FileEdits;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.tags.TagFiles;

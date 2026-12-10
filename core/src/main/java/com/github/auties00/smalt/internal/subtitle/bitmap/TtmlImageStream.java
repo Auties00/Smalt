@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.internal.subtitle.bitmap;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
@@ -178,7 +178,8 @@ public final class TtmlImageStream implements BitmapStream {
      */
     private RgbaPicture decodePicture(byte[] bytes) {
         if (!SubtitlePng.isPng(bytes)) {
-            throw new MediaException.Unsupported.Feature("subtitles", "a TTML subtitle image that is not a PNG datastream");
+            throw new MediaException.Unsupported.Feature("subtitles",
+                    "a TTML subtitle image that is not a PNG datastream");
         }
         return SubtitlePng.decode(bytes, limits);
     }

@@ -380,8 +380,8 @@ public abstract sealed class MediaException extends RuntimeException
         }
 
         /**
-         * {@return the value the input asked for, in the unit of {@link #limit()}; greater than
-         * {@link #allowed()}}
+         * {@return the value the input asked for, in the unit of {@link #limit()}, greater than {@link #allowed()}; a
+         * lower bound of it when the thrower stops counting at the bound, as a decompressor does}
          */
         public long requested() {
             return requested;
@@ -427,8 +427,8 @@ public abstract sealed class MediaException extends RuntimeException
 
     /**
      * Signals that an output would exceed what its format can represent, such as a file larger than the 4 GiB a
-     * RIFF size field holds, a payload larger than a JPEG segment, or a picture larger than the format's largest
-     * dimensions.
+     * RIFF size field holds, a payload larger than a JPEG segment, a picture larger than the format's largest
+     * dimensions, or a result larger than the largest Java array that holds it.
      *
      * <p>The input is valid; a different output format or smaller content can succeed.
      */

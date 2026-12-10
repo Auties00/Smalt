@@ -76,7 +76,7 @@ public final class JxlAnimationEncoder {
      * @param sink the output; not closed
      * @return the writer
      * @throws IllegalArgumentException if a size is not positive
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, JxlEncoderOptions options,
                                                       MediaSink sink) {
@@ -124,7 +124,7 @@ public final class JxlAnimationEncoder {
      * @param width the canvas width, from 1 to 2^30
      * @param height the canvas height, from 1 to 2^30
      * @throws IllegalArgumentException if a size is not positive
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public JxlAnimationEncoder(int width, int height) {
         this(width, height, JxlEncoderOptions.lossless());
@@ -138,7 +138,7 @@ public final class JxlAnimationEncoder {
      * @param options the encoder settings; their progressive, modular, alpha distance, photon noise and bit depth
      * settings apply to every frame, and their patches are ignored
      * @throws IllegalArgumentException if a size is not positive, or the options have splines or a preview
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public JxlAnimationEncoder(int width, int height, JxlEncoderOptions options) {
         Objects.requireNonNull(options, "options");

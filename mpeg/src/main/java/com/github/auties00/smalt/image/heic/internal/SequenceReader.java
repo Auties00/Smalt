@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.image.heic.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -340,7 +340,8 @@ public final class SequenceReader implements AnimationReader {
          */
         private void add(T picture) {
             if (pictures.size() >= limits.maxFrames()) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, pictures.size() + 1L, limits.maxFrames(), "heic: the color and alpha pictures are too far apart");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, pictures.size() + 1L,
+                        limits.maxFrames(), "heic: the color and alpha pictures are too far apart");
             }
             pictures.add(picture);
         }
@@ -566,7 +567,8 @@ public final class SequenceReader implements AnimationReader {
         for (var track : movie.tracks()) {
             if ((track.handler().equals("pict") || track.handler().equals("vide")) && track.sampleCount() > 0
                     && !track.references().containsKey("auxl")) {
-                throw new MediaException.Unsupported.Feature("heic", "image sequences coded as '" + track.sampleEntry() + "'");
+                throw new MediaException.Unsupported.Feature("heic", "image sequences coded as '" + track.sampleEntry()
+                        + "'");
             }
         }
         throw new MediaException.Malformed("heic: the sequence has no color track");

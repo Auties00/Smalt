@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.LocalSource;
@@ -375,9 +375,10 @@ public final class TagCarry {
      * @param tags the tags on the output's terms
      * @param mode what the output carries
      * @param given the tags of {@link TagMode#REPLACE} and {@link TagMode#MERGE}, or {@code null}
-     * @throws MediaException.Unsupported if the muxer rejects a value that must be written
-     * @throws MediaException.LimitExceeded if a value that must be written exceeds a limit of the container
      * @throws IllegalArgumentException if the muxer rejects a value that must be written as invalid
+     * @throws MediaException.Unsupported if the muxer rejects a value that must be written
+     * @throws MediaException.LimitExceeded if a value that must be written exceeds a limit
+     * @throws MediaException.CapacityExceeded if a value that must be written outgrows what the container holds
      */
     public static void apply(Muxer muxer, MediaTags tags, TagMode mode, MediaTags given) {
         if (!muxer.supportsTags()) {
@@ -386,7 +387,8 @@ public final class TagCarry {
         try {
             muxer.setTags(tags);
             return;
-        } catch (MediaException.Unsupported | MediaException.LimitExceeded | IllegalArgumentException rejected) {
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded | MediaException.CapacityExceeded
+                 | IllegalArgumentException rejected) {
             if (mode == TagMode.REPLACE) {
                 throw rejected;
             }
@@ -608,7 +610,8 @@ public final class TagCarry {
         try {
             muxer.setTags(kept(tags, entries, trackEntries, pictures));
             return true;
-        } catch (MediaException.Unsupported | MediaException.LimitExceeded | IllegalArgumentException rejected) {
+        } catch (MediaException.Unsupported | MediaException.LimitExceeded | MediaException.CapacityExceeded
+                 | IllegalArgumentException rejected) {
             flags[index] = false;
             return false;
         }

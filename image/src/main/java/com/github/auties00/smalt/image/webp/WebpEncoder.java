@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.webp;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -83,8 +83,9 @@ public final class WebpEncoder {
      * @param picture the picture, at most 16383 pixels per side
      * @return the WebP file
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if a side exceeds 16383 pixels, encoding runs out of
-     * memory, or the file would exceed the RIFF size limit
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
+     * limit
      * @see #encode(Picture, WebpEncoderOptions)
      */
     public static byte[] encode(Picture picture) {
@@ -100,8 +101,9 @@ public final class WebpEncoder {
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if a side exceeds 16383 pixels, encoding runs out of
-     * memory, or the file would exceed the RIFF size limit
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
+     * limit
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink) {
@@ -126,8 +128,9 @@ public final class WebpEncoder {
      * @param options the encoder settings
      * @return the WebP file
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if a side exceeds 16383 pixels, encoding runs out of
-     * memory, or the file would exceed the RIFF size limit
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
+     * limit
      */
     public static byte[] encode(Picture picture, WebpEncoderOptions options) {
         try (var _ = ParallelBands.operation()) {

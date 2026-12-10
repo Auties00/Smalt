@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.container.ts.SampleAesKey;
 import com.github.auties00.smalt.container.ts.SampleAesKeys;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsDemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;

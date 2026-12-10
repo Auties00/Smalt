@@ -63,7 +63,7 @@ public final class ImageAdjustments {
      * @param factor the factor: {@code 0} gives black, {@code 1} the original; from {@code 0} to {@code 100}
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code factor} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture brightness(Picture picture, double factor) {
         try (var _ = ParallelBands.operation()) {
@@ -86,7 +86,7 @@ public final class ImageAdjustments {
      * @param factor the factor: {@code 0} gives a uniform gray, {@code 1} the original; from {@code 0} to {@code 100}
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code factor} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture contrast(Picture picture, double factor) {
         try (var _ = ParallelBands.operation()) {
@@ -117,7 +117,7 @@ public final class ImageAdjustments {
      * @param factor the factor: {@code 0} gives grayscale, {@code 1} the original; from {@code 0} to {@code 100}
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code factor} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture saturation(Picture picture, double factor) {
         try (var _ = ParallelBands.operation()) {
@@ -143,7 +143,7 @@ public final class ImageAdjustments {
      * @param gamma the gamma: above 1 brightens the mid-tones, below 1 darkens them; positive and finite
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code gamma} is not positive and finite
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture gamma(Picture picture, double gamma) {
         return curves(picture, ToneCurve.gamma(gamma));
@@ -165,7 +165,7 @@ public final class ImageAdjustments {
      * @param outWhite the output level of white, {@code 0..255}; may be below {@code outBlack}, which inverts
      * @return the adjusted picture
      * @throws IllegalArgumentException if a level is out of range or the gamma is invalid
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture levels(Picture picture, int inBlack, int inWhite, double gamma, int outBlack, int outWhite) {
         if (inBlack < 0 || inWhite > 255 || inBlack >= inWhite || outBlack < 0 || outBlack > 255 || outWhite < 0
@@ -192,7 +192,7 @@ public final class ImageAdjustments {
      * @param picture the picture to adjust
      * @param curve the curve applied to red, green and blue
      * @return the adjusted picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture curves(Picture picture, ToneCurve curve) {
         return curves(picture, curve, curve, curve);
@@ -208,7 +208,7 @@ public final class ImageAdjustments {
      * @param green the curve of the green channel
      * @param blue the curve of the blue channel
      * @return the adjusted picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture curves(Picture picture, ToneCurve red, ToneCurve green, ToneCurve blue) {
         try (var _ = ParallelBands.operation()) {
@@ -239,7 +239,7 @@ public final class ImageAdjustments {
      * @param cutoff the percentage of samples to ignore at each end, {@code 0} to {@code 50}
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code cutoff} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture autoLevels(Picture picture, double cutoff) {
         try (var _ = ParallelBands.operation()) {
@@ -264,7 +264,7 @@ public final class ImageAdjustments {
      * @param cutoff the percentage of pixels to ignore at each end, {@code 0} to {@code 50}
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code cutoff} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture autoContrast(Picture picture, double cutoff) {
         try (var _ = ParallelBands.operation()) {
@@ -282,7 +282,7 @@ public final class ImageAdjustments {
      * @param picture the picture to convert
      * @param mode the weighting of the color channels
      * @return the gray picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture grayscale(Picture picture, GrayscaleMode mode) {
         try (var _ = ParallelBands.operation()) {
@@ -321,7 +321,7 @@ public final class ImageAdjustments {
      *
      * @param picture the picture to tone
      * @return the toned picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture sepia(Picture picture) {
         try (var _ = ParallelBands.operation()) {
@@ -340,7 +340,7 @@ public final class ImageAdjustments {
      * @param rgbBlack the color of black as {@code 0xRRGGBB}; the top byte is ignored
      * @param rgbWhite the color of white as {@code 0xRRGGBB}; the top byte is ignored
      * @return the colorized picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture colorize(Picture picture, int rgbBlack, int rgbWhite) {
         try (var _ = ParallelBands.operation()) {
@@ -381,7 +381,7 @@ public final class ImageAdjustments {
      * @param amount the strength, from {@code 0} to {@code 1}
      * @return the tinted picture
      * @throws IllegalArgumentException if {@code amount} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture tint(Picture picture, int rgbTint, double amount) {
         if (!(amount >= 0 && amount <= 1)) {
@@ -396,7 +396,7 @@ public final class ImageAdjustments {
      *
      * @param picture the picture to invert
      * @return the inverted picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture invert(Picture picture) {
         try (var _ = ParallelBands.operation()) {
@@ -420,7 +420,7 @@ public final class ImageAdjustments {
      * pixel black); scaled by 257 for 16-bit pictures
      * @return the black and white picture
      * @throws IllegalArgumentException if {@code level} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture threshold(Picture picture, int level) {
         if (level < 0 || level > 256) {
@@ -449,7 +449,7 @@ public final class ImageAdjustments {
      *
      * @param picture the picture to equalize
      * @return the equalized picture
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture equalize(Picture picture) {
         return equalize(picture, null);
@@ -473,7 +473,7 @@ public final class ImageAdjustments {
      * @return the equalized picture
      * @throws IllegalArgumentException if the mask's size differs from the picture's
      * @throws MediaException.Unsupported if the mask is a channel picture of ink separations
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture equalize(Picture picture, Picture mask) {
         try (var _ = ParallelBands.operation()) {
@@ -500,7 +500,7 @@ public final class ImageAdjustments {
      * {@code 16} for a 16-bit one
      * @return the posterized picture
      * @throws IllegalArgumentException if {@code bits} is out of range for the picture's depth
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture posterize(Picture picture, int bits) {
         if (bits < 1 || bits > 16) {
@@ -534,7 +534,7 @@ public final class ImageAdjustments {
      * ({@code 0} inverts every sample, {@code 256} none); scaled by 257 for 16-bit pictures
      * @return the solarized picture
      * @throws IllegalArgumentException if {@code threshold} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture solarize(Picture picture, int threshold) {
         if (threshold < 0 || threshold > 256) {
@@ -572,7 +572,7 @@ public final class ImageAdjustments {
      * into red
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code degrees} is not finite
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture rotateHue(Picture picture, double degrees) {
         if (!Double.isFinite(degrees)) {
@@ -608,7 +608,7 @@ public final class ImageAdjustments {
      * (exclusive)
      * @return the adjusted picture
      * @throws IllegalArgumentException if {@code amount} or {@code radius} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture vignette(Picture picture, double amount, double radius) {
         if (!(amount >= -1 && amount <= 1)) {
@@ -642,7 +642,7 @@ public final class ImageAdjustments {
      * {@code Duv}), from {@code -0.05} to {@code 0.05}
      * @return the corrected picture
      * @throws IllegalArgumentException if {@code kelvin} or {@code tint} is out of range
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture whiteBalance(Picture picture, double kelvin, double tint) {
         if (!(kelvin >= 1000 && kelvin <= 15000)) {

@@ -219,7 +219,7 @@ public final class JpegWriter {
      * @param huffmanTables whether the DHT segments are written
      * @param threads the most threads one call uses, or 0 for the shared pool's default share
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
-     * @throws MediaException.LimitExceeded if the profile needs more than 255 segments
+     * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     private JpegWriter(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, int restartInterval,
                        List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0, boolean quantTables,
@@ -305,7 +305,7 @@ public final class JpegWriter {
      * segment, or {@code null} for none
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
-     * @throws MediaException.LimitExceeded if the profile needs more than 255 segments
+     * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     public static byte[] encode(Picture picture, int quality, ChromaFormat format, boolean optimize, int restartInterval,
                                 byte[] iccProfile) {
@@ -330,7 +330,7 @@ public final class JpegWriter {
      * @param app0 the payload of the {@code APP0} segment after SOI
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
-     * @throws MediaException.LimitExceeded if the profile needs more than 255 segments
+     * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, byte[] iccProfile, byte[] app0) {
@@ -353,7 +353,7 @@ public final class JpegWriter {
      * @param app0 the payload of the {@code APP0} segment after SOI
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
-     * @throws MediaException.LimitExceeded if the profile needs more than 255 segments
+     * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0) {

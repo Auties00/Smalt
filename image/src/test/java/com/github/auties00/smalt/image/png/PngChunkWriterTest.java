@@ -50,7 +50,7 @@ class PngChunkWriterTest {
     void limit() {
         var writer = new PngChunkWriter(16, 40);
         writer.chunk(PngChunks.IHDR, new byte[13], 0, 13);
-        assertThrows(MediaException.LimitExceeded.class, () -> writer.chunk(PngChunks.IEND, new byte[0], 0, 0));
+        assertThrows(MediaException.CapacityExceeded.class, () -> writer.chunk(PngChunks.IEND, new byte[0], 0, 0));
         assertEquals(33, writer.toByteArray().length);
     }
 }

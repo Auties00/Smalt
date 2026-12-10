@@ -66,8 +66,8 @@ final class PictureItems {
             case "j2k1" -> {
                 var codec = HeifComponentCodec.find("j2k1");
                 if (codec == null) {
-                    throw new MediaException.Unsupported.MissingCodec(Codec.JPEG2000, FORMAT + ": JPEG 2000 items are not decodable",
-                            null);
+                    throw new MediaException.Unsupported.MissingCodec(Codec.JPEG2000,
+                            "JPEG 2000 items are not decodable", null);
                 }
                 var components = codec.decode(FORMAT, data, item, limits);
                 if (components.needsChannels()) {
@@ -118,8 +118,8 @@ final class PictureItems {
             throw new MediaException.Malformed(FORMAT + ": JPEG item " + item.id() + " does not hold a JPEG stream");
         }
         if (!Images.isDecodable(ImageFormat.JPEG)) {
-            throw new MediaException.Unsupported.MissingCodec(ImageFormat.JPEG, FORMAT + ": JPEG items need the smalt-image"
-                    + " artifact", "smalt-image");
+            throw new MediaException.Unsupported.MissingCodec(ImageFormat.JPEG,
+                    "JPEG items need the smalt-image artifact", "smalt-image");
         }
         var image = Images.decode(MediaSource.of(data), ImageDecoderOptions.builder().limits(limits)
                 .highBitDepth(true).build());

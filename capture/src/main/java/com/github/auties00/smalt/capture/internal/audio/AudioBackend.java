@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -11,6 +10,7 @@ import com.github.auties00.smalt.capture.internal.Platform;
 import com.github.auties00.smalt.capture.internal.linux.AlsaAudioBackend;
 import com.github.auties00.smalt.capture.internal.macos.CoreAudioBackend;
 import com.github.auties00.smalt.capture.internal.windows.WasapiAudioBackend;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.List;
 import java.util.Optional;

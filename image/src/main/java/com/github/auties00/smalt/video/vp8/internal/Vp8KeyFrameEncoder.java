@@ -774,7 +774,7 @@ public final class Vp8KeyFrameEncoder {
      *
      * @return the VP8 key frame: frame header, first partition, partition sizes, and token
      *         partitions
-     * @throws MediaException.Unsupported if a partition exceeds the size the format allows
+     * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
     public byte[] encode() {
         analyze();

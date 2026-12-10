@@ -78,7 +78,8 @@ public final class JxlEncoder {
      *
      * @param picture the picture to encode
      * @return the JPEG XL file
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @see #encode(Picture, JxlEncoderOptions)
      */
     public static byte[] encode(Picture picture) {
@@ -94,7 +95,8 @@ public final class JxlEncoder {
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the color profile does not describe the picture's channels
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink) {
@@ -112,7 +114,8 @@ public final class JxlEncoder {
      * picture has no CMYK profile, the options have splines and the coding is lossless or the splines exceed
      * what the format allows for the image, the options set a bit depth for floating-point samples, or the
      * preview's channels do not match the picture's
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encode(Picture picture, JxlEncoderOptions options) {
         Objects.requireNonNull(picture, "picture");
@@ -134,7 +137,8 @@ public final class JxlEncoder {
      * @return the JPEG XL file
      * @throws IllegalArgumentException as {@link #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)}
      * describes
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @see #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)
      */
     public static byte[] encode(Picture picture, GainMap gainMap) {
@@ -159,7 +163,8 @@ public final class JxlEncoder {
      * @return the JPEG XL file
      * @throws IllegalArgumentException as {@link #encode(Picture, JxlEncoderOptions)} describes for either image,
      * or if the binary metadata exceeds 65535 bytes
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JxlEncoderOptions options,
                                 JxlEncoderOptions gainMapOptions) {
@@ -198,7 +203,8 @@ public final class JxlEncoder {
      * @throws IllegalArgumentException if the canvas size is invalid, there is no layer, the layers' channels
      * differ, a layer uses a blend mode that needs alpha in an image without it, or the options have splines or
      * a preview
-     * @throws MediaException.LimitExceeded if a side exceeds 2^30 pixels or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options) {
         Objects.requireNonNull(layers, "layers");

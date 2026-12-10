@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -16,6 +15,7 @@ import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.ScreenAudio;
 import com.github.auties00.smalt.capture.internal.VideoDeviceWatch;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.nio.file.Path;
@@ -264,7 +264,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
     @Override
     public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
         if (!options.excludedWindows().isEmpty()) {
-            throw new MediaException.Unsupported.Feature("excluded windows", "neither X11 nor the screen cast portal can"
+            throw new MediaException.Unsupported.Feature("excluded windows",
+                    "neither X11 nor the screen cast portal can"
                     + " leave a window out of a screen capture");
         }
         if (screen.id().startsWith(WaylandOutputs.PREFIX)) {
@@ -304,7 +305,8 @@ public final class LinuxCaptureBackend implements CaptureBackend {
     @Override
     public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) {
         if (options.capturesAudio()) {
-            throw new MediaException.Unsupported.Feature("window sound", "the screen cast portal does not say which application"
+            throw new MediaException.Unsupported.Feature("window sound",
+                    "the screen cast portal does not say which application"
                     + " owns the window the user picks, so its sound cannot be told from the others'");
         }
         return PortalScreenSession.open(null, ScreenCastPortal.SOURCE_WINDOW, options);

@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.image.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;

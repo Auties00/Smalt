@@ -2,8 +2,8 @@
    Copyright (c) 2010, The WebM Project authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp9.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 

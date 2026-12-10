@@ -339,7 +339,8 @@ class Mp4TimecodeTest {
             var tracked = Fixtures.read(video("mov", "25", List.of("-timecode", "10:00:00:00")));
             assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> edit(tracked, "00:00:01;00"));
             var audio = Fixtures.read(Fixtures.tone("m4a", 440, 48000, 1, 1, List.of("-c:a", "aac")));
-            assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> edit(audio, "00:00:01:00"));
+            assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> edit(audio,
+                    "00:00:01:00"));
             var drop = edit(audio, "00:00:10;00");
             assertEquals("00:00:10;00", timecodeOf(drop).toString());
         }

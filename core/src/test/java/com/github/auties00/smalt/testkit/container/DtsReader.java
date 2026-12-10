@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.testkit.container;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.DtsFramesDemuxer;
 import com.github.auties00.smalt.container.internal.SeekIndex;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.DtsConfigs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.SlicedSource;
@@ -541,7 +541,7 @@ public final class DtsReader implements Demuxer {
             return;
         }
         if (!isSeekable()) {
-            throw new MediaException.Unsupported.Feature("seek", "a DTS stream of unknown size cannot seek");
+            throw new UnsupportedOperationException("a DTS stream of unknown size cannot seek");
         }
         var position = reader.position();
         var current = timestamp;

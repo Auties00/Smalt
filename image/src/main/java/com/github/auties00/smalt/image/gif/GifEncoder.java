@@ -42,8 +42,9 @@ public final class GifEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete GIF datastream
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535, the picture has more than
-     * {@link Integer#MAX_VALUE} pixels, or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
+     * {@link Integer#MAX_VALUE} pixels
      * @see #encode(Picture, GifEncoderOptions)
      */
     public static byte[] encode(Picture picture) {
@@ -60,8 +61,9 @@ public final class GifEncoder {
      * @param sink the output, written from its position; not closed
      * @throws MediaException.Unsupported if lossless coding is requested and the picture cannot be
      * coded exactly
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535, the picture has more than
-     * {@link Integer#MAX_VALUE} pixels, or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
+     * {@link Integer#MAX_VALUE} pixels
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, GifEncoderOptions options, MediaSink sink) {
@@ -83,8 +85,9 @@ public final class GifEncoder {
      * @return the complete GIF datastream
      * @throws MediaException.Unsupported if lossless coding is requested and the picture has
      * translucent pixels or too many colors
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535, the picture has more than
-     * {@link Integer#MAX_VALUE} pixels, or encoding runs out of memory
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
+     * {@link Integer#MAX_VALUE} pixels
      */
     public static byte[] encode(Picture picture, GifEncoderOptions options) {
         Objects.requireNonNull(picture, "picture");
@@ -106,7 +109,7 @@ public final class GifEncoder {
      *
      * @param width the canvas width in pixels
      * @param height the canvas height in pixels
-     * @throws MediaException.LimitExceeded if a dimension exceeds 65535 or the canvas has more
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more
      * than {@link Integer#MAX_VALUE} pixels
      */
     static void checkDimensions(int width, int height) {

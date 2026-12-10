@@ -1,13 +1,13 @@
 package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.Media;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
 import com.github.auties00.smalt.container.packaging.Packager;
 import com.github.auties00.smalt.container.packaging.PackagingOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.LocalSource;
 import com.github.auties00.smalt.track.Packet;

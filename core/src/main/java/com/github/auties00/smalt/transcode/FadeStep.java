@@ -140,7 +140,8 @@ final class FadeStep implements FrameSink {
                     weight);
             case Rgba16Picture rgba -> blendPacked16(rgba.pixels(), rgba.stride(), rgba.width(), rgba.height(), rgb16,
                     weight);
-            default -> throw new MediaException.Unsupported.Feature("fade", "fading " + picture.getClass().getSimpleName()
+            default -> throw new MediaException.Unsupported.Feature("fade", "fading "
+                    + picture.getClass().getSimpleName()
                     + " pictures is not supported");
         }
     }

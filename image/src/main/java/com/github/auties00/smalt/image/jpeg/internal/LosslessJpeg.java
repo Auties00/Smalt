@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -742,7 +742,8 @@ public final class LosslessJpeg implements LosslessSamples {
         }
         var predictor = first.predictor();
         if (predictor != 1 || first.pointTransform() != 0 || first.restartInterval() != 0) {
-            throw new MediaException.Unsupported.Feature("jpeg lossless", "subsampled lossless JPEG with predictor " + predictor
+            throw new MediaException.Unsupported.Feature("jpeg lossless", "subsampled lossless JPEG with predictor "
+                    + predictor
                     + " is not supported");
         }
         var perUnit = 0;

@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.process.AudioFifo;
 import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.audio.process.ChannelMixerOptions;
 import com.github.auties00.smalt.audio.process.Resampler;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -1508,7 +1508,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
         var bytes = outputFrames * outputLayout.channels() * (format == SampleFormat.DOUBLE ? Double.BYTES : Float.BYTES);
         var limit = decoderOptions.limits().maxBytes();
         if (bytes > limit) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, (long) Math.ceil(bytes), limit, "a gap of " + frames + " samples between audio packets needs "
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, (long) Math.ceil(bytes),
+                    limit, "a gap of " + frames + " samples between audio packets needs "
                     + (long) bytes + " bytes of silence, above the limit of " + limit);
         }
         // TODO: produce the silence as the output is read instead of queueing all of it at once, so that a

@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -136,6 +136,7 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @return the failure
      */
     private MediaException.Unsupported unsupported() {
-        return new MediaException.Unsupported.Feature("audio devices", "audio devices are not available on " + platform);
+        return new MediaException.Unsupported.Feature("audio devices", "audio devices are not available on "
+                + platform);
     }
 }

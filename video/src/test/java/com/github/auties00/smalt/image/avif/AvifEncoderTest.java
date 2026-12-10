@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.avif;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -254,7 +254,7 @@ class AvifEncoderTest {
         void gridLimit() {
             var limits = MediaLimits.builder().maxDimension(20_000).build();
             var options = AvifEncoderOptions.lossy(50).toBuilder().gridTileSize(64).limits(limits).build();
-            assertThrows(MediaException.LimitExceeded.class,
+            assertThrows(MediaException.CapacityExceeded.class,
                     () -> AvifEncoder.encode(RgbaPicture.allocate(257 * 64, 64, false), options));
         }
 

@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.StreamMerge;
 import com.github.auties00.smalt.container.internal.WebVttSegmentReader;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;

@@ -344,7 +344,7 @@ class CencPassthroughTest {
                 EncryptedFixtures.ffmpegPacketHashes(output, KEY, List.of()), "ffmpeg's decryption");
         var systems = read(output).systems();
         assertEquals(read(input).systems(), systems, "the pssh boxes of the input");
-        assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> {
+        assertThrows(com.github.auties00.smalt.exception.MediaException.MissingKey.class, () -> {
             try (var source = MediaSource.of(input); var sink = MediaSink.memory()) {
                 Mp4Remuxer.remux(source, sink);
             }

@@ -830,7 +830,8 @@ public final class TsDemuxer implements Demuxer {
                 if (known == null && versions == null && !mapsDiscovered) {
                     for (var entry : entries) {
                         if (!parsers.containsKey(entry.trackId()) && parserFor(entry, limits, sampleAesKeys) != null) {
-                            throw new MediaException.Unsupported.Feature("mpeg-ts program map change", "the program map adds"
+                            throw new MediaException.Unsupported.Feature("mpeg-ts program map change",
+                                    "the program map adds"
                                     + " a stream on PID " + entry.pid() + ", which a source read once without a known"
                                     + " size cannot describe in advance");
                         }

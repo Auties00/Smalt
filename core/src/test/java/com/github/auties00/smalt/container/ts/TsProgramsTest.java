@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.TsDescriptors;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -169,7 +169,7 @@ class TsProgramsTest {
                 muxer.addTrack(source.tracks().getFirst());
                 var long1 = MediaTags.builder().set(StandardTag.TITLE, "n".repeat(200))
                         .set(StandardTag.PUBLISHER, "p".repeat(60)).build();
-                assertThrows(MediaException.LimitExceeded.class, () -> muxer.setTags(long1));
+                assertThrows(MediaException.CapacityExceeded.class, () -> muxer.setTags(long1));
             }
         }
 

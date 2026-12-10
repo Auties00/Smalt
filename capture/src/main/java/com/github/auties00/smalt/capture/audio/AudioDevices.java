@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.capture.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEventHub;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 
 import java.util.List;

@@ -102,8 +102,9 @@ public final class PngEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete PNG datastream
-     * @throws MediaException.LimitExceeded if the converted picture would exceed the default
-     * limits, encoding runs out of memory, or the datastream would exceed the largest Java array
+     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits or encoding runs
+     * out of memory
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @see #encode(Picture, PngEncoderOptions)
      */
     public static byte[] encode(Picture picture) {
@@ -120,8 +121,9 @@ public final class PngEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
-     * @throws MediaException.LimitExceeded if the converted picture would exceed the default
-     * limits, encoding runs out of memory, or the datastream would exceed the largest Java array
+     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits or encoding runs
+     * out of memory
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, PngEncoderOptions options, MediaSink sink) {
@@ -145,8 +147,9 @@ public final class PngEncoder {
      * @return the complete PNG datastream
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
-     * @throws MediaException.LimitExceeded if the converted picture would exceed the default
-     * limits, encoding runs out of memory, or the datastream would exceed the largest Java array
+     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits or encoding runs
+     * out of memory
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public static byte[] encode(Picture picture, PngEncoderOptions options) {
         Objects.requireNonNull(picture, "picture");
@@ -175,7 +178,7 @@ public final class PngEncoder {
      * @param height the picture height
      * @param options the encoder options
      * @return the complete PNG datastream
-     * @throws MediaException.LimitExceeded if the datastream would exceed the largest Java array
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     private static byte[] encode(PngLayout layout, int width, int height, PngEncoderOptions options) {
         var scan = new Scan(layout, width, height, options.isInterlaced());
@@ -360,7 +363,7 @@ public final class PngEncoder {
          * @param width the image width
          * @param height the image height
          * @param interlaced whether the Adam7 order is used
-         * @throws MediaException.LimitExceeded if a scanline is too long to encode
+         * @throws MediaException.CapacityExceeded if a scanline is too long to encode
          */
         private Scan(PngLayout layout, int width, int height, boolean interlaced) {
             this.layout = layout;
