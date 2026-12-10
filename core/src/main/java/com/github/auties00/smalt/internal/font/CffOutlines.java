@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.font;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 
@@ -136,7 +136,7 @@ final class CffOutlines {
             top = Dict.parse(data, topDicts.start(0), topDicts.end(0), end, new int[0]);
         }
         if (top.integer(12 << 8 | 6, 2) != 2) {
-            throw new MediaException.Unsupported("CFF charstring type", "only Type 2 charstrings are supported");
+            throw new MediaException.Unsupported.Feature("CFF charstring type", "only Type 2 charstrings are supported");
         }
         var charStringsOffset = top.integer(17, -1);
         if (charStringsOffset < 0) {

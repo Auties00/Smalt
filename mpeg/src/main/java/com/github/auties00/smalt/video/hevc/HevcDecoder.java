@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.hevc;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -459,7 +459,7 @@ public final class HevcDecoder implements VideoDecoder {
         }
         var dolbyVision = track.dolbyVision().orElse(null);
         if (dolbyVision != null && !dolbyVision.isBackwardCompatible() && !options.dolbyVisionBaseLayer()) {
-            throw new MediaException.Unsupported("dolby vision reconstruction", "Dolby Vision profile "
+            throw new MediaException.Unsupported.Feature("dolby vision reconstruction", "Dolby Vision profile "
                     + dolbyVision.profile() + " has no backward compatible base layer; decode it through VideoDecoders,"
                     + " which reconstructs its pictures, or set dolbyVisionBaseLayer to decode its base layer as plain"
                     + " video");

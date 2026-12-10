@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ColorModel;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -118,13 +118,13 @@ class TiffInksTest {
         var values = TiffFiles.pattern(6, 4, 5, 255, 3);
         var bare = TiffFiles.of(6, 4, 5, 8).photometric(5).tag(332, 2).tag(334, 5)
                 .data(TiffFiles.pack(values, 6, 4, 5, 8, true));
-        var failure = assertThrows(MediaException.Unsupported.class,
+        var failure = assertThrows(MediaException.Unsupported.Feature.class,
                 () -> TiffDecoder.decode(MediaSource.of(bare.bytes())));
-        assertEquals("tiff ink set", failure.format());
+        assertEquals("tiff ink set", failure.feature());
         var mismatched = bare.undefined(34675, vector("ink6.icc")).bytes();
-        failure = assertThrows(MediaException.Unsupported.class,
+        failure = assertThrows(MediaException.Unsupported.Feature.class,
                 () -> TiffDecoder.decode(MediaSource.of(mismatched)));
-        assertEquals("tiff ink set", failure.format());
+        assertEquals("tiff ink set", failure.feature());
         var described = TiffDecoder.openPages(MediaSource.of(mismatched)).page(0);
         assertEquals(TiffPhotometric.SEPARATED, described.photometric());
         // the same samples with the five-ink profile decode

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.internal.BitmapTrackConfigs;
 import com.github.auties00.smalt.container.internal.Languages;
@@ -435,7 +435,7 @@ final class Mp4Track {
         }
         var base = entries[baseDescription];
         if (base != null && index != baseDescription && base.kind() != found.kind()) {
-            throw new MediaException.Unsupported("mp4 sample description change",
+            throw new MediaException.Unsupported.Feature("mp4 sample description change",
                     "track " + fileId + " switches from " + base.kind().name().toLowerCase(java.util.Locale.ROOT)
                             + " '" + FourCc.printable(base.format()) + "' to "
                             + found.kind().name().toLowerCase(java.util.Locale.ROOT) + " '"

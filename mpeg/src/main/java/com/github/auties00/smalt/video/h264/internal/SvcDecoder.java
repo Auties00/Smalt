@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -667,7 +667,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
     private static void checkSupported(SvcRepresentation rep) {
         var sps = rep.sps;
         if (sps.chromaFormatIdc != 1 || sps.bitDepthLuma != 8 || sps.bitDepthChroma != 8) {
-            throw new MediaException.Unsupported("h264 svc format", "scalable layers other than 4:2:0 with 8-bit samples");
+            throw new MediaException.Unsupported.Feature("h264 svc format", "scalable layers other than 4:2:0 with 8-bit samples");
         }
     }
 

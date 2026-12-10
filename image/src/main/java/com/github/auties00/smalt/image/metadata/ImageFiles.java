@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -41,7 +41,7 @@ final class ImageFiles {
      */
     static ImageFile open(MediaSource source, MediaLimits limits) {
         var format = Images.detect(source)
-                .orElseThrow(() -> new MediaException.Unsupported("unknown", "the input is not a recognized image"));
+                .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown", "the input is not a recognized image"));
         return switch (format) {
             case JPEG -> new JpegFile(source, limits);
             case PNG -> new PngFile(source, limits);
@@ -51,7 +51,7 @@ final class ImageFiles {
             case TIFF -> new TiffFile(source, limits);
             case BMP -> new BmpFile(source, limits);
             case JXL -> new JxlFile(source, limits);
-            default -> throw new MediaException.Unsupported(format.name().toLowerCase(Locale.ROOT),
+            default -> throw new MediaException.Unsupported.Feature(format.name().toLowerCase(Locale.ROOT),
                     "metadata of " + format.name().toLowerCase(Locale.ROOT) + " files cannot be read");
         };
     }
@@ -188,7 +188,7 @@ final class ImageFiles {
     static EditPlan readOnly(ImageFormat format, MediaSource source, Resolved target) {
         if (!target.keepsAll()) {
             var name = format.name().toLowerCase(Locale.ROOT);
-            throw new MediaException.Unsupported(name, "the metadata of " + name + " files cannot be edited");
+            throw new MediaException.Unsupported.Feature(name, "the metadata of " + name + " files cannot be edited");
         }
         return EditPlan.builder().copy(0, source.size()).build();
     }
@@ -203,6 +203,6 @@ final class ImageFiles {
      */
     static MediaException.Unsupported unsupported(ImageFormat format, String what) {
         var name = format.name().toLowerCase(Locale.ROOT);
-        return new MediaException.Unsupported(name, name + " files cannot store " + what);
+        return new MediaException.Unsupported.Feature(name, name + " files cannot store " + what);
     }
 }

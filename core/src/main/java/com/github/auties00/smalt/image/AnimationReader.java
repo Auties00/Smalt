@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Reads the frames of an animated image one at a time, fully composited.
@@ -86,14 +86,14 @@ public interface AnimationReader extends AutoCloseable {
      * {@code null}. Because every frame is composited onto the ones before it, a reader seeks by
      * compositing from the closest earlier frame that does not depend on its predecessors.
      *
-     * @implSpec The default implementation throws {@link MediaException.Unsupported}.
+     * @implSpec The default implementation throws {@link UnsupportedOperationException}.
      *
      * @param micros the presentation time in microseconds
-     * @throws MediaException.Unsupported if the reader cannot seek
-     * @throws MediaException.Malformed   if a frame decoded while seeking is corrupt
+     * @throws UnsupportedOperationException if the reader cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws MediaException.Malformed if a frame decoded while seeking is corrupt
      */
     default void seek(long micros) {
-        throw new MediaException.Unsupported("seek", "this animation reader cannot seek");
+        throw new UnsupportedOperationException("this animation reader cannot seek");
     }
 
     /**

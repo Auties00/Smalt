@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -388,7 +388,7 @@ public final class MjpegDecoder implements VideoDecoder {
         var colorSpace = reader.colorSpace();
         if (colorSpace == JpegColorSpace.UNKNOWN) {
             var count = frame.components().size();
-            throw new MediaException.Unsupported("jpeg with " + count + " components",
+            throw new MediaException.Unsupported.Feature("jpeg with " + count + " components",
                     "a Motion-JPEG frame of " + count + " components has no planar Y'CbCr form");
         }
         if (colorSpace != JpegColorSpace.GRAY && colorSpace != JpegColorSpace.YCBCR) {

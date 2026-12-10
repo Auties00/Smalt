@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.exif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 
 import java.nio.ByteOrder;
@@ -113,7 +113,7 @@ public final class ExifWriter {
             cursor += thumbnail.length;
         }
         if (cursor > MAX_BLOCK) {
-            throw new MediaException.LimitExceeded("EXIF block of " + cursor + " bytes is too large");
+            throw new MediaException.CapacityExceeded("EXIF block of " + cursor + " bytes is too large");
         }
         var block = new byte[(int) cursor];
         writeHeader(block, little, offsets[0]);
@@ -239,7 +239,7 @@ public final class ExifWriter {
             }
         }
         if (length[0] > MAX_BLOCK) {
-            throw new MediaException.LimitExceeded("EXIF block of " + length[0] + " bytes is too large");
+            throw new MediaException.CapacityExceeded("EXIF block of " + length[0] + " bytes is too large");
         }
         var block = Arrays.copyOf(original, (int) length[0]);
         for (var region : old.regions()) {

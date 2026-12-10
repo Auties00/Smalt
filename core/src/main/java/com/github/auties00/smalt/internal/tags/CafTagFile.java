@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -106,7 +106,7 @@ final class CafTagFile implements TagFile {
         }
         var version = ByteArrays.u16be(header, 4);
         if (version != 1) {
-            throw new MediaException.Unsupported("caf version " + version, "CAF version " + version
+            throw new MediaException.Unsupported.Feature("caf version " + version, "CAF version " + version
                     + " is not supported");
         }
         var parsed = new ArrayList<Chunk>();
@@ -311,7 +311,7 @@ final class CafTagFile implements TagFile {
     public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
         if (!newTags.pictures().isEmpty() || !newTags.attachments().isEmpty() || newTags.xmp().isPresent()
                 || !newTags.tracks().isEmpty()) {
-            throw new MediaException.Unsupported("caf", "CAF files store no pictures, attachments, XMP or track"
+            throw new MediaException.Unsupported.Feature("caf", "CAF files store no pictures, attachments, XMP or track"
                     + " tags: only the text entries of the info chunk and chapters");
         }
         var body = infoBody(newTags);

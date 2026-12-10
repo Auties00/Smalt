@@ -79,7 +79,7 @@ public final class Vp8FirstPass {
      * @param options the options of the second pass; the frame rate, time base, threads and
      * limits apply
      * @throws IllegalArgumentException if a dimension is outside 1 to 16383
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the picture exceeds the
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
     public Vp8FirstPass(int width, int height, Vp8EncoderOptions options) {

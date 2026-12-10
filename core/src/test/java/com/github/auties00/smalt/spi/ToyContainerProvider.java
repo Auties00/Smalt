@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.spi;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -209,7 +209,7 @@ public final class ToyContainerProvider implements ContainerProvider {
         static Layout parse(MediaSource source, MediaLimits limits) {
             var size = source.size();
             if (size < 0) {
-                throw new MediaException.Unsupported("toy", "a toy file needs a sized source");
+                throw new MediaException.Unsupported.Feature("toy", "a toy file needs a sized source");
             }
             var reader = new Reader(source, size);
             var base = 0L;
@@ -225,7 +225,7 @@ public final class ToyContainerProvider implements ContainerProvider {
             }
             var position = base + 4;
             if (reader.u8(position++) != 1) {
-                throw new MediaException.Unsupported("toy", "unknown toy version");
+                throw new MediaException.Unsupported.Feature("toy", "unknown toy version");
             }
             var kind = reader.u8(position++);
             var nameLength = reader.u8(position++);

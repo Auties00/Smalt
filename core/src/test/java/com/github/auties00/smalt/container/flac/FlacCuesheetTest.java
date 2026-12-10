@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.flac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.container.raw.RawMuxer;

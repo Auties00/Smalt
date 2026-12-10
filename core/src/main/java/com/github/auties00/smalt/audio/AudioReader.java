@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.loudness.ReplayGain;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
@@ -162,7 +162,7 @@ public final class AudioReader implements AutoCloseable {
                     .filter(candidate -> candidate.kind() == TrackKind.AUDIO)
                     .map(AudioTrack.class::cast)
                     .findFirst()
-                    .orElseThrow(() -> new MediaException.Unsupported("no audio", "the input has no audio track"));
+                    .orElseThrow(() -> new MediaException.Unsupported.Feature("no audio", "the input has no audio track"));
             var decoderOptions = decoderOptions(options);
             var gain = replayGain(source, demuxer.format(), options);
             var decoder = AudioStreamDecoder.create(track, decoderOptions);
@@ -408,7 +408,7 @@ public final class AudioReader implements AutoCloseable {
      * <p>A seek that fails with {@link MediaException.Malformed} or {@link MediaException.Io} leaves
      * the reader unusable until a later seek succeeds: {@code read()} throws
      * {@link IllegalStateException} in between. A seek rejected with
-     * {@link MediaException.Unsupported} changes nothing.
+     * {@link UnsupportedOperationException} changes nothing.
      *
      * @implNote This implementation pre-rolls by {@link AudioStreamDecoder.Timing#prerollMicros()}
      * after measuring, on the first seek, how the container's timestamps map to the decoder's output.
@@ -417,14 +417,14 @@ public final class AudioReader implements AutoCloseable {
      * whose prediction state reaches back to the start of the stream, and for AAC-ELD with low delay
      * spectral band replication, it decodes from the start of the track and drops the samples before {@code micros}.
      * @param micros the presentation time, in microseconds
-     * @throws MediaException.Malformed if the index needed to seek is corrupt
-     * @throws MediaException.Unsupported if the container cannot seek ({@link #isSeekable()} is
+     * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is
      * {@code false})
+     * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Io if reading the source fails
      */
     public void seek(long micros) {
         if (!demuxer.isSeekable()) {
-            throw new MediaException.Unsupported("seek", demuxer.format().name().toLowerCase(Locale.ROOT)
+            throw new UnsupportedOperationException(demuxer.format().name().toLowerCase(Locale.ROOT)
                     + " input cannot seek");
         }
         seekFailed = true;

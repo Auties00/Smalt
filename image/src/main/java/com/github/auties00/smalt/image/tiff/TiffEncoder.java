@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
@@ -2164,7 +2164,7 @@ public final class TiffEncoder {
      */
     private void checkOffset(long end) {
         if (!big && end > 0xFFFF_FFFFL) {
-            throw new MediaException.LimitExceeded("the TIFF file exceeds 4 GiB; write a BigTIFF instead");
+            throw new MediaException.CapacityExceeded("the TIFF file exceeds 4 GiB; write a BigTIFF instead");
         }
     }
 

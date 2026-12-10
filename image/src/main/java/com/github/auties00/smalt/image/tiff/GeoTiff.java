@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.tiff.internal.TiffDirectory;
 
 import java.nio.charset.StandardCharsets;

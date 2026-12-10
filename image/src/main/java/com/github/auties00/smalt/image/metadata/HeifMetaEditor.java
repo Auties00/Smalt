@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -188,7 +188,7 @@ final class HeifMetaEditor {
         }
         this.tail = last.equals("mfra") && position == size && lastOffset > found ? lastOffset : size;
         if (found < 0 && !tracks.isEmpty()) {
-            throw new MediaException.Unsupported("heif", "a HEIF image sequence without a primary item cannot be edited");
+            throw new MediaException.Unsupported.Feature("heif", "a HEIF image sequence without a primary item cannot be edited");
         }
         if (found < 0) {
             throw new MediaException.Malformed("HEIF file without a meta box");
@@ -286,7 +286,7 @@ final class HeifMetaEditor {
         var infos = parseInfos(child("iinf"));
         var pitm = child("pitm");
         if (pitm == null || pitm.length < 14) {
-            throw new MediaException.Unsupported("heif", "a HEIF file without a primary item cannot be edited");
+            throw new MediaException.Unsupported.Feature("heif", "a HEIF file without a primary item cannot be edited");
         }
         var primary = (pitm[8] & 0xFF) == 0 ? u16(pitm, 12) : u32(pitm, 12);
         var removed = new HashSet<Long>();
@@ -334,7 +334,7 @@ final class HeifMetaEditor {
         var c2paBox = new byte[0];
         if (replaceC2pa) {
             if (c2pa == null && ftypEnd < 0) {
-                throw new MediaException.Unsupported("heif", "a HEIF file that does not start with an ftyp box "
+                throw new MediaException.Unsupported.Feature("heif", "a HEIF file that does not start with an ftyp box "
                         + "cannot hold a C2PA manifest store");
             }
             c2paStart = c2pa != null ? c2pa[0] : ftypEnd;
@@ -803,7 +803,7 @@ final class HeifMetaEditor {
             }
             var version = iloc[8] & 0xFF;
             if (version > 2) {
-                throw new MediaException.Unsupported("heif", "iloc version " + version);
+                throw new MediaException.Unsupported.Feature("heif", "iloc version " + version);
             }
             var offsetSize = (iloc[12] & 0xFF) >>> 4;
             var lengthSize = iloc[12] & 0x0F;
@@ -959,7 +959,7 @@ final class HeifMetaEditor {
          */
         private static void writeChecked(ByteWriter out, long value, int size) {
             if (size == 4 && (value < 0 || value > 0xFFFFFFFFL)) {
-                throw new MediaException.LimitExceeded("HEIF offset " + value + " does not fit 32 bits");
+                throw new MediaException.CapacityExceeded("HEIF offset " + value + " does not fit 32 bits");
             }
             uint(out, value, size);
         }

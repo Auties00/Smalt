@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
@@ -259,7 +259,7 @@ final class X11ScreenGrabber implements ScreenGrabber {
                 x11.destroyImage(image);
             }
             if (format == null) {
-                throw new MediaException.Unsupported("x11 visual", "the screen's pixel format is not a TrueColor format of 16,"
+                throw new MediaException.Unsupported.Feature("x11 visual", "the screen's pixel format is not a TrueColor format of 16,"
                         + " 24 or 32 bits per pixel");
             }
             if (bytesPerLine < (long) format.bytesPerPixel() * width) {

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
@@ -516,7 +516,7 @@ final class CencSamples {
         var parameter = box.u32();
         var cenc = type == 0 || type == scheme.fourCc() || CencScheme.of(type) != null || type == 0x70696666;
         if (cenc && parameter != 0 && parameter != 1) {
-            throw new MediaException.Unsupported("mp4 encryption", "sample auxiliary information of parameter "
+            throw new MediaException.Unsupported.Feature("mp4 encryption", "sample auxiliary information of parameter "
                     + parameter);
         }
         return cenc;

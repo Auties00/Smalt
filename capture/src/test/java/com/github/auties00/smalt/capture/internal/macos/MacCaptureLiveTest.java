@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.testkit.Skip;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.VideoDevices;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevice;

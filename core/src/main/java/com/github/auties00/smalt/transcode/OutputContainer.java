@@ -457,7 +457,7 @@ public enum OutputContainer {
      *
      * @param sink the output, written from its position
      * @return the muxer, which the caller finishes and closes
-     * @throws com.github.auties00.smalt.MediaException.Unsupported if the sink cannot hold the
+     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the sink cannot hold the
      *                                                               file
      */
     Muxer createMuxer(MediaSink sink) {

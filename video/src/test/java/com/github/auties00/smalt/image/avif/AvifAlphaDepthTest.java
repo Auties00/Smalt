@@ -359,7 +359,7 @@ class AvifAlphaDepthTest {
                     try {
                         AvifDecoder.decode(MediaSource.of(mutated), options);
                         outcomes[0]++;
-                    } catch (com.github.auties00.smalt.MediaException expected) {
+                    } catch (com.github.auties00.smalt.exception.MediaException expected) {
                         outcomes[1]++;
                     }
                 }

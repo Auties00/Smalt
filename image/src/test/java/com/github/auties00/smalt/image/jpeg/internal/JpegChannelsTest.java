@@ -225,7 +225,7 @@ class JpegChannelsTest {
                 for (var length = 0; length < seed.length; length++) {
                     try {
                         decode(java.util.Arrays.copyOf(seed, length), options);
-                    } catch (com.github.auties00.smalt.MediaException expected) {
+                    } catch (com.github.auties00.smalt.exception.MediaException expected) {
                         // rejected
                     }
                 }

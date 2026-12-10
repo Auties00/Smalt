@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Mutation tests of {@link MatroskaDemuxer} and of remuxing Matroska: several hundred corrupted
  * variants of valid files must each demux successfully or fail with a
- * {@link com.github.auties00.smalt.MediaException}, within a time bound.
+ * {@link com.github.auties00.smalt.exception.MediaException}, within a time bound.
  */
 @DisplayName("Matroska robustness")
 class MatroskaRobustnessTest {

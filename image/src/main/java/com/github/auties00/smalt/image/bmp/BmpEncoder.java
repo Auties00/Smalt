@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.bmp;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.bmp.BmpEncoderOptions.HeaderVersion;
@@ -278,7 +278,7 @@ public final class BmpEncoder {
             var profile = options.colorProfile().map(ColorProfile::toByteArray).orElse(null);
             var fileSize = dataOffset + dataSize + (profile == null ? 0 : profile.length);
             if (fileSize > MAX_FILE || stride > Integer.MAX_VALUE - 8) {
-                throw new MediaException.LimitExceeded("a " + width + "x" + height + " BMP file would exceed 4 GiB");
+                throw new MediaException.CapacityExceeded("a " + width + "x" + height + " BMP file would exceed 4 GiB");
             }
             var header = new byte[(int) dataOffset];
             header[0] = 'B';
@@ -623,7 +623,7 @@ public final class BmpEncoder {
         void add(int value) {
             if (length == data.length) {
                 if (data.length >= Integer.MAX_VALUE - 16) {
-                    throw new MediaException.LimitExceeded("the run-length encoded pixels exceed the largest Java array");
+                    throw new MediaException.CapacityExceeded("the run-length encoded pixels exceed the largest Java array");
                 }
                 data = Arrays.copyOf(data, (int) Math.min(Integer.MAX_VALUE - 16, data.length * 2L));
             }

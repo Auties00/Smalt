@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -37,7 +37,7 @@ public record HeifOverlay(int[] fill, long outputWidth, long outputHeight, long[
         var box = BoxCursor.strict(payload, FourCc.of("iovl"));
         var version = box.u8();
         if (version != 0) {
-            throw new MediaException.Unsupported("heif", "image overlay version " + version);
+            throw new MediaException.Unsupported.Feature("heif", "image overlay version " + version);
         }
         var wide = (box.u8() & 1) != 0;
         var fill = new int[4];

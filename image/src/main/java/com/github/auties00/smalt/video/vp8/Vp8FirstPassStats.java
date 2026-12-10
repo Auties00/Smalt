@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;

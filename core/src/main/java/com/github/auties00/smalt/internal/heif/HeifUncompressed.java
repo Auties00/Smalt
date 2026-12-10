@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.compress.BrotliDecoder;
 import com.github.auties00.smalt.internal.io.FourCc;
@@ -576,7 +576,7 @@ public final class HeifUncompressed {
         if (config == null) {
             for (var property : properties) {
                 if (property instanceof HeifProperty.Unknown unknown && unknown.type().equals("uncC")) {
-                    throw new MediaException.Unsupported(name, "uncC boxes of a version or profile other than "
+                    throw new MediaException.Unsupported.Feature(name, "uncC boxes of a version or profile other than "
                             + "version 0 and the version 1 profiles rgb3, rgba and abgr");
                 }
             }
@@ -624,10 +624,10 @@ public final class HeifUncompressed {
         if (compression != null) {
             var kind = compression.compressionType();
             if (!kind.equals("defl") && !kind.equals("zlib") && !kind.equals("brot")) {
-                throw new MediaException.Unsupported(name, "uncompressed data compressed with '" + kind + "'");
+                throw new MediaException.Unsupported.Feature(name, "uncompressed data compressed with '" + kind + "'");
             }
             if (compression.unitType() > 4) {
-                throw new MediaException.Unsupported(name, "uncompressed data compressed in units of type "
+                throw new MediaException.Unsupported.Feature(name, "uncompressed data compressed in units of type "
                         + compression.unitType());
             }
             if (units == null && compression.unitType() > 1) {
@@ -754,7 +754,7 @@ public final class HeifUncompressed {
                     throw new MediaException.Malformed(name + ": " + what + " is a complex value of " + depth + " bits");
                 }
             }
-            default -> throw new MediaException.Unsupported(name, "uncompressed components of format " + format);
+            default -> throw new MediaException.Unsupported.Feature(name, "uncompressed components of format " + format);
         }
     }
 
@@ -1074,7 +1074,7 @@ public final class HeifUncompressed {
                     throw new MediaException.Malformed(name + ": multi-Y interleaving without subsampled chroma");
                 }
             }
-            default -> throw new MediaException.Unsupported(name, "uncompressed interleave type " + interleave);
+            default -> throw new MediaException.Unsupported.Feature(name, "uncompressed interleave type " + interleave);
         }
     }
 

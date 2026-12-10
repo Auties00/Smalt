@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -411,7 +411,7 @@ class JpegStreamTest {
             writer.precision = 16;
             writer.sofMarker = 0xC1;
             assertEquals("jpeg 16-bit precision",
-                    assertThrows(MediaException.Unsupported.class, () -> decode(writer.sequential(new int[]{0}))).format());
+                    assertThrows(MediaException.Unsupported.Feature.class, () -> decode(writer.sequential(new int[]{0}))).feature());
         }
 
         @ParameterizedTest(name = "precision {0}")
@@ -455,11 +455,11 @@ class JpegStreamTest {
         void markers() {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(8, 8, false), JpegEncoderOptions.ofQuality(90));
             var dhp = insertBefore(jpeg, 0xDB, new byte[]{(byte) 0xFF, (byte) 0xDE, 0, 2});
-            assertEquals("jpeg hierarchical", assertThrows(MediaException.Unsupported.class, () -> decode(dhp)).format());
+            assertEquals("jpeg hierarchical", assertThrows(MediaException.Unsupported.Feature.class, () -> decode(dhp)).feature());
             var wideRestart = insertBefore(jpeg, 0xDB, new byte[]{(byte) 0xFF, (byte) 0xDD, 0, 5, 0, 0, 1});
             assertThrows(MediaException.Malformed.class, () -> decode(wideRestart));
             var jpg = insertBefore(jpeg, 0xDB, new byte[]{(byte) 0xFF, (byte) 0xC8, 0, 2});
-            assertEquals("jpeg extensions", assertThrows(MediaException.Unsupported.class, () -> decode(jpg)).format());
+            assertEquals("jpeg extensions", assertThrows(MediaException.Unsupported.Feature.class, () -> decode(jpg)).feature());
             assertThrows(MediaException.Malformed.class, () -> decode(new byte[0]));
             assertThrows(MediaException.Malformed.class, () -> decode("GIF89a".getBytes()));
             assertThrows(MediaException.Malformed.class, () -> JpegDecoder.probe(MediaSource.of(new byte[]{(byte) 0xFF, (byte) 0xD8})));

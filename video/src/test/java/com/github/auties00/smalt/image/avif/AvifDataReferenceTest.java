@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.avif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -66,8 +66,8 @@ class AvifDataReferenceTest {
         var throughRegistry = Images.decode(MediaSource.of(file), options);
         assertArrayEquals(expected.y(), assertInstanceOf(YuvPicture.class, throughRegistry.picture()).y());
 
-        var failure = assertThrows(MediaException.Unsupported.class, () -> AvifDecoder.decode(MediaSource.of(file)));
-        assertEquals("heif", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> AvifDecoder.decode(MediaSource.of(file)));
+        assertEquals("heif", failure.feature());
         Files.write(work.resolve("frame.obu"), Arrays.copyOf(referenced, 90));
         assertThrows(MediaException.Malformed.class, () -> AvifDecoder.decode(MediaSource.of(file), options));
     }

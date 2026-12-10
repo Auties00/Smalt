@@ -2,7 +2,7 @@
    License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp8.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import static com.github.auties00.smalt.video.vp8.internal.Vp8FrameDecoder.B_DC_PRED;
 import static com.github.auties00.smalt.video.vp8.internal.Vp8FrameDecoder.B_HE_PRED;

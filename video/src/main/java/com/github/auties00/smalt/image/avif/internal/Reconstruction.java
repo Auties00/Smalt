@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.avif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -120,7 +120,7 @@ final class Reconstruction {
         this.source = source;
         this.file = file;
         this.limits = limits;
-        this.budget = limits.maxPixels() > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : limits.maxPixels() * 4;
+        this.budget = LimitChecks.pixelBudget(limits);
     }
 
     /**
@@ -247,7 +247,7 @@ final class Reconstruction {
                     case "grid", "iden", "iovl" -> {
                     }
                     case "sato" -> sampleTransformOf(source, file, item, limits);
-                    default -> throw new MediaException.Unsupported(FORMAT, "item " + item.id() + " is coded as '"
+                    default -> throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '"
                             + item.type() + "', not AV1");
                 }
                 for (var id : item.references("dimg")) {
@@ -404,7 +404,7 @@ final class Reconstruction {
                 case "iden" -> identity(item, wide, depth);
                 case "iovl" -> overlay(item, wide, depth);
                 case "sato" -> sampleTransform(item, wide, depth);
-                default -> throw new MediaException.Unsupported(FORMAT, "item " + item.id() + " is coded as '"
+                default -> throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '"
                         + item.type() + "', not AV1");
             };
         } finally {
@@ -455,7 +455,9 @@ final class Reconstruction {
     private void charge(long samples) {
         budget -= Math.max(samples, MIN_CHARGE);
         if (budget < 0) {
-            throw new MediaException.LimitExceeded("avif: the image decodes more than four times the picture limit");
+            var allowed = LimitChecks.pixelBudget(limits);
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS, allowed - budget, allowed,
+                    "avif: the image decodes more than four times the picture limit");
         }
     }
 
@@ -777,7 +779,7 @@ final class Reconstruction {
             }
         }
         if (depth < 8 || depth > 16) {
-            throw new MediaException.Unsupported(FORMAT, "a sample transform to " + depth + " bits");
+            throw new MediaException.Unsupported.Feature(FORMAT, "a sample transform to " + depth + " bits");
         }
         return depth;
     }

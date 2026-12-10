@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -95,6 +95,6 @@ record UnsupportedCaptureBackend(String platform) implements CaptureBackend {
      * @return the failure
      */
     private MediaException.Unsupported unsupported() {
-        return new MediaException.Unsupported("capture", "video capture is not available on " + platform);
+        return new MediaException.Unsupported.Feature("capture", "video capture is not available on " + platform);
     }
 }

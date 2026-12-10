@@ -114,7 +114,7 @@ abstract sealed class OggMapping permits OpusMapping, VorbisMapping, FlacMapping
      * @param packet the header packet
      * @param limits the resource bounds
      * @param metadata receives comment tags, or {@code null} when they are not collected
-     * @throws com.github.auties00.smalt.MediaException.Malformed if the header is invalid
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the header is invalid
      */
     abstract void header(int index, byte[] packet, MediaLimits limits, Map<String, String> metadata);
 

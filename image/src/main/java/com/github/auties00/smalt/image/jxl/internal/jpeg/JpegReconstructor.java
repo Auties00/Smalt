@@ -3,7 +3,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.jpeg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.jxl.internal.JxlCodestream;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
@@ -410,7 +410,7 @@ public final class JpegReconstructor {
         for (var marker : header.markers) {
             processMarker(marker);
             if (out.size() > maxBytes) {
-                throw new MediaException.LimitExceeded("reconstructed JPEG larger than " + maxBytes + " bytes");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes, "reconstructed JPEG larger than " + maxBytes + " bytes");
             }
         }
         return out.toByteArray();
@@ -816,7 +816,7 @@ public final class JpegReconstructor {
     void emit(byte[] bytes) {
         out.writeBytes(bytes);
         if (out.size() > maxBytes) {
-            throw new MediaException.LimitExceeded("reconstructed JPEG larger than " + maxBytes + " bytes");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes, "reconstructed JPEG larger than " + maxBytes + " bytes");
         }
     }
 

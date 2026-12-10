@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.loudness;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.TagEditor;
@@ -255,7 +255,7 @@ public final class Loudness {
         for (var file : files) {
             try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
                 if (!TagEditor.isSupported(reader.format())) {
-                    throw new MediaException.Unsupported("tags", "the tags of " + reader.format() + " files cannot be "
+                    throw new MediaException.Unsupported.Feature("tags", "the tags of " + reader.format() + " files cannot be "
                             + "written");
                 }
                 formats.add(reader.track().codec() == Codec.OPUS ? ReplayGain.TagFormat.R128

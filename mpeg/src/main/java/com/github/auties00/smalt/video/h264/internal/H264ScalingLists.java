@@ -112,7 +112,7 @@ public final class H264ScalingLists {
             if (nextScale != 0) {
                 var delta = reader.readSe();
                 if (delta < -128 || delta > 127) {
-                    throw new com.github.auties00.smalt.MediaException.Malformed("scaling list delta " + delta + " out of range");
+                    throw new com.github.auties00.smalt.exception.MediaException.Malformed("scaling list delta " + delta + " out of range");
                 }
                 nextScale = (lastScale + delta + 256) & 0xFF;
                 useDefault = j == 0 && nextScale == 0;

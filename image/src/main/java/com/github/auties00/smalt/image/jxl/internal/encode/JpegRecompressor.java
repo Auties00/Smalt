@@ -4,7 +4,7 @@
    Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.header.BitDepth;
 import com.github.auties00.smalt.image.jxl.internal.header.ColorEncoding;
 import com.github.auties00.smalt.image.jxl.internal.header.ImageHeader;
@@ -41,7 +41,7 @@ public final class JpegRecompressor {
         }
         for (var i = 0; i < used.length; i++) {
             if (!used[i] && (i == 0 || !Arrays.equals(reader.quant.get(i).values, reader.quant.get(i - 1).values))) {
-                throw new MediaException.Unsupported("JPEG XL",
+                throw new MediaException.Unsupported.Feature("JPEG XL",
                         "a JPEG file with a quantization table no component uses cannot be recompressed");
             }
         }
@@ -74,7 +74,7 @@ public final class JpegRecompressor {
         if (!ycbcr) {
             for (var mode : upsampling) {
                 if (mode != 0) {
-                    throw new MediaException.Unsupported("JPEG XL", "a subsampled RGB JPEG file cannot be recompressed");
+                    throw new MediaException.Unsupported.Feature("JPEG XL", "a subsampled RGB JPEG file cannot be recompressed");
                 }
             }
         }

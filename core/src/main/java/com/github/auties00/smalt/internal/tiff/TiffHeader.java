@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 
 /**
@@ -74,7 +74,7 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
         }
         var offsetSize = ByteArrays.u16(data, offset + 4, little);
         if (offsetSize != 8 || ByteArrays.u16(data, offset + 6, little) != 0) {
-            throw new MediaException.Unsupported("tiff", "BigTIFF with " + offsetSize + "-byte offsets is not supported");
+            throw new MediaException.Unsupported.Feature("tiff", "BigTIFF with " + offsetSize + "-byte offsets is not supported");
         }
         var first = little ? ByteArrays.i64le(data, offset + 8) : ByteArrays.i64be(data, offset + 8);
         return new TiffHeader(little, true, first);

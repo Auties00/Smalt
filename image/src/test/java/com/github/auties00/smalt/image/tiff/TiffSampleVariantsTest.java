@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -174,11 +174,11 @@ class TiffSampleVariantsTest {
         @DisplayName("JPEG and the floating-point predictor reject samples of different sizes")
         void unsupported() {
             var jpeg = TiffFiles.of(4, 4, 3, 8).bits(8, 16, 8).tag(259, 7).data(new byte[64]).bytes();
-            assertEquals("tiff sample layout", assertThrows(MediaException.Unsupported.class,
-                    () -> TiffDecoder.decode(MediaSource.of(jpeg))).format());
+            assertEquals("tiff sample layout", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> TiffDecoder.decode(MediaSource.of(jpeg))).feature());
             var floating = TiffFiles.of(4, 4, 2, 8).bits(16, 32).format(3).tag(317, 3).data(new byte[96]).bytes();
-            assertEquals("tiff predictor", assertThrows(MediaException.Unsupported.class,
-                    () -> TiffDecoder.decode(MediaSource.of(floating))).format());
+            assertEquals("tiff predictor", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> TiffDecoder.decode(MediaSource.of(floating))).feature());
         }
 
         private static short[] expected16(long[] values, int[] widths, boolean signed) {
@@ -290,8 +290,8 @@ class TiffSampleVariantsTest {
             assertArrayEquals(((Rgba16Picture) TiffDecoder.decode(MediaSource.of(plain), WIDE).picture()).pixels(),
                     ((Rgba16Picture) TiffDecoder.decode(MediaSource.of(withPredictor), WIDE).picture()).pixels());
             var floatingPredictor = TiffFiles.of(4, 4, 1, 64).format(6).tag(317, 3).data(new byte[128]).bytes();
-            assertEquals("tiff predictor", assertThrows(MediaException.Unsupported.class,
-                    () -> TiffDecoder.decode(MediaSource.of(floatingPredictor))).format());
+            assertEquals("tiff predictor", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> TiffDecoder.decode(MediaSource.of(floatingPredictor))).feature());
         }
     }
 

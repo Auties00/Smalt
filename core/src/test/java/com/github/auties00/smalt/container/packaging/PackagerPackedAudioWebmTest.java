@@ -458,7 +458,7 @@ class PackagerPackedAudioWebmTest {
         void rejections() {
             var opus = Fixtures.tone("ogg", 440, 48_000, 2, 1, List.of("-c:a", "libopus"));
             try (var source = MediaSource.of(opus)) {
-                assertThrows(com.github.auties00.smalt.MediaException.Unsupported.class, () -> Packager.pack(
+                assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> Packager.pack(
                         List.of(Rendition.of(source)), name -> com.github.auties00.smalt.io.MediaSink.memory(),
                         PackagingOptions.hlsPackedAudio()));
             }
@@ -466,7 +466,7 @@ class PackagerPackedAudioWebmTest {
             try (var source = MediaSource.of(mp3)) {
                 var options = PackagingOptions.hlsPackedAudio().toBuilder().encryption(PackagingEncryption
                         .forSampleAes(KEY_ID, KEY, "k.bin")).build();
-                assertThrows(com.github.auties00.smalt.MediaException.Unsupported.class, () -> Packager.pack(
+                assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> Packager.pack(
                         List.of(Rendition.of(source)), name -> com.github.auties00.smalt.io.MediaSink.memory(),
                         options));
             }
@@ -619,7 +619,7 @@ class PackagerPackedAudioWebmTest {
                     .encryption(PackagingEncryption.forSampleAes(KEY_ID, KEY, "k.bin")).build());
             assertTrue(PackagingOptions.dashWebm().dashEnabled() && !PackagingOptions.dashWebm().hlsEnabled());
             try (var source = MediaSource.of(h264("160x120", "150k"))) {
-                assertThrows(com.github.auties00.smalt.MediaException.Unsupported.class, () -> Packager.pack(
+                assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> Packager.pack(
                         List.of(Rendition.of(source)), name -> com.github.auties00.smalt.io.MediaSink.memory(),
                         PackagingOptions.dashWebm()));
             }

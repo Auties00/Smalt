@@ -5,7 +5,7 @@
    Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.drc;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 

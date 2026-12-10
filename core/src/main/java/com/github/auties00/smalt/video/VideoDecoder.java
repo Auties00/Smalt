@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.function.Consumer;

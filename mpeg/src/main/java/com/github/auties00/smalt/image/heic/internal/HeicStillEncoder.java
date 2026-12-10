@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.heic.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -165,11 +165,11 @@ public final class HeicStillEncoder {
                 options.premultipliedAlpha());
         var matrix = image.color().matrix();
         if (YcgcoR.applies(matrix)) {
-            throw new MediaException.Unsupported("heic", "the HEIC encoder does not code the " + matrix + " matrix");
+            throw new MediaException.Unsupported.Feature("heic", "the HEIC encoder does not code the " + matrix + " matrix");
         }
         if (matrix == MatrixCoefficients.IDENTITY && (image.format() != ChromaFormat.YUV444
                 || !lossless && options.chromaFormat().isEmpty())) {
-            throw new MediaException.Unsupported("heic", "the identity matrix needs 4:4:4 coding");
+            throw new MediaException.Unsupported.Feature("heic", "the identity matrix needs 4:4:4 coding");
         }
         return image;
     }
@@ -272,12 +272,12 @@ public final class HeicStillEncoder {
      */
     static void checkGrid(int cols, int rows, boolean alpha) {
         if (cols > 256 || rows > 256) {
-            throw new MediaException.LimitExceeded("heic: an image grid holds at most 256 images per side, "
+            throw new MediaException.CapacityExceeded("heic: an image grid holds at most 256 images per side, "
                     + "not " + cols + "x" + rows);
         }
         var grids = alpha ? 2 : 1;
         if ((long) cols * rows * grids + grids + 2 > HeifWriter.MAX_ITEMS) {
-            throw new MediaException.LimitExceeded("heic: a file holds at most " + HeifWriter.MAX_ITEMS
+            throw new MediaException.CapacityExceeded("heic: a file holds at most " + HeifWriter.MAX_ITEMS
                     + " items, too few for " + grids + " grids of " + cols + "x" + rows + " images");
         }
     }

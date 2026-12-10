@@ -48,7 +48,7 @@ public sealed interface AudioDeviceEvent permits AudioDeviceEvent.DefaultChanged
 
     /**
      * A device became unavailable: it was unplugged or disabled. A session open on it fails with
-     * {@link com.github.auties00.smalt.MediaException.Io}.
+     * {@link com.github.auties00.smalt.exception.MediaException.Io}.
      *
      * @param deviceId the identifier of the device
      */

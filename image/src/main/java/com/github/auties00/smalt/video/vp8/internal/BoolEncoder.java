@@ -2,7 +2,7 @@
    License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp8.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 
@@ -312,7 +312,7 @@ final class BoolEncoder {
                                 BoolEncoder[] parts) {
         var size0 = first.size();
         if (size0 >= 1 << 19) {
-            throw new MediaException.Unsupported("vp8 partition 0 overflow",
+            throw new MediaException.CapacityExceeded(
                     "the vp8 first partition exceeds 512 KiB (" + size0 + " bytes)");
         }
         var n = parts.length;
@@ -320,12 +320,12 @@ final class BoolEncoder {
         for (var p = 0; p < n; p++) {
             total += parts[p].size();
             if (p < n - 1 && parts[p].size() >= 1 << 24) {
-                throw new MediaException.Unsupported("vp8 partition overflow",
+                throw new MediaException.CapacityExceeded(
                         "a vp8 token partition exceeds 16 MiB (" + parts[p].size() + " bytes)");
             }
         }
         if (total > Integer.MAX_VALUE - 16) {
-            throw new MediaException.Unsupported("vp8 frame too large", "the vp8 frame exceeds 2 GiB");
+            throw new MediaException.CapacityExceeded("the vp8 frame exceeds 2 GiB");
         }
         var out = new byte[(int) total];
         var tag = (size0 << 5) | ((show ? 1 : 0) << 4) | (version << 1) | (key ? 0 : 1);

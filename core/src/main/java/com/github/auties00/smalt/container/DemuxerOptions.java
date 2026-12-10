@@ -89,7 +89,7 @@ public final class DemuxerOptions {
      * <p>An ISO base media or QuickTime file may store the samples of a track in other files, which its data
      * reference box names (a reference movie, for example). The MP4 demuxer asks this resolver for those files;
      * the samples of a reference it does not resolve raise
-     * {@link com.github.auties00.smalt.MediaException.Unsupported}. The Matroska demuxer asks it for the segments of
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported}. The Matroska demuxer asks it for the segments of
      * linked and ordered chapters. Other demuxers do not use it.
      */
     public DataReferenceResolver dataReferences() {
@@ -115,7 +115,7 @@ public final class DemuxerOptions {
      * {@code cenc}, {@code cbc1}, {@code cens} and {@code cbcs} (ISO/IEC 23001-7), and the Matroska demuxer the
      * frames of WebM encrypted tracks, with the key these keys give for the key identifier of each sample; their
      * tracks and packets are then those of the clear file. With {@link DecryptionKeys#none()} a protected track
-     * raises {@link com.github.auties00.smalt.MediaException.Unsupported} when the demuxer is created, and with
+     * raises {@link com.github.auties00.smalt.exception.MediaException.Unsupported} when the demuxer is created, and with
      * other keys a sample whose key is not known raises it when it is read. Other demuxers do not use them. Under
      * {@link #keepsEncryption()} no sample is decrypted and the keys are not used.
      */

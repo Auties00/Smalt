@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.gif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
@@ -508,7 +508,7 @@ public final class GifEncoderOptions {
             Checks.inRange("alpha threshold", alphaThreshold, 0, 255);
             Checks.inRange("loop count", loopCount, 0, MAX_LOOP_COUNT);
             if (colorProfile != null && colorProfile.colorSpace() != ProfileColorSpace.RGB) {
-                throw new MediaException.Unsupported("gif " + colorProfile.colorSpace(),
+                throw new MediaException.Unsupported.Feature("gif " + colorProfile.colorSpace(),
                         "GIF holds only RGB ICC profiles, not " + colorProfile.colorSpace());
             }
             return new GifEncoderOptions(this);

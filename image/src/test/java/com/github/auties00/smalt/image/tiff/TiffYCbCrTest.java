@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -437,9 +437,9 @@ class TiffYCbCrTest {
         void extraSamples() {
             var file = TiffFiles.of(8, 8, 4, 8).photometric(6).tag(530, 2, 2).extra(2).data(new byte[8 * 8 * 4])
                     .bytes();
-            var failure = assertThrows(MediaException.Unsupported.class,
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> TiffDecoder.decode(MediaSource.of(file)));
-            assertEquals("tiff ycbcr subsampling", failure.format());
+            assertEquals("tiff ycbcr subsampling", failure.feature());
         }
 
         @Test
@@ -447,12 +447,12 @@ class TiffYCbCrTest {
         void unsupportedSamples() {
             var mixed = TiffFiles.of(4, 4, 3, 8).bits(8, 16, 16).photometric(6).tag(530, 1, 1)
                     .data(new byte[4 * 4 * 5]).bytes();
-            assertTrue(assertThrows(MediaException.Unsupported.class, () -> TiffDecoder.decode(MediaSource.of(mixed)))
-                    .format().startsWith("tiff ycbcr"));
+            assertTrue(assertThrows(MediaException.Unsupported.Feature.class, () -> TiffDecoder.decode(MediaSource.of(mixed)))
+                    .feature().startsWith("tiff ycbcr"));
             var floating = TiffFiles.of(4, 4, 3, 32).format(3).photometric(6).tag(530, 1, 1)
                     .data(new byte[4 * 4 * 12]).bytes();
-            assertTrue(assertThrows(MediaException.Unsupported.class,
-                    () -> TiffDecoder.decode(MediaSource.of(floating))).format().startsWith("tiff ycbcr"));
+            assertTrue(assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> TiffDecoder.decode(MediaSource.of(floating))).feature().startsWith("tiff ycbcr"));
         }
 
         @Test

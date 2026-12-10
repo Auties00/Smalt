@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.hevc;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -163,8 +163,8 @@ class HevcDolbyVisionTest {
             var stream = read("mp4/dolby-vision-p5.mp4");
             assertFalse(stream.track().dolbyVision().orElseThrow().isBackwardCompatible());
             assertEquals(6, assertReconstructed(stream.track(), stream.packets()));
-            var refused = assertThrows(MediaException.Unsupported.class, () -> new HevcDecoder(stream.track()));
-            assertEquals("dolby vision reconstruction", refused.format());
+            var refused = assertThrows(MediaException.Unsupported.Feature.class, () -> new HevcDecoder(stream.track()));
+            assertEquals("dolby vision reconstruction", refused.feature());
         }
 
         @Test
@@ -273,9 +273,9 @@ class HevcDolbyVisionTest {
             var plain = stream.track().toBuilder().noDolbyVision().build();
             try (var decoder = new HevcDecoder(plain)) {
                 var frames = new ArrayList<VideoFrame>();
-                var first = assertThrows(MediaException.Unsupported.class,
+                var first = assertThrows(MediaException.Unsupported.Feature.class,
                         () -> decoder.decode(stream.packets().getFirst(), frames::add));
-                assertEquals("dolby vision reconstruction", first.format());
+                assertEquals("dolby vision reconstruction", first.feature());
                 assertThrows(MediaException.Unsupported.class, () -> decoder.decode(stream.packets().get(1), frames::add));
                 assertTrue(frames.isEmpty());
             }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -136,6 +136,6 @@ public record UnsupportedAudioBackend(String platform) implements AudioBackend {
      * @return the failure
      */
     private MediaException.Unsupported unsupported() {
-        return new MediaException.Unsupported("audio devices", "audio devices are not available on " + platform);
+        return new MediaException.Unsupported.Feature("audio devices", "audio devices are not available on " + platform);
     }
 }

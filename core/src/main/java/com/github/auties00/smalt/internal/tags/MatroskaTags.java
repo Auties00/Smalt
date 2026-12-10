@@ -723,7 +723,7 @@ public final class MatroskaTags {
      * @param chapters the {@code Chapters} element
      * @param durationMicros the segment duration that ends a last chapter without end time, or {@code -1}
      * @return the editions, in file order
-     * @throws com.github.auties00.smalt.MediaException.Malformed if an element overruns its parent
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an element overruns its parent
      */
     public static List<ChapterEdition> decodeEditions(byte[] data, Ebml.Element chapters, long durationMicros) {
         var editions = new ArrayList<ChapterEdition>();

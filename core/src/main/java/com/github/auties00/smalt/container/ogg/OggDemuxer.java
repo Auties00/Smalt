@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
@@ -1236,14 +1236,14 @@ public final class OggDemuxer implements Demuxer {
      * target, which may precede the packets read, so such a source with a Theora or VP8 stream seeks only
      * before its first packet is read.
      *
-     * @throws MediaException.Unsupported if no stream is timestamped, or the source reads its input
-     *                                    once and the target precedes the end of the packets read or
-     *                                    a packet of a link with a Theora or VP8 stream was read
+     * @throws UnsupportedOperationException if no stream is timestamped
+     * @throws MediaException.Unsupported if the source reads its input once and the target precedes the end of the
+     * packets read or a packet of a link with a Theora or VP8 stream was read
      */
     @Override
     public void seek(long micros) {
         if (!hasTimestamps()) {
-            throw new MediaException.Unsupported("seek", "this Ogg file cannot seek: no stream is timestamped");
+            throw new UnsupportedOperationException("this Ogg file cannot seek: no stream is timestamped");
         }
         try {
             if (seeksByReading()) {
@@ -1297,12 +1297,12 @@ public final class OggDemuxer implements Demuxer {
      */
     private void seekByReading(long micros) {
         if (forwardOnly && producedMicros != Long.MIN_VALUE && hasKeyFrameVideo()) {
-            throw new MediaException.Unsupported("seek", "an Ogg stream with Theora or VP8 video that is read once"
+            throw new MediaException.Unsupported.Feature("seek", "an Ogg stream with Theora or VP8 video that is read once"
                     + " cannot seek after a packet was read");
         }
         if (micros < producedMicros) {
             if (forwardOnly) {
-                throw new MediaException.Unsupported("seek", "an Ogg stream that is read once cannot seek backward");
+                throw new MediaException.Unsupported.Feature("seek", "an Ogg stream that is read once cannot seek backward");
             }
             parser = newParser(spans.getFirst());
             producedMicros = Long.MIN_VALUE;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.jpeg.internal.JpegExif;
@@ -616,7 +616,7 @@ final class JpegFile implements ImageFile {
         }
         var bytes = PhotoshopResources.encode(updated);
         if (bytes.length + PHOTOSHOP_ID.length > MAX_PAYLOAD) {
-            throw new MediaException.LimitExceeded("Photoshop resources of " + bytes.length + " bytes exceed a JPEG segment");
+            throw new MediaException.CapacityExceeded("Photoshop resources of " + bytes.length + " bytes exceed a JPEG segment");
         }
         return List.of(segment(0xED, PHOTOSHOP_ID, bytes, 0, bytes.length));
     }
@@ -647,7 +647,7 @@ final class JpegFile implements ImageFile {
     static byte[] segment(int marker, byte[] prefix, byte[] data, int offset, int length) {
         var payload = prefix.length + length;
         if (payload > MAX_PAYLOAD) {
-            throw new MediaException.LimitExceeded("JPEG segment payload of " + payload + " bytes exceeds " + MAX_PAYLOAD);
+            throw new MediaException.CapacityExceeded("JPEG segment payload of " + payload + " bytes exceeds " + MAX_PAYLOAD);
         }
         var segment = new byte[4 + payload];
         segment[0] = (byte) 0xFF;

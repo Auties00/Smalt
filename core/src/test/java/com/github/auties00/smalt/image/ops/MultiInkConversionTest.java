@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
@@ -370,8 +370,8 @@ class MultiInkConversionTest {
                 () -> ImageOps.convertColor(RgbaPicture.allocate(2, 2, false), ink8, srgb));
         var image = new DecodedImage(five, ImageFormat.TIFF, Orientation.NORMAL, 3, 3,
                 Optional.of(ink8.toByteArray()), Optional.empty());
-        var failure = assertThrows(MediaException.Unsupported.class, () -> ImageOps.toSrgb(image));
-        assertEquals("ink separations", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> ImageOps.toSrgb(image));
+        assertEquals("ink separations", failure.feature());
         // inks named twice are read in channel order
         var twice = new ArrayList<>(NAMES);
         twice.set(1, "Cyan");

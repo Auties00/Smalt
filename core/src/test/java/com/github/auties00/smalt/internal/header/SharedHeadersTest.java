@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.header;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import org.junit.jupiter.api.DisplayName;
@@ -312,7 +312,7 @@ class SharedHeadersTest {
             }
             var version = head[8] & 0xFF;
             if (version >> 4 != 0) {
-                return new MediaException.Unsupported("opus", "unsupported OpusHead version " + version);
+                return new MediaException.Unsupported.Feature("opus", "unsupported OpusHead version " + version);
             }
             var channels = head[9] & 0xFF;
             var preSkip = (head[10] & 0xFF) | (head[11] & 0xFF) << 8;

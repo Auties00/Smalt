@@ -3,7 +3,7 @@
  * this file is written from the OpenType specification. */
 package com.github.auties00.smalt.internal.font;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

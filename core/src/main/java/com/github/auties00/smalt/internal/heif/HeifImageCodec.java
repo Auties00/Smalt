@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.AuxiliaryImage;
@@ -343,7 +343,7 @@ public interface HeifImageCodec {
     static HeifImageCodec require(ImageFormat format) {
         var codec = find(format);
         if (codec == null) {
-            throw Artifacts.unsupported(Artifacts.nameOf(format), "decodable", Artifacts.imageDecoderOf(format));
+            throw Artifacts.missingCodec(format, "decodable", Artifacts.imageDecoderOf(format));
         }
         return codec;
     }

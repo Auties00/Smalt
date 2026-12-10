@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.webp.WebpContainer;
@@ -109,7 +109,7 @@ final class WebpFile implements ImageFile {
         }
         var result = out.toByteArray();
         if (result.length - 8L > 0xFFFF_FFFFL) {
-            throw new MediaException.LimitExceeded("WebP file of " + result.length + " bytes exceeds a RIFF file");
+            throw new MediaException.CapacityExceeded("WebP file of " + result.length + " bytes exceeds a RIFF file");
         }
         ByteArrays.put32le(result, 4, result.length - 8L);
         return result;

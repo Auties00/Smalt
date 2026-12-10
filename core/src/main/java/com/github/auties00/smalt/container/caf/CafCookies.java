@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.caf;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 

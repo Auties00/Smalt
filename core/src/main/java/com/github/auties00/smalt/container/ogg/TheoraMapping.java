@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.internal.header.XiphLacing;

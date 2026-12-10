@@ -39,7 +39,7 @@ import java.util.Optional;
  * tracks stay clear. The auxiliary information of one sample (its initialization vector and subsample map) is at
  * most 255 bytes, the size a {@code saiz} entry holds, so a video sample needing more subsamples (about 40 slices,
  * frames or tiles, a subsample having 6 bytes) is rejected with
- * {@link com.github.auties00.smalt.MediaException.Unsupported} rather than left partly clear.
+ * {@link com.github.auties00.smalt.exception.MediaException.Unsupported} rather than left partly clear.
  *
  * <h2>Keys</h2>
  * Every track is encrypted with the {@linkplain #keyId() default key} unless a {@linkplain #trackKeys() track key}

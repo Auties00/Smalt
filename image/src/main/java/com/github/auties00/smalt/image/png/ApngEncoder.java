@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -227,7 +227,7 @@ public final class ApngEncoder {
             throw new IllegalArgumentException("invalid canvas size " + canvasWidth + "x" + canvasHeight);
         }
         if ((long) canvasWidth * canvasHeight > 1 << 28) {
-            throw new MediaException.LimitExceeded("an APNG canvas of " + canvasWidth + "x" + canvasHeight
+            throw new MediaException.CapacityExceeded("an APNG canvas of " + canvasWidth + "x" + canvasHeight
                     + " exceeds 2^28 pixels");
         }
         this.width = canvasWidth;

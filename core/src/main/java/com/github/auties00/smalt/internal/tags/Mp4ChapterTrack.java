@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 
@@ -172,7 +172,7 @@ public final class Mp4ChapterTrack {
         for (var index = 0; index < count; index++) {
             durations[index] = units[index + 1] - units[index];
             if (durations[index] > U32_MAX) {
-                throw new MediaException.LimitExceeded("chapter " + (index + 1)
+                throw new MediaException.CapacityExceeded("chapter " + (index + 1)
                         + " is too long for an MP4 chapter track");
             }
         }

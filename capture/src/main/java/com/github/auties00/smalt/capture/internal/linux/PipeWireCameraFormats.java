@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraPosition;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -248,7 +248,7 @@ final class PipeWireCameraFormats {
             return offers.stream()
                     .filter(offer -> offer.offer().format().family().decodable())
                     .min((first, second) -> V4l2Formats.defaultOrder().compare(first.offer(), second.offer()))
-                    .orElseThrow(() -> new MediaException.Unsupported("pipewire camera format",
+                    .orElseThrow(() -> new MediaException.Unsupported.Feature("pipewire camera format",
                             "the camera offers no video format this backend converts"));
         }
         var rate = mode.frameRate().reduce();
@@ -260,7 +260,7 @@ final class PipeWireCameraFormats {
                 return offer;
             }
         }
-        throw new MediaException.Unsupported("pipewire camera mode", "the camera cannot capture " + mode.width() + "x"
+        throw new MediaException.Unsupported.Feature("pipewire camera mode", "the camera cannot capture " + mode.width() + "x"
                 + mode.height() + " at " + rate + " frames per second in "
                 + (mode.format() == null ? "a supported pixel format" : mode.format()));
     }

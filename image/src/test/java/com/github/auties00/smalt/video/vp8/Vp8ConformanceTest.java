@@ -121,7 +121,7 @@ class Vp8ConformanceTest {
     private static Packet read(com.github.auties00.smalt.container.Demuxer demuxer, String name) {
         try {
             return demuxer.read();
-        } catch (com.github.auties00.smalt.MediaException.Malformed exception) {
+        } catch (com.github.auties00.smalt.exception.MediaException.Malformed exception) {
             if (!name.equals("vp8-fate-RRSF49-short.webm")) {
                 throw exception;
             }

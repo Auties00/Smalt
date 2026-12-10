@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Holds the validated fields of an {@code IHDR} chunk.

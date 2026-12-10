@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.dash;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -202,7 +202,7 @@ public final class DashDemuxer implements Demuxer {
         var streamOffsets = new ArrayList<Long>();
         if (follow && manifest.dynamic()) {
             if (manifest.minimumUpdateMicros() >= 0 && manifest.location() == null && uri.isEmpty()) {
-                throw new MediaException.Unsupported("dash", "following a dynamic manifest that changes, read from "
+                throw new MediaException.Unsupported.Feature("dash", "following a dynamic manifest that changes, read from "
                         + "a source: open it by its location to reload it");
             }
             this.live = new LiveState(text, context, manifest, options, dashOptions, inner);
@@ -655,7 +655,7 @@ public final class DashDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (live != null) {
-            throw new MediaException.Unsupported("dash", "seeking a followed dynamic manifest");
+            throw new UnsupportedOperationException("seeking a followed dynamic manifest");
         }
         merge.seek(micros);
     }

@@ -151,7 +151,7 @@ class HevcEncoderFieldSeiTest {
             reader.init(Arrays.copyOf(rbsp, rbsp.length + H264BitReader.PADDING), 0, rbsp.length);
             try {
                 return HevcSps.parse(reader);
-            } catch (com.github.auties00.smalt.MediaException exception) {
+            } catch (com.github.auties00.smalt.exception.MediaException exception) {
                 fail("the sequence parameter set does not parse", exception);
             }
         }

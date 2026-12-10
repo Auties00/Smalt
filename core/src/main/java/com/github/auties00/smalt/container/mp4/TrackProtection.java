@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.FourCc;
@@ -58,7 +58,7 @@ record TrackProtection(int originalFormat, CencScheme scheme, CencParams default
             }
             var scheme = CencScheme.of(schemeType);
             if (scheme == null) {
-                unsupported = new MediaException.Unsupported("mp4 encryption", "the protection scheme '"
+                unsupported = new MediaException.Unsupported.Feature("mp4 encryption", "the protection scheme '"
                         + FourCc.printable(schemeType) + "'");
                 continue;
             }

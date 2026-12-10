@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 
 import java.io.IOException;
@@ -160,7 +160,7 @@ final class CoreAudioVolume {
      * @return the exception
      */
     private static MediaException.Unsupported unsupported(AudioDevice device, String control) {
-        return new MediaException.Unsupported("audio device " + control, "the audio device " + device.name()
+        return new MediaException.Unsupported.Feature("audio device " + control, "the audio device " + device.name()
                 + " has no " + control + " control that applications can use");
     }
 }

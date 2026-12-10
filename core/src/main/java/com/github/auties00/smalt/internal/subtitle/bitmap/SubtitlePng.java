@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.bitmap;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -108,7 +108,7 @@ public final class SubtitlePng {
                 case "IEND" -> ended = true;
                 default -> {
                     if ((data[position + 4] & 0x20) == 0) {
-                        throw new MediaException.Unsupported("subtitles", "the PNG image has the unknown critical chunk "
+                        throw new MediaException.Unsupported.Feature("subtitles", "the PNG image has the unknown critical chunk "
                                 + type);
                     }
                 }
@@ -230,9 +230,6 @@ public final class SubtitlePng {
      */
     private static byte[] inflate(byte[] compressed, long size, MediaLimits limits) {
         LimitChecks.checkAllocation(limits, size);
-        if (size > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("the PNG image needs " + size + " bytes");
-        }
         var raw = new byte[(int) size];
         var inflater = new Inflater();
         try {

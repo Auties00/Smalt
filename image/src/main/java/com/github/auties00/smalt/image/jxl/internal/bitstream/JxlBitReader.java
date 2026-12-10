@@ -2,7 +2,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.bitstream;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;

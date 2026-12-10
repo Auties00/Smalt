@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.spi;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.DecodedImage;

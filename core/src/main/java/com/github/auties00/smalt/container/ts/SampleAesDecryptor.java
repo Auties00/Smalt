@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
@@ -208,7 +208,7 @@ final class SampleAesDecryptor {
         }
         var key = keys.find(fileOffset).orElse(null);
         if (key == null) {
-            throw new MediaException.Unsupported("mpeg-ts sample-aes", "the " + name + " is encrypted with "
+            throw new MediaException.Unsupported.Feature("mpeg-ts sample-aes", "the " + name + " is encrypted with "
                     + "SAMPLE-AES and no key is known for the PES packet at offset " + fileOffset);
         }
         if (key != current && !key.equals(current)) {

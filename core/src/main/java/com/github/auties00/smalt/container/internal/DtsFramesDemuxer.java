@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
@@ -566,7 +566,7 @@ public final class DtsFramesDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "DTS in a WAVE file of unknown size cannot seek");
+            throw new UnsupportedOperationException("DTS in a WAVE file of unknown size cannot seek");
         }
         if (index == null) {
             walk();

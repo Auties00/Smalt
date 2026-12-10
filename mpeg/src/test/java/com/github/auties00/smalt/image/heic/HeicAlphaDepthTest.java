@@ -422,7 +422,7 @@ class HeicAlphaDepthTest {
                     }
                 }
                 outcomes[0]++;
-            } catch (com.github.auties00.smalt.MediaException expected) {
+            } catch (com.github.auties00.smalt.exception.MediaException expected) {
                 outcomes[1]++;
             }
         }

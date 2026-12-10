@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.wav;
 
 import com.github.auties00.smalt.container.internal.DtsFramesDemuxer;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -1179,7 +1179,7 @@ class WavCodedPayloadTest {
             // AudioSpecificConfig of ER AAC LD (object type 23), 44.1 kHz stereo
             var ld = wav(0x00FF, new byte[]{(byte) 0xBA, 0x10, 0x00}, data);
             assertEquals("aac raw object type 23",
-                    assertThrows(MediaException.Unsupported.class, () -> new WavDemuxer(MediaSource.of(ld))).format());
+                    assertThrows(MediaException.Unsupported.Feature.class, () -> new WavDemuxer(MediaSource.of(ld))).feature());
             // an SCE whose ics_info reserved bit is set
             var reserved = wav(0x00FF, new byte[0], new byte[]{0x00, 0x01, 0, 0, 0, 0});
             assertThrows(MediaException.Malformed.class, () -> new WavDemuxer(MediaSource.of(reserved)));

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
@@ -1568,7 +1568,7 @@ public final class Id3v2Tag {
             size += padding;
         }
         if (size > MAX_BODY) {
-            throw new MediaException.LimitExceeded("ID3v2 tag of " + size + " bytes exceeds the 256 MiB a tag can hold");
+            throw new MediaException.CapacityExceeded("ID3v2 tag of " + size + " bytes exceeds the 256 MiB a tag can hold");
         }
         var result = new byte[(int) (HEADER_SIZE + size)];
         result[0] = 'I';
@@ -2045,7 +2045,7 @@ public final class Id3v2Tag {
      */
     private static void writeRaw(ByteWriter out, String id, int flags, byte[] content, int major) {
         if (content.length > MAX_BODY) {
-            throw new MediaException.LimitExceeded("ID3v2 frame " + id + " of " + content.length + " bytes is too large");
+            throw new MediaException.CapacityExceeded("ID3v2 frame " + id + " of " + content.length + " bytes is too large");
         }
         out.bytes(id.getBytes(StandardCharsets.ISO_8859_1));
         if (major == 4) {

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 
@@ -202,7 +202,7 @@ public final class AacRawBlocks {
      */
     public AacRawBlocks(int objectType, int samplingIndex, int frameLength) {
         if (objectType < AOT_MAIN || objectType > AOT_LTP) {
-            throw new MediaException.Unsupported("aac object type " + objectType,
+            throw new MediaException.Unsupported.Feature("aac object type " + objectType,
                     "raw data blocks of AAC object type " + objectType + " are not supported");
         }
         if (samplingIndex < 0 || samplingIndex > 12 || frameLength != 1024 && frameLength != 960) {

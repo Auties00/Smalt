@@ -41,7 +41,7 @@ public final class MeasuredSource implements MediaSource, LocalSource {
      *
      * @param source the source to measure, not closed
      * @return the source with a known size, or {@code source}
-     * @throws com.github.auties00.smalt.MediaException.Io if a probing read fails
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if a probing read fails
      */
     public static MediaSource measure(MediaSource source) {
         Objects.requireNonNull(source, "source");

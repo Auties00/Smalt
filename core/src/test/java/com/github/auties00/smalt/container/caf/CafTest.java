@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.caf;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -668,9 +668,9 @@ class CafTest {
         @Test
         @DisplayName("names a format it cannot read, and rejects variable packets without a table")
         void formats() {
-            var unsupported = assertThrows(MediaException.Unsupported.class, () -> new CafDemuxer(MediaSource.of(
+            var unsupported = assertThrows(MediaException.Unsupported.Feature.class, () -> new CafDemuxer(MediaSource.of(
                     file("QDM2", 0, 2048, chunk("data", new byte[8])))));
-            assertEquals("caf format 'QDM2'", unsupported.format());
+            assertEquals("caf format 'QDM2'", unsupported.feature());
             assertThrows(MediaException.Malformed.class, () -> new CafDemuxer(MediaSource.of(
                     file(".mp3", 0, 1152, chunk("data", new byte[8])))));
             var table = new ByteWriter(26);
@@ -798,7 +798,7 @@ class CafTest {
             assertEquals("unknown", ContainerProbe.probe(file).streams().getFirst().codecName());
             try (var source = MediaSource.of(file)) {
                 var error = org.junit.jupiter.api.Assertions.assertThrows(
-                        com.github.auties00.smalt.MediaException.Unsupported.class, () -> new CafDemuxer(source));
+                        com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> new CafDemuxer(source));
                 assertTrue(error.getMessage().contains("usac"), error.getMessage());
             }
         }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
@@ -1280,7 +1280,7 @@ public final class OggMuxer implements Muxer {
                 body = Arrays.copyOfRange(opusTags, 8, opusTags.length);
             }
             if (body.length >= 1 << 24) {
-                throw new MediaException.LimitExceeded("FLAC comment block of " + body.length
+                throw new MediaException.CapacityExceeded("FLAC comment block of " + body.length
                         + " bytes exceeds the 16 MiB a block can hold");
             }
             var comment = new byte[4 + body.length];

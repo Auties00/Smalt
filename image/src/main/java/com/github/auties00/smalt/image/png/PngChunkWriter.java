@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.color.ColorProfile;
@@ -289,7 +289,7 @@ final class PngChunkWriter {
         var prefix = sequence >= 0 ? 4 : 0;
         var start = out.size();
         if (start + 12L + prefix + length > maxSize) {
-            throw new MediaException.LimitExceeded("encoded PNG exceeds " + maxSize + " bytes");
+            throw new MediaException.CapacityExceeded("encoded PNG exceeds " + maxSize + " bytes");
         }
         out.u32be(length + prefix);
         out.u32be(type);

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.limits;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,7 +27,7 @@ class GuardsTest {
         @Test
         @DisplayName("passes a MediaException through unchanged")
         void passThrough() {
-            var failure = new MediaException.Unsupported("jpeg", "arithmetic coding");
+            var failure = new MediaException.Unsupported.Feature("jpeg", "arithmetic coding");
             assertSame(failure, assertThrows(MediaException.Unsupported.class,
                     () -> Guards.malformed("JPEG stream", () -> {
                         throw failure;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -72,8 +72,8 @@ class CameraFormatsApiTest {
     @DisplayName("picture sessions refuse H.264 and HEVC; compressed sessions refuse uncompressed and open modes")
     void verbs() {
         var h264 = CaptureMode.of(1920, 1080, 30, CameraPixelFormat.H264);
-        var failure = assertThrows(MediaException.Unsupported.class, () -> VideoDevices.openCapture(CAMERA, h264));
-        assertEquals("camera pixel format", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> VideoDevices.openCapture(CAMERA, h264));
+        assertEquals("camera pixel format", failure.feature());
         assertThrows(MediaException.Unsupported.class,
                 () -> VideoDevices.openCapture(CAMERA, h264.withFormat(CameraPixelFormat.HEVC)));
         assertThrows(IllegalArgumentException.class,

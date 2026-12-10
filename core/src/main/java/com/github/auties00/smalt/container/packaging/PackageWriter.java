@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.track.Packet;
 

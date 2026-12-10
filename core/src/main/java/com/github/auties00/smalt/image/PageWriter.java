@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Encodes the pages of a multi-image file one by one into a sink, the writing counterpart of

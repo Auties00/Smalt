@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -155,7 +155,7 @@ final class Manifests {
     private static void checkTarget(SegmentedStream stream, long target, long[] durations, int from, String kind) {
         for (var index = from; index < durations.length; index++) {
             if ((durations[index] + 500_000) / 1_000_000 > target) {
-                throw new MediaException.Unsupported("hls target duration", String.format(Locale.ROOT,
+                throw new MediaException.Unsupported.Feature("hls target duration", String.format(Locale.ROOT,
                         "%s %d of stream %s lasts %.6f s, longer than the target duration of %d s the playlist "
                                 + "declares; key frames are too far apart for the segment duration, or the target "
                                 + "duration must be raised", kind, index + 1, stream.name,
@@ -319,7 +319,7 @@ final class Manifests {
                 var duration = parts.get(position).durationMicros();
                 var last = position == parts.size() - 1;
                 if (duration > partTarget || !last && duration * 100 < partTarget * 85) {
-                    throw new MediaException.Unsupported("hls part target", String.format(Locale.ROOT,
+                    throw new MediaException.Unsupported.Feature("hls part target", String.format(Locale.ROOT,
                             "a part of stream %s lasts %.6f s, %s the part target of %.6f s; the frames are too "
                                     + "long for the part duration, which must be raised", stream.name,
                             duration / 1_000_000.0, duration > partTarget ? "longer than" : "shorter than 85% of",

@@ -367,7 +367,7 @@ public final class AudioTranscodeOptions {
      * <p>The check is that of
      * {@link com.github.auties00.smalt.audio.AudioDecoderOptions#verifyIntegrity()}, the MD5 signature
      * of a FLAC source: a stream decoded from its first sample to its end that fails it fails the
-     * transcode with {@link com.github.auties00.smalt.MediaException.Malformed}. A stream cut at its
+     * transcode with {@link com.github.auties00.smalt.exception.MediaException.Malformed}. A stream cut at its
      * end, or started by seeking past its first frame, is not checked; copied streams are not
      * decoded, so not checked.
      */

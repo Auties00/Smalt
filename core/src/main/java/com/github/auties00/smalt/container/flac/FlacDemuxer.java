@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.flac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -540,7 +540,7 @@ public final class FlacDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "this FLAC stream cannot seek: its size is unknown or it holds no frame");
+            throw new UnsupportedOperationException("this FLAC stream cannot seek: its size is unknown or it holds no frame");
         }
         var savedStart = frameStart;
         var savedHeader = new FlacFrameHeader();

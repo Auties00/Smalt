@@ -2,7 +2,7 @@
    Copyright 2019 Joe Drago; BSD 2-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Orientation;
@@ -287,7 +287,7 @@ public final class HeifWriter {
      */
     private int add(Item item, Property... properties) {
         if (item.id > MAX_ITEMS) {
-            throw new MediaException.LimitExceeded(format + ": a file holds at most " + MAX_ITEMS + " items");
+            throw new MediaException.CapacityExceeded(format + ": a file holds at most " + MAX_ITEMS + " items");
         }
         items.add(item);
         for (var property : properties) {
@@ -327,7 +327,7 @@ public final class HeifWriter {
      */
     public void reference(String type, int from, int... to) {
         if (to.length > MAX_ITEMS) {
-            throw new MediaException.LimitExceeded(format + ": a reference names at most " + MAX_ITEMS + " items");
+            throw new MediaException.CapacityExceeded(format + ": a reference names at most " + MAX_ITEMS + " items");
         }
         references.add(new Reference(type, from, to.clone()));
     }
@@ -404,7 +404,7 @@ public final class HeifWriter {
         var mdatSize = itemData + samples.length;
         var total = base + mdatSize;
         if (total > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded(format + ": the file would exceed 2 GiB");
+            throw new MediaException.CapacityExceeded(format + ": the file would exceed 2 GiB");
         }
         var out = new ByteWriter((int) total);
         out.bytes(ftyp);

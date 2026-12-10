@@ -2,7 +2,7 @@
    src/dsp/alpha_processing.c). Copyright 2012 Google Inc.; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.webp.internal.color;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -210,7 +210,7 @@ public final class Rescaler {
      */
     public static byte[] lossy(YuvPicture picture, int width, int height, MediaLimits limits) {
         if (picture.chromaFormat() != ChromaFormat.YUV420) {
-            throw new MediaException.Unsupported("webp " + picture.chromaFormat(), "WebP lossy pictures are 4:2:0");
+            throw new MediaException.Unsupported.Feature("webp " + picture.chromaFormat(), "WebP lossy pictures are 4:2:0");
         }
         LimitChecks.checkPicture(limits, width, height);
         LimitChecks.checkAllocation(limits, (long) width * height * 4);

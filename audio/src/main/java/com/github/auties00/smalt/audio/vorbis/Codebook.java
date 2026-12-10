@@ -1,7 +1,7 @@
 /* Ports libvorbis 1.3.7 (lib/sharedbook.c). Copyright Xiph.Org Foundation; BSD 3-Clause. Modified for Smalt. */
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import com.github.auties00.smalt.audio.vorbis.internal.Ilog;
 import java.util.Arrays;
@@ -199,7 +199,7 @@ final class Codebook {
         if (lookupType == 1 || lookupType == 2) {
             values = readValues(reader, budget, lookupType, dimensions, entries, lengths);
         } else if (lookupType != 0) {
-            throw new MediaException.Unsupported("vorbis codebook lookup type " + lookupType,
+            throw new MediaException.Unsupported.Feature("vorbis codebook lookup type " + lookupType,
                     "Vorbis codebook lookup type " + lookupType + " is reserved");
         }
         VorbisSetup.checkNotTruncated(reader);

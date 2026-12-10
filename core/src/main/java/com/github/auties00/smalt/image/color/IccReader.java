@@ -1,7 +1,7 @@
 /* Ports Little CMS 2.17 (cmsio0.c, cmstypes.c). Copyright Marti Maria Saguer; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.color;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -380,7 +380,7 @@ final class IccReader {
         } catch (IndexOutOfBoundsException | IllegalArgumentException | ArithmeticException exception) {
             throw new MediaException.Malformed("ICC tag " + name(tag) + " is truncated or invalid", exception);
         }
-        throw new MediaException.Unsupported("icc", "ICC lookup table type " + name(type) + " in tag " + name(tag));
+        throw new MediaException.Unsupported.Feature("icc", "ICC lookup table type " + name(type) + " in tag " + name(tag));
     }
 
     /**
@@ -412,7 +412,7 @@ final class IccReader {
             } else if (type == signature("clut")) {
                 pipeline.append(readClutElement(element, end));
             } else if (type != signature("bACS") && type != signature("eACS")) {
-                throw new MediaException.Unsupported("icc", "ICC multiProcessElement type " + name(type));
+                throw new MediaException.Unsupported.Feature("icc", "ICC multiProcessElement type " + name(type));
             }
         }
         var stages = pipeline.stages();

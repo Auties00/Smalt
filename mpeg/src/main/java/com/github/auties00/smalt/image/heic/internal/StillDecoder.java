@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.heic.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
@@ -167,7 +167,7 @@ public final class StillDecoder {
         this.source = source;
         this.file = file;
         this.limits = limits;
-        this.budget = new AtomicLong(limits.maxPixels() > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : limits.maxPixels() * 4);
+        this.budget = new AtomicLong(LimitChecks.pixelBudget(limits));
         this.decoders = new Decoders(ParallelBands.THREADS);
     }
 
@@ -291,14 +291,14 @@ public final class StillDecoder {
     static void requireSupported(HeifItem item) {
         var unsupported = unsupportedEssential(item);
         if (unsupported != null) {
-            throw new MediaException.Unsupported(FORMAT, "item " + item.id() + " has the essential property '"
+            throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " has the essential property '"
                     + unsupported + "'");
         }
         var required = item.property(HeifProperty.RequiredReferenceTypes.class);
         if (required != null) {
             for (var type : required.referenceTypes()) {
                 if (!SUPPORTED_REFERENCES.contains(type)) {
-                    throw new MediaException.Unsupported(FORMAT, "item " + item.id() + " requires '" + type
+                    throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " requires '" + type
                             + "' references");
                 }
             }
@@ -315,7 +315,7 @@ public final class StillDecoder {
      */
     static void requireDecodable(HeifItem item) {
         if (!CODED_TYPES.contains(item.type()) && !isDerived(item)) {
-            throw new MediaException.Unsupported(FORMAT, "item " + item.id() + " is coded as '" + item.type() + "'");
+            throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '" + item.type() + "'");
         }
         requireSupported(item);
     }
@@ -630,7 +630,7 @@ public final class StillDecoder {
             }
             var baseItem = file.item(external[0]);
             if (baseItem == null || !baseItem.type().equals("avc1")) {
-                throw new MediaException.Unsupported(FORMAT, "item " + item.id()
+                throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id()
                         + " has an external base layer that is not an AVC-coded item");
             }
             requireSupported(baseItem);
@@ -721,8 +721,11 @@ public final class StillDecoder {
      * @throws MediaException.LimitExceeded if the budget is exhausted
      */
     private void charge(long samples) {
-        if (budget.addAndGet(-Math.max(samples, MIN_CHARGE)) < 0) {
-            throw new MediaException.LimitExceeded("heic: the image decodes more than four times the picture limit");
+        var left = budget.addAndGet(-Math.max(samples, MIN_CHARGE));
+        if (left < 0) {
+            var allowed = LimitChecks.pixelBudget(limits);
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS, allowed - left, allowed,
+                    "heic: the image decodes more than four times the picture limit");
         }
     }
 

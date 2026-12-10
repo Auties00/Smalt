@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.testkit.fuzz;
 
 import com.github.auties00.smalt.Media;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;

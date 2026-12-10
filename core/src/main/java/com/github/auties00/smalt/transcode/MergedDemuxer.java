@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
@@ -360,7 +360,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "an input of the transcode cannot seek");
+            throw new UnsupportedOperationException("an input of the transcode cannot seek");
         }
         for (var index = 0; index < inputs.size(); index++) {
             inputs.get(index).seek(micros);

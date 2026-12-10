@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.io.FourCc;
@@ -262,7 +262,7 @@ final class MinimizedImageBox {
         long alphaDataSize = hasAlpha ? bits.read(itemDataBits) : 0;
         var alphaConfigSize = alphaDataSize != 0 ? bits.read(codecConfigBits) : 0;
         if ((hasExif || hasXmp) && bits.readFlag()) {
-            throw new MediaException.Unsupported("heif", "compressed EXIF and XMP data in a mini box");
+            throw new MediaException.Unsupported.Feature("heif", "compressed EXIF and XMP data in a mini box");
         }
         var exifSize = hasExif ? bits.read(metadataBits) + 1L : 0;
         var xmpSize = hasXmp ? bits.read(metadataBits) + 1L : 0;

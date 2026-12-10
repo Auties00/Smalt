@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -137,13 +137,13 @@ final class DBusConnection implements PortalBus {
         if (address == null || address.isBlank()) {
             var runtime = System.getenv("XDG_RUNTIME_DIR");
             if (runtime == null || runtime.isBlank()) {
-                throw new MediaException.Unsupported("d-bus", "DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are not set");
+                throw new MediaException.Unsupported.Feature("d-bus", "DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are not set");
             }
             address = "unix:path=" + runtime + "/bus";
         }
         var paths = socketPaths(address);
         if (paths.isEmpty()) {
-            throw new MediaException.Unsupported("d-bus", "the session bus address " + address + " names no Unix socket");
+            throw new MediaException.Unsupported.Feature("d-bus", "the session bus address " + address + " names no Unix socket");
         }
         var posix = new Posix();
         var error = 0;

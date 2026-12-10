@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.jxl;
 
 import com.github.auties00.smalt.Media;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;

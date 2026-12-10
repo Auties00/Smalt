@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.heic;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.ImageDecoderOptions;

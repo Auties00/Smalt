@@ -2,7 +2,7 @@
  * contributors, and Jeffrey A. Clark and contributors; MIT-CMU License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.MediaRuntime;
 import com.github.auties00.smalt.image.Channel16Picture;
@@ -1395,7 +1395,7 @@ public final class ImageOps {
             var width = (long) left + picture.width() + right;
             var height = (long) top + picture.height() + bottom;
             if (width > Integer.MAX_VALUE || height > Integer.MAX_VALUE) {
-                throw new MediaException.LimitExceeded("extended picture " + width + "x" + height + " is too large");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, Math.max(width, height), MediaLimits.DEFAULT.maxDimension(), "extended picture " + width + "x" + height + " is too large");
             }
             OpChecks.checkResult(picture, (int) width, (int) height);
             try {

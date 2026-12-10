@@ -1,7 +1,7 @@
 /* Ports minimp3 (minimp3.h). By lieff; CC0 1.0. Modified for Smalt. */
 package com.github.auties00.smalt.audio.mp3;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
@@ -378,8 +378,12 @@ public final class Mp3Decoder implements AudioDecoder {
             }
             if (MpegAudioHeader.layer(header) != 3) {
                 if (offset == 0) {
-                    throw new MediaException.Unsupported(MediaException.Unsupported.Kind.CODEC, "MP3",
-                            "MPEG audio Layer " + MpegAudioHeader.layer(header) + " frame in an MP3 track");
+                    var message = "MPEG audio Layer " + MpegAudioHeader.layer(header) + " frame in an MP3 track";
+                    if (MpegAudioHeader.layer(header) == 2) {
+                        throw new MediaException.Unsupported.MissingCodec(Codec.MP2, message, null);
+                    }
+                    throw new MediaException.Unsupported.Feature("mpeg audio layer "
+                            + MpegAudioHeader.layer(header), message);
                 }
                 return;
             }

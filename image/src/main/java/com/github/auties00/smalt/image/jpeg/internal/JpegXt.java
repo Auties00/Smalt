@@ -5,7 +5,7 @@
    jh_trc_data.h), Copyright (c) 2012-2015 ISO, BSD License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
 import com.github.auties00.smalt.image.Chromaticity;
@@ -280,7 +280,7 @@ public final class JpegXt {
             var length = segment.length();
             if (data[at] == 'D' && data[at + 1] == 'D' && data[at + 2] == 0 && data[at + 3] == 1 && length >= 8) {
                 if ((data[at + 4] & 0xFF) != HDR_MAJOR || (data[at + 5] & 0xFF) != HDR_MINOR) {
-                    throw new MediaException.Unsupported("jpeg-hdr version", "JPEG-HDR format version "
+                    throw new MediaException.Unsupported.Feature("jpeg-hdr version", "JPEG-HDR format version "
                             + (data[at + 4] & 0xFF) + "." + (data[at + 5] & 0xFF) + " is not supported, only 2.1");
                 }
                 noseg = (data[at + 6] & 0xFF) << 8 | (data[at + 7] & 0xFF);
@@ -309,7 +309,7 @@ public final class JpegXt {
         }
         var fileType = box(data, boxes, FTYP);
         if (!compatible(fileType)) {
-            throw new MediaException.Unsupported("jpeg xt profile", "JPEG XT extension layers are decoded for "
+            throw new MediaException.Unsupported.Feature("jpeg xt profile", "JPEG XT extension layers are decoded for "
                     + "ISO/IEC 18477-7 profile B only (file type compatible with xrxd), not for this file");
         }
         return decodeProfileB(data, boxes, scanData, limits);
@@ -479,13 +479,13 @@ public final class JpegXt {
         var frame = reader.readHeaders();
         reader.checkSupported();
         if (reader.lossless() || frame.precision() != 8) {
-            throw new MediaException.Unsupported("jpeg xt layer coding", "a JPEG XT layer must be an 8-bit "
+            throw new MediaException.Unsupported.Feature("jpeg xt layer coding", "a JPEG XT layer must be an 8-bit "
                     + "sequential or progressive DCT image");
         }
         var colorSpace = reader.colorSpace();
         if (colorSpace != JpegColorSpace.GRAY && (rgb ? colorSpace != JpegColorSpace.YCBCR
                 && colorSpace != JpegColorSpace.RGB : colorSpace != JpegColorSpace.YCBCR)) {
-            throw new MediaException.Unsupported("jpeg xt layer color space", "a JPEG XT layer coded as "
+            throw new MediaException.Unsupported.Feature("jpeg xt layer color space", "a JPEG XT layer coded as "
                     + colorSpace + " is not supported");
         }
         var planes = reader.decodePlanes(0);

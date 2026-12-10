@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -180,7 +180,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
         } else if (channels <= 8) {
             head = AudioConfigs.opusHead(channels, 0, inputRate, false);
         } else {
-            throw new MediaException.Unsupported("opus " + channels + "ch",
+            throw new MediaException.Unsupported.Feature("opus " + channels + "ch",
                     channels + "-channel Opus in WAVE without an OpusHead has no channel mapping");
         }
         var config = AudioConfigs.parseOpusHead(head);
@@ -435,7 +435,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "Opus in a WAVE file of unknown size cannot seek");
+            throw new UnsupportedOperationException("Opus in a WAVE file of unknown size cannot seek");
         }
         if (index == null) {
             walk();

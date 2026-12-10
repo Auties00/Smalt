@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -299,6 +299,6 @@ final class OggPages {
      * @throws MediaException.Unsupported always
      */
     static MediaException.Unsupported unsupported(String message) {
-        return new MediaException.Unsupported("ogg", message);
+        return new MediaException.Unsupported.Feature("ogg", message);
     }
 }

@@ -2,7 +2,7 @@
    contributors; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.frame;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jxl.internal.bitstream.JxlBitReader;
 import com.github.auties00.smalt.image.jxl.internal.header.FrameHeader;
 import com.github.auties00.smalt.image.jxl.internal.header.Toc;

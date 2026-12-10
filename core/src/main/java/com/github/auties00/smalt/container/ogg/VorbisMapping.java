@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -115,7 +115,7 @@ final class VorbisMapping extends OggMapping {
             throw new MediaException.Malformed("Vorbis identification header truncated");
         }
         if (ByteArrays.i32le(packet, 7) != 0) {
-            throw new MediaException.Unsupported("vorbis version " + ByteArrays.i32le(packet, 7), "unsupported Vorbis version");
+            throw new MediaException.Unsupported.Feature("vorbis version " + ByteArrays.i32le(packet, 7), "unsupported Vorbis version");
         }
         channels = packet[11] & 0xFF;
         LimitChecks.checkChannels(limits, channels);

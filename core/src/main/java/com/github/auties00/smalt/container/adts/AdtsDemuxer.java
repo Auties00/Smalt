@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.adts;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.AudioDecoders;
@@ -1031,7 +1031,7 @@ public final class AdtsDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (audioEnd < 0) {
-            throw new MediaException.Unsupported("seek", "an ADTS stream of unknown size cannot seek");
+            throw new UnsupportedOperationException("an ADTS stream of unknown size cannot seek");
         }
         try {
             // the time base counts samples of the core rate, which an HE-AAC refinement does not change

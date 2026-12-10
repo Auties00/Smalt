@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -172,7 +172,7 @@ public interface AudioEncoder extends AutoCloseable {
      * @throws MediaException.Unsupported if the encoder cannot change its bitrate while running
      */
     default void setTargetBitrate(long bitsPerSecond) {
-        throw new MediaException.Unsupported("bitrate change",
+        throw new MediaException.Unsupported.Feature("bitrate change",
                 codec().displayName() + " encoder cannot change its bitrate while running");
     }
 

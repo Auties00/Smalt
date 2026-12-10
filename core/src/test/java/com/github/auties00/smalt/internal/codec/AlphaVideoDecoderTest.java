@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -68,7 +68,7 @@ class AlphaVideoDecoderTest {
                 throw new MediaException.Malformed("corrupt test packet");
             }
             if ((packet.data()[0] & 0xFF) == 0xEF) {
-                throw new MediaException.Unsupported("test", "unsupported test packet");
+                throw new MediaException.Unsupported.Feature("test", "unsupported test packet");
             }
             if ((packet.data()[0] & 0xFF) == 0xED) {
                 throw new MediaException.LimitExceeded("test packet over the limits");

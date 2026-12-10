@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.capture.internal.VirtualFrames;
@@ -113,7 +113,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
         var pixelFormat = V4l2PixelFormat.YUV420.fourcc();
         var tight = (long) width * height * 3 / 2;
         if (tight > Integer.MAX_VALUE) {
-            throw new MediaException.Unsupported("virtual camera", width + "x" + height
+            throw new MediaException.Unsupported.Feature("virtual camera", width + "x" + height
                     + " frames exceed the 32-bit frame size of Video4Linux2");
         }
         try (var arena = Arena.ofConfined()) {
@@ -137,7 +137,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
             var setHeight = format.get(JAVA_INT, pix + V4l2.PIX_HEIGHT);
             var setFormat = format.get(JAVA_INT, pix + V4l2.PIX_PIXELFORMAT);
             if (setWidth != width || setHeight != height || setFormat != pixelFormat) {
-                throw new MediaException.Unsupported("virtual camera", path + " does not take " + width + "x"
+                throw new MediaException.Unsupported.Feature("virtual camera", path + " does not take " + width + "x"
                         + height + " YU12 frames (the driver offered " + setWidth + "x" + setHeight + " "
                         + V4l2.fourccName(setFormat) + ")");
             }
@@ -146,7 +146,7 @@ final class V4l2VirtualCameraSession implements VirtualCameraSession {
                 bytesPerLine = width;
             }
             if ((bytesPerLine & 1) != 0) {
-                throw new MediaException.Unsupported("virtual camera", path + " set an odd YU12 row pitch of "
+                throw new MediaException.Unsupported.Feature("virtual camera", path + " set an odd YU12 row pitch of "
                         + bytesPerLine + " bytes");
             }
             var needed = (long) bytesPerLine * height + (long) bytesPerLine * (height / 2);

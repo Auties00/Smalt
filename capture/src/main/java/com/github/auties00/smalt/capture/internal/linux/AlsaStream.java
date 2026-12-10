@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
@@ -266,7 +266,7 @@ final class AlsaStream implements DeviceEngine, Runnable {
             }
         }
         if (sampleFormat == null) {
-            throw new MediaException.Unsupported("audio device format", "the audio device " + device.name() + " cannot run at "
+            throw new MediaException.Unsupported.Feature("audio device format", "the audio device " + device.name() + " cannot run at "
                     + plan.sampleRate() + " Hz with " + plan.channels() + " channels: " + Alsa.describe(last));
         }
         var sizes = arena.allocate(JAVA_LONG, 2);

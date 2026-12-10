@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifReader;
@@ -281,7 +281,7 @@ final class TiffRewriter {
         }
         for (var table : tables) {
             if (!big && table.entries.size() > 0xFFFF) {
-                throw new MediaException.LimitExceeded("a TIFF directory holds at most 65535 entries");
+                throw new MediaException.CapacityExceeded("a TIFF directory holds at most 65535 entries");
             }
         }
         free(file.ifd0);
@@ -721,7 +721,7 @@ final class TiffRewriter {
                 continue;
             }
             if (visited.size() > budget) {
-                throw new MediaException.LimitExceeded("the TIFF file has more than " + budget + " directories");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, visited.size(), budget, "the TIFF file has more than " + budget + " directories");
             }
             Ifd ifd;
             try {
@@ -951,7 +951,7 @@ final class TiffRewriter {
         LimitChecks.checkAllocation(file.limits, total);
         var length = Math.max(end, allocator.end);
         if (!big && length - 1 > CLASSIC_LIMIT) {
-            throw new MediaException.LimitExceeded("the edited file needs offsets beyond the 4 GiB a classic TIFF addresses");
+            throw new MediaException.CapacityExceeded("the edited file needs offsets beyond the 4 GiB a classic TIFF addresses");
         }
         var writes = new TreeMap<Long, byte[]>();
         for (var table : tables) {

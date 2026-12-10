@@ -113,7 +113,7 @@ public record EncoderConfig(int width, int height, Rational frameRate, Rational 
      * @throws IllegalArgumentException if the picture size is outside 1 to 16384 or exceeds every
      * H.264 level, or a hypothetical reference decoder is signaled with a maximum bitrate below 64 bits per
      * second or a buffer below 16 bits
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the picture exceeds the
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
     public static EncoderConfig of(int width, int height, H264EncoderOptions options) {

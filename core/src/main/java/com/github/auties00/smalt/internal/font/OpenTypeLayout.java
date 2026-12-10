@@ -2,7 +2,7 @@
  * hb-ot-layout.cc). Copyright the HarfBuzz authors (COPYING); "Old MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 import java.util.HashMap;

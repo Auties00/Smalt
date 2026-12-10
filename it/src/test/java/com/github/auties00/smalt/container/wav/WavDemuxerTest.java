@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.pcm.PcmDecoder;
 import com.github.auties00.smalt.io.MediaSource;
@@ -311,13 +311,13 @@ class WavDemuxerTest {
             var untimedFormat = untimed.format(0x22, 1, 8000, 32, 1);
             ByteBuffer.wrap(untimedFormat).order(ByteOrder.LITTLE_ENDIAN).putInt(8, 0);
             var untimedBytes = untimed.chunk("fmt ", untimedFormat).chunk("data", trueSpeechData).build();
-            var unsupported = assertThrows(MediaException.Unsupported.class,
+            var unsupported = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> new WavDemuxer(MediaSource.of(untimedBytes)));
-            assertEquals("wav format 0x0022", unsupported.format());
+            assertEquals("wav format 0x0022", unsupported.feature());
             var s40 = new WavBuilder();
             var s40Bytes = s40.chunk("fmt ", s40.format(1, 1, 8000, 5, 40)).chunk("data", new byte[10]).build();
-            assertEquals("pcm_s40", assertThrows(MediaException.Unsupported.class,
-                    () -> new WavDemuxer(MediaSource.of(s40Bytes))).format());
+            assertEquals("pcm_s40", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> new WavDemuxer(MediaSource.of(s40Bytes))).feature());
             var s64 = new WavBuilder();
             var s64Bytes = s64.chunk("fmt ", s64.format(1, 1, 8000, 8, 64)).chunk("data", new byte[16]).build();
             try (var demuxer = new WavDemuxer(MediaSource.of(s64Bytes))) {

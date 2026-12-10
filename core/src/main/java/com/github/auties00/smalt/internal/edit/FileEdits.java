@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.edit;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -173,7 +173,7 @@ public final class FileEdits {
      */
     public static byte[] apply(byte[] original, EditPlan plan) {
         if (plan.length() > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("edited file of " + plan.length() + " bytes does not fit an array");
+            throw new MediaException.CapacityExceeded("edited file of " + plan.length() + " bytes does not fit an array");
         }
         var sink = MediaSink.memory();
         plan.writeTo(MediaSource.of(original), sink);

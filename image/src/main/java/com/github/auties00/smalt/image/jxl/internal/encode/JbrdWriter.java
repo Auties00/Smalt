@@ -3,7 +3,7 @@
    BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -164,7 +164,7 @@ final class JbrdWriter {
         }
         if (jpeg.huffman.size() < 2 || jpeg.huffman.size() > 26 + 63) {
             // the reconstruction data stores between 2 and 89 Huffman table definitions
-            throw new MediaException.Unsupported("JPEG XL", "a JPEG file with " + jpeg.huffman.size()
+            throw new MediaException.Unsupported.Feature("JPEG XL", "a JPEG file with " + jpeg.huffman.size()
                     + " Huffman table definitions cannot be recompressed");
         }
         w.writeU32(jpeg.huffman.size(), 4, 0, 2, 3, 10, 4, 26, 6);

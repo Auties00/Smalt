@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.gainmap;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.metadata.XmpValue;
 
@@ -180,7 +180,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
         var reader = new Reader(data);
         var minimumVersion = reader.u16();
         if (minimumVersion != 0) {
-            throw new MediaException.Unsupported("gain map", "ISO 21496-1 minimum version " + minimumVersion);
+            throw new MediaException.Unsupported.Feature("gain map", "ISO 21496-1 minimum version " + minimumVersion);
         }
         var writerVersion = reader.u16();
         var flags = reader.u8();
@@ -195,7 +195,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
             //  published ISO 21496-1 text or a sample shows how readers treat it; the drafts' negated weight
             //  would dim the base toward a brighter rendition, and no writer is known to store the headrooms in
             //  that order with the flag
-            throw new MediaException.Unsupported("gain map", "the ISO 21496-1 backward direction with a base headroom ("
+            throw new MediaException.Unsupported.Feature("gain map", "the ISO 21496-1 backward direction with a base headroom ("
                     + baseHeadroom + ") below the alternate one (" + alternateHeadroom + ")");
         }
         var channels = new GainMapChannel[count];

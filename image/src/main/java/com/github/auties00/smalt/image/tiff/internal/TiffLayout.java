@@ -29,7 +29,7 @@ public record TiffLayout(int samples, int photometric, int colorChannels, int al
      *
      * @param directory the directory whose tags are read
      * @return the layout
-     * @throws com.github.auties00.smalt.MediaException.Malformed if a tag it reads has an invalid type or
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a tag it reads has an invalid type or
      * truncated values
      */
     public static TiffLayout of(TiffDirectory directory) {

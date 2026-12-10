@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -192,7 +192,7 @@ public final class VideoReader implements AutoCloseable {
                     .filter(VideoTrack.class::isInstance)
                     .map(VideoTrack.class::cast)
                     .findFirst()
-                    .orElseThrow(() -> new MediaException.Unsupported("no video", "the input has no video track"));
+                    .orElseThrow(() -> new MediaException.Unsupported.Feature("no video", "the input has no video track"));
             return new VideoReader(demuxer, track, VideoDecoders.create(track, options), options);
         } catch (RuntimeException exception) {
             demuxer.close();
@@ -282,7 +282,7 @@ public final class VideoReader implements AutoCloseable {
      * start, and a time at or past the end makes the next {@link #read()} return {@code null}.
      *
      * @param micros the presentation time in microseconds
-     * @throws MediaException.Unsupported if the container cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
      * @throws MediaException.Malformed if the index needed to seek is corrupt or the track's configuration is
      * @throws MediaException.Io if reading the source fails
      */

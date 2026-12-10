@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.bmp.internal.BmpHeader;
@@ -102,7 +102,7 @@ final class BmpFile implements ImageFile {
             throw ImageFiles.unsupported(ImageFormat.BMP, "a color profile with OS/2 Huffman or RLE24 compression");
         }
         if (replacement != null && replacement.length > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("the ICC profile exceeds the largest Java array");
+            throw new MediaException.CapacityExceeded("the ICC profile exceeds the largest Java array");
         }
         var infoSize = header.headerSize();
         var entrySize = infoSize == 12 ? 3 : 4;
@@ -128,7 +128,7 @@ final class BmpFile implements ImageFile {
         var copied = size - paletteEnd - excluded;
         var total = prefix + copied + (replacement == null ? 0 : replacement.length);
         if (total > 0xFFFF_FFFFL) {
-            throw new MediaException.LimitExceeded("the edited BMP file would exceed 4 GiB");
+            throw new MediaException.CapacityExceeded("the edited BMP file would exceed 4 GiB");
         }
         var fileHeader = new byte[BmpHeader.FILE_HEADER];
         fileHeader[0] = 'B';

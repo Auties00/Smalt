@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 
 import java.nio.charset.StandardCharsets;
@@ -377,7 +377,7 @@ public final class RawVideoFormat {
             throw new MediaException.Malformed("not a raw video configuration");
         }
         if (config[4] != VERSION) {
-            throw new MediaException.Unsupported("raw video", "raw video configuration version " + config[4]);
+            throw new MediaException.Unsupported.Feature("raw video", "raw video configuration version " + config[4]);
         }
         var nameLength = config[5] & 0xFF;
         if (config.length < 6 + nameLength + 6) {
@@ -388,7 +388,7 @@ public final class RawVideoFormat {
         try {
             pixelFormat = RawPixelFormat.valueOf(name);
         } catch (IllegalArgumentException unknown) {
-            throw new MediaException.Unsupported("raw video", "unknown raw pixel format " + name);
+            throw new MediaException.Unsupported.Feature("raw video", "unknown raw pixel format " + name);
         }
         var at = 6 + nameLength;
         var depth = config[at++] & 0xFF;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.track.Packet;
@@ -228,7 +228,7 @@ public final class HeifSequence {
                 alphaPackets.add(packet);
             }
             if (colorPackets.size() + alphaPackets.size() > limits.maxFrames()) {
-                throw new MediaException.LimitExceeded(format + ": the color and alpha samples are too far apart");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, colorPackets.size() + alphaPackets.size(), limits.maxFrames(), format + ": the color and alpha samples are too far apart");
             }
         }
         return queue.poll();

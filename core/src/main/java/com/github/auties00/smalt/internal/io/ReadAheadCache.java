@@ -132,7 +132,7 @@ public final class ReadAheadCache {
      *         {@code -1} at the end of the input
      * @throws IndexOutOfBoundsException if the {@code target} range is invalid or
      *                                   {@code position} is negative
-     * @throws com.github.auties00.smalt.MediaException.Io if the source read fails
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if the source read fails
      */
     public int read(long position, byte[] target, int offset, int length) {
         Objects.checkFromIndexSize(offset, length, target.length);
@@ -215,7 +215,7 @@ public final class ReadAheadCache {
      * @return the number of bytes read, less than {@code length} only at the end of the input
      * @throws IndexOutOfBoundsException if the {@code target} range is invalid or
      *                                   {@code position} is negative
-     * @throws com.github.auties00.smalt.MediaException.Io if the source read fails
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if the source read fails
      */
     public int readUpTo(long position, byte[] target, int offset, int length) {
         var done = 0;

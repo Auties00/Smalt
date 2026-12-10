@@ -2,7 +2,7 @@
  * increment and the partial pattern rule). Copyright 2014 Google LLC; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.cenc;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import javax.crypto.Cipher;
 import javax.crypto.ShortBufferException;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.DemuxAssertions;
@@ -134,8 +134,8 @@ class Mp4QuickTimeCompressedMovieTest {
     void algorithm() {
         var file = sample("mp4/quicktime.mov");
         var other = MovieBoxes.replace(file, "moov", MovieBoxes.cmov(MovieBoxes.movie(file), "adec"));
-        var failure = assertThrows(MediaException.Unsupported.class, () -> demux(other));
-        assertEquals("quicktime compressed movie", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> demux(other));
+        assertEquals("quicktime compressed movie", failure.feature());
     }
 
     @Test

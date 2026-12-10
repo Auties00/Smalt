@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -277,7 +277,7 @@ public final class JpegXmp {
         var guid = md5(extendedBytes);
         var mainBytes = serializer.apply(main.with(XmpPacket.XMP_NOTE, HAS_EXTENDED, guid));
         if (mainBytes.length > MAX_MAIN) {
-            throw new MediaException.LimitExceeded("XMP packet cannot be split to fit a JPEG segment");
+            throw new MediaException.CapacityExceeded("XMP packet cannot be split to fit a JPEG segment");
         }
         var result = new ArrayList<byte[]>();
         result.add(concat(XMP_ID, mainBytes, 0, mainBytes.length));

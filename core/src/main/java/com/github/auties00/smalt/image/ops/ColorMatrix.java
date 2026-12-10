@@ -2,7 +2,7 @@
  * and D. R. Commander; IJG License and the libjpeg-turbo license. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -257,7 +257,7 @@ final class ColorMatrix {
                     {0, 0, lumaScale},
                     {lumaScale, 0, 0}
             }, new int[]{lumaOffset, lumaOffset, lumaOffset}, new double[]{255 * lumaScale, 255 * lumaScale, 255 * lumaScale});
-            default -> throw new MediaException.Unsupported("matrix " + matrix.name().toLowerCase(),
+            default -> throw new MediaException.Unsupported.Feature("matrix " + matrix.name().toLowerCase(),
                     "the " + matrix + " matrix coefficients have no fixed-point coefficients");
         };
     }

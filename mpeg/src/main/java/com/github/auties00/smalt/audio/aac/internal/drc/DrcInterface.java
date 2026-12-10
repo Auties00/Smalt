@@ -4,7 +4,7 @@
    in products conforming to ISO/IEC 23003-4). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.drc;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 
 /**

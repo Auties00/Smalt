@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.bmp;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
@@ -403,7 +403,7 @@ public final class BmpEncoderOptions {
                 throw new IllegalArgumentException("a BITMAPV4HEADER cannot embed a color profile");
             }
             if (colorProfile != null && colorProfile.colorSpace() != ProfileColorSpace.RGB) {
-                throw new MediaException.Unsupported("bmp " + colorProfile.colorSpace(),
+                throw new MediaException.Unsupported.Feature("bmp " + colorProfile.colorSpace(),
                         "BMP holds only RGB ICC profiles, not " + colorProfile.colorSpace());
             }
             return new BmpEncoderOptions(this);

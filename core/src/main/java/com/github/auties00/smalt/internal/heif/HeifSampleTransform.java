@@ -2,7 +2,7 @@
    BSD 2-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
@@ -104,7 +104,7 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
         var header = box.u8();
         var version = header >>> 6;
         if (version != 0) {
-            throw new MediaException.Unsupported("heif", "sample transform version " + version);
+            throw new MediaException.Unsupported.Feature("heif", "sample transform version " + version);
         }
         var intermediateBits = 8 << (header & 3);
         var count = box.u8();
@@ -141,7 +141,7 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
                 }
                 depth--;
             } else {
-                throw new MediaException.Unsupported("heif", "sample transform token " + token);
+                throw new MediaException.Unsupported.Feature("heif", "sample transform token " + token);
             }
         }
         if (box.remaining() != 0) {
@@ -378,7 +378,7 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
                         + " layout");
             }
             if (input.hasAlpha() != first.hasAlpha()) {
-                throw new MediaException.Unsupported("heif", "a sample transform over inputs with and without alpha");
+                throw new MediaException.Unsupported.Feature("heif", "a sample transform over inputs with and without alpha");
             }
         }
         var width = first.width();
@@ -443,7 +443,7 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
         return switch (picture) {
             case YuvPicture yuv -> yuv.chromaFormat();
             case Yuv16Picture yuv -> yuv.chromaFormat();
-            default -> throw new MediaException.Unsupported("heif", "a sample transform over a packed "
+            default -> throw new MediaException.Unsupported.Feature("heif", "a sample transform over a packed "
                     + picture.getClass().getSimpleName());
         };
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.color.ColorProfile;
@@ -295,7 +295,7 @@ public final class ImageMetadataEditor {
         if (current.format() == ImageFormat.JPEG && bytes.length + JpegFile.EXIF_ID.length > JpegFile.MAX_PAYLOAD) {
             bytes = ExifWriter.write(target, bytes[0] == 'I' ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
             if (bytes.length + JpegFile.EXIF_ID.length > JpegFile.MAX_PAYLOAD) {
-                throw new MediaException.LimitExceeded("EXIF block of " + bytes.length + " bytes does not fit a JPEG segment");
+                throw new MediaException.CapacityExceeded("EXIF block of " + bytes.length + " bytes does not fit a JPEG segment");
             }
         }
         return new Change.Replace<>(bytes);

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;

@@ -2,7 +2,7 @@
    Copyright (C) 2010-2024, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.jpeg.internal.JpegTranscoder;
 import com.github.auties00.smalt.image.ops.Region;

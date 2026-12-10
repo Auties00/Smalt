@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -520,18 +520,18 @@ public final class TiffPages implements PageReader {
      */
     private static DecodedImage inksToSrgb(DecodedImage image, int inks, boolean highBitDepth) {
         if (image.colorProfile().isEmpty()) {
-            throw new MediaException.Unsupported("tiff ink set", "the TIFF separated image of " + inks
+            throw new MediaException.Unsupported.Feature("tiff ink set", "the TIFF separated image of " + inks
                     + " inks has no embedded ICC profile with " + inks + " channels to convert it through");
         }
         DecodedImage converted;
         try {
             converted = ImageOps.toSrgb(image);
         } catch (MediaException.Unsupported exception) {
-            throw new MediaException.Unsupported("tiff ink set", "the embedded ICC profile of the TIFF separated"
+            throw new MediaException.Unsupported.Feature("tiff ink set", "the embedded ICC profile of the TIFF separated"
                     + " image of " + inks + " inks does not convert to sRGB: " + exception.getMessage());
         }
         if (converted.picture() instanceof ChannelPicture) {
-            throw new MediaException.Unsupported("tiff ink set", "the embedded ICC profile of the TIFF separated"
+            throw new MediaException.Unsupported.Feature("tiff ink set", "the embedded ICC profile of the TIFF separated"
                     + " image of " + inks + " inks does not convert to sRGB");
         }
         if (!highBitDepth && converted.picture() instanceof Rgba16Picture wide) {

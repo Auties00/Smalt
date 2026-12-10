@@ -164,7 +164,7 @@ class H264InterlacedTest {
                         TICKS, false);
                 try {
                     decoder.decode(packet, sink);
-                } catch (com.github.auties00.smalt.MediaException expected) {
+                } catch (com.github.auties00.smalt.exception.MediaException expected) {
                     // A picture predicting from a lost one may be rejected; decoding continues, but
                     // whole lost pictures never make the decoder fail internally.
                     assertInternalFailureFree(expected);
@@ -172,16 +172,16 @@ class H264InterlacedTest {
             }
             try {
                 decoder.flush(sink);
-            } catch (com.github.auties00.smalt.MediaException expected) {
+            } catch (com.github.auties00.smalt.exception.MediaException expected) {
                 assertInternalFailureFree(expected);
             }
         }
         return frames;
     }
 
-    private static void assertInternalFailureFree(com.github.auties00.smalt.MediaException failure) {
+    private static void assertInternalFailureFree(com.github.auties00.smalt.exception.MediaException failure) {
         for (Throwable cause = failure.getCause(); cause != null; cause = cause.getCause()) {
-            if (!(cause instanceof com.github.auties00.smalt.MediaException)) {
+            if (!(cause instanceof com.github.auties00.smalt.exception.MediaException)) {
                 throw new AssertionError("internal decoder failure", failure);
             }
         }

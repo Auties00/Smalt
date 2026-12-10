@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -264,7 +264,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
     @Override
     public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
         if (!options.excludedWindows().isEmpty()) {
-            throw new MediaException.Unsupported("excluded windows", "neither X11 nor the screen cast portal can"
+            throw new MediaException.Unsupported.Feature("excluded windows", "neither X11 nor the screen cast portal can"
                     + " leave a window out of a screen capture");
         }
         if (screen.id().startsWith(WaylandOutputs.PREFIX)) {
@@ -304,7 +304,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
     @Override
     public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) {
         if (options.capturesAudio()) {
-            throw new MediaException.Unsupported("window sound", "the screen cast portal does not say which application"
+            throw new MediaException.Unsupported.Feature("window sound", "the screen cast portal does not say which application"
                     + " owns the window the user picks, so its sound cannot be told from the others'");
         }
         return PortalScreenSession.open(null, ScreenCastPortal.SOURCE_WINDOW, options);
@@ -321,9 +321,9 @@ public final class LinuxCaptureBackend implements CaptureBackend {
         requireDisplay("window capture");
         var windowing = X11Windowing.instance();
         if (windowing == null) {
-            throw new MediaException.Unsupported("window capture", "window capture needs libX11");
+            throw new MediaException.Unsupported.Feature("window capture", "window capture needs libX11");
         }
-        var process = options.capturesAudio() ? X11Windows.processId(window.id()).orElseThrow(() -> new MediaException.Unsupported(
+        var process = options.capturesAudio() ? X11Windows.processId(window.id()).orElseThrow(() -> new MediaException.Unsupported.Feature(
                 "window sound", "the window " + window.name() + " does not name its process (_NET_WM_PID), so its sound"
                 + " cannot be told from the others'")) : -1;
         var session = new PacedCaptureSession(window, X11WindowGrabber.open(windowing, window, options),
@@ -342,7 +342,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
         var display = System.getenv("DISPLAY");
         var x11 = X11.instance();
         if (display == null || display.isEmpty() || x11 == null) {
-            throw new MediaException.Unsupported(what, what + " needs an X11 display");
+            throw new MediaException.Unsupported.Feature(what, what + " needs an X11 display");
         }
         return x11;
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.internal.EncoderConfig;

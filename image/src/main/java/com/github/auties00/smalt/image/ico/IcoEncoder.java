@@ -77,7 +77,7 @@ public final class IcoEncoder {
      * @param options the entry encoding, the entry sizes and the cursor hotspot
      * @param sink the output, written from its position; not closed
      * @throws IllegalArgumentException if an entry would be larger than 256 by 256 pixels
-     * @throws com.github.auties00.smalt.MediaException.Io if writing the sink fails
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, IcoEncoderOptions options, MediaSink sink) {
         Objects.requireNonNull(picture, "picture");
@@ -123,7 +123,7 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, a picture is larger than 256
      * by 256 pixels, or the options set sizes
-     * @throws com.github.auties00.smalt.MediaException.Io if writing the sink fails
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
      */
     public static void encode(List<? extends Picture> pictures, IcoEncoderOptions options, MediaSink sink) {
         Objects.requireNonNull(pictures, "pictures");
@@ -172,7 +172,7 @@ public final class IcoEncoder {
      * @throws NullPointerException if a picture or a hotspot is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, the lists differ in size, a picture is
      * larger than 256 by 256 pixels, a hotspot coordinate is negative, or the options set sizes
-     * @throws com.github.auties00.smalt.MediaException.Io if writing the sink fails
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if writing the sink fails
      */
     public static void encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
                                     IcoEncoderOptions options, MediaSink sink) {

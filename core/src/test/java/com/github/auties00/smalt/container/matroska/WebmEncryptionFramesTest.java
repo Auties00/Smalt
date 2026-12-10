@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
@@ -159,8 +159,7 @@ class WebmEncryptionFramesTest {
         var file = webm(encryption(new byte[]{1, 2, 3, 4, 5, 6, 7, 8}, 5, 1, 1),
                 List.of(encrypted(plain, new byte[8], WHOLE)));
         assertArrayEquals(plain, demux(file, DecryptionKeys.single(KEY)).getFirst().data());
-        assertEquals("matroska encryption", assertThrows(MediaException.Unsupported.class,
-                () -> demux(file, KEYS)).format());
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, KEYS));
     }
 
     @Test
@@ -193,10 +192,10 @@ class WebmEncryptionFramesTest {
         var frames = List.of(encrypted(plain(new Random(1), 64), new byte[8], WHOLE));
         for (var encryption : List.of(encryption(KEY_ID, 1, 1, 1), encryption(KEY_ID, 5, 2, 1),
                 encryption(KEY_ID, 5, 1, 3))) {
-            assertEquals("matroska encryption", assertThrows(MediaException.Unsupported.class,
-                    () -> demux(webm(encryption, frames), KEYS)).format());
+            assertEquals("matroska encryption", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> demux(webm(encryption, frames), KEYS)).feature());
         }
-        assertEquals("matroska encryption", assertThrows(MediaException.Unsupported.class,
-                () -> demux(webm(encryption(KEY_ID, 5, 1, 1), frames), DecryptionKeys.none())).format());
+        assertThrows(MediaException.MissingKey.class,
+                () -> demux(webm(encryption(KEY_ID, 5, 1, 1), frames), DecryptionKeys.none()));
     }
 }

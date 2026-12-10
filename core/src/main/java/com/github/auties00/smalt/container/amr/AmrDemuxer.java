@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.amr;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -553,7 +553,7 @@ public final class AmrDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "an AMR file of unknown size cannot seek");
+            throw new UnsupportedOperationException("an AMR file of unknown size cannot seek");
         }
         try {
             if (index == null) {

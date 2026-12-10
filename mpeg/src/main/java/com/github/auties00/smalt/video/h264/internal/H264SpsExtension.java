@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Holds a parsed H.264 sequence parameter set extension (ITU-T H.264 7.3.2.1.2), which describes

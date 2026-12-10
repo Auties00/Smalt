@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
@@ -447,9 +447,9 @@ class FileFormatConformanceTest {
         }
         switch (expectation) {
             case Unsupported(var format) -> {
-                var failure = assertThrows(MediaException.Unsupported.class,
+                var failure = assertThrows(MediaException.Unsupported.Feature.class,
                         () -> ContainerProbe.demux(file, Mp4Demuxer::new));
-                assertEquals(format, failure.format());
+                assertEquals(format, failure.feature());
             }
             case External(var sibling) -> external(path, file, sibling);
             case Rejected(var message) -> {
@@ -784,8 +784,8 @@ class FileFormatConformanceTest {
     }
 
     private void external(String path, Path file, String sibling) {
-        var failure = assertThrows(MediaException.Unsupported.class, () -> ContainerProbe.demux(file, Mp4Demuxer::new));
-        assertEquals("mp4 external data reference", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> ContainerProbe.demux(file, Mp4Demuxer::new));
+        assertEquals("mp4 external data reference", failure.feature());
         try {
             var directory = Files.createDirectories(work.resolve("external"));
             var movie = Files.copy(file, directory.resolve(path.substring(path.lastIndexOf('/') + 1)),

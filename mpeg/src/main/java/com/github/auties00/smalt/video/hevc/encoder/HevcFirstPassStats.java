@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.h264.encoder.internal.PassRecords;
 
 import java.nio.ByteBuffer;

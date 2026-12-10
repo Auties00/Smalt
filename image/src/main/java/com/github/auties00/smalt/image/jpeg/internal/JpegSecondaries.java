@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.jpeg.JpegMarkerCopy;
 import com.github.auties00.smalt.image.jpeg.JpegTransformOptions;
@@ -128,7 +128,8 @@ final class JpegSecondaries {
                 }
                 transformed.add(output);
             } catch (MediaException.Unsupported exception) {
-                if (options.perfect() && exception.format().equals(LosslessTransform.IMPERFECT)) {
+                if (options.perfect() && exception instanceof MediaException.Unsupported.Feature feature
+                        && feature.feature().equals(LosslessTransform.IMPERFECT)) {
                     throw exception;
                 }
                 return null;

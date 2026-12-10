@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -208,7 +208,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
     @Override
     public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
         if (!TopWindows.available() || !Gdi.available()) {
-            throw new MediaException.Unsupported("window capture", "the window functions of user32.dll are not available");
+            throw new MediaException.Unsupported.Feature("window capture", "the window functions of user32.dll are not available");
         }
         return ScreenSession.open(window, options, false);
     }
@@ -223,7 +223,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      */
     @Override
     public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
-        throw new MediaException.Unsupported("virtual camera", "Windows virtual cameras (MFCreateVirtualCamera) need a"
+        throw new MediaException.Unsupported.Feature("virtual camera", "Windows virtual cameras (MFCreateVirtualCamera) need a"
                 + " media source registered as a COM library that the Frame Server service loads; Smalt bundles no"
                 + " native library");
     }

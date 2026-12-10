@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -191,7 +191,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
             // TODO: an er_raw_data_block (object types 17, 19, 20, 23, 39) ends with extension payloads that fill
             //  its access unit, so its length comes from the transport; WAVE_FORMAT_MPEG_HEAAC defines its raw
             //  payload over raw_data_block only, and no specification delimits unframed error resilient blocks.
-            throw new MediaException.Unsupported("aac raw object type " + parsed.objectType(),
+            throw new MediaException.Unsupported.Feature("aac raw object type " + parsed.objectType(),
                     "raw data blocks of AAC object type " + parsed.objectType() + " are not supported");
         }
         var coreRate = parsed.sampleRate();
@@ -399,7 +399,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "raw AAC of unknown size cannot seek");
+            throw new UnsupportedOperationException("raw AAC of unknown size cannot seek");
         }
         if (index == null) {
             walk();

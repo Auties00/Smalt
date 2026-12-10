@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.flac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;

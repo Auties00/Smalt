@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.function.Consumer;
@@ -213,7 +213,7 @@ public interface AudioDecoder extends AutoCloseable {
      * @throws MediaException.Unsupported if {@link #supportsConcealment()} is {@code false}
      */
     default int conceal(int samples, Consumer<AudioBuffer> output) {
-        throw new MediaException.Unsupported("packet loss concealment",
+        throw new MediaException.Unsupported.Feature("packet loss concealment",
                 getClass().getSimpleName() + " cannot conceal lost packets");
     }
 

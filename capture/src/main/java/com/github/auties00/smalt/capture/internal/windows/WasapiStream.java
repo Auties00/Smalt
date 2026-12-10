@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
@@ -282,7 +282,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      */
     static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
         if (options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
+            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
         return start(new WasapiStream(Kind.LOOPBACK, device, options, 0, false)).captureSession;
     }
@@ -304,7 +304,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      */
     static AudioCaptureSession openProcessLoopback(long processId, boolean includeTree, AudioStreamOptions options) {
         if (options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
+            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
         var device = ProcessLoopbackDevice.of(processId, includeTree);
         return start(new WasapiStream(Kind.PROCESS_LOOPBACK, device, options, processId, includeTree)).captureSession;
@@ -420,7 +420,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
         try {
             var mix = Wasapi.parseWaveFormat(mixPointer);
             if (mix == null) {
-                throw new MediaException.Unsupported("audio device format", "the audio device " + device.name()
+                throw new MediaException.Unsupported.Feature("audio device format", "the audio device " + device.name()
                         + " mixes in a format that is neither linear PCM nor float");
             }
             plan = StreamPlan.resolve(options, mix.sampleRate(), mix.channels());
@@ -590,7 +590,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
     private void joinCommunications(Arena arena) {
         var client2 = Com.query(client, Wasapi.IID_AUDIO_CLIENT2, arena.allocate(ADDRESS));
         if (client2.equals(MemorySegment.NULL)) {
-            throw new MediaException.Unsupported("voice processing", "voice processing needs IAudioClient2, present from Windows 8");
+            throw new MediaException.Unsupported.Feature("voice processing", "voice processing needs IAudioClient2, present from Windows 8");
         }
         try {
             var properties = arena.allocate(Wasapi.CLIENT_PROPERTIES_SIZE, 4);
@@ -598,7 +598,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
             properties.set(JAVA_INT, 8, Wasapi.CATEGORY_COMMUNICATIONS);
             var result = Com.call(client2, Wasapi.CLIENT2_SET_CLIENT_PROPERTIES, properties);
             if (result == Com.E_INVALIDARG || result == Com.E_NOTIMPL) {
-                throw new MediaException.Unsupported("voice processing", "the audio device " + device.name()
+                throw new MediaException.Unsupported.Feature("voice processing", "the audio device " + device.name()
                         + " refuses the communications category" + Wasapi.describe(result));
             }
             Wasapi.check(result, "IAudioClient2::SetClientProperties");
@@ -617,14 +617,14 @@ final class WasapiStream implements DeviceEngine, Runnable {
      */
     private void initializeExclusive(Arena arena, long minimumPeriod) {
         if (kind == Kind.LOOPBACK) {
-            throw new MediaException.Unsupported("exclusive loopback", "a loopback capture shares its device");
+            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device");
         }
         MemorySegment format = null;
         for (var candidate : WasapiDevices.ExclusiveFormat.CANDIDATES) {
             var tried = candidate.waveFormat(arena, plan.sampleRate(), plan.channels());
             var result = Com.call(client, Wasapi.CLIENT_IS_FORMAT_SUPPORTED, Wasapi.SHAREMODE_EXCLUSIVE, tried, MemorySegment.NULL);
             if (result == Wasapi.E_EXCLUSIVE_MODE_NOT_ALLOWED) {
-                throw new MediaException.Unsupported("exclusive mode", "the audio device " + device.name() + " does not allow exclusive mode");
+                throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + device.name() + " does not allow exclusive mode");
             }
             if (result == 0) {
                 format = tried;
@@ -633,7 +633,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
             }
         }
         if (format == null) {
-            throw new MediaException.Unsupported("exclusive mode", "the audio device " + device.name() + " cannot run exclusively at "
+            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + device.name() + " cannot run exclusively at "
                     + plan.sampleRate() + " Hz with " + plan.channels() + " channels");
         }
         exclusive = true;
@@ -650,7 +650,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
             result = Wasapi.initialize(client, Wasapi.SHAREMODE_EXCLUSIVE, flags, period, period, format);
         }
         if (result == Wasapi.E_UNSUPPORTED_FORMAT || result == Wasapi.E_EXCLUSIVE_MODE_NOT_ALLOWED) {
-            throw new MediaException.Unsupported("exclusive mode", "the audio device " + device.name() + Wasapi.describe(result));
+            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + device.name() + Wasapi.describe(result));
         }
         Wasapi.check(result, "IAudioClient::Initialize");
     }

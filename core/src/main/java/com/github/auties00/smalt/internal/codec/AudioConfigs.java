@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
@@ -723,7 +723,7 @@ public final class AudioConfigs {
             throw new MediaException.Malformed("dOps box of " + dops.length + " bytes is too short");
         }
         if (dops[0] != 0) {
-            throw new MediaException.Unsupported("opus", "unsupported dOps version " + (dops[0] & 0xFF));
+            throw new MediaException.Unsupported.Feature("opus", "unsupported dOps version " + (dops[0] & 0xFF));
         }
         var channels = dops[1] & 0xFF;
         var family = dops[10] & 0xFF;

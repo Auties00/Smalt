@@ -319,7 +319,7 @@ class Mp4DemuxerTest {
                 assertEquals(Codec.AAC, audio.codec());
                 assertEquals(48000, audio.timeBase().denominator());
                 var error = org.junit.jupiter.api.Assertions.assertThrows(
-                        com.github.auties00.smalt.MediaException.Malformed.class, demuxer::read);
+                        com.github.auties00.smalt.exception.MediaException.Malformed.class, demuxer::read);
                 assertTrue(error.getMessage().contains("4294967295") || error.getMessage().contains("past the end"),
                         error.getMessage());
             }

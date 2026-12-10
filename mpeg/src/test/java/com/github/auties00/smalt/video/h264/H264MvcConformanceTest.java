@@ -421,7 +421,7 @@ class H264MvcConformanceTest {
                     try {
                         decoder.decode(packet(cut), output);
                         decoder.flush(output);
-                    } catch (com.github.auties00.smalt.MediaException.Malformed expected) {
+                    } catch (com.github.auties00.smalt.exception.MediaException.Malformed expected) {
                         // a cut slice is reported as corrupt
                     }
                 }

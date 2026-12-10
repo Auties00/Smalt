@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.dolbyvision;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -320,9 +320,9 @@ class DolbyVisionVideoDecoderTest {
             var layer = DolbyVisionRpus.appendNal(unit(profile5(0, 1.0)), new byte[]{0x7E, 0x01, 0x55, 0x55});
             var declared = decoder(true, 0, highBitDepth());
             var frames = new ArrayList<Output>();
-            var refused = assertThrows(MediaException.Unsupported.class,
+            var refused = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> declared.decode(packet(0, layer, true), frame -> frames.add(copy(frame))));
-            assertEquals("dolby vision reconstruction", refused.format());
+            assertEquals("dolby vision reconstruction", refused.feature());
             assertEquals(List.of(), frames);
             var undeclared = decoder(false, 0, highBitDepth());
             assertThrows(MediaException.Unsupported.class,

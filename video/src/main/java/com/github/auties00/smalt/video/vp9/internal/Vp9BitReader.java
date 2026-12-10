@@ -2,7 +2,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.video.vp9.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Reads the plain bits of a VP9 uncompressed frame header, most significant bit first.

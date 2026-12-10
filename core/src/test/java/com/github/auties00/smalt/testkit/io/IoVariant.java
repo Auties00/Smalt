@@ -38,7 +38,7 @@ public enum IoVariant {
 
     /**
      * {@return whether the source reads its input once, front to back, so that seeking back may fail
-     * with {@link com.github.auties00.smalt.MediaException.Unsupported}}
+     * with {@link com.github.auties00.smalt.exception.MediaException.Unsupported}}
      */
     public boolean isReadOnce() {
         return readOnce;

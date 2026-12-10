@@ -513,7 +513,7 @@ public final class PackagingOptions {
      * key frame after {@link #segmentMicros()}, so a later segment can run longer than that when key frames are
      * sparse or irregular; an application that knows the spacing of its key frames bounds the target with
      * {@link Builder#targetDuration(int)}. Either way, packaging fails with {@link
-     * com.github.auties00.smalt.MediaException.Unsupported} when a segment rounded to whole seconds would exceed the
+     * com.github.auties00.smalt.exception.MediaException.Unsupported} when a segment rounded to whole seconds would exceed the
      * target, before the playlist listing it is written. The target also sets the three target durations a
      * {@link Presentation#LIVE} window lasts. Without {@link #hlsEnabled() HLS} the declared target has no effect.
      */
@@ -579,7 +579,7 @@ public final class PackagingOptions {
      * after the whole segment. The first part of a segment opens with its key frame; a part ends before the frame that
      * would take it past this duration, so none lasts longer and each but the last of its segment lasts at least 85%
      * of it (rfc8216bis clause 4.4.4.9) when frames last at most 15% of it: packaging fails with
-     * {@link com.github.auties00.smalt.MediaException.Unsupported} otherwise.
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported} otherwise.
      * <ul>
      *   <li>HLS media playlists are Low-Latency HLS playlists (rfc8216bis): an {@code EXT-X-PART-INF} with this
      *       duration as the part target, an {@code EXT-X-SERVER-CONTROL} with {@code CAN-BLOCK-RELOAD=YES} and a

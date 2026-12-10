@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -235,7 +235,7 @@ public final class Subtitles {
                 selected = ttml;
             }
             if (selected == null) {
-                throw new MediaException.Unsupported("subtitles", options.trackId().isPresent()
+                throw new MediaException.Unsupported.Feature("subtitles", options.trackId().isPresent()
                         ? "the input has no bitmap subtitle track " + options.trackId().getAsInt()
                         : "the input has no bitmap subtitle track");
             }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.track.Rational;
@@ -125,7 +125,7 @@ final class V4l2VirtualCameras {
             V4l2Device device = (request, argument) -> posix.ioctl(fd, request, argument);
             var node = query(device).orElseThrow(() -> ioFailure("VIDIOC_QUERYCAP failed on " + path));
             if (!node.loopback()) {
-                throw new MediaException.Unsupported("virtual camera", path + " is not a v4l2loopback node (its driver is "
+                throw new MediaException.Unsupported.Feature("virtual camera", path + " is not a v4l2loopback node (its driver is "
                         + node.driver() + ")");
             }
             if (!node.takesProducer()) {

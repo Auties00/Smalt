@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.dash;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.EventMessage;
@@ -524,7 +524,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
 
     @Override
     public void seek(long micros) {
-        throw new MediaException.Unsupported("dash", "seeking a followed dynamic manifest");
+        throw new UnsupportedOperationException("seeking a followed dynamic manifest");
     }
 
     @Override

@@ -91,7 +91,7 @@ final class FrameBuffer {
      * @param mbCols the width in macroblocks; positive
      * @param mbRows the height in macroblocks; positive
      * @param limits the bounds checked before allocating
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if a plane exceeds the
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a plane exceeds the
      *                                                                        allocation limit
      */
     FrameBuffer(int mbCols, int mbRows, MediaLimits limits) {

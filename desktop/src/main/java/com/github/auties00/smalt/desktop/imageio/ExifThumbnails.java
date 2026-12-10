@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.io.MediaSource;

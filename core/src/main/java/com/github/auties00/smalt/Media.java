@@ -1,5 +1,6 @@
 package com.github.auties00.smalt;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.probe.ProbeAccess;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.MediaInfo;

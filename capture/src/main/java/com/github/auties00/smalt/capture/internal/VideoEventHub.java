@@ -75,7 +75,7 @@ public final class VideoEventHub {
      * Creates a hub.
      *
      * @param starter starts the device watch over a sink of events, raising
-     * {@link com.github.auties00.smalt.MediaException.Io} when it cannot, and returns what stops it
+     * {@link com.github.auties00.smalt.exception.MediaException.Io} when it cannot, and returns what stops it
      */
     public VideoEventHub(Function<Consumer<VideoDeviceEvent>, AutoCloseable> starter) {
         this.starter = Objects.requireNonNull(starter, "starter");
@@ -93,7 +93,7 @@ public final class VideoEventHub {
     /**
      * Registers a listener, starting the watch if it is the first.
      *
-     * @throws com.github.auties00.smalt.MediaException.Io if the watch cannot be started; the listener is
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if the watch cannot be started; the listener is
      * then not registered
      */
     public void add(VideoDeviceListener listener) {

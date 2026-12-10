@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -301,7 +301,7 @@ final class V4l2Formats {
                 return new Offer(format, mode.width(), mode.height(), rate);
             }
         }
-        throw new MediaException.Unsupported("v4l2 mode", "the camera cannot capture " + mode.width() + "x"
+        throw new MediaException.Unsupported.Feature("v4l2 mode", "the camera cannot capture " + mode.width() + "x"
                 + mode.height() + " at " + rate + " frames per second in "
                 + (mode.format() == null ? "a supported pixel format" : mode.format()));
     }
@@ -363,7 +363,7 @@ final class V4l2Formats {
             var actualField = format.get(JAVA_INT, pix + V4l2.PIX_FIELD);
             var height = fieldRows(actualField) ? 2L * rows : rows;
             if (fourcc != offer.format().fourcc() || width != offer.width() || height != offer.height()) {
-                throw new MediaException.Unsupported("v4l2 mode", "the driver replaced " + offer.width() + "x" + offer.height()
+                throw new MediaException.Unsupported.Feature("v4l2 mode", "the driver replaced " + offer.width() + "x" + offer.height()
                         + " " + V4l2.fourccName(offer.format().fourcc()) + " with " + width + "x" + height + " "
                         + V4l2.fourccName(fourcc));
             }
@@ -375,7 +375,7 @@ final class V4l2Formats {
             if (device.multiPlanar()) {
                 var planes = Byte.toUnsignedInt(format.get(JAVA_BYTE, pix + V4l2.MP_NUM_PLANES));
                 if (planes != offer.format().memoryPlanes()) {
-                    throw new MediaException.Unsupported("v4l2 planes", "the driver describes " + V4l2.fourccName(fourcc)
+                    throw new MediaException.Unsupported.Feature("v4l2 planes", "the driver describes " + V4l2.fourccName(fourcc)
                             + " with " + planes + " memory planes instead of " + offer.format().memoryPlanes());
                 }
                 strides = new int[planes];
@@ -482,7 +482,7 @@ final class V4l2Formats {
             var height = fieldRows(format.get(JAVA_INT, V4l2.FORMAT_PIX + V4l2.PIX_FIELD)) ? 2 * rows : rows;
             if (pixelFormat == null || !pixelFormat.family().decodable() || (!pixelFormat.contiguous() && !device.multiPlanar())
                     || !validSize(width, height)) {
-                throw new MediaException.Unsupported("v4l2 pixel format", "the camera offers no pixel format this backend converts");
+                throw new MediaException.Unsupported.Feature("v4l2 pixel format", "the camera offers no pixel format this backend converts");
             }
             return new Offer(pixelFormat, width, height, FALLBACK_RATE);
         }

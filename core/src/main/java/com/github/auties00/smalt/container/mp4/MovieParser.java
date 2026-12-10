@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 
 import com.github.auties00.smalt.internal.heif.BoxCursor;
@@ -681,7 +681,7 @@ final class MovieParser {
                 cenc.readSampleEncryption(senc, track, 0, filled);
             } else if (saiz != null && saio != null && filled > 0) {
                 if (auxSource == null) {
-                    throw new MediaException.Unsupported("mp4 encryption", "sample auxiliary information outside "
+                    throw new MediaException.Unsupported.Feature("mp4 encryption", "sample auxiliary information outside "
                             + "the moov of a stream");
                 }
                 cenc.readAuxiliaryInfo(saiz, saio, track, chunkStarts(stscEntries, chunkOffsets.length, filled), 0,

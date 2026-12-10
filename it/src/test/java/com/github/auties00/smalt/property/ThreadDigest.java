@@ -76,7 +76,7 @@ public final class ThreadDigest {
                 byte[] encoded;
                 try {
                     encoded = Images.encode(picture, format, options);
-                } catch (com.github.auties00.smalt.MediaException.Unsupported unsupported) {
+                } catch (com.github.auties00.smalt.exception.MediaException.Unsupported unsupported) {
                     continue;
                 }
                 var name = format.name().toLowerCase() + (lossless ? "-lossless" : "");

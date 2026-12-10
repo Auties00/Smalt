@@ -236,7 +236,7 @@ class PackagerTrickPlayTest {
             var moof = new java.io.ByteArrayOutputStream();
             writeBox(moof, "moof", -1, trafBox.toByteArray());
             var bytes = moof.toByteArray();
-            assertThrows(com.github.auties00.smalt.MediaException.Malformed.class,
+            assertThrows(com.github.auties00.smalt.exception.MediaException.Malformed.class,
                     () -> keyFrame(init, bytes, 0, bytes.length));
         }
 

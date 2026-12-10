@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.heif.HeifFile;
@@ -435,7 +435,7 @@ public final class Images {
         Objects.requireNonNull(sink, "sink");
         var provider = encoder(format);
         if (provider == null) {
-            throw Artifacts.unsupported(Artifacts.nameOf(format), "encodable", Artifacts.imageEncoderOf(format));
+            throw Artifacts.missingCodec(format, "encodable", Artifacts.imageEncoderOf(format));
         }
         provider.encode(picture, format, options, sink);
     }
@@ -499,7 +499,7 @@ public final class Images {
         }
         var provider = animationEncoder(format);
         if (provider == null) {
-            throw Artifacts.unsupported(Artifacts.nameOf(format), "encodable as an animation",
+            throw Artifacts.missingCodec(format, "encodable as an animation",
                     Artifacts.imageAnimationEncoderOf(format));
         }
         return provider.openAnimationWriter(format, width, height, options, sink);
@@ -545,7 +545,7 @@ public final class Images {
         Objects.requireNonNull(sink, "sink");
         var provider = pageEncoder(format);
         if (provider == null) {
-            throw Artifacts.unsupported(Artifacts.nameOf(format), "encodable with several pages",
+            throw Artifacts.missingCodec(format, "encodable with several pages",
                     Artifacts.imagePageEncoderOf(format));
         }
         return provider.openPageWriter(format, options, sink);
@@ -576,7 +576,7 @@ public final class Images {
      */
     private static ImageFormat format(MediaSource source) {
         return detect(source).orElseThrow(() ->
-                new MediaException.Unsupported("unknown image", "the input is not a recognized image format"));
+                new MediaException.Unsupported.Feature("unknown image", "the input is not a recognized image format"));
     }
 
     /**
@@ -589,7 +589,7 @@ public final class Images {
     private static ImageCodecProvider decoderOf(ImageFormat format) {
         var provider = decoder(format);
         if (provider == null) {
-            throw Artifacts.unsupported(Artifacts.nameOf(format), "decodable", Artifacts.imageDecoderOf(format));
+            throw Artifacts.missingCodec(format, "decodable", Artifacts.imageDecoderOf(format));
         }
         return provider;
     }

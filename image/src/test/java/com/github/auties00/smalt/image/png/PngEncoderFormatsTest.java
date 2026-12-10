@@ -553,8 +553,8 @@ class PngEncoderFormatsTest {
                             // a truncation that leaves every chunk up to the image data intact loses nothing
                             assertSamples(expected, decoded16(decoded), 23, true, c + " round " + round);
                         }
-                    } catch (com.github.auties00.smalt.MediaException.Malformed
-                             | com.github.auties00.smalt.MediaException.Unsupported expectedFailure) {
+                    } catch (com.github.auties00.smalt.exception.MediaException.Malformed
+                             | com.github.auties00.smalt.exception.MediaException.Unsupported expectedFailure) {
                         // a flipped chunk type can name an unknown critical chunk, which is unsupported
                     }
                 }

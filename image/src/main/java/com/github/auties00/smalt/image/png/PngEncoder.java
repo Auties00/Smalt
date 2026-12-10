@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
@@ -384,7 +384,7 @@ public final class PngEncoder {
                 }
                 var rowBytes = layout.rowBytes(w);
                 if (rowBytes + 1 > Integer.MAX_VALUE - 16 - WINDOW) {
-                    throw new MediaException.LimitExceeded("picture of " + width + " pixels per row is too wide to encode");
+                    throw new MediaException.CapacityExceeded("picture of " + width + " pixels per row is too wide to encode");
                 }
                 longest = Math.max(longest, rowBytes);
                 first[used] = count;

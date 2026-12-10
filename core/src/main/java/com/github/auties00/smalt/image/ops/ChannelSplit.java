@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
@@ -247,7 +247,7 @@ final class ChannelSplit {
     private static ChannelPicture putAlpha(ChannelPicture picture, Values alpha) {
         var layout = picture.layout();
         if (layout.isAlphaPremultiplied()) {
-            throw new MediaException.Unsupported("premultiplied alpha", "replacing a premultiplied alpha channel"
+            throw new MediaException.Unsupported.Feature("premultiplied alpha", "replacing a premultiplied alpha channel"
                     + " would leave the colors multiplied by the old alpha; convert the picture first");
         }
         var index = layout.alphaIndex();

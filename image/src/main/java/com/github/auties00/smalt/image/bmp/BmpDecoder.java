@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.bmp;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.Chromaticity;
@@ -304,7 +304,7 @@ public final class BmpDecoder {
             }
             if (header[BmpHeader.ARRAY_HEADER] == 'B' && header[BmpHeader.ARRAY_HEADER + 1] == 'M') {
                 if (entries.size() >= limits.maxFrames()) {
-                    throw new MediaException.LimitExceeded("the OS/2 bitmap array holds more than " + limits.maxFrames()
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, entries.size() + 1L, limits.maxFrames(), "the OS/2 bitmap array holds more than " + limits.maxFrames()
                             + " bitmaps");
                 }
                 entries.add(entry(source, position + BmpHeader.ARRAY_HEADER));
@@ -321,7 +321,7 @@ public final class BmpDecoder {
             position = next;
         }
         if (entries.isEmpty()) {
-            throw new MediaException.Unsupported("bmp os/2 icon", "the OS/2 bitmap array holds " + skipped
+            throw new MediaException.Unsupported.Feature("bmp os/2 icon", "the OS/2 bitmap array holds " + skipped
                     + " icon or pointer entries and no bitmap");
         }
         return List.copyOf(entries);

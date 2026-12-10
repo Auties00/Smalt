@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
@@ -436,7 +436,7 @@ final class FlacTagFile implements TagFile {
         }
         for (var block : pending) {
             if (block.length() > MAX_BLOCK) {
-                throw new MediaException.LimitExceeded("FLAC metadata block of " + block.length()
+                throw new MediaException.CapacityExceeded("FLAC metadata block of " + block.length()
                         + " bytes exceeds the 16 MiB a block can hold");
             }
         }

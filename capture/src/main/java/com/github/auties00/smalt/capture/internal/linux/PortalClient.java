@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -99,7 +99,7 @@ final class PortalClient implements AutoCloseable {
             if (failure.getMessage() != null && failure.getMessage().contains("UnknownProperty")) {
                 return null;
             }
-            throw new MediaException.Unsupported(feature, "no xdg-desktop-portal " + feature + " portal answers on the"
+            throw new MediaException.Unsupported.Feature(feature, "no xdg-desktop-portal " + feature + " portal answers on the"
                     + " session bus: " + failure.getMessage());
         }
         return !reply.body().isEmpty() && reply.body().getFirst() instanceof DBusMessage.Variant variant ? variant.value() : null;

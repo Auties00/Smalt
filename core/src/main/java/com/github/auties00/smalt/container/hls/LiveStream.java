@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -735,7 +735,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported always: a followed live playlist cannot seek
+     * @throws UnsupportedOperationException always: a followed live playlist cannot seek
      */
     @Override
     public void seek(long micros) {

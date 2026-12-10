@@ -335,7 +335,7 @@ final class SvcResampler {
         arrayW = (((xRefMax16 + 79) >> 8) << 4) + 3 * (refMb >> 1) - xOffset;
         arrayH = (((yRefMax16 + 79) >> 8) << 4) + 3 * (refMb >> 1) - yOffset;
         if (arrayW > MAX_ARRAY || arrayH > MAX_ARRAY) {
-            throw new com.github.auties00.smalt.MediaException.Malformed("inter-layer resampling ratio out of range");
+            throw new com.github.auties00.smalt.exception.MediaException.Malformed("inter-layer resampling ratio out of range");
         }
         var scale = rep.refFrameMbsOnly || rep.refFieldPic ? 1 : 2;
         var add = scale == 2 ? bottom : 0;
@@ -706,7 +706,7 @@ final class SvcResampler {
         arrayW = (xRefMax16 >> 4) - xOffset + 2;
         arrayH = (yRefMax16 >> 4) - yOffset + 2;
         if (arrayW > MAX_ARRAY || arrayH > MAX_ARRAY) {
-            throw new com.github.auties00.smalt.MediaException.Malformed("inter-layer resampling ratio out of range");
+            throw new com.github.auties00.smalt.exception.MediaException.Malformed("inter-layer resampling ratio out of range");
         }
         var scale = rep.refFrameMbsOnly || rep.refFieldPic ? 1 : 2;
         var add = scale == 2 ? bottom : 0;

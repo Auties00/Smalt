@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.jpeg.internal.JpegOutput;
 import com.github.auties00.smalt.image.jpeg.internal.JpegPlanes;
@@ -275,7 +275,7 @@ public final class TiffJpeg {
     private static Samples decodeLossless(JpegReader reader, MediaLimits limits, boolean ycbcrToRgb, boolean little) {
         var samples = LosslessOutput.open(reader);
         if (!samples.fullResolution()) {
-            throw new MediaException.Unsupported("tiff jpeg lossless subsampled",
+            throw new MediaException.Unsupported.Feature("tiff jpeg lossless subsampled",
                     "lossless JPEG strips and tiles of subsampled components are not supported");
         }
         var frame = reader.frame();
@@ -285,7 +285,7 @@ public final class TiffJpeg {
         var bits = frame.precision();
         var convert = ycbcrToRgb && components == 3;
         if (convert && bits != 8) {
-            throw new MediaException.Unsupported("tiff jpeg lossless ycbcr",
+            throw new MediaException.Unsupported.Feature("tiff jpeg lossless ycbcr",
                     "lossless JPEG strips and tiles of " + bits + "-bit YCbCr samples are not supported");
         }
         var rowBytes = (int) (((long) width * components * bits + 7) / 8);

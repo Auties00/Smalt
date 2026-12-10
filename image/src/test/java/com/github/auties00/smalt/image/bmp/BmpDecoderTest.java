@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.bmp;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -319,8 +319,8 @@ class BmpDecoderTest {
         @DisplayName("reports unknown compressions by name")
         void unsupported(int compression, int header, int depth, String format) {
             var data = BmpFiles.of(2, 2, depth).header(header).compression(compression).pixels(new byte[64]).bytes();
-            var exception = assertThrows(MediaException.Unsupported.class, () -> decode(data));
-            assertEquals(format, exception.format());
+            var exception = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(data));
+            assertEquals(format, exception.feature());
             assertThrows(MediaException.Unsupported.class, () -> BmpDecoder.probe(MediaSource.of(data)));
         }
 

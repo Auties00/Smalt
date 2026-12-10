@@ -59,9 +59,12 @@ module com.github.auties00.smalt {
     // HTTP sources: MediaSource.of(URI) and HttpSourceOptions, which takes an HttpClient
     requires transitive java.net.http;
 
-    // Shared model: failures, limits, byte sources
+    // Shared model: limits, byte sources
     exports com.github.auties00.smalt;
     exports com.github.auties00.smalt.io;
+
+    // Failures of media content
+    exports com.github.auties00.smalt.exception;
 
     // Codec and container service-provider interfaces, through which the registries find the codecs and containers
     exports com.github.auties00.smalt.spi;

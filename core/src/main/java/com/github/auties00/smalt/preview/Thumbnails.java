@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.preview;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -300,7 +300,7 @@ public final class Thumbnails {
                 duration = measureDuration(source, reader.track().id(), options);
             }
             if (duration <= 0) {
-                throw new MediaException.Unsupported("unknown duration", "the video declares no duration and has no"
+                throw new MediaException.Unsupported.Feature("unknown duration", "the video declares no duration and has no"
                         + " timestamps to measure one from");
             }
             checkForwardReading(reader.isSeekable(), count, duration, options);
@@ -331,7 +331,7 @@ public final class Thumbnails {
      */
     static long measureDuration(MediaSource source, int trackId, ThumbnailOptions options) {
         if (ForwardOnlySource.isForwardOnly(source)) {
-            throw new MediaException.Unsupported("unknown duration", "the video declares no duration, and a source"
+            throw new MediaException.Unsupported.Feature("unknown duration", "the video declares no duration, and a source"
                     + " read once cannot be read a second time to measure it");
         }
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build())) {
@@ -439,7 +439,7 @@ public final class Thumbnails {
      */
     static void checkForwardReading(boolean seekable, int count, long durationMicros, ThumbnailOptions options) {
         if (count > 1 && !seekable && options.bestFrame() && durationMicros / count <= BEST_FRAME_WINDOW) {
-            throw new MediaException.Unsupported("seek", "this video cannot seek back to the time of the next"
+            throw new MediaException.Unsupported.Feature("seek", "this video cannot seek back to the time of the next"
                     + " picture after choosing a representative frame");
         }
     }
@@ -535,7 +535,7 @@ public final class Thumbnails {
      */
     private static Thumbnail lastFrame(VideoReader reader, long micros, boolean forwardOnly, ThumbnailOptions options) {
         if (forwardOnly) {
-            throw new MediaException.Unsupported("seek", "the video ends before its declared duration, and a source"
+            throw new MediaException.Unsupported.Feature("seek", "the video ends before its declared duration, and a source"
                     + " read once cannot seek back to its last frame");
         }
         var track = reader.track();

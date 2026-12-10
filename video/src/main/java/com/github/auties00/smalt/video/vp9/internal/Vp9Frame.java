@@ -195,7 +195,7 @@ public final class Vp9Frame {
      * @param ssY      the vertical chroma subsampling shift
      * @param bitDepth the bit depth: 8, 10 or 12
      * @param limits   the limits checked before any allocation
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the frame exceeds
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds
      *                                                                       the limits
      */
     public void allocate(int width, int height, int ssX, int ssY, int bitDepth, MediaLimits limits) {

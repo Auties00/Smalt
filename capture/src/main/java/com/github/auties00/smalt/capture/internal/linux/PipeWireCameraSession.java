@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CaptureDevice;
@@ -269,7 +269,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
             }
             var offer = PipeWireCameraFormats.select(PipeWireCameraFormats.offers(graph.enumFormats(node.id())), mode, compressed);
             if (compressed != offer.offer().format().compressed()) {
-                throw new MediaException.Unsupported("pipewire camera mode", "the camera sends " + offer.offer().format()
+                throw new MediaException.Unsupported.Feature("pipewire camera mode", "the camera sends " + offer.offer().format()
                         + (compressed ? ", which is not compressed" : ", which a picture session does not decode"));
             }
             session = new PipeWireCameraSession(camera, offer, graph, compressed);

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
@@ -148,7 +148,7 @@ final class ScreenCapture<P extends Picture, F> {
                                                             Exchanges<P, F> exchanges) {
         var what = (device instanceof CaptureDevice.Window ? "the window " : "the screen ") + device.name();
         if (options.capturesAudio() && !Wasapi.available()) {
-            throw new MediaException.Unsupported("screen sound", "WASAPI is not available on this system");
+            throw new MediaException.Unsupported.Feature("screen sound", "WASAPI is not available on this system");
         }
         var excluded = device instanceof CaptureDevice.Screen
                 ? ExcludedWindows.hide(options.excludedWindows())
@@ -453,7 +453,7 @@ final class ScreenCapture<P extends Picture, F> {
                 var result = grab.grab(grabber, picture);
                 if (result == ScreenGrabber.Result.FALLBACK) {
                     if (fallback == null) {
-                        throw new MediaException.Unsupported("screen capture", "the system stopped duplicating "
+                        throw new MediaException.Unsupported.Feature("screen capture", "the system stopped duplicating "
                                 + what + " in a format this capture reads");
                     }
                     grabber.close();

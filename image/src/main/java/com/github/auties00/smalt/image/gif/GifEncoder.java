@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.gif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -111,11 +111,11 @@ public final class GifEncoder {
      */
     static void checkDimensions(int width, int height) {
         if (width > GifEncoderCore.MAX_DIMENSION || height > GifEncoderCore.MAX_DIMENSION) {
-            throw new MediaException.LimitExceeded("GIF dimensions are at most " + GifEncoderCore.MAX_DIMENSION
+            throw new MediaException.CapacityExceeded("GIF dimensions are at most " + GifEncoderCore.MAX_DIMENSION
                     + ", not " + width + "x" + height);
         }
         if ((long) width * height > Integer.MAX_VALUE) {
-            throw new MediaException.LimitExceeded("a GIF canvas of " + width + "x" + height
+            throw new MediaException.CapacityExceeded("a GIF canvas of " + width + "x" + height
                     + " has more pixels than the encoder holds");
         }
     }

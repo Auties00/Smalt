@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -145,7 +145,7 @@ final class ScreenCastPortal implements AutoCloseable {
         var sourceType = selection.sourceType();
         var sourceTypes = portal.unsignedProperty("AvailableSourceTypes");
         if ((sourceTypes & sourceType) == 0) {
-            throw new MediaException.Unsupported("screen cast", "the screen cast portal cannot share "
+            throw new MediaException.Unsupported.Feature("screen cast", "the screen cast portal cannot share "
                     + (sourceType == SOURCE_MONITOR ? "monitors" : "windows") + " (source types " + sourceTypes + ")");
         }
         var cursorModes = portal.unsignedProperty("AvailableCursorModes");

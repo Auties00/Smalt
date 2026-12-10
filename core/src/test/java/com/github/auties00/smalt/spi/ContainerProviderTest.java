@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.spi;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
@@ -205,13 +205,12 @@ class ContainerProviderTest {
             // the file the registered toy provider takes ahead of the SubRip heuristic
             assertEquals("subrip", Containers.detectName(MediaSource.of(ContainerProviderScenarios.ambiguousFile()))
                     .orElseThrow());
-            var failure = assertThrows(MediaException.Unsupported.class, () -> Containers.openDemuxer(toy));
-            assertEquals("unknown container", failure.format());
-            var writer = assertThrows(MediaException.Unsupported.class, () -> Containers.openMuxer("toy",
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openDemuxer(toy));
+            assertEquals("unknown container", failure.feature());
+            var writer = assertThrows(MediaException.Unsupported.Feature.class, () -> Containers.openMuxer("toy",
                     MediaSink.memory()));
-            assertEquals("toy", writer.format());
-            assertEquals(MediaException.Unsupported.Kind.FORMAT, writer.kind());
-            assertTrue(writer.artifact().isEmpty());
+            assertEquals("toy", writer.feature());
+            assertInstanceOf(MediaException.Unsupported.Feature.class, writer);
             assertFalse(Containers.isMuxable("toy", Codec.PCM_S16LE));
             assertFalse(TagEditor.isSupported("toy"));
             assertThrows(IllegalArgumentException.class, () -> Subtitles.write(List.of(SubtitleCue.of(0, 1, "a")),
@@ -245,9 +244,9 @@ class ContainerProviderTest {
             assertFalse(TagEditor.isSupported(ContainerFormat.WEBVTT));
             assertFalse(TagEditor.isSupported("webvtt"));
             var webVtt = MediaSource.of(ContainerProviderScenarios.webVttFile());
-            var failure = assertThrows(MediaException.Unsupported.class, () -> TagEditor.read(webVtt));
-            assertEquals("webvtt", failure.format());
-            assertEquals(MediaException.Unsupported.Kind.FORMAT, failure.kind());
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> TagEditor.read(webVtt));
+            assertEquals("webvtt", failure.feature());
+            assertInstanceOf(MediaException.Unsupported.Feature.class, failure);
             assertEquals("webvtt is not tag-editable by Smalt", failure.getMessage());
             try (var demuxer = Containers.openDemuxer(webVtt)) {
                 assertEquals("webvtt", demuxer.formatName());
@@ -284,12 +283,10 @@ class ContainerProviderTest {
         @DisplayName("names the artifact that implements an absent container in the failure")
         void named() {
             var failure = Artifacts.unsupportedContainer("mxf", "demuxable", "smalt-video");
-            assertEquals(MediaException.Unsupported.Kind.FORMAT, failure.kind());
-            assertEquals("mxf", failure.format());
-            assertEquals("smalt-video", failure.artifact().orElseThrow());
+            assertInstanceOf(MediaException.Unsupported.Feature.class, failure);
+            assertEquals("mxf", failure.feature());
             assertTrue(failure.getMessage().contains("com.github.auties00:smalt-video"), failure.getMessage());
             var unnamed = Artifacts.unsupportedContainer("toy", "writable", null);
-            assertTrue(unnamed.artifact().isEmpty());
             assertEquals("toy is not writable by Smalt", unnamed.getMessage());
         }
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
 import com.github.auties00.smalt.capture.internal.VideoEventHub;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -197,7 +197,7 @@ public final class VideoDevices {
         Objects.requireNonNull(camera, "camera");
         Objects.requireNonNull(mode, "mode");
         if (mode.format() != null && !mode.format().decodable()) {
-            throw new MediaException.Unsupported("camera pixel format", "a picture session cannot decode "
+            throw new MediaException.Unsupported.Feature("camera pixel format", "a picture session cannot decode "
                     + mode.format() + "; open it with openCompressedCapture to receive the stream undecoded");
         }
         return CaptureBackend.current().open(camera, mode);

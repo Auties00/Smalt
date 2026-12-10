@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
@@ -247,7 +247,7 @@ public final class HeifComponentPictures {
                 case 17 -> ChromaFormat.YUV422;
                 case 18 -> ChromaFormat.YUV420;
                 case 33 -> ChromaFormat.YUV444;
-                default -> throw new MediaException.Unsupported(name, "chroma subsampled " + cb.subsamplingX() + "x"
+                default -> throw new MediaException.Unsupported.Feature(name, "chroma subsampled " + cb.subsamplingX() + "x"
                         + cb.subsamplingY());
             };
         } else if (luma != null || components.plane(HeifComponents.MONOCHROME) != null) {
@@ -267,7 +267,7 @@ public final class HeifComponentPictures {
             color = new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.UNSPECIFIED,
                     TransferCharacteristics.LINEAR);
         } else {
-            throw new MediaException.Unsupported(name, "images without luma, monochrome, RGB, CMYK or filter array "
+            throw new MediaException.Unsupported.Feature(name, "images without luma, monochrome, RGB, CMYK or filter array "
                     + "components");
         }
         check(name, first, width, height, 1, 1);
@@ -498,7 +498,7 @@ public final class HeifComponentPictures {
             colors = inks;
             layout = PixelLayout.CMYK;
         } else if (inkCount > 0) {
-            throw new MediaException.Unsupported(name, "images with " + inkCount + " of the four CMYK inks");
+            throw new MediaException.Unsupported.Feature(name, "images with " + inkCount + " of the four CMYK inks");
         } else {
             var red = components.plane(HeifComponents.RED);
             var green = components.plane(HeifComponents.GREEN);
@@ -520,7 +520,7 @@ public final class HeifComponentPictures {
                 colors = new HeifComponents.Plane[]{luma != null ? luma : components.plane(HeifComponents.MONOCHROME)};
                 layout = PixelLayout.GRAY;
             } else {
-                throw new MediaException.Unsupported(name, "images without luma, monochrome, RGB or CMYK components");
+                throw new MediaException.Unsupported.Feature(name, "images without luma, monochrome, RGB or CMYK components");
             }
         }
         var alpha = components.plane(HeifComponents.ALPHA);

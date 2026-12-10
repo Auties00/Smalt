@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -897,7 +897,7 @@ public final class WavDemuxer implements Demuxer {
                 ? "wav iec61937 type " + format.tag() : format.subFormat() == WaveFormat.SubFormat.UNKNOWN
                 ? "wav subformat" : String.format("wav format 0x%04x", format.tag());
         if (format.byteRate() == 0 || format.byteRate() > Integer.MAX_VALUE) {
-            throw new MediaException.Unsupported(name, "an unknown format without an average byte rate cannot be "
+            throw new MediaException.Unsupported.Feature(name, "an unknown format without an average byte rate cannot be "
                     + "timed");
         }
         header.payload = Payload.OPAQUE;
@@ -988,7 +988,7 @@ public final class WavDemuxer implements Demuxer {
         var ima = codec == Codec.ADPCM_IMA_WAV;
         var fourBit = codec == Codec.ADPCM_MS || codec == Codec.ADPCM_YAMAHA;
         if (ima && !AdpcmBlocks.isImaCodeSize(bits) || fourBit && bits != 4) {
-            throw new MediaException.Unsupported(codec.displayName() + " " + bits + "-bit",
+            throw new MediaException.Unsupported.Feature(codec.displayName() + " " + bits + "-bit",
                     bits + "-bit " + codec.displayName() + " is not supported, only " + (ima ? "2 to 5-bit" : "4-bit"));
         }
         if (AdpcmBlocks.hasBlocks(codec)) {
@@ -1008,12 +1008,12 @@ public final class WavDemuxer implements Demuxer {
         }
         var most = AdpcmBlocks.maxChannels(codec);
         if (channels > most) {
-            throw new MediaException.Unsupported(codec.displayName() + " " + channels + " channels",
+            throw new MediaException.Unsupported.Feature(codec.displayName() + " " + channels + " channels",
                     codec.displayName() + " of " + channels + " channels is not supported, only "
                             + (most == 1 ? "mono" : "mono and stereo"));
         }
         if (codec == Codec.GSM_MS && format.blockAlign() != AdpcmBlocks.GSM_BLOCK) {
-            throw new MediaException.Unsupported("gsm_ms block " + format.blockAlign(),
+            throw new MediaException.Unsupported.Feature("gsm_ms block " + format.blockAlign(),
                     "GSM 06.10 in blocks of " + format.blockAlign() + " bytes is not supported, only 65");
         }
         var codeSize = 0;
@@ -1346,18 +1346,18 @@ public final class WavDemuxer implements Demuxer {
                 case 3 -> Codec.PCM_S24LE;
                 case 4 -> Codec.PCM_S32LE;
                 case 8 -> Codec.PCM_S64LE;
-                default -> throw new MediaException.Unsupported("pcm_s" + containerBytes * 8,
+                default -> throw new MediaException.Unsupported.Feature("pcm_s" + containerBytes * 8,
                         containerBytes * 8 + "-bit integer PCM is not supported");
             };
             case WaveFormat.FLOAT -> switch (containerBytes) {
                 case 4 -> Codec.PCM_F32LE;
                 case 8 -> Codec.PCM_F64LE;
-                default -> throw new MediaException.Unsupported("pcm_f" + containerBytes * 8,
+                default -> throw new MediaException.Unsupported.Feature("pcm_f" + containerBytes * 8,
                         containerBytes * 8 + "-bit float PCM is not supported");
             };
             case WaveFormat.ALAW -> requireByte(Codec.PCM_ALAW, containerBytes);
             case WaveFormat.MULAW -> requireByte(Codec.PCM_MULAW, containerBytes);
-            default -> throw new MediaException.Unsupported(String.format("wav format 0x%04x", tag),
+            default -> throw new MediaException.Unsupported.Feature(String.format("wav format 0x%04x", tag),
                     String.format("WAVE format tag 0x%04x is not supported", tag));
         };
     }
@@ -1535,7 +1535,7 @@ public final class WavDemuxer implements Demuxer {
      * stream does: MPEG audio through its frame index, IEC 61937 bursts from the position of the target
      * on their timeline, self-delimited Opus through an index of its packets.
      *
-     * @throws MediaException.Unsupported if the elementary stream cannot seek
+     * @throws UnsupportedOperationException if the elementary stream cannot seek
      */
     @Override
     public void seek(long micros) {

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -325,8 +325,8 @@ class JpegLosslessTest {
         void dctOnly() {
             var jpeg = resource("61x43-gray-p8-psv1.jpg");
             var reader = new JpegReader(jpeg, 0, jpeg.length, com.github.auties00.smalt.MediaLimits.DEFAULT);
-            assertEquals("jpeg lossless", assertThrows(MediaException.Unsupported.class,
-                    reader::decodeCoefficients).format());
+            assertEquals("jpeg lossless", assertThrows(MediaException.Unsupported.Feature.class,
+                    reader::decodeCoefficients).feature());
         }
     }
 }

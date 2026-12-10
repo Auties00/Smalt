@@ -3,7 +3,7 @@
    warranty. Modified for Smalt. */
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Holds a parsed sequence parameter set 3D-AVC extension (ITU-T H.264 I.7.3.2.1.5) of a subset sequence

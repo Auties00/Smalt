@@ -3,7 +3,7 @@
    Copyright 2001-2015 International Telecommunication Union; ITU disclaimer of warranty. Modified for Smalt. */
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -2346,7 +2346,7 @@ public final class H264DecoderEngine {
                     continue;
                 }
                 if (sps.chromaFormatIdc != 1 || sps.bitDepthLuma != 8 || sps.bitDepthChroma != 8) {
-                    return new MediaException.Unsupported("h264 svc format",
+                    return new MediaException.Unsupported.Feature("h264 svc format",
                             "scalable layers other than 4:2:0 with 8-bit samples");
                 }
             }
@@ -2543,7 +2543,7 @@ public final class H264DecoderEngine {
         if (extension == null) {
             if (!unsupportedViewsReported) {
                 unsupportedViewsReported = true;
-                throw new MediaException.Unsupported("h264 mvcd", "the non-base views of a profile "
+                throw new MediaException.Unsupported.Feature("h264 mvcd", "the non-base views of a profile "
                         + slice.sps.profileIdc + " multiview stream");
             }
             return null;
@@ -3005,7 +3005,7 @@ public final class H264DecoderEngine {
             lastSlicePps = pps;
         }
         if (nalType == H264Nal.SLICE_PARTITION_A && pps.cabac) {
-            throw new MediaException.Unsupported("h264 cabac data partitioning",
+            throw new MediaException.Unsupported.Feature("h264 cabac data partitioning",
                     "slice data partitioning with CABAC entropy coding belongs to no profile");
         }
         if (avc3dSlice) {

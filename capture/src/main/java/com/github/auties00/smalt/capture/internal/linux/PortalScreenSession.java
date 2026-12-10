@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
@@ -234,7 +234,7 @@ final class PortalScreenSession implements VideoCaptureSession {
      */
     static PortalScreenSession open(CaptureDevice device, long sourceType, ScreenCaptureOptions options) {
         if (!PipeWire.available()) {
-            throw new MediaException.Unsupported("screen cast", "Wayland screen capture needs libpipewire-0.3.so.0");
+            throw new MediaException.Unsupported.Feature("screen cast", "Wayland screen capture needs libpipewire-0.3.so.0");
         }
         var cast = ScreenCastPortal.start(selection(sourceType, options));
         PortalScreenSession session = null;
@@ -337,7 +337,7 @@ final class PortalScreenSession implements VideoCaptureSession {
                         state == PipeWire.STATE_ERROR ? "the stream failed: " + error : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
             }
             if (layout(negotiated.format()) == null || !negotiated.mappable()) {
-                throw new MediaException.Unsupported("screen cast format", "the compositor chose the video format "
+                throw new MediaException.Unsupported.Feature("screen cast format", "the compositor chose the video format "
                         + negotiated.format() + (negotiated.mappable() ? ""
                         : " in DMA-BUF memory of modifier 0x" + Long.toHexString(negotiated.modifier())));
             }

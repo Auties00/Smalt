@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
@@ -1079,8 +1079,8 @@ class LosslessVariantsTest {
             assertEquals(ColorModel.INK, picture.layout().colorModel());
             for (var options : List.of(ImageDecoderOptions.defaults(), ImageDecoderOptions.builder().convertToSrgb(true)
                     .build(), KEEP.toBuilder().convertToSrgb(true).build())) {
-                assertEquals("jpeg ink set", assertThrows(MediaException.Unsupported.class, () -> decode(jpeg, options))
-                        .format());
+                assertEquals("jpeg ink set", assertThrows(MediaException.Unsupported.Feature.class, () -> decode(jpeg, options))
+                        .feature());
             }
         }
 
@@ -1107,8 +1107,8 @@ class LosslessVariantsTest {
             }
             var five = Lj92Encoder.encodeFrame(planes(6, 4, ones(5), 8, 1), 6, 4, ones(5), 8, false,
                     List.of(Lj92Encoder.ScanSpec.of(range(4), 1, 0, 0), Lj92Encoder.ScanSpec.of(new int[]{4}, 1, 0, 0)));
-            assertEquals("jpeg with 5 components", assertThrows(MediaException.Unsupported.class,
-                    () -> new MjpegDecoder().decodeFrame(five, 0, five.length)).format());
+            assertEquals("jpeg with 5 components", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> new MjpegDecoder().decodeFrame(five, 0, five.length)).feature());
         }
     }
 
@@ -1377,8 +1377,8 @@ class LosslessVariantsTest {
                 List.of(Lj92Encoder.ScanSpec.of(new int[]{0}, 1, 0, 0), Lj92Encoder.ScanSpec.of(new int[]{1, 2}, 1, 0, 0)));
         for (var jpeg : List.of(arithmetic, multi)) {
             var scan = new LosslessJpeg(jpeg, 0, jpeg.length, true);
-            assertEquals("jpeg lossless", assertThrows(MediaException.Unsupported.class,
-                    () -> scan.decodeUnits((row, samples) -> { })).format());
+            assertEquals("jpeg lossless", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> scan.decodeUnits((row, samples) -> { })).feature());
         }
     }
 

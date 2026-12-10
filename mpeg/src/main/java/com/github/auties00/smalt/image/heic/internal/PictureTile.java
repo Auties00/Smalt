@@ -63,7 +63,7 @@ final class PictureTile implements CodedFrame {
      * {@link Rgba16Picture}
      * @param premultiplied whether the color is premultiplied by the alpha
      * @return the frame
-     * @throws com.github.auties00.smalt.MediaException.Unsupported if the picture is of another kind
+     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the picture is of another kind
      */
     static PictureTile of(Picture picture, boolean premultiplied) {
         return switch (picture) {
@@ -73,7 +73,7 @@ final class PictureTile implements CodedFrame {
                     premultiplied);
             case RgbaPicture rgba -> new PictureTile(planar(rgba), true, premultiplied);
             case Rgba16Picture rgba -> new PictureTile(planar(rgba), true, premultiplied);
-            default -> throw new com.github.auties00.smalt.MediaException.Unsupported(FORMAT, "items decoding to "
+            default -> throw new com.github.auties00.smalt.exception.MediaException.Unsupported.Feature(FORMAT, "items decoding to "
                     + picture.getClass().getSimpleName());
         };
     }

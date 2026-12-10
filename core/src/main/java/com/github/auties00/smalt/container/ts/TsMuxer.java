@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.container.SegmentSink;
@@ -2527,7 +2527,7 @@ public final class TsMuxer implements Muxer {
     private static int checkSection(int bodyLength) {
         var length = bodyLength + 4;
         if (length > MAX_SECTION_LENGTH) {
-            throw new MediaException.LimitExceeded("a PSI section of " + length + " bytes exceeds the "
+            throw new MediaException.CapacityExceeded("a PSI section of " + length + " bytes exceeds the "
                     + MAX_SECTION_LENGTH + " a section length allows");
         }
         return length;

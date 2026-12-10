@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.dolbyvision;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -302,7 +302,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         if (reader.enhancementLayer()) {
             // TODO: compose an enhancement layer (ETSI GS CCM 001, clause 5.4.3) when a stream without a backward
             // compatible base layer has one; the single-track streams of the current profiles do not
-            throw new MediaException.Unsupported("dolby vision reconstruction",
+            throw new MediaException.Unsupported.Feature("dolby vision reconstruction",
                     "a Dolby Vision stream without a backward compatible base layer carries an enhancement layer");
         }
         rejected = false;
@@ -375,7 +375,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     private void reconstruct(VideoFrame frame) {
         if (!(frame.picture() instanceof Yuv16Picture base) || base.bitDepth() != DolbyVisionComposer.BASE_DEPTH
                 || base.chromaFormat() != ChromaFormat.YUV420) {
-            throw new MediaException.Unsupported("dolby vision reconstruction",
+            throw new MediaException.Unsupported.Feature("dolby vision reconstruction",
                     "the base layer of a Dolby Vision stream must be 10-bit 4:2:0");
         }
         var work = takeWork(frame.pts());

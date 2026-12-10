@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.ops.Region;
@@ -295,11 +295,11 @@ public final class JpegReader {
                 case 0xCC -> parseDac();
                 case 0xDC -> parseDnl();
                 case 0xD8 -> throw new MediaException.Malformed("duplicate JPEG SOI marker");
-                case 0xC8 -> throw new MediaException.Unsupported("jpeg extensions", "JPEG stream uses the reserved JPG extension marker");
-                case 0xDE -> throw new MediaException.Unsupported("jpeg hierarchical",
+                case 0xC8 -> throw new MediaException.Unsupported.Feature("jpeg extensions", "JPEG stream uses the reserved JPG extension marker");
+                case 0xDE -> throw new MediaException.Unsupported.Feature("jpeg hierarchical",
                         "hierarchical JPEG images are not supported");
                 case 0xDF -> throw new MediaException.Malformed("JPEG EXP segment outside hierarchical coding");
-                case 0xF7, 0xF9 -> throw new MediaException.Unsupported("jpeg-ls", "JPEG-LS images are not supported");
+                case 0xF7, 0xF9 -> throw new MediaException.Unsupported.Feature("jpeg-ls", "JPEG-LS images are not supported");
                 case 0xF8 -> skipSegment();
                 case 0xFE -> skipSegment();
                 case 0x01, 0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7 -> {
@@ -658,7 +658,7 @@ public final class JpegReader {
                 switch (frame.precision) {
                     case 8, 12 -> {
                     }
-                    case 16 -> throw new MediaException.Unsupported("jpeg 16-bit precision", "16-bit JPEG is not supported");
+                    case 16 -> throw new MediaException.Unsupported.Feature("jpeg 16-bit precision", "16-bit JPEG is not supported");
                     default -> throw new MediaException.Malformed("invalid JPEG sample precision " + frame.precision);
                 }
             }
@@ -682,7 +682,7 @@ public final class JpegReader {
     private void checkDct() {
         checkSupported();
         if (lossless()) {
-            throw new MediaException.Unsupported("jpeg lossless", "lossless JPEG frames are not DCT coded");
+            throw new MediaException.Unsupported.Feature("jpeg lossless", "lossless JPEG frames are not DCT coded");
         }
     }
 

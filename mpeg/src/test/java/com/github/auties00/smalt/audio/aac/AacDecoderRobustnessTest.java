@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.aac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -243,7 +243,7 @@ class AacDecoderRobustnessTest {
      * The 2nd edition of ISO/IEC 14496-26 adds streams of tools the decoder does not implement: low delay MPEG
      * Surround over AAC-LD and AAC-ELD ({@code er_*_ldmps_*}), whose object types the decoder refuses, and enhanced SBR
      * in HE-AAC ({@code al_sbr_esbr_*}). Each must decode (the AAC core with or without SBR) to finite samples or be
-     * refused with a {@link com.github.auties00.smalt.MediaException}, within a bounded time.
+     * refused with a {@link com.github.auties00.smalt.exception.MediaException}, within a bounded time.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("unsupportedTools")
@@ -258,7 +258,7 @@ class AacDecoderRobustnessTest {
                         assertTrue(Float.isFinite(sample) && Math.abs(sample) < 8, stream + " sample " + sample);
                     }
                 }
-            } catch (com.github.auties00.smalt.MediaException expected) {
+            } catch (com.github.auties00.smalt.exception.MediaException expected) {
                 org.junit.jupiter.api.Assertions.assertNotNull(expected.getMessage(), stream);
             }
         });

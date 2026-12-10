@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.aac.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.internal.header.AacRates;
 
@@ -396,9 +396,9 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
             }
             case 0 -> throw new MediaException.Malformed("AudioSpecificConfig declares a null object type");
             case AOT_SBR, AOT_PS -> throw new MediaException.Malformed("nested SBR or PS object type");
-            case 42 -> throw new MediaException.Unsupported("usac",
+            case 42 -> throw new MediaException.Unsupported.Feature("usac",
                     "USAC (object type 42) decodes only from the AudioSpecificConfig of a USAC track");
-            default -> throw new MediaException.Unsupported("mpeg-4 audio object type " + objectType,
+            default -> throw new MediaException.Unsupported.Feature("mpeg-4 audio object type " + objectType,
                     "MPEG-4 audio object type " + objectType + " is not supported");
         }
     }

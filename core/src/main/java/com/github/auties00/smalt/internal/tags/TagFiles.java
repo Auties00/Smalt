@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
@@ -71,7 +71,7 @@ public final class TagFiles {
      * @throws MediaException.Malformed if the container structure is corrupt
      */
     public static TagFile open(MediaSource source, MediaLimits limits) {
-        var name = Containers.detectName(source).orElseThrow(() -> new MediaException.Unsupported("unknown",
+        var name = Containers.detectName(source).orElseThrow(() -> new MediaException.Unsupported.Feature("unknown",
                 "the input is not a recognized audio or video container"));
         var format = ContainerFormat.ofShortName(name).orElse(ContainerFormat.OTHER);
         var opener = OPENERS.get(format);

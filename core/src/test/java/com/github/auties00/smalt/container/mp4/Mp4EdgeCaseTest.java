@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -483,13 +483,13 @@ class Mp4EdgeCaseTest {
             var data = file(zeros(4), mvhd(1000, 0), trak(1, "vide", 1000, 0,
                     Mp4Builder.visualEntry("encv", 64, 48, protection),
                     table("stts", 0, 2), table("stsc", 0, 3), stsz(0), table("stco", 0, 1)));
-            assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.class, () -> demux(data)).format());
+            assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.Feature.class, () -> demux(data)).feature());
             var other = Mp4Builder.sinf("avc1", "adkm", Mp4Builder.tenc(0, 0, 0, true, 8, new byte[16], null));
             var otherScheme = file(zeros(4), mvhd(1000, 0), trak(1, "vide", 1000, 0,
                     Mp4Builder.visualEntry("encv", 64, 48, other),
                     table("stts", 0, 2), table("stsc", 0, 3), stsz(0), table("stco", 0, 1)));
-            assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.class, () -> demux(otherScheme))
-                    .format());
+            assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.Feature.class, () -> demux(otherScheme))
+                    .feature());
             var bare = file(zeros(4), mvhd(1000, 0), trak(1, "vide", 1000, 0, Mp4Builder.visualEntry("encv", 64, 48),
                     table("stts", 0, 2), table("stsc", 0, 3), stsz(0), table("stco", 0, 1)));
             assertThrows(MediaException.Malformed.class, () -> demux(bare));

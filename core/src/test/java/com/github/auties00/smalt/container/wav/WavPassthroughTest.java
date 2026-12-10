@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.io.MediaSink;
@@ -98,8 +98,8 @@ class WavPassthroughTest {
         var untimed = file.clone();
         var format = new String(untimed, StandardCharsets.ISO_8859_1).indexOf("fmt ") + 8;
         ByteBuffer.wrap(untimed).order(ByteOrder.LITTLE_ENDIAN).putInt(format + 8, 0);
-        assertEquals("wav format 0x1234", assertThrows(MediaException.Unsupported.class,
-                () -> new WavDemuxer(MediaSource.of(untimed))).format());
+        assertEquals("wav format 0x1234", assertThrows(MediaException.Unsupported.Feature.class,
+                () -> new WavDemuxer(MediaSource.of(untimed))).feature());
     }
 
     @ParameterizedTest(name = "CEA-861 type {0}")

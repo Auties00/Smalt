@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -203,7 +203,7 @@ final class CoreAudioHog {
                 throw busy("the audio device " + name + " already has an exclusive "
                            + (playback ? "output" : "input") + " stream in this process");
             } else if (ownership.rate != rate) {
-                throw new MediaException.Unsupported("exclusive mode", "the audio device " + name + " runs exclusively at "
+                throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name + " runs exclusively at "
                         + ownership.rate + " Hz and cannot also run at " + rate + " Hz");
             }
             if (playback) {
@@ -266,7 +266,7 @@ final class CoreAudioHog {
             throw inUse(name, hardware.owner(object));
         }
         if (status != 0) {
-            throw new MediaException.Unsupported("exclusive mode", "the audio device " + name
+            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name
                     + " does not allow exclusive mode (OSStatus " + status + ")");
         }
         owner = hardware.owner(object);
@@ -274,7 +274,7 @@ final class CoreAudioHog {
             if (owner != NO_OWNER) {
                 throw inUse(name, owner);
             }
-            throw new MediaException.Unsupported("exclusive mode", "the audio device " + name + " does not allow exclusive mode");
+            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name + " does not allow exclusive mode");
         }
         var previous = hardware.nominalRate(object);
         if (rate != previous && !hardware.setNominalRate(object, rate)) {
@@ -283,7 +283,7 @@ final class CoreAudioHog {
                 hardware.setNominalRate(object, previous);
             }
             hardware.toggle(object);
-            throw new MediaException.Unsupported("exclusive mode", "the audio device " + name + " cannot run exclusively at " + rate + " Hz");
+            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name + " cannot run exclusively at " + rate + " Hz");
         }
         return new Ownership(previous, rate);
     }

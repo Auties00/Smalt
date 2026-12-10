@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
@@ -1400,7 +1400,7 @@ public final class FragmentedMp4Muxer implements Muxer {
             prefix.u16(1);
             var referenced = messages.length + moof.size() + mdatHeader + dataSize;
             if (referenced > MAX_REFERENCED_SIZE || duration > 0xFFFFFFFFL) {
-                throw new MediaException.Unsupported("sidx", "fragment " + sequence + " is too large for a segment index");
+                throw new MediaException.CapacityExceeded("fragment " + sequence + " is too large for a segment index");
             }
             prefix.u32(referenced);
             prefix.u32(duration);
@@ -1600,7 +1600,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         for (var index = 0; index < spooledCount; index++) {
             var at = 7 * index;
             if (spooled[at + 1] > MAX_REFERENCED_SIZE || spooled[at + 3] > 0xFFFFFFFFL) {
-                throw new MediaException.Unsupported("sidx", "fragment " + (index + 1) + " is too large for a segment index");
+                throw new MediaException.CapacityExceeded("fragment " + (index + 1) + " is too large for a segment index");
             }
             leaves.sizes[index] = spooled[at + 1];
             leaves.durations[index] = spooled[at + 3];
@@ -1785,7 +1785,7 @@ public final class FragmentedMp4Muxer implements Muxer {
             while (levels.getLast().count > MAX_INDEX_REFERENCES) {
                 var groups = levels.getLast().group();
                 if (groups.count == levels.getLast().count) {
-                    throw new MediaException.Unsupported("sidx", "the " + leaves.count
+                    throw new MediaException.CapacityExceeded("the " + leaves.count
                             + " fragments are too long to be grouped under segment index references");
                 }
                 levels.add(groups);
@@ -1821,7 +1821,7 @@ public final class FragmentedMp4Muxer implements Muxer {
                     members++;
                 }
                 if (members == 0) {
-                    throw new MediaException.Unsupported("sidx", "a segment index group cannot hold node " + node);
+                    throw new MediaException.CapacityExceeded("a segment index group cannot hold node " + node);
                 }
                 firsts[groups] = node;
                 counts[groups] = members;

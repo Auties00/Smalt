@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
@@ -115,11 +115,9 @@ class CencConformanceTest {
         @DisplayName("rejects a protected file without keys, and a key it does not know")
         void keys() {
             var file = Conformance.vector("chromium-bear-640x360-v_frag-cenc.mp4");
-            var unsupported = assertThrows(MediaException.Unsupported.class, () -> demux(file, DecryptionKeys.none()));
-            assertEquals("mp4 encryption", unsupported.format());
+            assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.none()));
             var other = DecryptionKeys.of(new byte[16], KEY);
-            assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.class, () -> demux(file, other))
-                    .format());
+            assertThrows(MediaException.MissingKey.class, () -> demux(file, other));
             var any = demux(file, DecryptionKeys.single(KEY));
             var expected = only(demux(Conformance.vector("chromium-bear-640x360-v_frag.mp4"), DecryptionKeys.none()));
             EncryptedFixtures.assertSameData("any key ID", expected, only(any));

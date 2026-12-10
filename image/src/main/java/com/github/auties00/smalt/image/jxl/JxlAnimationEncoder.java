@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jxl;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -149,7 +149,7 @@ public final class JxlAnimationEncoder {
             throw new IllegalArgumentException("animations take neither splines nor a preview");
         }
         if (width > 1 << 30 || height > 1 << 30) {
-            throw new MediaException.LimitExceeded("JPEG XL canvas of " + width + "x" + height
+            throw new MediaException.CapacityExceeded("JPEG XL canvas of " + width + "x" + height
                     + " exceeds 2^30 pixels per side");
         }
         this.width = width;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -42,7 +42,7 @@ public final class HeifStills {
             throw new MediaException.Malformed(format + ": invalid size " + size);
         }
         if (size > Integer.MAX_VALUE) {
-            throw new MediaException.LimitExceeded(format + ": size " + size + " exceeds the largest picture");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, size, Integer.MAX_VALUE, format + ": size " + size + " exceeds the largest picture");
         }
         return (int) size;
     }

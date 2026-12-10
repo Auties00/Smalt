@@ -2,7 +2,7 @@
    tree_enc.c, syntax_enc.c). Copyright (c) 2010, Google Inc.; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp8.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 

@@ -24,7 +24,7 @@ interface PortalBus extends AutoCloseable {
      * @param call the method call, without a serial
      * @param timeout how long to wait
      * @return the method return
-     * @throws com.github.auties00.smalt.MediaException.Io if the reply is an error, the bus closes the
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if the reply is an error, the bus closes the
      * connection or the reply does not arrive in time
      */
     DBusMessage call(DBusMessage call, Duration timeout);
@@ -43,7 +43,7 @@ interface PortalBus extends AutoCloseable {
      * @param wanted selects the signal; the others received meanwhile are dropped
      * @param timeout how long to wait
      * @return the signal, or empty when none arrived in time
-     * @throws com.github.auties00.smalt.MediaException.Io if the bus closes the connection
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if the bus closes the connection
      */
     Optional<DBusMessage> awaitSignal(Predicate<DBusMessage> wanted, Duration timeout);
 

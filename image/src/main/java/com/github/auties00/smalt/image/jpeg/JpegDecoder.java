@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.AuxiliaryImageType;
@@ -729,7 +729,7 @@ public final class JpegDecoder {
                 if (model != ColorModel.INK) {
                     throw exception;
                 }
-                throw new MediaException.Unsupported("jpeg ink set", "the embedded ICC profile of the JPEG image of "
+                throw new MediaException.Unsupported.Feature("jpeg ink set", "the embedded ICC profile of the JPEG image of "
                         + count + " inks does not convert to sRGB");
             }
         }

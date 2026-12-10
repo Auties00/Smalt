@@ -77,7 +77,7 @@ final class HuffmanTable {
      *
      * @param symbol the symbol, 0 to 255
      * @return the length, 1 to 16
-     * @throws com.github.auties00.smalt.MediaException.Malformed if the symbol has no code
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the symbol has no code
      */
     int length(int symbol) {
         var length = lengths[symbol & 0xFF];

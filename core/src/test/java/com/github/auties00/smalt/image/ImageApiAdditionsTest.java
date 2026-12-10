@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 import org.junit.jupiter.api.DisplayName;
@@ -191,10 +191,10 @@ class ImageApiAdditionsTest {
         @DisplayName("decode and probe fail like the source overloads and close the file")
         void unknownImage(@TempDir Path directory) throws IOException {
             var file = Files.write(directory.resolve("noise.bin"), new byte[256]);
-            var decode = assertThrows(MediaException.Unsupported.class, () -> Images.decode(file));
-            var source = assertThrows(MediaException.Unsupported.class,
+            var decode = assertThrows(MediaException.Unsupported.Feature.class, () -> Images.decode(file));
+            var source = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> Images.decode(MediaSource.of(new byte[256])));
-            assertEquals(source.format(), decode.format());
+            assertEquals(source.feature(), decode.feature());
             assertThrows(MediaException.Unsupported.class,
                     () -> Images.decode(file, ImageDecoderOptions.ofMinimumSize(8, 8)));
             assertThrows(MediaException.Unsupported.class, () -> Images.probe(file));

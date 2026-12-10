@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
@@ -132,23 +132,23 @@ public final class VideoEncoders {
         }
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.unsupported(codec.displayName(), "encodable", Artifacts.encoderOf(codec));
+            throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
         }
         if (options.alpha() && !provider.encodesAlphaInBand(codec) && !provider.encodesAlpha(codec)) {
-            throw new MediaException.Unsupported("alpha", codec.displayName() + " cannot code alpha");
+            throw new MediaException.Unsupported.Feature("alpha", codec.displayName() + " cannot code alpha");
         }
         var chroma = options.chromaFormat().orElse(null);
         if (chroma != null && !provider.chromaFormats(codec).contains(chroma)) {
-            throw new MediaException.Unsupported("chroma format", codec.displayName() + " cannot code " + chroma
+            throw new MediaException.Unsupported.Feature("chroma format", codec.displayName() + " cannot code " + chroma
                     + " pictures; it codes " + provider.chromaFormats(codec));
         }
         if (options.quality().isPresent() && !provider.encodesQuality(codec)) {
-            throw new MediaException.Unsupported("constant quality", codec.displayName()
+            throw new MediaException.Unsupported.Feature("constant quality", codec.displayName()
                     + " has no constant quality mode");
         }
         var profile = options.profile().orElse(null);
         if (profile != null && !provider.profiles(codec).contains(profile)) {
-            throw new MediaException.Unsupported("profile", codec.displayName() + " has no profile " + profile
+            throw new MediaException.Unsupported.Feature("profile", codec.displayName() + " has no profile " + profile
                     + "; its profiles are " + provider.profiles(codec));
         }
         return provider.createEncoder(codec, options);

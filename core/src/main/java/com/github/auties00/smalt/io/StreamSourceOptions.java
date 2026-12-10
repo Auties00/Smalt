@@ -72,7 +72,7 @@ public final class StreamSourceOptions {
     /**
      * Returns options that never touch the disk: a source that would keep more than
      * {@link #DEFAULT_MEMORY_BUDGET} bytes fails with
-     * {@link com.github.auties00.smalt.MediaException.LimitExceeded} instead of spilling.
+     * {@link com.github.auties00.smalt.exception.MediaException.LimitExceeded} instead of spilling.
      *
      * @return the memory-only options
      */
@@ -116,7 +116,7 @@ public final class StreamSourceOptions {
 
     /**
      * {@return whether a source never touches the disk and fails with
-     * {@link com.github.auties00.smalt.MediaException.LimitExceeded} when it would exceed its memory
+     * {@link com.github.auties00.smalt.exception.MediaException.LimitExceeded} when it would exceed its memory
      * budget; {@code false} by default}
      */
     public boolean isMemoryOnly() {
