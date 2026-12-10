@@ -32,7 +32,7 @@ Launch with `--enable-native-access=com.github.auties00.smalt.capture` on the mo
 The module reaches the OS through Java's Foreign Function & Memory API (`java.lang.foreign`).
 
 - Without the flag, the JVM prints a warning once and capture still works.
-- With `--illegal-native-access=deny`, Windows reports no devices; device calls throw `MediaException.Io` on macOS and `IllegalCallerException` on Linux.
+- With `--illegal-native-access=deny`, Windows reports no devices; device calls throw `IllegalCallerException` on macOS and Linux.
 
 ### Before you run
 
@@ -172,7 +172,7 @@ try (var session = VideoDevices.openPickedWindowCapture(options.build())) {
 
 ### Set a camera mode and white balance
 
-Pick one of the camera's own modes: opening a mode it does not list throws `MediaException.Unsupported`.
+Pick one of the camera's own modes: opening a mode it does not list throws `CaptureException.Unsupported`.
 
 ```java
 var camera = VideoDevices.defaultCamera().orElseThrow();
@@ -427,13 +427,13 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Volume and mute:** `volume`, `setVolume`, `muted`, `setMuted` act on the device for every app, as the OS volume control does, and the change outlives the process.
 - **Timing:** `timestampMicros()` and `delayMicros()` on capture, `delayMicros()` on playback, for echo cancellation.
 - **Loss:** a full capture queue drops the oldest audio (`overruns()`); an empty playback queue plays silence (`underruns()`).
-- **Unplug:** the next read, write or drain throws `MediaException.Io` once; then reads report the end and writes discard audio.
+- **Unplug:** the next read, write or drain throws `CaptureException.DeviceUnavailable` once; then reads report the end and writes discard audio.
 
 </details>
 
 ## Known limits
 
-- **Other systems:** every list is empty and every `openCapture` throws `MediaException.Unsupported`. FreeBSD and the other BSDs have no backend; Android and iOS have no JDK with the Foreign Function and Memory API this module calls the OS through.
+- **Other systems:** every list is empty and every `openCapture` throws `CaptureException.Unsupported`. FreeBSD and the other BSDs have no backend; Android and iOS have no JDK with the Foreign Function and Memory API this module calls the OS through.
 - **Virtual cameras:** this library creates none; it feeds a `v4l2loopback` node (Linux) or a camera extension's sink stream (macOS). Windows has none: `MFCreateVirtualCamera` runs a media source that must be a registered COM library, and nothing native is bundled.
 - **Pixel format:** picture sessions deliver 8-bit 4:2:0 (10-bit PQ from an HDR screen session); H.264 and HEVC only come undecoded, from a compressed session.
 - **HDR:** screens only, on Windows and macOS 15+; Linux has none (X11 and the screen cast portal deliver no HDR).
@@ -488,7 +488,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 <details>
 <summary><b>Linux limits</b></summary>
 
-- Wayland screens: the portal picks the monitor and may ask the user; declining throws `MediaException.Io`.
+- Wayland screens: the portal picks the monitor and may ask the user; declining throws `CaptureException.AccessDenied`.
 - Wayland screens and windows need `libpipewire-0.3.so.0`; producers that offer only tiled DMA-BUF fail.
 - Wayland: native Wayland windows are not listed; `windows()` needs an X11 display (XWayland windows work). Capture one with `VideoDevices.openPickedWindowCapture(options)`, where the user picks it; its title is unknown.
 - PipeWire cameras offer no controls, and their modes list only the default and the largest size of a size range.

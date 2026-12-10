@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.VideoDevices;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
@@ -132,7 +132,7 @@ class WindowsCaptureTest {
         if (!cameras.isEmpty()) {
             try (var session = VideoDevices.openCapture(cameras.getFirst())) {
                 readWithin(session, Duration.ofSeconds(5));
-            } catch (MediaException.Io exception) {
+            } catch (CaptureException exception) {
                 // a busy camera is not what this test checks
             }
         }
@@ -311,7 +311,7 @@ class WindowsCaptureTest {
         @DisplayName("fails to open a monitor that does not exist")
         void missing() {
             var ghost = new CaptureDevice.Screen("\\\\.\\DISPLAY99", "ghost", 0, 0, 640, 480, false);
-            assertThrows(MediaException.Io.class, () -> VideoDevices.openCapture(ghost, 30));
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> VideoDevices.openCapture(ghost, 30));
         }
 
         @Test
@@ -388,16 +388,16 @@ class WindowsCaptureTest {
     @Nested
     @DisplayName("cameras")
     class Cameras {
-        private CaptureDevice.Camera camera() {
+        private CaptureDevice.Camera camera() throws InterruptedException {
             var cameras = VideoDevices.cameras();
             Skip.unlessDevice(!cameras.isEmpty(), "camera", "no camera");
             return cameras.getFirst();
         }
 
-        private VideoCaptureSession openOrSkip(CaptureDevice.Camera camera, CaptureMode mode) {
+        private VideoCaptureSession openOrSkip(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
             try {
                 return mode == null ? VideoDevices.openCapture(camera) : VideoDevices.openCapture(camera, mode);
-            } catch (MediaException.Io exception) {
+            } catch (CaptureException exception) {
                 Skip.unlessDevice(false, "camera", "the camera cannot be opened: " + exception.getMessage());
                 throw exception;
             }
@@ -414,7 +414,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("lists the cameras with unique ids and sorted modes")
-        void enumerate() {
+        void enumerate() throws InterruptedException {
             var cameras = VideoDevices.cameras();
             var ids = new HashSet<String>();
             for (var camera : cameras) {
@@ -432,7 +432,7 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("finds a camera by id, and nothing for an unknown id")
-        void lookup() {
+        void lookup() throws InterruptedException {
             for (var camera : VideoDevices.cameras()) {
                 assertEquals(Optional.of(camera), VideoDevices.camera(camera.id()));
             }
@@ -497,9 +497,9 @@ class WindowsCaptureTest {
 
         @Test
         @DisplayName("rejects a mode the camera does not offer")
-        void unsupportedMode() {
+        void unsupportedMode() throws InterruptedException {
             var camera = camera();
-            assertThrows(MediaException.Unsupported.class, () -> VideoDevices.openCapture(camera, CaptureMode.of(98, 54, 1000)));
+            assertThrows(CaptureException.Unsupported.class, () -> VideoDevices.openCapture(camera, CaptureMode.of(98, 54, 1000)));
         }
 
         @Test
@@ -521,7 +521,7 @@ class WindowsCaptureTest {
             }
             for (var mode : camera.modes()) {
                 if (!mode.format().decodable()) {
-                    assertThrows(MediaException.Unsupported.class, () -> VideoDevices.openCapture(camera, mode));
+                    assertThrows(CaptureException.Unsupported.class, () -> VideoDevices.openCapture(camera, mode));
                 }
             }
         }
@@ -560,7 +560,7 @@ class WindowsCaptureTest {
             YuvPicture photo;
             try {
                 photo = VideoDevices.capturePhoto(camera);
-            } catch (MediaException.Io exception) {
+            } catch (CaptureException exception) {
                 Skip.unlessDevice(false, "camera", "the camera cannot take a photo: " + exception.getMessage());
                 throw exception;
             }
@@ -584,7 +584,7 @@ class WindowsCaptureTest {
         @DisplayName("fails to open a camera that does not exist")
         void missing() {
             var ghost = new CaptureDevice.Camera("\\\\?\\no#such#camera", "ghost", List.of());
-            assertThrows(MediaException.Io.class, () -> VideoDevices.openCapture(ghost));
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> VideoDevices.openCapture(ghost));
         }
 
         @Test

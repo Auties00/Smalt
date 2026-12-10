@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -39,7 +38,7 @@ final class X11Screens {
      * Lists the screens.
      *
      * @return the screens, the primary one first; empty without {@code DISPLAY} or libX11
-     * @throws MediaException.Io if {@code DISPLAY} is set but the X server cannot be reached
+     * @throws CaptureException if {@code DISPLAY} is set but the X server cannot be reached
      */
     static List<CaptureDevice.Screen> list() {
         var name = System.getenv("DISPLAY");
@@ -52,8 +51,7 @@ final class X11Screens {
         }
         var display = x11.openDisplay();
         if (display.equals(MemorySegment.NULL)) {
-            throw new MediaException.Io("cannot connect to the X server " + name,
-                    new IOException("XOpenDisplay(\"" + name + "\") failed"));
+            throw new CaptureException.DeviceFailure("XOpenDisplay", "cannot connect to the X server " + name);
         }
         X11ErrorTrap.register(x11, display);
         try {

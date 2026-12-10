@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.Native;
 
-import java.io.IOException;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -58,7 +58,7 @@ final class RawFrameExchange {
     /**
      * The reason the producer stopped, or {@code null} when the device simply stopped.
      */
-    private IOException failure;
+    private Throwable failure;
 
     /**
      * Whether the exchange is closed.
@@ -105,9 +105,10 @@ final class RawFrameExchange {
     /**
      * Records that the producer stopped; the consumer still receives the pending frame.
      *
-     * @param failure the reason, or {@code null} when the device stopped normally
+     * @param failure the reason, a {@link CaptureException} or the unchecked exception or error of a defect, or
+     * {@code null} when the device stopped normally
      */
-    void finish(IOException failure) {
+    void finish(Throwable failure) {
         lock.lock();
         try {
             if (!finished) {
@@ -125,8 +126,8 @@ final class RawFrameExchange {
      *
      * @return the frame, valid until the next call, or {@code null} once the exchange is closed or
      * the producer stopped normally
+     * @throws CaptureException if the producer stopped because of a failure
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io if the producer stopped because of a failure
      */
     RawFrame take() throws InterruptedException {
         lock.lockInterruptibly();
@@ -145,7 +146,7 @@ final class RawFrameExchange {
                 return taken;
             }
             if (failure != null) {
-                throw new MediaException.Io(failure.getMessage(), failure);
+                throw Native.raise(failure);
             }
             return null;
         } finally {

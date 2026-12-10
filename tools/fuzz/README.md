@@ -8,7 +8,8 @@ built on LLVM's libFuzzer. A fuzz target is a JUnit `@FuzzTest` method taking a 
 ## The contract
 
 A target hands its input to one Smalt entry point through `FuzzRun.step` (testkit `testkit.fuzz`, in core's test
-jar). The only exception that entry point may throw is a `MediaException`; anything else escaping the target is a
+jar). The only exception that entry point may throw is a `MediaException` (a `CaptureException` for the
+protocol parsers of `capture`); anything else escaping the target is a
 finding: an unchecked exception, an `AssertionError` from a check of the output (an empty picture, an audio buffer
 whose planes do not match its layout, a tag written and not read back), `OutOfMemoryError` or `StackOverflowError`.
 

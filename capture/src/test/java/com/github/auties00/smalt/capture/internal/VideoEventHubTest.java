@@ -2,11 +2,10 @@ package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.VideoDeviceEvent;
 import com.github.auties00.smalt.capture.VideoDeviceListener;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -50,7 +49,7 @@ class VideoEventHubTest {
 
     @Test
     @DisplayName("the watch starts with the first listener and stops with the last")
-    void lifecycle() {
+    void lifecycle() throws InterruptedException {
         var watch = new FakeWatch();
         var hub = new VideoEventHub(watch::start);
         VideoDeviceListener first = event -> {
@@ -118,7 +117,11 @@ class VideoEventHubTest {
         VideoDeviceListener next = later::add;
         var self = new AtomicReference<VideoDeviceListener>();
         self.set(event -> {
-            hub.add(next);
+            try {
+                hub.add(next);
+            } catch (InterruptedException exception) {
+                throw new AssertionError(exception);
+            }
             hub.remove(self.get());
             delivered.countDown();
         });
@@ -138,14 +141,14 @@ class VideoEventHubTest {
         var attempts = new AtomicInteger();
         var hub = new VideoEventHub(sink -> {
             attempts.incrementAndGet();
-            throw new MediaException.Io("no notifications", new IOException("refused"));
+            throw new CaptureException.DeviceUnavailable("no notifications");
         });
         VideoDeviceListener listener = event -> {
         };
-        assertThrows(MediaException.Io.class, () -> hub.add(listener));
+        assertThrows(CaptureException.DeviceUnavailable.class, () -> hub.add(listener));
         assertFalse(hub.watching());
         hub.remove(listener);
-        assertThrows(MediaException.Io.class, () -> hub.add(listener));
+        assertThrows(CaptureException.DeviceUnavailable.class, () -> hub.add(listener));
         assertEquals(2, attempts.get());
     }
 

@@ -2,11 +2,10 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -81,7 +80,7 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
     /**
      * The failure to register, published before {@link #started} is counted down.
      */
-    private volatile MediaException failure;
+    private volatile Throwable failure;
 
     /**
      * Creates a watch whose thread is not started.
@@ -100,7 +99,7 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
      *
      * @param sink the sink of the events
      * @return the watch
-     * @throws MediaException.Io if the notification client cannot be registered
+     * @throws CaptureException if the notification client cannot be registered
      */
     static WasapiNotifications start(Consumer<AudioDeviceEvent> sink) {
         var watch = new WasapiNotifications(sink);
@@ -111,8 +110,8 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
             try {
                 if (!watch.started.await(START_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) {
                     watch.close();
-                    var message = "timed out registering for audio device notifications";
-                    throw new MediaException.Io(message, new IOException(message));
+                    throw new CaptureException.DeviceFailure("IMMDeviceEnumerator::RegisterEndpointNotificationCallback",
+                            "timed out registering for audio device notifications");
                 }
                 break;
             } catch (InterruptedException exception) {
@@ -124,7 +123,7 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
         }
         if (watch.failure != null) {
             SINKS.remove(watch.object.address());
-            throw watch.failure;
+            throw Native.raise(watch.failure);
         }
         return watch;
     }
@@ -141,11 +140,8 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
                 Wasapi.check(Com.call(enumerator, Wasapi.REGISTER_ENDPOINT_NOTIFICATION, object),
                         "IMMDeviceEnumerator::RegisterEndpointNotificationCallback");
                 registered = true;
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 failure = exception;
-            } catch (RuntimeException exception) {
-                var message = "cannot register for audio device notifications";
-                failure = new MediaException.Io(message, new IOException(message, exception));
             } finally {
                 started.countDown();
             }

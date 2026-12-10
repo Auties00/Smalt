@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -78,7 +78,7 @@ final class DmaBufMapper implements AutoCloseable {
      * @param fd the descriptor
      * @param expectedSize the size to assume when the descriptor cannot report one, or {@code 0} for none
      * @return the whole file
-     * @throws MediaException.Io if the descriptor cannot be mapped
+     * @throws CaptureException if the descriptor cannot be mapped
      */
     MemorySegment map(long key, int fd, long expectedSize) {
         for (var index = 0; index < count; index++) {
@@ -91,12 +91,13 @@ final class DmaBufMapper implements AutoCloseable {
             size = expectedSize;
         }
         if (size <= 0) {
-            throw new MediaException.Io("cannot tell the size of a DMA-BUF of the screen cast",
-                    Posix.failure("lseek", posix.errno()));
+            throw new CaptureException.DeviceFailure("lseek", posix.errno(),
+                    "cannot tell the size of a DMA-BUF of the screen cast: " + Posix.describe(posix.errno()));
         }
         var mapping = posix.mmapReadOnly(fd, size, 0);
         if (mapping == null) {
-            throw new MediaException.Io("cannot map a DMA-BUF of the screen cast", Posix.failure("mmap", posix.errno()));
+            throw new CaptureException.DeviceFailure("mmap", posix.errno(),
+                    "cannot map a DMA-BUF of the screen cast: " + Posix.describe(posix.errno()));
         }
         if (count == keys.length) {
             keys = Arrays.copyOf(keys, count * 2);

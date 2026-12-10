@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.capture.audio;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEventHub;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 
 import java.util.List;
@@ -19,7 +19,13 @@ import java.util.Optional;
  * or PipeWire through their ALSA plugins, together with the sinks and sources of a running
  * PulseAudio or PipeWire sound server, whose identifiers start with {@code pulse:} and whose defaults
  * are then the default devices. On a platform without a backend the lists are empty and
- * opening a device raises {@link MediaException.Unsupported}. This class is thread-safe.
+ * opening a device raises {@link CaptureException.Unsupported}. This class is thread-safe.
+ *
+ * <p>The {@link CaptureException} of a device that cannot be opened tells the reasons a caller can act on
+ * apart: the device is gone ({@link CaptureException.DeviceUnavailable}), another stream holds it exclusively
+ * ({@link CaptureException.DeviceBusy}), the system or the user refused access
+ * ({@link CaptureException.AccessDenied}), or the request cannot be served
+ * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}.
  *
  * <p>An input is captured with {@link #openCapture(AudioDevice.Input, AudioStreamOptions)}, an
  * output played with {@link #openPlayback(AudioDevice.Output, AudioStreamOptions)}, and on
@@ -72,7 +78,7 @@ public final class AudioDevices {
      * Lists the input devices with their formats.
      *
      * @return the active inputs, the system's default one first; empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static List<AudioDevice.Input> inputs() {
         return AudioBackend.current().inputs();
@@ -82,7 +88,7 @@ public final class AudioDevices {
      * Lists the output devices with their formats.
      *
      * @return the active outputs, the system's default one first; empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static List<AudioDevice.Output> outputs() {
         return AudioBackend.current().outputs();
@@ -92,7 +98,7 @@ public final class AudioDevices {
      * Returns the system's default input device.
      *
      * @return the device, or empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static Optional<AudioDevice.Input> defaultInput() {
         return AudioBackend.current().defaultInput();
@@ -102,7 +108,7 @@ public final class AudioDevices {
      * Returns the system's default output device.
      *
      * @return the device, or empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static Optional<AudioDevice.Output> defaultOutput() {
         return AudioBackend.current().defaultOutput();
@@ -113,7 +119,7 @@ public final class AudioDevices {
      *
      * @param id the identifier, as returned by {@link AudioDevice#id()}
      * @return the device, or empty when no active input has that identifier
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static Optional<AudioDevice.Input> input(String id) {
         Objects.requireNonNull(id, "id");
@@ -125,7 +131,7 @@ public final class AudioDevices {
      *
      * @param id the identifier, as returned by {@link AudioDevice#id()}
      * @return the device, or empty when no active output has that identifier
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static Optional<AudioDevice.Output> output(String id) {
         Objects.requireNonNull(id, "id");
@@ -137,11 +143,12 @@ public final class AudioDevices {
      *
      * @param device the input device, as listed by {@link #inputs()}
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the device cannot be opened, for example because it
+     * @throws CaptureException if the device cannot be opened, for example because it
      * was removed
-     * @throws MediaException.Unsupported if audio capture is unavailable on this platform
+     * @throws CaptureException.Unsupported if audio capture is unavailable on this platform
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openCapture(AudioDevice.Input device) {
+    public static AudioCaptureSession openCapture(AudioDevice.Input device) throws InterruptedException {
         return openCapture(device, AudioStreamOptions.defaults());
     }
 
@@ -151,18 +158,19 @@ public final class AudioDevices {
      * @param device the input device, as listed by {@link #inputs()}
      * @param options the stream options
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the device cannot be opened, for example because it
+     * @throws CaptureException if the device cannot be opened, for example because it
      * was removed or another application holds it exclusively
-     * @throws MediaException.Unsupported if audio capture is unavailable on this platform, the
+     * @throws CaptureException.Unsupported if audio capture is unavailable on this platform, the
      * device cannot run in the requested share mode and format, or {@code options} asks for
      * {@linkplain AudioStreamOptions#voiceProcessing() voice processing} in the exclusive mode or on a
      * device without it
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    public static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing() && options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported.Feature("voice processing", "the operating system processes voice in the shared mode only");
+            throw new CaptureException.Unsupported("voice processing", "the operating system processes voice in the shared mode only");
         }
         return AudioBackend.current().openCapture(device, options);
     }
@@ -172,11 +180,12 @@ public final class AudioDevices {
      *
      * @param device the output device, as listed by {@link #outputs()}
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the device cannot be opened, for example because it
+     * @throws CaptureException if the device cannot be opened, for example because it
      * was removed
-     * @throws MediaException.Unsupported if audio playback is unavailable on this platform
+     * @throws CaptureException.Unsupported if audio playback is unavailable on this platform
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioPlaybackSession openPlayback(AudioDevice.Output device) {
+    public static AudioPlaybackSession openPlayback(AudioDevice.Output device) throws InterruptedException {
         return openPlayback(device, AudioStreamOptions.defaults());
     }
 
@@ -186,17 +195,18 @@ public final class AudioDevices {
      * @param device the output device, as listed by {@link #outputs()}
      * @param options the stream options
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the device cannot be opened, for example because it
+     * @throws CaptureException if the device cannot be opened, for example because it
      * was removed or another application holds it exclusively
-     * @throws MediaException.Unsupported if audio playback is unavailable on this platform, the
+     * @throws CaptureException.Unsupported if audio playback is unavailable on this platform, the
      * device cannot run in the requested share mode and format, or {@code options} asks for
      * {@linkplain AudioStreamOptions#voiceProcessing() voice processing}, which applies to captures only
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    public static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing()) {
-            throw new MediaException.Unsupported.Feature("voice processing", "voice processing applies to the capture of an input device, not to a playback");
+            throw new CaptureException.Unsupported("voice processing", "voice processing applies to the capture of an input device, not to a playback");
         }
         return AudioBackend.current().openPlayback(device, options);
     }
@@ -206,12 +216,13 @@ public final class AudioDevices {
      *
      * @param device the output device
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the platform has no loopback capture (macOS before 14.2 or
-     * with the permission refused, and Linux without a PulseAudio or PipeWire sound server)
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the platform has no loopback capture (macOS before 14.2
+     * and Linux without a PulseAudio or PipeWire sound server)
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      * @see #openLoopback(AudioDevice.Output, AudioStreamOptions)
      */
-    public static AudioCaptureSession openLoopback(AudioDevice.Output device) {
+    public static AudioCaptureSession openLoopback(AudioDevice.Output device) throws InterruptedException {
         return openLoopback(device, AudioStreamOptions.defaults());
     }
 
@@ -229,7 +240,7 @@ public final class AudioDevices {
      * the application (a bundled application declares {@code NSAudioCaptureUsageDescription}), and
      * until the user answers this method waits, for a time the system bounds, and the session's reads
      * wait until the answer or until the session is closed. Once the user has refused, this method
-     * throws {@link MediaException.Unsupported}; what a session already open then delivers is
+     * throws {@link CaptureException.AccessDenied}; what a session already open then delivers is
      * unspecified.
      *
      * @apiNote A loopback is the exact far-end reference of an echo canceller when the far-end
@@ -238,17 +249,18 @@ public final class AudioDevices {
      * @param device the output device
      * @param options the stream options
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the device cannot be opened
-     * @throws MediaException.Unsupported if the platform has no loopback capture (macOS before 14.2 or
-     * with the permission refused, and Linux without a PulseAudio or PipeWire sound server), no sink
+     * @throws CaptureException if the device cannot be opened
+     * @throws CaptureException.Unsupported if the platform has no loopback capture (macOS before 14.2
+     * and Linux without a PulseAudio or PipeWire sound server), no sink
      * of the sound server plays to {@code device}, or {@code options} asks for the exclusive mode or
      * {@linkplain AudioStreamOptions#voiceProcessing() voice processing}
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
+    public static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing()) {
-            throw new MediaException.Unsupported.Feature("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
+            throw new CaptureException.Unsupported("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
         }
         return AudioBackend.current().openLoopback(device, options);
     }
@@ -259,11 +271,12 @@ public final class AudioDevices {
      * @param process the target process
      * @param mode whether the sound of the target's tree is recorded or left out
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the loopback cannot be opened
-     * @throws MediaException.Unsupported if the platform has no process loopback
+     * @throws CaptureException if the loopback cannot be opened
+     * @throws CaptureException.Unsupported if the platform has no process loopback
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      * @see #openProcessLoopback(ProcessHandle, ProcessLoopbackMode, AudioStreamOptions)
      */
-    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode) {
+    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode) throws InterruptedException {
         return openProcessLoopback(process, mode, AudioStreamOptions.defaults());
     }
 
@@ -298,20 +311,21 @@ public final class AudioDevices {
      * @param mode whether the sound of the target's tree is recorded or left out
      * @param options the stream options
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the loopback cannot be opened
-     * @throws MediaException.Unsupported if the platform has no process loopback (Windows before build
-     * 20348, macOS before 14.2 or with the permission refused, Linux without a sound server), or
+     * @throws CaptureException if the loopback cannot be opened
+     * @throws CaptureException.Unsupported if the platform has no process loopback (Windows before build
+     * 20348, macOS before 14.2, Linux without a sound server), or
      * {@code options} asks for the exclusive mode or voice processing
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode, AudioStreamOptions options) {
+    public static AudioCaptureSession openProcessLoopback(ProcessHandle process, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {
         Objects.requireNonNull(process, "process");
         Objects.requireNonNull(mode, "mode");
         Objects.requireNonNull(options, "options");
         if (options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
+            throw new CaptureException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
         if (options.voiceProcessing()) {
-            throw new MediaException.Unsupported.Feature("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
+            throw new CaptureException.Unsupported("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
         }
         return AudioBackend.current().openProcessLoopback(process.pid(), mode, options);
     }
@@ -326,8 +340,8 @@ public final class AudioDevices {
      *
      * @param device a device of {@link #inputs()} or {@link #outputs()}
      * @return the level, from {@code 0} (silent) to {@code 1} (full scale)
-     * @throws MediaException.Io if the device was removed or the request fails
-     * @throws MediaException.Unsupported if the device has no volume control (a bare ALSA device on
+     * @throws CaptureException if the device was removed or the request fails
+     * @throws CaptureException.Unsupported if the device has no volume control (a bare ALSA device on
      * Linux, a device whose driver has none on macOS, the device of a process loopback)
      */
     public static float volume(AudioDevice device) {
@@ -344,8 +358,8 @@ public final class AudioDevices {
      * @param volume the level, from {@code 0} (silent) to {@code 1} (full scale), on the scale of
      * {@link #volume(AudioDevice)}
      * @throws IllegalArgumentException if {@code volume} is NaN or outside {@code [0, 1]}
-     * @throws MediaException.Io if the device was removed or the request fails
-     * @throws MediaException.Unsupported if the device has no volume control
+     * @throws CaptureException if the device was removed or the request fails
+     * @throws CaptureException.Unsupported if the device has no volume control
      */
     public static void setVolume(AudioDevice device, float volume) {
         Objects.requireNonNull(device, "device");
@@ -359,8 +373,8 @@ public final class AudioDevices {
      *
      * @param device a device of {@link #inputs()} or {@link #outputs()}
      * @return whether it is muted
-     * @throws MediaException.Io if the device was removed or the request fails
-     * @throws MediaException.Unsupported if the device has no mute control (a bare ALSA device on Linux,
+     * @throws CaptureException if the device was removed or the request fails
+     * @throws CaptureException.Unsupported if the device has no mute control (a bare ALSA device on Linux,
      * a device whose driver has none on macOS, the device of a process loopback)
      */
     public static boolean muted(AudioDevice device) {
@@ -375,8 +389,8 @@ public final class AudioDevices {
      *
      * @param device a device of {@link #inputs()} or {@link #outputs()}
      * @param muted whether it is muted
-     * @throws MediaException.Io if the device was removed or the request fails
-     * @throws MediaException.Unsupported if the device has no mute control
+     * @throws CaptureException if the device was removed or the request fails
+     * @throws CaptureException.Unsupported if the device has no mute control
      */
     public static void setMuted(AudioDevice device, boolean muted) {
         ProcessLoopbackDevice.requireEndpoint(Objects.requireNonNull(device, "device"));
@@ -390,7 +404,7 @@ public final class AudioDevices {
      * one is removed. Adding a listener twice delivers each event to it twice.
      *
      * @param listener the listener, called on the dispatch thread
-     * @throws MediaException.Io if the platform's notifications cannot be started
+     * @throws CaptureException if the platform's notifications cannot be started
      */
     public static void addListener(AudioDeviceListener listener) {
         DeviceEventHub.instance().add(Objects.requireNonNull(listener, "listener"));

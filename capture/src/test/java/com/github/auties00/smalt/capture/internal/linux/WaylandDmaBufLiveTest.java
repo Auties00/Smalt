@@ -3,7 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.AfterEach;
@@ -61,7 +61,7 @@ class WaylandDmaBufLiveTest {
         return new CaptureDevice.Screen("wayland:test", "the source", 0, 0, WIDTH, HEIGHT, true);
     }
 
-    private static long portal(String method, String signature, Object... arguments) {
+    private static long portal(String method, String signature, Object... arguments) throws InterruptedException {
         try (var bus = DBusConnection.session(CALL)) {
             var reply = bus.call(DBusMessage.call(PortalClient.PORTAL, PortalClient.PORTAL_PATH, TEST_INTERFACE, method, signature,
                     arguments), CALL);
@@ -69,16 +69,16 @@ class WaylandDmaBufLiveTest {
         }
     }
 
-    private static void share(String profile) {
+    private static void share(String profile) throws InterruptedException {
         portal("Share", "s", profile);
     }
 
-    private static long lastCursorMode() {
+    private static long lastCursorMode() throws InterruptedException {
         return portal("LastCursorMode", "");
     }
 
     @AfterEach
-    void restore() {
+    void restore() throws InterruptedException {
         if (!Skip.setting("smalt.test.waylandDmaBuf", "SMALT_TEST_WAYLAND_DMABUF").isEmpty()) {
             share("default");
         }
@@ -158,7 +158,7 @@ class WaylandDmaBufLiveTest {
         assertEquals(EnumSet.allOf(Pointer.class), seen);
     }
 
-    private static void capture(String profile) {
+    private static void capture(String profile) throws InterruptedException {
         var device = device();
         share(profile);
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -176,19 +176,19 @@ class WaylandDmaBufLiveTest {
 
     @Test
     @DisplayName("linear DMA-BUFs are read, padded and offset, the pointer drawn from metadata in every phase, moved over the last pixels")
-    void dmaBuf() {
+    void dmaBuf() throws InterruptedException {
         capture("dmabuf");
     }
 
     @Test
     @DisplayName("a DMA-BUF whose data and chunk sizes stay zero is read through the descriptor's size")
-    void zeroSizes() {
+    void zeroSizes() throws InterruptedException {
         capture("zero");
     }
 
     @Test
     @DisplayName("given both, shared memory is preferred, and the pointer metadata reaches it too")
-    void preferSharedMemory() {
+    void preferSharedMemory() throws InterruptedException {
         var device = device();
         share("both");
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -202,19 +202,19 @@ class WaylandDmaBufLiveTest {
 
     @Test
     @DisplayName("a producer with only tiled DMA-BUFs cannot be negotiated, which fails instead of showing garbage")
-    void tiledRefused() {
+    void tiledRefused() throws InterruptedException {
         var device = device();
         share("tiled");
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             var options = ScreenCaptureOptions.builder().frameRate(30).build();
-            var failure = assertThrows(MediaException.class, () -> PortalScreenSession.open(device, ScreenCastPortal.SOURCE_MONITOR, options).close());
-            assertTrue(failure instanceof MediaException.Unsupported || failure.getMessage().contains("did not negotiate"), failure.toString());
+            var failure = assertThrows(CaptureException.class, () -> PortalScreenSession.open(device, ScreenCastPortal.SOURCE_MONITOR, options).close());
+            assertTrue(failure instanceof CaptureException.Unsupported || failure.getMessage().contains("did not negotiate"), failure.toString());
         });
     }
 
     @Test
     @DisplayName("a pointer left out asks for the hidden mode and draws nothing")
-    void hidden() {
+    void hidden() throws InterruptedException {
         var device = device();
         share("dmabuf");
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -232,7 +232,7 @@ class WaylandDmaBufLiveTest {
 
     @Test
     @DisplayName("a region shows the pointer at its place in the region, and a session can follow another")
-    void region() {
+    void region() throws InterruptedException {
         var device = device();
         share("dmabuf");
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -254,7 +254,7 @@ class WaylandDmaBufLiveTest {
 
     @Test
     @DisplayName("a producer that renegotiates its size brings new DMA-BUFs, which are mapped afresh and scaled to the session's size")
-    void renegotiated() {
+    void renegotiated() throws InterruptedException {
         var device = device();
         share("resize");
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -370,7 +370,7 @@ class WaylandDmaBufLiveTest {
 
     @Test
     @DisplayName("headless mutter's metadata pointer is drawn, and moves with the virtual pointer")
-    void mutter() {
+    void mutter() throws InterruptedException {
         var enabled = !Skip.setting("smalt.test.waylandMutter", "SMALT_TEST_WAYLAND_MUTTER").isEmpty();
         Skip.unlessDevice(enabled, "wayland-mutter",
                 "set SMALT_TEST_WAYLAND_MUTTER where the portal has a stream of headless mutter");

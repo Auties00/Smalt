@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture;
 
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 import java.util.Optional;
@@ -65,8 +65,8 @@ public interface VideoCaptureSession extends AutoCloseable {
      *
      * @return the frame, valid until the next call, or {@code null} once the session is closed or
      *         the device stopped
+     * @throws CaptureException if the device fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io    if the device fails
      */
     Frame read() throws InterruptedException;
 

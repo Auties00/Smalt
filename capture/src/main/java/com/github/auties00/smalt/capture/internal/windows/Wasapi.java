@@ -2,17 +2,15 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -583,7 +581,7 @@ final class Wasapi {
      *
      * @param arena the arena of the calling thread
      * @return the {@code IMMDeviceEnumerator}, which the caller releases
-     * @throws MediaException.Io if the enumerator cannot be created
+     * @throws CaptureException if the enumerator cannot be created
      */
     static MemorySegment createEnumerator(Arena arena) {
         var slot = arena.allocate(ADDRESS);
@@ -664,7 +662,7 @@ final class Wasapi {
      * @param iid the interface to activate
      * @param arena the arena of the calling thread
      * @return the interface, which the caller releases
-     * @throws MediaException.Io if the activation fails
+     * @throws CaptureException if the activation fails
      */
     static MemorySegment activate(MemorySegment device, MemorySegment iid, Arena arena) {
         var slot = arena.allocate(ADDRESS);
@@ -682,7 +680,7 @@ final class Wasapi {
      * Creates an auto-reset event, initially not signaled.
      *
      * @return the event handle, which the caller closes
-     * @throws MediaException.Io if the event cannot be created
+     * @throws CaptureException if the event cannot be created
      */
     static MemorySegment createEvent() {
         MemorySegment handle;
@@ -692,7 +690,7 @@ final class Wasapi {
             throw Native.rethrow(throwable);
         }
         if (handle.equals(MemorySegment.NULL)) {
-            throw failure("CreateEventW failed", 0x80004005);
+            throw new CaptureException.DeviceFailure("CreateEventW", "CreateEventW failed");
         }
         return handle;
     }
@@ -929,24 +927,12 @@ final class Wasapi {
      * message.
      *
      * @param operation the name of the failed call
-     * @throws MediaException.Io if {@code result} is negative
+     * @throws CaptureException if {@code result} is negative
      */
     static void check(int result, String operation) {
         if (result < 0) {
-            throw failure(operation + " failed" + describe(result), result);
+            throw Com.failure(operation, operation + " failed" + describe(result), result);
         }
-    }
-
-    /**
-     * Builds the failure raised for a failed call.
-     *
-     * @param message the description of the failure
-     * @param result the {@code HRESULT}
-     * @return the exception
-     */
-    static MediaException.Io failure(String message, int result) {
-        var detail = message + String.format(Locale.ROOT, " (0x%08X)", result);
-        return new MediaException.Io(detail, new IOException(detail));
     }
 
     /**

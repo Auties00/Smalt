@@ -3,7 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CameraPosition;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -201,7 +201,7 @@ class V4l2ControlsTest {
                 hex(V4l2.CID_FOCUS_AUTO) + "=0",
                 hex(V4l2.CID_POWER_LINE_FREQUENCY) + "=" + V4l2.PLF_AUTO,
                 hex(V4l2.CID_POWER_LINE_FREQUENCY) + "=" + V4l2.PLF_60HZ), device.writes);
-        assertThrows(MediaException.Unsupported.class, () -> controls.setAutomatic(CameraControl.BRIGHTNESS, true));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.setAutomatic(CameraControl.BRIGHTNESS, true));
     }
 
     @Test
@@ -219,7 +219,7 @@ class V4l2ControlsTest {
         controls.setAutomatic(CameraControl.EXPOSURE, true);
         assertEquals(List.of(hex(V4l2.CID_EXPOSURE_AUTO) + "=" + V4l2.EXPOSURE_MANUAL,
                 hex(V4l2.CID_EXPOSURE_AUTO) + "=" + V4l2.EXPOSURE_AUTO), device.writes);
-        assertThrows(MediaException.Unsupported.class, () -> controls.set(CameraControl.EXPOSURE, 1000));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.set(CameraControl.EXPOSURE, 1000));
     }
 
     @Test
@@ -263,7 +263,7 @@ class V4l2ControlsTest {
         controls.set(CameraControl.IRIS, 400);
         assertEquals(400, device.values.get(V4l2.CID_IRIS_ABSOLUTE));
         assertTrue(controls.capability(CameraControl.ROLL).isEmpty());
-        assertThrows(MediaException.Unsupported.class, () -> controls.get(CameraControl.ROLL));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.get(CameraControl.ROLL));
     }
 
     @Test
@@ -281,12 +281,12 @@ class V4l2ControlsTest {
     }
 
     @Test
-    @DisplayName("a driver that refuses a request raises an I/O failure, and one without controls offers none")
+    @DisplayName("a driver that refuses a request raises a capture failure, and one without controls offers none")
     void failures() {
         var device = webcam();
         var controls = V4l2Controls.query(device);
         device.failWrites = 1;
-        assertThrows(MediaException.Io.class, () -> controls.set(CameraControl.ZOOM, 200));
+        assertThrows(CaptureException.class, () -> controls.set(CameraControl.ZOOM, 200));
         controls.set(CameraControl.ZOOM, 200);
         assertEquals(List.of(hex(V4l2.CID_ZOOM_ABSOLUTE) + "=200"), device.writes);
         assertEquals(List.of(), V4l2Controls.query((request, argument) -> Posix.ENOTTY).capabilities());

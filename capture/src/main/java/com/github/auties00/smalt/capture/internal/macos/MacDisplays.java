@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -135,7 +134,7 @@ final class MacDisplays {
      * <p>The system prompt is shown only the first time; a permission granted from it takes
      * effect after the application restarts, so a missing permission always fails.
      *
-     * @throws MediaException.Io if the Screen Recording permission is not granted
+     * @throws CaptureException.AccessDenied if the Screen Recording permission is not granted
      */
     static void requireCapturePermission() {
         if (CoreGraphics.screenCaptureAllowed()) {
@@ -150,7 +149,7 @@ final class MacDisplays {
      *
      * @return the failure
      */
-    static MediaException.Io permissionDenied() {
-        return new MediaException.Io(PERMISSION_MESSAGE, new IOException("screen capture access is not granted"));
+    static CaptureException.AccessDenied permissionDenied() {
+        return new CaptureException.AccessDenied(PERMISSION_MESSAGE);
     }
 }

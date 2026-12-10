@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
@@ -11,7 +11,6 @@ import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.concurrent.locks.LockSupport;
@@ -151,9 +150,9 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
      *
      * @param options the frame rate and region; the pointer is never drawn
      * @return the running session
-     * @throws MediaException.Io if the permission is missing or the drawing context cannot
+     * @throws CaptureException if the permission is missing or the drawing context cannot
      * be created
-     * @throws MediaException.Unsupported if the captured area is smaller than 2x2 pixels
+     * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels
      */
     static MacSnapshotSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
         MacDisplays.requireCapturePermission();
@@ -174,14 +173,14 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
     /**
      * Creates the drawing context and starts the capture thread.
      *
-     * @throws MediaException.Io if the context cannot be created
+     * @throws CaptureException if the context cannot be created
      */
     private void start() {
         colorSpace = CoreGraphics.createSrgb();
         context = ObjC.isNull(colorSpace) ? MemorySegment.NULL
                 : CoreGraphics.createBitmapContext(bitmap, sourceWidth, sourceHeight, stride, colorSpace);
         if (ObjC.isNull(context)) {
-            throw new MediaException.Io("cannot create the screen capture bitmap", new IOException("CGBitmapContextCreate failed"));
+            throw new CaptureException.DeviceFailure("CGBitmapContextCreate", "cannot create the screen capture bitmap");
         }
         running = true;
         thread = Thread.ofPlatform().name(THREAD_NAME).daemon(true).start(this::capture);
@@ -195,9 +194,10 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
         while (running) {
             try {
                 if (!snapshot()) {
-                    exchange.fail(new MediaException.Io("cannot capture the screen " + device().name()
-                            + "; it was disconnected or the Screen Recording permission was revoked",
-                            new IOException("CGDisplayCreateImage returned NULL")));
+                    exchange.fail(CoreGraphics.screenCaptureAllowed()
+                            ? new CaptureException.DeviceUnavailable("cannot capture the screen " + device().name()
+                                    + "; it was disconnected")
+                            : MacDisplays.permissionDenied());
                     return;
                 }
                 var timestamp = exchange.micros(System.nanoTime());
@@ -211,8 +211,7 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
                 }
                 exchange.publish(target, timestamp);
             } catch (Throwable failure) {
-                exchange.fail(failure instanceof MediaException.Io io ? io
-                        : new MediaException.Io("screen capture failed", new IOException(String.valueOf(failure), failure)));
+                exchange.fail(failure);
                 return;
             }
             next += intervalNanos;

@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.ScalarConversionKernel;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -548,9 +548,9 @@ class V4l2FrameLayoutTest {
         @Test
         @DisplayName("an unknown field order and a mismatched plane count raise Unsupported")
         void invalid() {
-            assertThrows(MediaException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 48, 10, 0));
-            assertThrows(MediaException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.NV12M, 64, 48, V4l2.FIELD_NONE, 0));
-            assertThrows(MediaException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 1, V4l2.FIELD_NONE, 0));
+            assertThrows(CaptureException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 48, 10, 0));
+            assertThrows(CaptureException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.NV12M, 64, 48, V4l2.FIELD_NONE, 0));
+            assertThrows(CaptureException.Unsupported.class, () -> new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 1, V4l2.FIELD_NONE, 0));
             assertEquals(2, new V4l2FrameLayout(V4l2PixelFormat.YUYV, 64, 1, V4l2.FIELD_TOP, 0).height());
         }
     }

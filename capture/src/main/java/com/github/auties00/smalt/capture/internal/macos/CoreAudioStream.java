@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
@@ -15,7 +15,6 @@ import com.github.auties00.smalt.capture.internal.audio.SampleCodec;
 import com.github.auties00.smalt.capture.internal.audio.RateConverter;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -201,14 +200,15 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened, or another stream owns it exclusively
-     * @throws MediaException.Unsupported if the device cannot run exclusively in the asked format
+     * @throws CaptureException if the device cannot be opened, or another stream owns it exclusively
+     * @throws CaptureException.Unsupported if the device cannot run exclusively in the asked format
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
         var stream = new CoreAudioStream(false, device, resolve(device));
         try {
             stream.openInput(options);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             stream.stop();
             throw failure;
         }
@@ -220,14 +220,15 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the device cannot be opened, or another stream owns it exclusively
-     * @throws MediaException.Unsupported if the device cannot run exclusively in the asked format
+     * @throws CaptureException if the device cannot be opened, or another stream owns it exclusively
+     * @throws CaptureException.Unsupported if the device cannot run exclusively in the asked format
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         var stream = new CoreAudioStream(true, device, resolve(device));
         try {
             stream.openOutput(options);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             stream.stop();
             throw failure;
         }
@@ -238,13 +239,12 @@ final class CoreAudioStream implements DeviceEngine {
      * Resolves the device's audio object.
      *
      * @return the {@code AudioObjectID}
-     * @throws MediaException.Io if no device has the UID
+     * @throws CaptureException if no device has the UID
      */
     private static int resolve(AudioDevice device) {
         var object = CoreAudioDevices.resolve(device.id());
         if (object == 0) {
-            var message = "cannot open the audio device " + device.name() + ": no such device";
-            throw new MediaException.Io(message, new IOException(message));
+            throw new CaptureException.DeviceUnavailable("cannot open the audio device " + device.name() + ": no such device");
         }
         return object;
     }
@@ -254,7 +254,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      */
-    private void openInput(AudioStreamOptions options) {
+    private void openInput(AudioStreamOptions options) throws InterruptedException {
         // TODO: follow a change of the device's rate as CoreAudioTap does; the unit stops delivering until it returns
         var voice = options.voiceProcessing();
         var deviceChannels = voice ? 1 : Math.max(1, CoreAudioDevices.channels(object, CoreAudio.SCOPE_INPUT));
@@ -296,7 +296,7 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      */
-    private void openOutput(AudioStreamOptions options) {
+    private void openOutput(AudioStreamOptions options) throws InterruptedException {
         var deviceChannels = Math.max(1, CoreAudioDevices.channels(object, CoreAudio.SCOPE_OUTPUT));
         var deviceRate = deviceRate(options, deviceChannels);
         plan = StreamPlan.resolve(options, deviceRate, deviceChannels);
@@ -319,7 +319,7 @@ final class CoreAudioStream implements DeviceEngine {
      * Starts the unit, naming the owner when another process holds the device exclusively, which
      * fails the start with a status that does not say so.
      *
-     * @throws MediaException.Io if the unit does not start
+     * @throws CaptureException if the unit does not start
      */
     private void startUnit() {
         var status = CoreAudio.start(unit);
@@ -327,9 +327,11 @@ final class CoreAudioStream implements DeviceEngine {
             return;
         }
         var owner = CoreAudio.intProperty(object, CoreAudio.HOG_MODE, CoreAudio.SCOPE_GLOBAL, CoreAudioHog.NO_OWNER);
-        CoreAudio.check(status, owner == CoreAudioHog.NO_OWNER || owner == ProcessHandle.current().pid() ? "AudioOutputUnitStart"
-                : "the audio device " + device.name() + ": another application (process " + owner
-                  + ") uses the device exclusively; AudioOutputUnitStart");
+        if (owner != CoreAudioHog.NO_OWNER && owner != ProcessHandle.current().pid()) {
+            throw new CaptureException.DeviceBusy("the audio device " + device.name() + ": another application (process "
+                    + owner + ") uses the device exclusively (OSStatus " + status + ")");
+        }
+        CoreAudio.check(status, "AudioOutputUnitStart");
     }
 
     /**
@@ -339,11 +341,12 @@ final class CoreAudioStream implements DeviceEngine {
      * @param options the stream options
      * @param deviceChannels the device's channel count in the stream's direction
      * @return the device's rate in hertz
-     * @throws MediaException.Io if another stream owns the device exclusively
-     * @throws MediaException.Unsupported if an exclusive stream asks for a format the device lacks,
+     * @throws CaptureException if another stream owns the device exclusively
+     * @throws CaptureException.Unsupported if an exclusive stream asks for a format the device lacks,
      * or the device refuses the hog mode
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    private int deviceRate(AudioStreamOptions options, int deviceChannels) {
+    private int deviceRate(AudioStreamOptions options, int deviceChannels) throws InterruptedException {
         var nominal = (int) Math.round(CoreAudio.doubleProperty(object, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, 48_000));
         if (options.shareMode() != AudioShareMode.EXCLUSIVE) {
             return nominal;
@@ -352,7 +355,7 @@ final class CoreAudioStream implements DeviceEngine {
         var channels = options.channels().orElse(deviceChannels);
         var offered = CoreAudioDevices.formats(object, deviceChannels).stream().anyMatch(format -> format.sampleRate() == rate);
         if (channels != deviceChannels || !offered) {
-            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + device.name() + " cannot run exclusively at "
+            throw new CaptureException.Unsupported("exclusive mode", "the audio device " + device.name() + " cannot run exclusively at "
                     + rate + " Hz with " + channels + " channels");
         }
         hold = CoreAudioHog.system().acquire(object, device.name(), playback, rate);
@@ -574,8 +577,7 @@ final class CoreAudioStream implements DeviceEngine {
      * Fails the session after the device disappeared.
      */
     private void lost() {
-        var message = "the audio device " + device.name() + " was removed";
-        var failure = new MediaException.Io(message, new IOException(message));
+        var failure = new CaptureException.DeviceUnavailable("the audio device " + device.name() + " was removed");
         if (captureSession != null) {
             captureSession.fail(failure);
         }

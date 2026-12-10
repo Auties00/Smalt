@@ -1,8 +1,5 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
-
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -88,14 +85,14 @@ final class ScriptedPortalBus implements PortalBus {
     }
 
     @Override
-    public DBusMessage call(DBusMessage call, Duration timeout) {
+    public DBusMessage exchange(DBusMessage call, Duration timeout) {
         var bytes = call.encode(serial++);
         var decoded = DBusMessage.decode(bytes, 0, bytes.length, count -> new int[count]);
         calls.add(decoded);
         if ("org.freedesktop.DBus.Properties".equals(decoded.iface()) && "Get".equals(decoded.member())) {
             var value = properties.get(decoded.body().get(0) + "." + decoded.body().get(1));
             if (value == null) {
-                throw failure("org.freedesktop.DBus.Error.UnknownProperty", "no property " + decoded.body().get(1));
+                return error("org.freedesktop.DBus.Error.UnknownProperty", "no property " + decoded.body().get(1));
             }
             return reply("v", value);
         }
@@ -111,7 +108,7 @@ final class ScriptedPortalBus implements PortalBus {
         }
         var direct = replies.get(member);
         if (direct == null) {
-            throw failure("org.freedesktop.DBus.Error.UnknownMethod", "no method " + member);
+            return error("org.freedesktop.DBus.Error.UnknownMethod", "no method " + member);
         }
         return direct.apply(decoded.body());
     }
@@ -185,10 +182,10 @@ final class ScriptedPortalBus implements PortalBus {
     }
 
     /**
-     * Builds the failure a bus error raises.
+     * Builds an error reply.
      */
-    private static MediaException.Io failure(String name, String detail) {
-        var message = "failed with " + name + ": " + detail;
-        return new MediaException.Io(message, new IOException(message));
+    private static DBusMessage error(String name, String detail) {
+        return new DBusMessage(DBusMessage.ERROR, 0, 0, null, null, null, name, 1, null, PortalClient.PORTAL,
+                "s", List.of(detail));
     }
 }

@@ -9,15 +9,14 @@ import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 
 /**
  * Implements capture on macOS 12 and later, on Apple silicon and Intel, with the system
@@ -91,7 +90,7 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return guard("cannot open the camera " + camera.name(), () -> {
             var objc = bridge();
             return PlatformThreads.call(() -> MacCameraSession.open(objc, camera, mode));
@@ -105,7 +104,7 @@ public final class MacCaptureBackend implements CaptureBackend {
      * its samples in the device's native format.
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return guard("cannot open the camera " + camera.name(), () -> {
             var objc = bridge();
             return new MacCompressedSession(PlatformThreads.call(() -> MacCameraSession.openCompressed(objc, camera, mode)));
@@ -113,11 +112,10 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         return guard("cannot open the screen " + screen.name(), () -> {
             if (!isDisplayId(screen)) {
-                throw new MediaException.Io("the screen " + screen.name() + " is not a macOS display",
-                        new IOException("invalid display id " + screen.id()));
+                throw new CaptureException.DeviceUnavailable("the screen " + screen.name() + " is not a macOS display");
             }
             if (ScreenCaptureKit.AVAILABLE) {
                 var objc = bridge();
@@ -125,16 +123,16 @@ public final class MacCaptureBackend implements CaptureBackend {
             }
             if (CoreGraphics.canSnapshot()) {
                 if (!options.excludedWindows().isEmpty()) {
-                    throw new MediaException.Unsupported.Feature("excluded windows",
+                    throw new CaptureException.Unsupported("excluded windows",
                             "leaving windows out of a screen capture"
                             + " needs ScreenCaptureKit (macOS 12.3 or later)");
                 }
                 if (options.capturesAudio()) {
-                    throw new MediaException.Unsupported.Feature("screen sound", "ScreenCaptureKit captures sound from macOS 13");
+                    throw new CaptureException.Unsupported("screen sound", "ScreenCaptureKit captures sound from macOS 13");
                 }
                 return PlatformThreads.call(() -> MacSnapshotSession.open(screen, options));
             }
-            throw new MediaException.Unsupported.Feature("screen capture",
+            throw new CaptureException.Unsupported("screen capture",
                     "this macOS version offers neither ScreenCaptureKit nor CGDisplayCreateImage");
         });
     }
@@ -145,19 +143,18 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @implNote This implementation streams the display with ScreenCaptureKit in its HDR range, as 10-bit
      * BT.2100 PQ.
      *
-     * @throws MediaException.Unsupported if this macOS is older than 15
+     * @throws CaptureException.Unsupported if this macOS is older than 15
      */
     @Override
-    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         if (!ScreenCaptureKit.AVAILABLE) {
-            throw new MediaException.Unsupported.Feature("HDR screen capture",
+            throw new CaptureException.Unsupported("HDR screen capture",
                     "ScreenCaptureKit captures in high dynamic range"
                     + " from macOS 15");
         }
         return guard("cannot open the screen " + screen.name(), () -> {
             if (!isDisplayId(screen)) {
-                throw new MediaException.Io("the screen " + screen.name() + " is not a macOS display",
-                        new IOException("invalid display id " + screen.id()));
+                throw new CaptureException.DeviceUnavailable("the screen " + screen.name() + " is not a macOS display");
             }
             var objc = bridge();
             return PlatformThreads.call(() -> MacStreamSession.openHdr(objc, screen, options));
@@ -165,7 +162,7 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     @Override
-    public List<CaptureDevice.Window> windows() {
+    public List<CaptureDevice.Window> windows() throws InterruptedException {
         if (!ScreenCaptureKit.AVAILABLE) {
             return List.of();
         }
@@ -178,12 +175,12 @@ public final class MacCaptureBackend implements CaptureBackend {
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported if ScreenCaptureKit is missing (macOS before 12.3)
+     * @throws CaptureException.Unsupported if ScreenCaptureKit is missing (macOS before 12.3)
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
         if (!ScreenCaptureKit.AVAILABLE) {
-            throw new MediaException.Unsupported.Feature("window capture", "window capture needs ScreenCaptureKit (macOS 12.3 or later)");
+            throw new CaptureException.Unsupported("window capture", "window capture needs ScreenCaptureKit (macOS 12.3 or later)");
         }
         return guard("cannot open the window " + window.name(), () -> {
             var objc = bridge();
@@ -246,24 +243,27 @@ public final class MacCaptureBackend implements CaptureBackend {
     }
 
     /**
-     * Runs a backend operation, turning a failure to reach the system frameworks into
-     * {@link MediaException.Io} and a picture too large for the limits into
-     * {@link MediaException.Unsupported}.
+     * Runs a backend operation, turning a system framework or function this macOS lacks into
+     * {@link CaptureException.Unsupported}.
      *
      * @param message what failed, in words
      * @param body the operation
      * @param <T> the type of the result
+     * @param <X> what the operation throws besides {@link CaptureException}
      * @return the result
-     * @throws MediaException the failures of the operation itself
+     * @throws CaptureException the capture failure of the operation
+     * @throws X the other failure of the operation
+     * @throws IllegalCallerException if native access is denied to this module
      */
-    private static <T> T guard(String message, Supplier<T> body) {
+    private static <T, X extends Exception> T guard(String message, CaptureTask<T, X> body) throws CaptureException, X {
         try {
-            return body.get();
-        } catch (MediaException.LimitExceeded tooLarge) {
-            throw new MediaException.Unsupported.Feature("capture size", message + ": " + tooLarge.getMessage());
-        } catch (LinkageError | IllegalCallerException | IllegalStateException failure) {
-            var cause = failure.getCause() != null ? failure.getCause() : failure;
-            throw new MediaException.Io(message + ": " + cause, new IOException(failure));
+            return body.run();
+        } catch (LinkageError failure) {
+            if (failure.getCause() instanceof IllegalCallerException denied) {
+                throw denied;
+            }
+            throw new CaptureException.Unsupported("macos frameworks", message
+                    + ": this macOS lacks a framework or function the capture needs", failure);
         }
     }
 }

@@ -2,8 +2,8 @@ package com.github.auties00.smalt.capture.internal.windows;
 
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -202,8 +202,8 @@ class DirectShowControlsTest {
                 "Get 6", "Set 6 40 " + MANUAL, "Get 4", "Set 4 -7 " + AUTO), lens.calls);
         assertEquals(List.of("Get 13", "Get 7", "Set 13 1 " + MANUAL, "Set 7 3200 " + MANUAL), image.calls);
         assertThrows(IllegalArgumentException.class, () -> controls.set(CameraControl.EXPOSURE, 7000));
-        assertThrows(MediaException.Unsupported.class, () -> controls.setAutomatic(CameraControl.ZOOM, true));
-        assertThrows(MediaException.Unsupported.class, () -> controls.get(CameraControl.TILT));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.setAutomatic(CameraControl.ZOOM, true));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.get(CameraControl.TILT));
     }
 
     @Test

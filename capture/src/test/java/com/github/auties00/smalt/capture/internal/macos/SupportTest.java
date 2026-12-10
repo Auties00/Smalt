@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -13,10 +15,11 @@ import org.junit.jupiter.api.Test;
 import java.lang.foreign.MemorySegment;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -188,34 +191,39 @@ class SupportTest {
         @DisplayName("wrap an NSError into an I/O failure naming the domain and code")
         void wrap() {
             var error = new NsError("AVFoundationErrorDomain", -11814, "Cannot Record");
-            var failure = error.toException("cannot open the camera");
-            assertEquals("cannot open the camera: Cannot Record", failure.getMessage());
-            assertTrue(failure.getCause().getMessage().contains("AVFoundationErrorDomain error -11814"));
+            var failure = error.toException("deviceInputWithDevice:error:", "cannot open the camera");
+            assertEquals("cannot open the camera: Cannot Record (AVFoundationErrorDomain error -11814)", failure.getMessage());
+            assertInstanceOf(CaptureException.DeviceUnavailable.class, failure);
+            assertInstanceOf(CaptureException.DeviceBusy.class, new NsError("AVFoundationErrorDomain", -11815, "").toException("o", "m"));
+            assertInstanceOf(CaptureException.AccessDenied.class, new NsError("AVFoundationErrorDomain", -11852, "").toException("o", "m"));
             assertTrue(error.is("AVFoundationErrorDomain", -11814));
             assertFalse(error.is("AVFoundationErrorDomain", -11800));
-            assertEquals("cannot start", new NsError("d", 1, " ").toException("cannot start").getMessage());
+            var other = assertInstanceOf(CaptureException.DeviceFailure.class, new NsError("d", -11815, " ").toException("start", "cannot start"));
+            assertEquals("cannot start (d error -11815)", other.getMessage());
+            assertEquals("start", other.operation());
+            assertEquals(OptionalInt.of(-11815), other.code());
         }
     }
 
     @Nested
     @DisplayName("platform threads")
     class Threads {
-        private static <T> T direct(Supplier<T> work) {
-            return work.get();
+        private static <T, X extends Exception> T direct(CaptureTask<T, X> work) throws X {
+            return work.run();
         }
 
         @Test
         @DisplayName("run work in place on a platform thread")
         void inPlace() {
             var caller = Thread.currentThread();
-            assertSame(caller, PlatformThreads.call(Thread::currentThread, Threads::direct));
+            assertSame(caller, PlatformThreads.<Thread, RuntimeException>call(Thread::currentThread, Threads::<Thread, RuntimeException>direct));
         }
 
         @Test
         @DisplayName("move work off a virtual thread and hand back its result")
         void offVirtual() throws InterruptedException {
             var ran = new AtomicReference<Thread>();
-            var virtual = Thread.ofVirtual().start(() -> ran.set(PlatformThreads.call(Thread::currentThread, Threads::direct)));
+            var virtual = Thread.ofVirtual().start(() -> ran.set(PlatformThreads.<Thread, RuntimeException>call(Thread::currentThread, Threads::<Thread, RuntimeException>direct)));
             virtual.join();
             assertFalse(ran.get().isVirtual());
             assertEquals("smalt-capture-macos", ran.get().getName());
@@ -228,19 +236,44 @@ class SupportTest {
             var interrupted = new AtomicBoolean();
             var virtual = Thread.ofVirtual().start(() -> {
                 try {
-                    PlatformThreads.call(() -> {
+                    PlatformThreads.<Void, RuntimeException>call(() -> {
                         throw new IllegalStateException("boom");
-                    }, Threads::direct);
+                    }, Threads::<Void, RuntimeException>direct);
                 } catch (Throwable failure) {
                     thrown.set(failure);
                 }
                 Thread.currentThread().interrupt();
-                PlatformThreads.call(() -> 1, Threads::direct);
+                PlatformThreads.<Integer, RuntimeException>call(() -> 1, Threads::<Integer, RuntimeException>direct);
                 interrupted.set(Thread.currentThread().isInterrupted());
             });
             virtual.join();
             assertInstanceOf(IllegalStateException.class, thrown.get());
             assertTrue(interrupted.get());
+        }
+
+        @Test
+        @DisplayName("an interrupt of the caller ends a wait of the moved work, whose interrupt the caller receives")
+        void interruptedWork() throws InterruptedException {
+            var thrown = new AtomicReference<Throwable>();
+            var flag = new AtomicBoolean(true);
+            var working = new CountDownLatch(1);
+            var virtual = Thread.ofVirtual().start(() -> {
+                try {
+                    PlatformThreads.<Void, InterruptedException>call(() -> {
+                        working.countDown();
+                        new CountDownLatch(1).await();
+                        return null;
+                    }, Threads::<Void, InterruptedException>direct);
+                } catch (InterruptedException failure) {
+                    thrown.set(failure);
+                    flag.set(Thread.currentThread().isInterrupted());
+                }
+            });
+            working.await();
+            virtual.interrupt();
+            virtual.join();
+            assertInstanceOf(InterruptedException.class, thrown.get());
+            assertFalse(flag.get());
         }
     }
 }

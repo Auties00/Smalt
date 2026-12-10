@@ -2,8 +2,8 @@ package com.github.auties00.smalt.capture;
 
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -191,11 +191,11 @@ class CaptureOptionsTest {
         @Test
         @DisplayName("a region outside the source, a tiny part of one, and a tiny source are unsupported")
         void unsupported() {
-            assertThrows(MediaException.Unsupported.class, () -> CaptureArea.of(
+            assertThrows(CaptureException.Unsupported.class, () -> CaptureArea.of(
                     ScreenCaptureOptions.builder().region(200, 0, 10, 10).build(), 200, 100, "the screen"));
-            assertThrows(MediaException.Unsupported.class, () -> CaptureArea.of(
+            assertThrows(CaptureException.Unsupported.class, () -> CaptureArea.of(
                     ScreenCaptureOptions.builder().region(199, 0, 10, 10).build(), 200, 100, "the screen"));
-            assertThrows(MediaException.Unsupported.class, () -> CaptureArea.of(ScreenCaptureOptions.defaults(), 1, 100, "x"));
+            assertThrows(CaptureException.Unsupported.class, () -> CaptureArea.of(ScreenCaptureOptions.defaults(), 1, 100, "x"));
         }
     }
 

@@ -1,10 +1,11 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.FrameExchange;
 import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.Native;
@@ -12,12 +13,9 @@ import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -215,7 +213,7 @@ final class PortalScreenSession implements VideoCaptureSession {
                 cast.cursorMode() == ScreenCastPortal.CURSOR_METADATA ? new ScreenCastCursor() : null);
         this.loop = PipeWire.loopNew("smalt-pipewire");
         if (loop.equals(MemorySegment.NULL)) {
-            throw new MediaException.Io("cannot create a PipeWire loop", new IOException("pw_thread_loop_new failed"));
+            throw new CaptureException.DeviceFailure("pw_thread_loop_new", "cannot create a PipeWire loop");
         }
     }
 
@@ -227,14 +225,15 @@ final class PortalScreenSession implements VideoCaptureSession {
      * @param sourceType {@link ScreenCastPortal#SOURCE_MONITOR} or {@link ScreenCastPortal#SOURCE_WINDOW}
      * @param options the rate, region, pointer and persistence settings
      * @return the session
-     * @throws MediaException.Unsupported if PipeWire, the session bus or the portal is missing, or the
+     * @throws CaptureException.Unsupported if PipeWire, the session bus or the portal is missing, or the
      * producer chose a format this session does not convert
-     * @throws MediaException.Io if the user cancels the share, the stream fails, or no format offered
+     * @throws CaptureException if the user cancels the share, the stream fails, or no format offered
      * here matches the producer's, as with a producer of only tiled DMA-BUFs
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    static PortalScreenSession open(CaptureDevice device, long sourceType, ScreenCaptureOptions options) {
+    static PortalScreenSession open(CaptureDevice device, long sourceType, ScreenCaptureOptions options) throws InterruptedException {
         if (!PipeWire.available()) {
-            throw new MediaException.Unsupported.Feature("screen cast",
+            throw new CaptureException.Unsupported("screen cast",
                     "Wayland screen capture needs libpipewire-0.3.so.0");
         }
         var cast = ScreenCastPortal.start(selection(sourceType, options));
@@ -243,7 +242,7 @@ final class PortalScreenSession implements VideoCaptureSession {
             session = new PortalScreenSession(device, cast, options);
             session.connect();
             return session;
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (session != null) {
                 session.close();
             } else {
@@ -273,7 +272,7 @@ final class PortalScreenSession implements VideoCaptureSession {
     /**
      * Connects the stream and waits for the format.
      */
-    private void connect() {
+    private void connect() throws InterruptedException {
         var lookup = MethodHandles.lookup();
         MemorySegment events;
         try {
@@ -306,23 +305,24 @@ final class PortalScreenSession implements VideoCaptureSession {
             context = PipeWire.contextNew(PipeWire.loopOf(loop));
             if (context.equals(MemorySegment.NULL)) {
                 new Posix().close(cast.pipewire());
-                throw new MediaException.Io("cannot create a PipeWire context", new IOException("pw_context_new failed"));
+                throw new CaptureException.DeviceFailure("pw_context_new", "cannot create a PipeWire context");
             }
             var core = PipeWire.connect(context, cast.pipewire());
             if (core.equals(MemorySegment.NULL)) {
-                throw new MediaException.Io("cannot connect to PipeWire through the portal", new IOException("pw_context_connect_fd failed"));
+                throw new CaptureException.DeviceFailure("pw_context_connect_fd", "cannot connect to PipeWire through the portal");
             }
             stream = PipeWire.streamNew(core, "smalt-screen", "media.type=Video media.category=Capture media.role=Screen");
             if (stream.equals(MemorySegment.NULL)) {
-                throw new MediaException.Io("cannot create a PipeWire stream", new IOException("pw_stream_new failed"));
+                throw new CaptureException.DeviceFailure("pw_stream_new", "cannot create a PipeWire stream");
             }
             PipeWire.addListener(stream, hook, events);
             var connected = PipeWire.connectStream(stream, cast.stream().node(), params, 2);
             if (connected < 0) {
-                throw new MediaException.Io("cannot connect to the shared PipeWire node", new IOException("pw_stream_connect returned " + connected));
+                throw new CaptureException.DeviceFailure("pw_stream_connect", connected,
+                        "cannot connect to the shared PipeWire node (" + connected + ")");
             }
             if (PipeWire.loopStart(loop) < 0) {
-                throw new MediaException.Io("cannot start the PipeWire loop", new IOException("pw_thread_loop_start failed"));
+                throw new CaptureException.DeviceFailure("pw_thread_loop_start", "cannot start the PipeWire loop");
             }
             var deadline = System.nanoTime() + Duration.ofSeconds(FORMAT_TIMEOUT_SECONDS).toNanos();
             while (format == null && state != PipeWire.STATE_ERROR) {
@@ -330,27 +330,31 @@ final class PortalScreenSession implements VideoCaptureSession {
                 if (left <= 0) {
                     break;
                 }
-                PipeWire.timedWait(loop, (int) Math.max(1, left));
+                PipeWire.timedWait(loop, 1);
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
             }
             var negotiated = format;
             if (negotiated == null) {
-                throw new MediaException.Io(what + " did not negotiate a format", new IOException(
-                        state == PipeWire.STATE_ERROR ? "the stream failed: " + error : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
+                throw new CaptureException.DeviceFailure("pw_stream_connect", what + " did not negotiate a format: "
+                        + (state == PipeWire.STATE_ERROR ? "the stream failed: " + error
+                        : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
             }
             if (layout(negotiated.format()) == null || !negotiated.mappable()) {
-                throw new MediaException.Unsupported.Feature("screen cast format",
+                throw new CaptureException.Unsupported("screen cast format",
                         "the compositor chose the video format "
                         + negotiated.format() + (negotiated.mappable() ? ""
                         : " in DMA-BUF memory of modifier 0x" + Long.toHexString(negotiated.modifier())));
             }
-            LimitChecks.checkPicture(MediaLimits.DEFAULT, negotiated.width(), negotiated.height());
+            CaptureLimits.checkPicture(what, negotiated.width(), negotiated.height());
             area = CaptureArea.of(options, negotiated.width(), negotiated.height(), what);
             if (device == null) {
                 device = new CaptureDevice.Window(PICKED_WINDOW_PREFIX + cast.stream().node(), "", "", cast.stream().x(),
                         cast.stream().y(), negotiated.width(), negotiated.height());
             }
             var output = options.outputSize().orElse(new ScreenCaptureOptions.Size(area.width(), area.height()));
-            LimitChecks.checkPicture(MediaLimits.DEFAULT, output.width(), output.height());
+            CaptureLimits.checkPicture("the output of the capture", output.width(), output.height());
             originNanos = System.nanoTime();
             exchange = new FrameExchange(output.width(), output.height(), ColorInfo.BT709_LIMITED,
                     FramePacing.periodNanos(rate), System::nanoTime, originNanos);
@@ -400,7 +404,7 @@ final class PortalScreenSession implements VideoCaptureSession {
                 error = message.equals(MemorySegment.NULL) ? "unknown error" : message.reinterpret(4096).getString(0);
                 var target = exchange;
                 if (target != null) {
-                    target.fail(new MediaException.Io("the screen cast failed", new IOException(error)));
+                    target.fail(new CaptureException.DeviceFailure("pw_stream", "the screen cast failed: " + error));
                 }
             } else if (current == PipeWire.STATE_STREAMING) {
                 streamed = true;
@@ -496,8 +500,7 @@ final class PortalScreenSession implements VideoCaptureSession {
         } catch (Throwable failure) {
             var target = exchange;
             if (target != null) {
-                target.fail(failure instanceof MediaException media ? media
-                        : new MediaException.Io("the screen cast failed", new IOException("the frame conversion failed", failure)));
+                target.fail(failure);
             }
         }
     }

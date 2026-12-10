@@ -4,13 +4,13 @@ import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.HdrCaptureSession;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.capture.internal.HdrFrameExchange;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Captures a monitor in high dynamic range at a fixed frame rate, as {@link ScreenCapture} describes, into
@@ -40,12 +40,13 @@ final class HdrScreenSession implements HdrCaptureSession {
      * @param options the capture options; a frame rate above 1000 is served at 1000
      * @param gdi whether to use GDI without trying desktop duplication
      * @return the session
-     * @throws MediaException.Io if the monitor does not exist or it or its sound cannot be captured
-     * @throws MediaException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
+     * @throws CaptureException if the monitor does not exist or it or its sound cannot be captured
+     * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
      * leave out windows or ask for sound the system cannot honor
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static HdrScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi) {
-        Supplier<ScreenGrabber> primary = gdi || !Dxgi.available() ? null : () -> new DuplicationGrabber(screen.id(), true);
+    static HdrScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi) throws InterruptedException {
+        CaptureTask<ScreenGrabber, RuntimeException> primary = gdi || !Dxgi.available() ? null : () -> new DuplicationGrabber(screen.id(), true);
         return new HdrScreenSession(screen, ScreenCapture.start(screen, MemorySegment.NULL, options,
                 primary, () -> new GdiGrabber(screen.id(), null), ScreenGrabber::grabHdr,
                 (width, height) -> new HdrFrameExchange(width, height, 0, System.nanoTime())));

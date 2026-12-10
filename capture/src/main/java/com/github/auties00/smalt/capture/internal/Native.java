@@ -1,12 +1,13 @@
 package com.github.auties00.smalt.capture.internal;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
+
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Binds operating system libraries and runs native work on platform threads, for every capture
@@ -94,18 +95,21 @@ public final class Native {
      *
      * <p>Native state that belongs to an operating system thread (a COM apartment, an autorelease
      * pool) cannot be kept on a virtual thread, which may move between carriers between two calls. An
-     * interrupt of the caller does not abandon the work, which owns that state: the call keeps waiting
-     * and restores the interrupt status afterwards.
+     * interrupt of the caller does not abandon the work, which owns that state: it interrupts the
+     * work's thread and the call keeps waiting. Work that ends its own wait then throws
+     * {@link InterruptedException}, which the caller receives; work that completes returns its result
+     * and the caller's interrupt status is set.
      *
      * @param name the name of the thread
      * @param work the work, including any per-thread setup and teardown
      * @param <T> the type of the result
+     * @param <X> what the work throws besides {@link CaptureException}
      * @return the work's result
-     * @throws IllegalStateException wrapping a checked exception of the work; an unchecked exception
-     * or error of the work is thrown as is
+     * @throws CaptureException the capture failure of the work
+     * @throws X the other failure of the work; an unchecked exception or error is thrown as is too
      */
-    public static <T> T callOnPlatformThread(String name, Supplier<T> work) {
-        var outcome = new Outcome<T>(work);
+    public static <T, X extends Exception> T callOnPlatformThread(String name, CaptureTask<T, X> work) throws CaptureException, X {
+        var outcome = new Outcome<>(work);
         var thread = Thread.ofPlatform().name(name).daemon().start(outcome);
         var interrupted = false;
         while (true) {
@@ -114,33 +118,58 @@ public final class Native {
                 break;
             } catch (InterruptedException exception) {
                 interrupted = true;
+                thread.interrupt();
             }
         }
-        if (interrupted) {
+        if (interrupted && !(outcome.failure instanceof InterruptedException)) {
             Thread.currentThread().interrupt();
         }
-        if (outcome.failure != null) {
-            throw rethrow(outcome.failure);
+        switch (outcome.failure) {
+            case null -> {
+                return outcome.value;
+            }
+            case CaptureException failure -> throw failure;
+            case RuntimeException failure -> throw failure;
+            case Error failure -> throw failure;
+            default -> {
+                // the work declares no other checked exception
+                @SuppressWarnings("unchecked")
+                var failure = (X) outcome.failure;
+                throw failure;
+            }
         }
-        return outcome.value;
+    }
+
+    /**
+     * Throws the failure a capture thread ended with on the thread that reads its session.
+     *
+     * @param failure a {@link CaptureException}, or the unchecked exception or error of a defect
+     * @return never returns normally
+     * @throws CaptureException if {@code failure} is one; an unchecked exception or error is thrown as is
+     */
+    public static RuntimeException raise(Throwable failure) throws CaptureException {
+        if (failure instanceof CaptureException capture) {
+            throw capture;
+        }
+        throw rethrow(failure);
     }
 
     /**
      * Carries the result or failure of work from its thread to the caller, which reads it after joining.
      */
     private static final class Outcome<T> implements Runnable {
-        private final Supplier<T> work;
+        private final CaptureTask<T, ?> work;
         private T value;
         private Throwable failure;
 
-        private Outcome(Supplier<T> work) {
+        private Outcome(CaptureTask<T, ?> work) {
             this.work = work;
         }
 
         @Override
         public void run() {
             try {
-                value = work.get();
+                value = work.run();
             } catch (Throwable thrown) {
                 failure = thrown;
             }

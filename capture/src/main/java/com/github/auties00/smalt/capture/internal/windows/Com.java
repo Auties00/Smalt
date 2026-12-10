@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
@@ -32,7 +31,7 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT_UNALIGNED;
  * argument. The {@code call} overloads look the slot up and invoke it with one of a fixed set of
  * argument shapes, each backed by a single downcall handle that takes the target address as its
  * leading argument, so no handle is created per call. Every method returns the raw
- * {@code HRESULT}; {@link #check(int, String)} turns a failure into a {@link MediaException.Io}.
+ * {@code HRESULT}; {@link #check(int, String)} turns a failure into a {@link CaptureException}.
  *
  * <p>The class also owns COM initialization of the calling thread and the few helpers shared by
  * the Media Foundation, DXGI and GDI bindings: library lookup, GUID constants and UTF-16 string
@@ -48,6 +47,26 @@ final class Com {
      * The {@code E_ACCESSDENIED} result.
      */
     static final int E_ACCESSDENIED = 0x80070005;
+
+    /**
+     * The result {@code HRESULT_FROM_WIN32(ERROR_SHARING_VIOLATION)}.
+     */
+    private static final int E_SHARING_VIOLATION = 0x80070020;
+
+    /**
+     * The result {@code HRESULT_FROM_WIN32(ERROR_BUSY)}.
+     */
+    private static final int E_BUSY = 0x800700AA;
+
+    /**
+     * The result {@code HRESULT_FROM_WIN32(ERROR_DEVICE_NOT_CONNECTED)}.
+     */
+    private static final int E_DEVICE_NOT_CONNECTED = 0x8007048F;
+
+    /**
+     * The result {@code HRESULT_FROM_WIN32(ERROR_DEVICE_REMOVED)}.
+     */
+    private static final int E_DEVICE_REMOVED = 0x80070651;
 
     /**
      * The {@code E_NOTIMPL} result of a method an object does not implement.
@@ -277,11 +296,11 @@ final class Com {
      * @return whether the call must be balanced by {@link #uninitialize()}: {@code false} when the
      * thread already belongs to a single-threaded apartment, which serves the free-threaded
      * objects this package uses equally well
-     * @throws MediaException.Io if COM cannot be initialized
+     * @throws CaptureException if COM cannot be initialized
      */
     static boolean initialize() {
         if (OLE32 == null) {
-            throw failure("COM is not available", 0x80004005);
+            throw new CaptureException.Unsupported("com", "COM is not available on this system");
         }
         int result;
         try {
@@ -295,7 +314,7 @@ final class Com {
         check(result, "CoInitializeEx");
         try {
             keepApartment();
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             uninitialize();
             throw failure;
         }
@@ -430,24 +449,34 @@ final class Com {
      * Throws when an {@code HRESULT} reports a failure.
      *
      * @param operation the name of the failed call, reported in the message
-     * @throws MediaException.Io if {@code result} is negative
+     * @throws CaptureException if {@code result} is negative
      */
     static void check(int result, String operation) {
         if (result < 0) {
-            throw failure(operation + " failed", result);
+            throw failure(operation, operation + " failed", result);
         }
     }
 
     /**
-     * Builds the failure raised for a failed call.
+     * Builds the failure raised for a failed call: the subtype the result identifies, or a
+     * {@link CaptureException.DeviceFailure} carrying it.
      *
-     * @param message the description of the failure
-     * @param result the {@code HRESULT} or Win32 error code
+     * @param operation the name of the failed call
+     * @param message the description of the failure, to which the result is appended
+     * @param result the {@code HRESULT}
      * @return the exception
      */
-    static MediaException.Io failure(String message, int result) {
+    static CaptureException failure(String operation, String message, int result) {
         var detail = message + String.format(Locale.ROOT, " (0x%08X)", result);
-        return new MediaException.Io(detail, new IOException(detail));
+        return switch (result) {
+            case E_ACCESSDENIED -> new CaptureException.AccessDenied(detail);
+            case Wasapi.E_DEVICE_IN_USE, MediaFoundation.MF_E_HW_MFT_FAILED_START_STREAMING,
+                 MediaFoundation.MF_E_VIDEO_RECORDING_DEVICE_PREEMPTED, E_SHARING_VIOLATION, E_BUSY ->
+                    new CaptureException.DeviceBusy(detail);
+            case Wasapi.E_DEVICE_INVALIDATED, MediaFoundation.MF_E_VIDEO_RECORDING_DEVICE_INVALIDATED,
+                 E_DEVICE_NOT_CONNECTED, E_DEVICE_REMOVED -> new CaptureException.DeviceUnavailable(detail);
+            default -> new CaptureException.DeviceFailure(operation, result, detail);
+        };
     }
 
     /**

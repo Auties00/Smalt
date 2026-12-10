@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.VideoDevices;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
@@ -69,7 +69,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("lists cameras with ids, names and valid modes")
-    void cameras() {
+    void cameras() throws InterruptedException {
         for (var camera : VideoDevices.cameras()) {
             assertFalse(camera.id().isEmpty());
             assertFalse(camera.name().isBlank());
@@ -81,7 +81,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("finds the default camera and the cameras by identifier as the list reports them")
-    void cameraLookups() {
+    void cameraLookups() throws InterruptedException {
         var cameras = VideoDevices.cameras();
         assertEquals(cameras.stream().findFirst(), VideoDevices.defaultCamera());
         for (var camera : cameras) {
@@ -115,8 +115,8 @@ class MacCaptureLiveTest {
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             try (var session = VideoDevices.openCapture(screen.get(), 10)) {
                 assertFrames(session, 15);
-            } catch (MediaException.Io permission) {
-                Skip.unlessDevice(!permission.getMessage().contains("Screen Recording"), "screen-permission", permission.getMessage());
+            } catch (CaptureException.AccessDenied permission) {
+                Skip.unlessDevice(false, "screen-permission", permission.getMessage());
                 throw permission;
             }
         });
@@ -124,7 +124,7 @@ class MacCaptureLiveTest {
 
     @Test
     @DisplayName("captures the default camera and closes from another thread")
-    void captureCamera() {
+    void captureCamera() throws InterruptedException {
         requireLive();
         var camera = VideoDevices.defaultCamera();
         Skip.unlessDevice(camera.isPresent(), "camera", "no camera");
@@ -152,8 +152,8 @@ class MacCaptureLiveTest {
                 reader.join();
                 assertNull(last.get());
                 assertNull(session.read());
-            } catch (MediaException.Io denied) {
-                Skip.unlessDevice(!denied.getMessage().contains("camera access"), "camera-permission", denied.getMessage());
+            } catch (CaptureException.AccessDenied denied) {
+                Skip.unlessDevice(false, "camera-permission", denied.getMessage());
                 throw denied;
             }
         });

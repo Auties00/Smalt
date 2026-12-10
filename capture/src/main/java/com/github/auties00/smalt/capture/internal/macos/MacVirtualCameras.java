@@ -2,10 +2,9 @@ package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
@@ -64,8 +63,8 @@ final class MacVirtualCameras {
      * @param height the picture height, positive and even
      * @param frameRate the frame rate stamped on the samples
      * @return the session
-     * @throws MediaException.Io if the device is gone or its stream cannot be started
-     * @throws MediaException.Unsupported if the sink offers no format of the size this backend fills
+     * @throws CaptureException if the device is gone or its stream cannot be started
+     * @throws CaptureException.Unsupported if the sink offers no format of the size this backend fills
      */
     static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate) {
         var device = 0;
@@ -76,25 +75,24 @@ final class MacVirtualCameras {
             }
         }
         if (device == 0) {
-            throw ioFailure("the virtual camera " + camera.id() + " is not connected");
+            throw new CaptureException.DeviceUnavailable("the virtual camera " + camera.id() + " is not connected");
         }
         var stream = sinkStream(device);
         if (stream == 0) {
-            throw new MediaException.Unsupported.Feature("virtual camera", camera.name() + " has no sink stream");
+            throw new CaptureException.Unsupported("virtual camera", camera.name() + " has no sink stream");
         }
         var pixelFormat = selectFormat(stream, camera, width, height);
         try (var arena = Arena.ofConfined()) {
             var queueOut = arena.allocate(ADDRESS);
             var status = CoreMediaIo.copyQueue(stream, queueOut);
             if (status != CoreMediaIo.SUCCESS) {
-                throw ioFailure("CMIOStreamCopyBufferQueue failed for " + camera.name() + " (OSStatus " + status + ")");
+                throw CoreMediaIo.failure("CMIOStreamCopyBufferQueue", status, camera.name());
             }
             var queue = queueOut.get(ADDRESS, 0);
             status = CoreMediaIo.start(device, stream);
             if (status != CoreMediaIo.SUCCESS) {
                 CoreFoundation.release(queue);
-                throw ioFailure("CMIODeviceStartStream failed for " + camera.name() + " (OSStatus " + status
-                        + "): another application may be feeding it");
+                throw CoreMediaIo.failure("CMIODeviceStartStream", status, camera.name() + ", which another application may be feeding");
             }
             return new MacVirtualCameraSession(camera, device, stream, queue, pixelFormat, width, height, frameRate);
         }
@@ -123,7 +121,7 @@ final class MacVirtualCameras {
      * @param width the picture width
      * @param height the picture height
      * @return the pixel format of the current format
-     * @throws MediaException.Unsupported if no offered format fits, or the fitting one cannot be made current
+     * @throws CaptureException.Unsupported if no offered format fits, or the fitting one cannot be made current
      */
     private static int selectFormat(int stream, VirtualCamera camera, int width, int height) {
         var offered = new ArrayList<SinkFormat>();
@@ -137,7 +135,7 @@ final class MacVirtualCameras {
             var now = ObjC.isNull(current) ? null : SinkFormat.of(current);
             var chosen = SinkFormat.choose(offered, now, width, height);
             if (chosen == null) {
-                throw new MediaException.Unsupported.Feature("virtual camera", camera.name() + " takes no " + width
+                throw new CaptureException.Unsupported("virtual camera", camera.name() + " takes no " + width
                         + "x"
                         + height + " picture in y420, 420v, 420f, 2vuy or yuvs (it offers "
                         + describe(offered.isEmpty() && now != null ? List.of(now) : offered) + ")");
@@ -147,7 +145,7 @@ final class MacVirtualCameras {
             }
             var index = offered.indexOf(chosen);
             if (!CoreMediaIo.setObject(stream, CoreMediaIo.STREAM_FORMAT, CoreFoundation.arrayValue(descriptions, index))) {
-                throw new MediaException.Unsupported.Feature("virtual camera", camera.name() + " offers " + chosen
+                throw new CaptureException.Unsupported("virtual camera", camera.name() + " offers " + chosen
                         + " but does not let it be selected (its current format is " + now + ")");
             }
             return chosen.pixelFormat();
@@ -165,16 +163,6 @@ final class MacVirtualCameras {
      */
     private static String describe(List<SinkFormat> formats) {
         return formats.isEmpty() ? "nothing" : formats.stream().map(SinkFormat::toString).collect(Collectors.joining(", "));
-    }
-
-    /**
-     * Builds the failure of a device operation.
-     *
-     * @param message what failed
-     * @return the failure
-     */
-    private static MediaException.Io ioFailure(String message) {
-        return new MediaException.Io(message, new IOException(message));
     }
 
     /**

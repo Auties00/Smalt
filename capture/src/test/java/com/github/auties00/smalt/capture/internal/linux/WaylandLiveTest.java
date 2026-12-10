@@ -3,7 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Skip;
@@ -111,7 +111,7 @@ class WaylandLiveTest {
                 assertEquals(Optional.empty(), session.restoreToken(),
                         "CI's portal answers Start without a restore_token, so the session has none");
             }
-            var refused = assertThrows(MediaException.Unsupported.class, () -> backend.openPickedWindow(options));
+            var refused = assertThrows(CaptureException.Unsupported.class, () -> backend.openPickedWindow(options));
             assertTrue(refused.getMessage().contains("cannot share windows"), refused.getMessage());
         });
     }

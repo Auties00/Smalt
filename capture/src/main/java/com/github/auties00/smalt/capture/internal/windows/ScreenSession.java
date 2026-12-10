@@ -4,15 +4,14 @@ import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.capture.internal.FrameExchange;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 
-import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Captures a monitor or a window at a fixed frame rate, as {@link ScreenCapture} describes, into 8-bit
@@ -40,11 +39,11 @@ final class ScreenSession implements VideoCaptureSession {
      * @param screen the monitor
      * @param options the capture options
      * @return the session
-     * @throws MediaException.Io if the monitor does not exist or it or its sound cannot be captured
-     * @throws MediaException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
+     * @throws CaptureException if the monitor does not exist or it or its sound cannot be captured
+     * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
      * leave out windows or ask for sound the system cannot honor
      */
-    static VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    static VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         return open(screen, options, false);
     }
 
@@ -55,12 +54,13 @@ final class ScreenSession implements VideoCaptureSession {
      * @param options the capture options; a frame rate above 1000 is served at 1000
      * @param gdi whether to use GDI without trying desktop duplication
      * @return the session
-     * @throws MediaException.Io if the monitor does not exist or it or its sound cannot be captured
-     * @throws MediaException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
+     * @throws CaptureException if the monitor does not exist or it or its sound cannot be captured
+     * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
      * leave out windows or ask for sound the system cannot honor
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi) {
-        Supplier<ScreenGrabber> primary = gdi || !Dxgi.available() ? null : () -> new DuplicationGrabber(screen.id(), false);
+    static ScreenSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean gdi) throws InterruptedException {
+        CaptureTask<ScreenGrabber, RuntimeException> primary = gdi || !Dxgi.available() ? null : () -> new DuplicationGrabber(screen.id(), false);
         return start(screen, MemorySegment.NULL, options, primary, () -> new GdiGrabber(screen.id(), null));
     }
 
@@ -71,17 +71,17 @@ final class ScreenSession implements VideoCaptureSession {
      * @param options the capture options; a frame rate above 1000 is served at 1000
      * @param print whether to use {@code PrintWindow} without trying Windows Graphics Capture
      * @return the session
-     * @throws MediaException.Io if the window no longer exists or it or its sound cannot be captured
-     * @throws MediaException.Unsupported if the captured area is smaller than 2x2 pixels, or the system
+     * @throws CaptureException if the window no longer exists or it or its sound cannot be captured
+     * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the system
      * cannot capture the window's sound
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ScreenSession open(CaptureDevice.Window window, ScreenCaptureOptions options, boolean print) {
+    static ScreenSession open(CaptureDevice.Window window, ScreenCaptureOptions options, boolean print) throws InterruptedException {
         var handle = TopWindows.handle(window.id());
         if (handle.equals(MemorySegment.NULL) || !TopWindows.exists(handle)) {
-            throw new MediaException.Io("the window " + window.name() + " no longer exists",
-                    new IOException("IsWindow(" + window.id() + ") is false"));
+            throw new CaptureException.DeviceUnavailable("the window " + window.name() + " no longer exists");
         }
-        Supplier<ScreenGrabber> primary = print || !GraphicsCapture.linked() ? null : () -> new WgcGrabber(handle);
+        CaptureTask<ScreenGrabber, RuntimeException> primary = print || !GraphicsCapture.linked() ? null : () -> new WgcGrabber(handle);
         return start(window, handle, options, primary, () -> new PrintWindowGrabber(handle));
     }
 
@@ -93,7 +93,7 @@ final class ScreenSession implements VideoCaptureSession {
      * @param fallback opens the fallback grabber
      */
     private static ScreenSession start(CaptureDevice device, MemorySegment window, ScreenCaptureOptions options,
-                                       Supplier<ScreenGrabber> primary, Supplier<ScreenGrabber> fallback) {
+                                       CaptureTask<ScreenGrabber, RuntimeException> primary, CaptureTask<ScreenGrabber, RuntimeException> fallback) throws InterruptedException {
         var color = YuvCoefficients.BT709_LIMITED.color();
         return new ScreenSession(device, ScreenCapture.start(device, window, options, primary, fallback,
                 ScreenGrabber::grab, (width, height) -> new FrameExchange(width, height, color)));

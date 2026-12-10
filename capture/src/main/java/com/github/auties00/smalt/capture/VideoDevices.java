@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
 import com.github.auties00.smalt.capture.internal.VideoEventHub;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.track.Rational;
@@ -23,9 +23,15 @@ import java.util.Optional;
  * {@code xdg-desktop-portal} camera portal there), X11 (with the Composite and XFixes extensions) and, in
  * a Wayland session, the {@code xdg-desktop-portal} screen cast portal with PipeWire on Linux. On a
  * platform without a backend the lists are
- * empty and opening a device raises {@link MediaException.Unsupported}. {@link #virtualCameras()} lists the
+ * empty and opening a device raises {@link CaptureException.Unsupported}. {@link #virtualCameras()} lists the
  * virtual cameras this process can feed ({@code v4l2loopback} on Linux, camera extension sinks on macOS).
  * This class is thread-safe.
+ *
+ * <p>The {@link CaptureException} of a camera, screen or window that cannot be opened tells the reasons a
+ * caller can act on apart: it is gone ({@link CaptureException.DeviceUnavailable}), another application holds
+ * it ({@link CaptureException.DeviceBusy}), the system or the user refused access, also by dismissing the
+ * dialog that asks ({@link CaptureException.AccessDenied}), or the request cannot be served
+ * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}.
  *
  * <p>Listing the cameras asks every camera for its modes, which on Windows activates each camera's media
  * source; {@link #defaultCamera()} and {@link #camera(String)} ask only the camera they return.
@@ -48,9 +54,10 @@ public final class VideoDevices {
      * listing may ask the user to allow the camera.
      *
      * @return the cameras, the system's default one first; empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    public static List<CaptureDevice.Camera> cameras() {
+    public static List<CaptureDevice.Camera> cameras() throws InterruptedException {
         return CaptureBackend.current().cameras();
     }
 
@@ -58,7 +65,7 @@ public final class VideoDevices {
      * Lists the screens.
      *
      * @return the screens, the primary one first; empty when capture is unavailable
-     * @throws MediaException.Io if the platform's display enumeration fails
+     * @throws CaptureException if the platform's display enumeration fails
      */
     public static List<CaptureDevice.Screen> screens() {
         return CaptureBackend.current().screens();
@@ -68,9 +75,10 @@ public final class VideoDevices {
      * Returns the system's default camera.
      *
      * @return the camera, or empty when there is none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    public static Optional<CaptureDevice.Camera> defaultCamera() {
+    public static Optional<CaptureDevice.Camera> defaultCamera() throws InterruptedException {
         return CaptureBackend.current().defaultCamera();
     }
 
@@ -78,7 +86,7 @@ public final class VideoDevices {
      * Returns the primary screen.
      *
      * @return the screen, or empty when capture is unavailable
-     * @throws MediaException.Io if the platform's display enumeration fails
+     * @throws CaptureException if the platform's display enumeration fails
      */
     public static Optional<CaptureDevice.Screen> primaryScreen() {
         return screens().stream().findFirst();
@@ -89,9 +97,10 @@ public final class VideoDevices {
      *
      * @param id the identifier, as returned by {@link CaptureDevice#id()}
      * @return the camera, or empty when no camera has that identifier
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    public static Optional<CaptureDevice.Camera> camera(String id) {
+    public static Optional<CaptureDevice.Camera> camera(String id) throws InterruptedException {
         Objects.requireNonNull(id, "id");
         return CaptureBackend.current().camera(id);
     }
@@ -101,7 +110,7 @@ public final class VideoDevices {
      *
      * @param id the identifier, as returned by {@link CaptureDevice#id()}
      * @return the screen, or empty when no screen has that identifier
-     * @throws MediaException.Io if the platform's display enumeration fails
+     * @throws CaptureException if the platform's display enumeration fails
      */
     public static Optional<CaptureDevice.Screen> screen(String id) {
         Objects.requireNonNull(id, "id");
@@ -119,9 +128,10 @@ public final class VideoDevices {
      * picks it, through {@link #openPickedWindowCapture(ScreenCaptureOptions)}.
      *
      * @return the windows; empty when window capture is unavailable
-     * @throws MediaException.Io if the platform's window enumeration fails
+     * @throws CaptureException if the platform's window enumeration fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    public static List<CaptureDevice.Window> windows() {
+    public static List<CaptureDevice.Window> windows() throws InterruptedException {
         return CaptureBackend.current().windows();
     }
 
@@ -130,9 +140,10 @@ public final class VideoDevices {
      *
      * @param id the identifier, as returned by {@link CaptureDevice#id()}
      * @return the window as it is now, or empty when no window has that identifier
-     * @throws MediaException.Io if the platform's window enumeration fails
+     * @throws CaptureException if the platform's window enumeration fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    public static Optional<CaptureDevice.Window> window(String id) {
+    public static Optional<CaptureDevice.Window> window(String id) throws InterruptedException {
         Objects.requireNonNull(id, "id");
         return CaptureBackend.current().window(id);
     }
@@ -149,9 +160,10 @@ public final class VideoDevices {
      * screen arrangement no notification reports.
      *
      * @param listener the listener, called on the dispatch thread
-     * @throws MediaException.Io if the watch cannot be started
+     * @throws CaptureException if the watch cannot be started
+     * @throws InterruptedException if the thread is interrupted while it waits for the first listing of the cameras
      */
-    public static void addListener(VideoDeviceListener listener) {
+    public static void addListener(VideoDeviceListener listener) throws InterruptedException {
         VideoEventHub.instance().add(Objects.requireNonNull(listener, "listener"));
     }
 
@@ -169,10 +181,11 @@ public final class VideoDevices {
      *
      * @param camera the camera to open
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the camera cannot be opened
-     * @throws MediaException.Unsupported if capture is unavailable on this platform
+     * @throws CaptureException if the camera cannot be opened
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
-    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera) {
+    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera) throws InterruptedException {
         return CaptureBackend.current().open(Objects.requireNonNull(camera, "camera"), null);
     }
 
@@ -188,16 +201,17 @@ public final class VideoDevices {
      * @param camera the camera to open
      * @param mode the mode, normally one of {@link CaptureDevice.Camera#modes()}
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the camera cannot be opened
-     * @throws MediaException.Unsupported if capture is unavailable on this platform, the camera cannot
+     * @throws CaptureException if the camera cannot be opened
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform, the camera cannot
      * capture in {@code mode}, or the mode's format is {@link CameraPixelFormat#H264} or
      * {@link CameraPixelFormat#HEVC}
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
-    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera, CaptureMode mode) {
+    public static CameraCaptureSession openCapture(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         Objects.requireNonNull(camera, "camera");
         Objects.requireNonNull(mode, "mode");
         if (mode.format() != null && !mode.format().decodable()) {
-            throw new MediaException.Unsupported.Feature("camera pixel format", "a picture session cannot decode "
+            throw new CaptureException.Unsupported("camera pixel format", "a picture session cannot decode "
                     + mode.format() + "; open it with openCompressedCapture to receive the stream undecoded");
         }
         return CaptureBackend.current().open(camera, mode);
@@ -214,11 +228,12 @@ public final class VideoDevices {
      * {@linkplain CameraPixelFormat#compressed() compressed}
      * @return the session, which the caller closes
      * @throws IllegalArgumentException if the mode's format is {@code null} or not compressed
-     * @throws MediaException.Io if the camera cannot be opened
-     * @throws MediaException.Unsupported if capture is unavailable on this platform or the camera cannot
+     * @throws CaptureException if the camera cannot be opened
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform or the camera cannot
      * capture in {@code mode}
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
-    public static CompressedCaptureSession openCompressedCapture(CaptureDevice.Camera camera, CaptureMode mode) {
+    public static CompressedCaptureSession openCompressedCapture(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         Objects.requireNonNull(camera, "camera");
         Objects.requireNonNull(mode, "mode");
         if (mode.format() == null || !mode.format().compressed()) {
@@ -238,9 +253,9 @@ public final class VideoDevices {
      *
      * @param camera the camera to take the photo with
      * @return the photo, a planar 4:2:0 picture owned by the caller
+     * @throws CaptureException if the camera cannot be opened or stops before delivering a frame
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform
      * @throws InterruptedException if the calling thread is interrupted while waiting for the frame
-     * @throws MediaException.Io if the camera cannot be opened or stops before delivering a frame
-     * @throws MediaException.Unsupported if capture is unavailable on this platform
      */
     public static YuvPicture capturePhoto(CaptureDevice.Camera camera) throws InterruptedException {
         Objects.requireNonNull(camera, "camera");
@@ -260,10 +275,11 @@ public final class VideoDevices {
      * @param fps the frames per second to capture at, positive
      * @return the session, which the caller closes
      * @throws IllegalArgumentException if {@code fps} is not positive
-     * @throws MediaException.Io if the screen cannot be captured
-     * @throws MediaException.Unsupported if capture is unavailable on this platform
+     * @throws CaptureException if the screen cannot be captured
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform
+     * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, int fps) {
+    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, int fps) throws InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Checks.positive("frame rate", fps);
         return CaptureBackend.current().open(screen, ScreenCaptureOptions.builder().frameRate(fps).build());
@@ -279,10 +295,11 @@ public final class VideoDevices {
      * @param screen the screen to capture
      * @param frameRate the frames per second to capture at
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the screen cannot be captured
-     * @throws MediaException.Unsupported if capture is unavailable on this platform
+     * @throws CaptureException if the screen cannot be captured
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform
+     * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, Rational frameRate) {
+    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, Rational frameRate) throws InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Objects.requireNonNull(frameRate, "frameRate");
         return CaptureBackend.current().open(screen, ScreenCaptureOptions.builder().frameRate(frameRate).build());
@@ -307,13 +324,14 @@ public final class VideoDevices {
      * @param options the frame rate, region, output size, pointer, window, sound and persistence settings
      * @return the session, which the caller closes
      * @throws IllegalArgumentException if the region of {@code options} lies outside the screen
-     * @throws MediaException.Io if the screen or its sound cannot be captured, or the user declines to share
+     * @throws CaptureException if the screen or its sound cannot be captured, or the user declines to share
      * it
-     * @throws MediaException.Unsupported if capture is unavailable on this platform, the captured area
+     * @throws CaptureException.Unsupported if capture is unavailable on this platform, the captured area
      * is smaller than 2x2 pixels, or the platform cannot leave out the windows or capture the sound as the
      * options ask
+     * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public static VideoCaptureSession openCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Objects.requireNonNull(options, "options");
         checkRegion(options, screen.width(), screen.height(), "the screen " + screen.name());
@@ -332,12 +350,13 @@ public final class VideoDevices {
      * @param options the frame rate, region, output size, pointer, window and sound settings
      * @return the session, which the caller closes
      * @throws IllegalArgumentException if the region of {@code options} lies outside the screen
-     * @throws MediaException.Io if the screen or its sound cannot be captured
-     * @throws MediaException.Unsupported if the platform has no HDR screen capture (Linux, Windows before
+     * @throws CaptureException if the screen or its sound cannot be captured
+     * @throws CaptureException.Unsupported if the platform has no HDR screen capture (Linux, Windows before
      * 10 1703, macOS before 15), the captured area is smaller than 2x2 pixels, or the platform cannot leave
      * out the windows or capture the sound as the options ask
+     * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
-    public static HdrCaptureSession openHdrCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public static HdrCaptureSession openHdrCapture(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         Objects.requireNonNull(screen, "screen");
         Objects.requireNonNull(options, "options");
         checkRegion(options, screen.width(), screen.height(), "the screen " + screen.name());
@@ -362,11 +381,12 @@ public final class VideoDevices {
      * @return the session, which the caller closes
      * @throws IllegalArgumentException if the region of {@code options} lies outside the window's listed
      * size
-     * @throws MediaException.Io if the window no longer exists, or it or its sound cannot be captured
-     * @throws MediaException.Unsupported if window capture is unavailable on this platform, the captured
+     * @throws CaptureException if the window no longer exists, or it or its sound cannot be captured
+     * @throws CaptureException.Unsupported if window capture is unavailable on this platform, the captured
      * area is smaller than 2x2 pixels, or the platform cannot capture the window's sound
+     * @throws InterruptedException if the thread is interrupted while it waits for the window
      */
-    public static VideoCaptureSession openCapture(CaptureDevice.Window window, ScreenCaptureOptions options) {
+    public static VideoCaptureSession openCapture(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
         Objects.requireNonNull(window, "window");
         Objects.requireNonNull(options, "options");
         checkRegion(options, window.width(), window.height(), "the window " + window.name());
@@ -393,12 +413,13 @@ public final class VideoDevices {
      *
      * @param options the frame rate, region, pointer and persistence settings
      * @return the session, which the caller closes
-     * @throws MediaException.Io if the user dismisses the dialog or the share fails
-     * @throws MediaException.Unsupported if no screen cast portal that shares windows answers on the session
+     * @throws CaptureException if the user dismisses the dialog or the share fails
+     * @throws CaptureException.Unsupported if no screen cast portal that shares windows answers on the session
      * bus, which is the case outside Linux, PipeWire is not installed, or the captured area of the picked
      * window is smaller than 2x2 pixels (as when the region of {@code options} lies outside it)
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to pick a window
      */
-    public static VideoCaptureSession openPickedWindowCapture(ScreenCaptureOptions options) {
+    public static VideoCaptureSession openPickedWindowCapture(ScreenCaptureOptions options) throws InterruptedException {
         Objects.requireNonNull(options, "options");
         return CaptureBackend.current().openPickedWindow(options);
     }
@@ -421,7 +442,7 @@ public final class VideoDevices {
      * </ul>
      *
      * @return the virtual cameras; empty when there is none or the platform has none
-     * @throws MediaException.Io if the platform's device enumeration fails
+     * @throws CaptureException if the platform's device enumeration fails
      */
     public static List<VirtualCamera> virtualCameras() {
         return CaptureBackend.current().virtualCameras();
@@ -442,9 +463,9 @@ public final class VideoDevices {
      * @param frameRate the frames per second the device announces to its readers
      * @return the session, which the caller closes
      * @throws IllegalArgumentException if a dimension is not positive or odd
-     * @throws MediaException.Io if the device cannot be opened, is no longer present, or another process
+     * @throws CaptureException if the device cannot be opened, is no longer present, or another process
      * feeds it
-     * @throws MediaException.Unsupported if the platform has no virtual camera, or the device does not take
+     * @throws CaptureException.Unsupported if the platform has no virtual camera, or the device does not take
      * pictures of that size in a format listed above
      */
     public static VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height,

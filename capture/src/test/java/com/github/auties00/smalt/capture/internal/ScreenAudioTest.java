@@ -4,13 +4,12 @@ import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
-import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -71,7 +70,7 @@ class ScreenAudioTest {
 
     @Test
     @DisplayName("the attached session delivers the video, exposes the sound and closes both")
-    void attach() {
+    void attach() throws InterruptedException {
         var video = new Video();
         var sound = sound();
         var session = ScreenAudio.attach(video, () -> sound);
@@ -88,8 +87,8 @@ class ScreenAudioTest {
     @DisplayName("a sound that fails to open closes the video session and propagates the failure")
     void failure() {
         var video = new Video();
-        var failure = new MediaException.Io("no sound", new IOException("no sound"));
-        assertSame(failure, assertThrows(MediaException.Io.class, () -> ScreenAudio.attach(video, () -> {
+        var failure = new CaptureException.DeviceUnavailable("no sound");
+        assertSame(failure, assertThrows(CaptureException.DeviceUnavailable.class, () -> ScreenAudio.attach(video, () -> {
             throw failure;
         })));
         assertEquals(1, video.closes.get());

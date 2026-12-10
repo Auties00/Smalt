@@ -89,7 +89,7 @@ public final class DeviceEventHub {
     /**
      * Registers a listener, starting the backend's watch if it is the first.
      *
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if the watch cannot be started; the
+     * @throws com.github.auties00.smalt.capture.exception.CaptureException if the watch cannot be started; the
      * listener is then not registered
      */
     public void add(AudioDeviceListener listener) {
@@ -137,7 +137,7 @@ public final class DeviceEventHub {
         thread.start();
         try {
             watch = AudioBackend.current().watch(events::offer);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             events.offer(STOP);
             throw failure;
         }

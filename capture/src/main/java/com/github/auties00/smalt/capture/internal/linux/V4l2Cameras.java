@@ -2,11 +2,13 @@ package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -65,7 +67,7 @@ final class V4l2Cameras {
      * Lists the identifiers of the cameras without enumerating their modes.
      *
      * @return the identifiers in node order
-     * @throws MediaException.Io if {@code /dev} cannot be listed
+     * @throws CaptureException if {@code /dev} cannot be listed
      */
     static List<String> ids() {
         var stableIds = stableIds();
@@ -82,7 +84,7 @@ final class V4l2Cameras {
      * Lists the cameras.
      *
      * @return the cameras in node order
-     * @throws MediaException.Io if {@code /dev} cannot be listed
+     * @throws CaptureException if {@code /dev} cannot be listed
      */
     static List<CaptureDevice.Camera> list() {
         var stableIds = stableIds();
@@ -98,7 +100,7 @@ final class V4l2Cameras {
      * Returns the first camera in node order, querying the nodes before it but none after it.
      *
      * @return the camera, or empty when there is none
-     * @throws MediaException.Io if {@code /dev} cannot be listed
+     * @throws CaptureException if {@code /dev} cannot be listed
      */
     static Optional<CaptureDevice.Camera> first() {
         var stableIds = stableIds();
@@ -122,7 +124,7 @@ final class V4l2Cameras {
         String node;
         try {
             node = Path.of(id).toRealPath().toString();
-        } catch (IOException | RuntimeException exception) {
+        } catch (IOException | InvalidPathException exception) {
             return Optional.empty();
         }
         if (!NODE_PATH.matcher(node).matches() || !id.equals(stableIds().getOrDefault(node, node))) {
@@ -135,7 +137,7 @@ final class V4l2Cameras {
      * Lists the capture node candidates.
      *
      * @return the {@code /dev/videoN} paths in node order; empty when {@code /dev} does not exist
-     * @throws MediaException.Io if {@code /dev} cannot be listed
+     * @throws CaptureException if {@code /dev} cannot be listed
      */
     static List<Path> nodes() {
         if (!Files.isDirectory(DEV)) {
@@ -149,9 +151,9 @@ final class V4l2Cameras {
                 }
             }
         } catch (IOException exception) {
-            throw new MediaException.Io("cannot list " + DEV, exception);
+            throw new CaptureException.DeviceFailure("list " + DEV, "cannot list " + DEV, exception);
         } catch (DirectoryIteratorException exception) {
-            throw new MediaException.Io("cannot list " + DEV, exception.getCause());
+            throw new CaptureException.DeviceFailure("list " + DEV, "cannot list " + DEV, exception.getCause());
         }
         nodes.sort(Comparator.comparingLong(V4l2Cameras::nodeNumber));
         return nodes;
@@ -180,7 +182,7 @@ final class V4l2Cameras {
             }
             var modes = withModes ? V4l2Formats.modes(V4l2Formats.offers(device)) : List.<CaptureMode>of();
             return Optional.of(new CaptureDevice.Camera(id, capability.card(), modes, V4l2Controls.position(device)));
-        } catch (MediaException ignored) {
+        } catch (CaptureException ignored) {
             // The node vanished or misbehaved while being queried: it is not a usable camera.
             return Optional.empty();
         } finally {
@@ -193,23 +195,25 @@ final class V4l2Cameras {
      *
      * @param id the identifier, a node path or a link to one
      * @return the real path of the node
-     * @throws MediaException.Io          if the identifier does not exist
-     * @throws MediaException.Unsupported if the identifier is not a Video4Linux2 capture node
+     * @throws CaptureException          if the identifier does not exist
+     * @throws CaptureException.Unsupported if the identifier is not a Video4Linux2 capture node
      */
     static String nodePath(String id) {
         Path real;
         try {
             real = Path.of(id).toRealPath();
         } catch (NoSuchFileException exception) {
-            throw new MediaException.Io("the camera " + id + " is not connected", exception);
+            throw new CaptureException.DeviceUnavailable("the camera " + id + " is not connected", exception);
+        } catch (AccessDeniedException exception) {
+            throw new CaptureException.AccessDenied("access to the camera " + id + " is denied", exception);
         } catch (IOException exception) {
-            throw new MediaException.Io("cannot resolve the camera " + id, exception);
-        } catch (RuntimeException exception) {
-            throw new MediaException.Unsupported.Feature("v4l2 device", id + " is not a device path");
+            throw new CaptureException.DeviceFailure("realpath", "cannot resolve the camera " + id, exception);
+        } catch (InvalidPathException exception) {
+            throw new CaptureException.Unsupported("v4l2 device", id + " is not a device path");
         }
         var path = real.toString();
         if (!NODE_PATH.matcher(path).matches()) {
-            throw new MediaException.Unsupported.Feature("v4l2 device", id + " is not a Video4Linux2 node");
+            throw new CaptureException.Unsupported("v4l2 device", id + " is not a Video4Linux2 node");
         }
         return path;
     }

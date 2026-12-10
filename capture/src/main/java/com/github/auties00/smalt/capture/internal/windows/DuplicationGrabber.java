@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -278,8 +278,8 @@ final class DuplicationGrabber implements ScreenGrabber {
      *
      * @param deviceName the monitor's GDI device name
      * @param hdr whether to duplicate in floating point for {@link #grabHdr(Yuv16Picture)}
-     * @throws MediaException.Io if DXGI or Direct3D 11 fail, or no DXGI output has that name
-     * @throws MediaException.Unsupported if the system refuses to duplicate the monitor
+     * @throws CaptureException if DXGI or Direct3D 11 fail, or no DXGI output has that name
+     * @throws CaptureException.Unsupported if the system refuses to duplicate the monitor
      */
     DuplicationGrabber(String deviceName, boolean hdr) {
         this.deviceName = deviceName;
@@ -300,18 +300,18 @@ final class DuplicationGrabber implements ScreenGrabber {
             formats.set(JAVA_INT, 0, hdr ? Dxgi.FORMAT_R16G16B16A16_FLOAT : Dxgi.FORMAT_B8G8R8A8_UNORM);
             var found = start();
             if (found == null) {
-                throw Com.failure("no desktop duplication output is named " + deviceName, Dxgi.ERROR_NOT_FOUND);
+                throw new CaptureException.DeviceUnavailable("no desktop duplication output is named " + deviceName);
             }
             this.bounds = found;
             var hr = duplicate();
             if (hr < 0 && !recoverable(hr)) {
-                throw new MediaException.Unsupported.Feature("desktop duplication",
+                throw new CaptureException.Unsupported("desktop duplication",
                         "the system refused to duplicate " + deviceName + String.format(" (0x%08X)", hr));
             }
             if (hr < 0) {
                 retryAt = System.nanoTime() + retryDelay;
             }
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }
@@ -333,7 +333,7 @@ final class DuplicationGrabber implements ScreenGrabber {
      * Creates the factory, finds the monitor's output and creates the device on its adapter.
      *
      * @return the monitor's placement, or {@code null} when no attached output has its name
-     * @throws MediaException.Io if a DXGI or Direct3D call fails
+     * @throws CaptureException if a DXGI or Direct3D call fails
      */
     private Displays.Bounds start() {
         factory = Dxgi.createFactory(slot);
@@ -519,7 +519,7 @@ final class DuplicationGrabber implements ScreenGrabber {
             if (!recoverable(hr)) {
                 release();
             }
-        } catch (MediaException exception) {
+        } catch (CaptureException exception) {
             release();
         }
         schedule(now);
@@ -682,7 +682,7 @@ final class DuplicationGrabber implements ScreenGrabber {
             try {
                 seed = new GdiGrabber(deviceName, bounds);
                 seed.configure(area, cursorShown);
-            } catch (MediaException exception) {
+            } catch (CaptureException exception) {
                 return Result.UNCHANGED;
             }
         }

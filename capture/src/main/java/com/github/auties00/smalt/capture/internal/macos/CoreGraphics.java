@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.lang.foreign.Arena;
@@ -203,14 +204,15 @@ final class CoreGraphics {
      * Lists the active displays.
      *
      * @return their identifiers, the main display first
-     * @throws IllegalStateException if CoreGraphics reports an error
+     * @throws CaptureException if CoreGraphics reports an error
      */
     static int[] activeDisplays() {
         try (var arena = Arena.ofConfined()) {
             var count = arena.allocate(JAVA_INT);
             var error = (int) ACTIVE_DISPLAYS.invokeExact(0, MemorySegment.NULL, count);
             if (error != SUCCESS) {
-                throw new IllegalStateException("CGGetActiveDisplayList failed with CGError " + error);
+                throw new CaptureException.DeviceFailure("CGGetActiveDisplayList", error,
+                        "CGGetActiveDisplayList failed with CGError " + error);
             }
             var capacity = count.get(JAVA_INT, 0);
             if (capacity <= 0) {
@@ -220,12 +222,13 @@ final class CoreGraphics {
             var displays = arena.allocate(JAVA_INT, capacity);
             error = (int) ACTIVE_DISPLAYS.invokeExact(capacity, displays, count);
             if (error != SUCCESS) {
-                throw new IllegalStateException("CGGetActiveDisplayList failed with CGError " + error);
+                throw new CaptureException.DeviceFailure("CGGetActiveDisplayList", error,
+                        "CGGetActiveDisplayList failed with CGError " + error);
             }
             var listed = Math.clamp(count.get(JAVA_INT, 0), 0, capacity);
             return displays.asSlice(0, (long) listed * JAVA_INT.byteSize()).toArray(JAVA_INT);
         } catch (Throwable failure) {
-            throw Native.rethrow(failure);
+            throw Native.raise(failure);
         }
     }
 

@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.util.Objects;
 
@@ -14,6 +13,28 @@ import java.util.Objects;
  * @param description the localized description
  */
 record NsError(String domain, long code, String description) {
+    /**
+     * The domain of the AVFoundation errors.
+     */
+    private static final String AV_FOUNDATION = "AVFoundationErrorDomain";
+
+    /**
+     * The codes {@code AVErrorDeviceAlreadyUsedByAnotherSession},
+     * {@code AVErrorDeviceInUseByAnotherApplication} and
+     * {@code AVErrorDeviceLockedForConfigurationByAnotherProcess}.
+     */
+    private static final int AV_DEVICE_ALREADY_USED = -11804, AV_DEVICE_IN_USE = -11815, AV_DEVICE_LOCKED = -11817;
+
+    /**
+     * The codes {@code AVErrorDeviceWasDisconnected} and {@code AVErrorDeviceNotConnected}.
+     */
+    private static final int AV_DEVICE_DISCONNECTED = -11808, AV_DEVICE_NOT_CONNECTED = -11814;
+
+    /**
+     * The code {@code AVErrorApplicationIsNotAuthorizedToUseDevice}.
+     */
+    private static final int AV_NOT_AUTHORIZED = -11852;
+
     /**
      * Validates the error.
      *
@@ -54,14 +75,31 @@ record NsError(String domain, long code, String description) {
     }
 
     /**
-     * Wraps this error into a capture failure.
+     * Builds the capture failure this error describes: the subtype its domain and code identify, or a
+     * {@link CaptureException.DeviceFailure} carrying the code.
      *
+     * @param operation the name of the failed call
      * @param message what failed, in words
-     * @return the failure, whose message ends with the description and whose cause names the
-     *         domain and code
+     * @return the failure, whose message ends with the description, the domain and the code
      */
-    MediaException.Io toException(String message) {
-        var text = description.isBlank() ? message : message + ": " + description;
-        return new MediaException.Io(text, new IOException(domain + " error " + code + (description.isBlank() ? "" : " (" + description + ")")));
+    CaptureException toException(String operation, String message) {
+        var text = message + (description.isBlank() ? "" : ": " + description) + " (" + domain + " error " + code + ")";
+        if (domain.equals(AV_FOUNDATION)) {
+            switch ((int) code) {
+                case AV_DEVICE_ALREADY_USED, AV_DEVICE_IN_USE, AV_DEVICE_LOCKED -> {
+                    return new CaptureException.DeviceBusy(text);
+                }
+                case AV_DEVICE_DISCONNECTED, AV_DEVICE_NOT_CONNECTED -> {
+                    return new CaptureException.DeviceUnavailable(text);
+                }
+                case AV_NOT_AUTHORIZED -> {
+                    return new CaptureException.AccessDenied(text);
+                }
+                default -> {
+                }
+            }
+        }
+        return code == (int) code ? new CaptureException.DeviceFailure(operation, (int) code, text)
+                : new CaptureException.DeviceFailure(operation, text);
     }
 }

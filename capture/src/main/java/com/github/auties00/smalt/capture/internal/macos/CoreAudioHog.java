@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -75,8 +74,9 @@ final class CoreAudioHog {
          * @param object the device
          * @param rate the rate in hertz
          * @return whether the device runs at the rate
+         * @throws InterruptedException if the thread is interrupted while it waits for the device to apply the rate
          */
-        boolean setNominalRate(int object, int rate);
+        boolean setNominalRate(int object, int rate) throws InterruptedException;
     }
 
     /**
@@ -189,21 +189,22 @@ final class CoreAudioHog {
      * @param playback whether the stream plays
      * @param rate the rate of the stream in hertz, one the device offers
      * @return the stream's share, which {@link #release(Hold)} gives back
-     * @throws MediaException.Io if another process owns the device, or another stream of this
+     * @throws CaptureException if another process owns the device, or another stream of this
      * process owns it in the same direction
-     * @throws MediaException.Unsupported if the device refuses the hog mode or the rate
+     * @throws CaptureException.Unsupported if the device refuses the hog mode or the rate
+     * @throws InterruptedException if the thread is interrupted while it waits for the device to apply the rate
      */
-    Hold acquire(int object, String name, boolean playback, int rate) {
+    Hold acquire(int object, String name, boolean playback, int rate) throws InterruptedException {
         synchronized (lock) {
             var ownership = owned.get(object);
             if (ownership == null) {
                 ownership = take(object, name, rate);
                 owned.put(object, ownership);
             } else if (playback ? ownership.output : ownership.input) {
-                throw busy("the audio device " + name + " already has an exclusive "
+                throw new CaptureException.DeviceBusy("the audio device " + name + " already has an exclusive "
                            + (playback ? "output" : "input") + " stream in this process");
             } else if (ownership.rate != rate) {
-                throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name + " runs exclusively at "
+                throw new CaptureException.Unsupported("exclusive mode", "the audio device " + name + " runs exclusively at "
                         + ownership.rate + " Hz and cannot also run at " + rate + " Hz");
             }
             if (playback) {
@@ -237,7 +238,7 @@ final class CoreAudioHog {
             }
             owned.remove(hold.object);
             if (ownership.previousRate > 0 && ownership.rate != ownership.previousRate) {
-                hardware.setNominalRate(hold.object, ownership.previousRate);
+                restoreRate(hold.object, ownership.previousRate);
             }
             if (hardware.owner(hold.object) == pid) {
                 hardware.toggle(hold.object);
@@ -253,10 +254,10 @@ final class CoreAudioHog {
      * @param rate the rate to run it at, in hertz
      * @return the record of the device
      */
-    private Ownership take(int object, String name, int rate) {
+    private Ownership take(int object, String name, int rate) throws InterruptedException {
         var owner = hardware.owner(object);
         if (owner == pid) {
-            throw busy("the audio device " + name + " is already owned exclusively by code of this process outside this session");
+            throw new CaptureException.DeviceBusy("the audio device " + name + " is already owned exclusively by code of this process outside this session");
         }
         if (owner != NO_OWNER) {
             throw inUse(name, owner);
@@ -266,7 +267,7 @@ final class CoreAudioHog {
             throw inUse(name, hardware.owner(object));
         }
         if (status != 0) {
-            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name
+            throw new CaptureException.Unsupported("exclusive mode", "the audio device " + name
                     + " does not allow exclusive mode (OSStatus " + status + ")");
         }
         owner = hardware.owner(object);
@@ -274,18 +275,43 @@ final class CoreAudioHog {
             if (owner != NO_OWNER) {
                 throw inUse(name, owner);
             }
-            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name + " does not allow exclusive mode");
+            throw new CaptureException.Unsupported("exclusive mode", "the audio device " + name + " does not allow exclusive mode");
         }
         var previous = hardware.nominalRate(object);
-        if (rate != previous && !hardware.setNominalRate(object, rate)) {
-            // the device may still apply a write it did not confirm in time
-            if (previous > 0) {
-                hardware.setNominalRate(object, previous);
+        if (rate != previous) {
+            var applied = false;
+            try {
+                applied = hardware.setNominalRate(object, rate);
+            } finally {
+                if (!applied) {
+                    // the device may still apply a write it did not confirm in time
+                    if (previous > 0) {
+                        restoreRate(object, previous);
+                    }
+                    hardware.toggle(object);
+                }
             }
-            hardware.toggle(object);
-            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + name + " cannot run exclusively at " + rate + " Hz");
+            if (!applied) {
+                throw new CaptureException.Unsupported("exclusive mode", "the audio device " + name
+                        + " cannot run exclusively at " + rate + " Hz");
+            }
         }
         return new Ownership(previous, rate);
+    }
+
+    /**
+     * Writes back the nominal rate a device had; an interrupt ends the wait for the device to apply it,
+     * not the write, and stays set.
+     *
+     * @param object the device
+     * @param rate the rate, in hertz
+     */
+    private void restoreRate(int object, int rate) {
+        try {
+            hardware.setNominalRate(object, rate);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**
@@ -295,19 +321,9 @@ final class CoreAudioHog {
      * @param owner the owning process, or {@link #NO_OWNER} when unknown
      * @return the exception
      */
-    private static MediaException.Io inUse(String name, int owner) {
-        return busy("the audio device " + name + ": another application"
+    private static CaptureException.DeviceBusy inUse(String name, int owner) {
+        return new CaptureException.DeviceBusy("the audio device " + name + ": another application"
                     + (owner == NO_OWNER ? "" : " (process " + owner + ")") + " uses the device exclusively");
-    }
-
-    /**
-     * Builds the failure of a device that is taken.
-     *
-     * @param message the description
-     * @return the exception
-     */
-    private static MediaException.Io busy(String message) {
-        return new MediaException.Io(message, new IOException(message));
     }
 
     /**
@@ -341,7 +357,7 @@ final class CoreAudioHog {
         }
 
         @Override
-        public boolean setNominalRate(int object, int rate) {
+        public boolean setNominalRate(int object, int rate) throws InterruptedException {
             if (CoreAudio.setDoubleProperty(object, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, rate) != 0) {
                 return false;
             }
@@ -349,12 +365,7 @@ final class CoreAudioHog {
                 if (waited >= RATE_TIMEOUT_MILLIS) {
                     return false;
                 }
-                try {
-                    Thread.sleep(RATE_POLL_MILLIS);
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    return false;
-                }
+                Thread.sleep(RATE_POLL_MILLIS);
             }
             return true;
         }

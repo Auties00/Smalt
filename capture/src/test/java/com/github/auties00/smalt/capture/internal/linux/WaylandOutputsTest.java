@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -190,7 +190,7 @@ class WaylandOutputsTest {
     @DisplayName("a compositor without outputs lists none, and a protocol error is malformed")
     void edges() throws Exception {
         assertEquals(List.of(), list(List.of(), true, false));
-        assertThrows(MediaException.Malformed.class, () -> list(List.of(LAPTOP), true, true));
+        assertThrows(CaptureException.DeviceFailure.class, () -> list(List.of(LAPTOP), true, true));
     }
 
     @Test
@@ -199,7 +199,7 @@ class WaylandOutputsTest {
         // a wl_registry.global whose interface string claims 0x7FFFFFFE bytes; its padded length overflows
         var global = ByteBuffer.allocate(20).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(2).putInt(20 << 16).putInt(1).putInt(0x7FFFFFFE).putInt(0);
-        assertThrows(MediaException.Malformed.class, () -> WaylandOutputs.replay(global.array()));
+        assertThrows(CaptureException.DeviceFailure.class, () -> WaylandOutputs.replay(global.array()));
     }
 
     @Test
@@ -208,7 +208,7 @@ class WaylandOutputsTest {
         var socket = directory.resolve("s.sock");
         try (var server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
             server.bind(UnixDomainSocketAddress.of(socket));
-            assertThrows(IOException.class, () -> WaylandOutputs.list(socket, Duration.ofMillis(300)));
+            assertThrows(CaptureException.DeviceFailure.class, () -> WaylandOutputs.list(socket, Duration.ofMillis(300)));
         }
     }
 

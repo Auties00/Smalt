@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaLimits;
-import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Objects;
@@ -129,22 +128,21 @@ final class V4l2FrameLayout {
      * rows for {@code V4L2_FIELD_TOP}, {@code V4L2_FIELD_BOTTOM} and {@code V4L2_FIELD_ALTERNATE}
      * @param field the {@code field} the driver reported
      * @param strides the {@code bytesperline} of each memory plane, {@code 0} for a tight stride
-     * @throws MediaException.Unsupported if the field order is unknown, a stride cannot hold a row,
+     * @throws CaptureException.Unsupported if the field order is unknown, a stride cannot hold a row,
      * the number of strides does not match the format's memory planes, or the frame is smaller than
-     * 2x2
-     * @throws MediaException.LimitExceeded if the frame exceeds the default limits
+     * 2x2 or exceeds the default limits
      */
     V4l2FrameLayout(V4l2PixelFormat format, int width, int bufferRows, int field, int... strides) {
         this.format = Objects.requireNonNull(format, "format");
         if (strides.length != format.memoryPlanes()) {
-            throw new MediaException.Unsupported.Feature("v4l2 planes", format + " has " + format.memoryPlanes()
+            throw new CaptureException.Unsupported("v4l2 planes", format + " has " + format.memoryPlanes()
                     + " memory planes, the driver described " + strides.length);
         }
         var fieldRows = switch (field) {
             case V4l2.FIELD_TOP, V4l2.FIELD_BOTTOM, V4l2.FIELD_ALTERNATE -> true;
             case V4l2.FIELD_ANY, V4l2.FIELD_NONE, V4l2.FIELD_INTERLACED, V4l2.FIELD_INTERLACED_TB,
                  V4l2.FIELD_INTERLACED_BT, V4l2.FIELD_SEQ_TB, V4l2.FIELD_SEQ_BT -> false;
-            default -> throw new MediaException.Unsupported.Feature("v4l2 field order", "the camera delivers field order " + field);
+            default -> throw new CaptureException.Unsupported("v4l2 field order", "the camera delivers field order " + field);
         };
         this.order = switch (field) {
             case V4l2.FIELD_SEQ_TB, V4l2.FIELD_ALTERNATE -> RowOrder.TOP_FIRST;
@@ -154,13 +152,9 @@ final class V4l2FrameLayout {
         };
         this.alternate = field == V4l2.FIELD_ALTERNATE;
         var frameRows = fieldRows ? 2L * bufferRows : bufferRows;
-        if (frameRows > Integer.MAX_VALUE) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, frameRows,
-                    MediaLimits.DEFAULT.maxDimension(), "v4l2 frame of " + width + "x" + frameRows);
-        }
-        LimitChecks.checkPicture(MediaLimits.DEFAULT, width, (int) frameRows);
+        CaptureLimits.checkPicture("the frame of the camera", width, (int) Math.min(Integer.MAX_VALUE, frameRows));
         if (width < 2 || frameRows < 2 || bufferRows < 1) {
-            throw new MediaException.Unsupported.Feature("v4l2 frame size", "frames of " + width + "x" + frameRows + " are too small");
+            throw new CaptureException.Unsupported("v4l2 frame size", "frames of " + width + "x" + frameRows + " are too small");
         }
         this.width = width;
         this.height = (int) frameRows;
@@ -202,12 +196,12 @@ final class V4l2FrameLayout {
         var offset = 0L;
         for (var plane = 0; plane < planes; plane++) {
             if (stride[plane] < rowBytes[plane]) {
-                throw new MediaException.Unsupported.Feature("v4l2 stride", "a stride of " + stride[plane] + " bytes cannot hold "
+                throw new CaptureException.Unsupported("v4l2 stride", "a stride of " + stride[plane] + " bytes cannot hold "
                         + width + " pixels of " + format + " in plane " + plane);
             }
             frameOffset[plane] = (int) Math.min(Integer.MAX_VALUE, offset);
             offset += (long) stride[plane] * rows[plane] * (alternate ? 2 : 1);
-            LimitChecks.checkAllocation(MediaLimits.DEFAULT, offset);
+            CaptureLimits.checkAllocation("the frame of the camera", offset);
         }
         this.frameBytes = format.compressed() ? 0 : (int) offset;
     }

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.VideoDeviceEvent;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -169,7 +170,7 @@ class VideoDeviceWatchTest {
             var events = new LinkedBlockingQueue<VideoDeviceEvent>();
             var watch = new VideoDeviceWatch(() -> {
                 if (fail.get()) {
-                    throw new IllegalStateException("listing failed");
+                    throw new CaptureException.DeviceFailure("list", "listing failed");
                 }
                 return cameras.get();
             }, () -> List.of(LEFT), events::add, Duration.ofHours(1), 1);

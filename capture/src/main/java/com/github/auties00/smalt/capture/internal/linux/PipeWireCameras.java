@@ -1,10 +1,11 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,17 +52,19 @@ final class PipeWireCameras {
      *
      * @return the connection, or {@code null} when PipeWire is missing, no daemon answers, no camera
      * portal answers in a sandbox, or the portal reports no camera
-     * @throws MediaException.Io if the user denies the camera, or the connection fails
+     * @throws CaptureException if the connection fails
+     * @throws CaptureException.AccessDenied if the user denies the camera
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static PipeWireGraph connect() {
-        if (!PipeWire.available()) {
+    static PipeWireGraph connect() throws InterruptedException {
+        if (!PipeWire.graphAvailable()) {
             return null;
         }
         var fd = -1;
         if (sandboxed()) {
             try {
                 fd = CameraPortal.open();
-            } catch (MediaException.Unsupported unsupported) {
+            } catch (CaptureException.Unsupported unsupported) {
                 return null;
             }
             if (fd < 0) {
@@ -76,14 +79,15 @@ final class PipeWireCameras {
      *
      * @param v4l2 the real paths of the Video4Linux2 nodes listed as cameras
      * @return the identifiers, in the order PipeWire announced the nodes
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static List<String> ids(Set<String> v4l2) {
+    static List<String> ids(Set<String> v4l2) throws InterruptedException {
         try (var graph = connect()) {
             if (graph == null) {
                 return List.of();
             }
             return nodes(graph, v4l2).stream().map(node -> PREFIX + node.properties().get("node.name")).toList();
-        } catch (MediaException.Io failure) {
+        } catch (CaptureException failure) {
             return List.of();
         }
     }
@@ -93,8 +97,9 @@ final class PipeWireCameras {
      *
      * @param v4l2 the real paths of the Video4Linux2 nodes listed as cameras
      * @return the cameras, in the order PipeWire announced the nodes
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static List<CaptureDevice.Camera> list(Set<String> v4l2) {
+    static List<CaptureDevice.Camera> list(Set<String> v4l2) throws InterruptedException {
         try (var graph = connect()) {
             if (graph == null) {
                 return List.of();
@@ -104,7 +109,7 @@ final class PipeWireCameras {
                 cameras.add(camera(node, graph.enumFormats(node.id())));
             }
             return List.copyOf(cameras);
-        } catch (MediaException.Io | MediaException.Malformed failure) {
+        } catch (CaptureException failure) {
             return List.of();
         }
     }
@@ -114,8 +119,9 @@ final class PipeWireCameras {
      *
      * @param id the identifier
      * @return the camera, or empty when no PipeWire camera has that identifier
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static Optional<CaptureDevice.Camera> find(String id) {
+    static Optional<CaptureDevice.Camera> find(String id) throws InterruptedException {
         if (!id.startsWith(PREFIX)) {
             return Optional.empty();
         }
@@ -125,7 +131,7 @@ final class PipeWireCameras {
             }
             var node = node(graph, id);
             return node == null ? Optional.empty() : Optional.of(camera(node, graph.enumFormats(node.id())));
-        } catch (MediaException.Io | MediaException.Malformed failure) {
+        } catch (CaptureException failure) {
             return Optional.empty();
         }
     }
@@ -136,7 +142,7 @@ final class PipeWireCameras {
      * @param node the PipeWire node of the camera, with its properties
      * @param params its {@code EnumFormat} parameters
      * @return the camera
-     * @throws MediaException.Malformed if a parameter is malformed
+     * @throws CaptureException.DeviceFailure if a parameter is malformed
      */
     static CaptureDevice.Camera camera(PipeWireGraph.Node node, List<byte[]> params) {
         var properties = node.properties();
@@ -187,7 +193,7 @@ final class PipeWireCameras {
         }
         try {
             return v4l2.contains(Path.of(path).toRealPath().toString());
-        } catch (IOException | RuntimeException unresolved) {
+        } catch (IOException | InvalidPathException unresolved) {
             return false;
         }
     }

@@ -1,8 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
-import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.lang.foreign.MemorySegment;
 
@@ -236,7 +235,7 @@ final class ScreenCastBuffer implements AutoCloseable {
      */
     private void ensureCapacity(int bytes) {
         if (pixels.length < bytes) {
-            LimitChecks.checkAllocation(MediaLimits.DEFAULT, bytes);
+            CaptureLimits.checkAllocation("a frame of the screen cast", bytes);
             pixels = new byte[bytes];
         }
     }

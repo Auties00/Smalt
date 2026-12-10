@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -110,11 +110,13 @@ final class ScreenCastPortal implements AutoCloseable {
      *
      * @param selection what to share
      * @return the cast, which the caller closes
-     * @throws MediaException.Unsupported if no session bus or screen cast portal is reachable, or
+     * @throws CaptureException.Unsupported if no session bus or screen cast portal is reachable, or
      * the portal cannot share the source type
-     * @throws MediaException.Io if the user cancels or the portal fails
+     * @throws CaptureException if the portal fails
+     * @throws CaptureException.AccessDenied if the user cancels
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    static Cast start(Selection selection) {
+    static Cast start(Selection selection) throws InterruptedException {
         return start(DBusConnection.session(PortalClient.CALL_TIMEOUT), selection);
     }
 
@@ -124,15 +126,17 @@ final class ScreenCastPortal implements AutoCloseable {
      * @param bus the connection, owned by the cast from now on
      * @param selection what to share
      * @return the cast, which the caller closes
-     * @throws MediaException.Unsupported if no screen cast portal answers, or it cannot share the
+     * @throws CaptureException.Unsupported if no screen cast portal answers, or it cannot share the
      * source type
-     * @throws MediaException.Io if the user cancels or the portal fails
+     * @throws CaptureException if the portal fails
+     * @throws CaptureException.AccessDenied if the user cancels
+     * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
-    static Cast start(PortalBus bus, Selection selection) {
+    static Cast start(PortalBus bus, Selection selection) throws InterruptedException {
         var portal = new ScreenCastPortal(new PortalClient(bus, SCREEN_CAST, "screen cast"));
         try {
             return portal.run(selection);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             portal.close();
             throw failure;
         }
@@ -141,11 +145,11 @@ final class ScreenCastPortal implements AutoCloseable {
     /**
      * Runs the requests of a cast.
      */
-    private Cast run(Selection selection) {
+    private Cast run(Selection selection) throws InterruptedException {
         var sourceType = selection.sourceType();
         var sourceTypes = portal.unsignedProperty("AvailableSourceTypes");
         if ((sourceTypes & sourceType) == 0) {
-            throw new MediaException.Unsupported.Feature("screen cast", "the screen cast portal cannot share "
+            throw new CaptureException.Unsupported("screen cast", "the screen cast portal cannot share "
                     + (sourceType == SOURCE_MONITOR ? "monitors" : "windows") + " (source types " + sourceTypes + ")");
         }
         var cursorModes = portal.unsignedProperty("AvailableCursorModes");
@@ -171,7 +175,7 @@ final class ScreenCastPortal implements AutoCloseable {
         });
         var streams = streams(started);
         if (streams.isEmpty()) {
-            throw PortalClient.failure("the screen cast portal shared no stream");
+            throw new CaptureException.DeviceFailure("Start", "the screen cast portal shared no stream");
         }
         var token = restorable && selection.persistMode() != PERSIST_NONE ? restoreToken(started) : null;
         var pipewire = portal.openPipeWireRemote(session);
@@ -257,8 +261,11 @@ final class ScreenCastPortal implements AutoCloseable {
             if (session != null) {
                 portal.closeSession(session);
             }
-        } catch (MediaException ignored) {
+        } catch (CaptureException ignored) {
             // the session ends with the connection anyway
+        } catch (InterruptedException interrupted) {
+            // as above; the caller's next wait sees the interrupt
+            Thread.currentThread().interrupt();
         } finally {
             session = null;
             portal.close();

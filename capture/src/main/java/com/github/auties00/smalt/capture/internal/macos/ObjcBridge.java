@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.InterruptedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -219,7 +218,7 @@ final class ObjcBridge {
      * @param streamOutput the implementation of the stream output callback
      * @param streamStopped the implementation of the stream delegate callback
      * @return the class
-     * @throws IllegalStateException if the runtime refuses the class, its variable or a method
+     * @throws CaptureException if the runtime refuses the class, its variable or a method
      */
     private MemorySegment createDelegateClass(MemorySegment captureOutput, MemorySegment streamOutput,
                                               MemorySegment streamStopped) {
@@ -231,13 +230,13 @@ final class ObjcBridge {
             cls = ObjC.allocateClassPair(superclass, name + "_" + attempt);
         }
         if (ObjC.isNull(cls)) {
-            throw new IllegalStateException("cannot allocate the Objective-C delegate class " + name);
+            throw new CaptureException.DeviceFailure("objc_allocateClassPair", "cannot allocate the Objective-C delegate class " + name);
         }
         if (!ObjC.addLongIvar(cls, KEY_VARIABLE)
                 || !ObjC.addMethod(cls, ObjC.selector("captureOutput:didOutputSampleBuffer:fromConnection:"), captureOutput, TypeEncoding.CAPTURE_OUTPUT)
                 || !ObjC.addMethod(cls, ObjC.selector("stream:didOutputSampleBuffer:ofType:"), streamOutput, TypeEncoding.STREAM_OUTPUT)
                 || !ObjC.addMethod(cls, ObjC.selector("stream:didStopWithError:"), streamStopped, TypeEncoding.STREAM_STOPPED)) {
-            throw new IllegalStateException("cannot build the Objective-C delegate class " + name);
+            throw new CaptureException.DeviceFailure("class_addMethod", "cannot build the Objective-C delegate class " + name);
         }
         for (var protocolName : PROTOCOLS) {
             var protocol = ObjC.protocol(protocolName);
@@ -288,12 +287,12 @@ final class ObjcBridge {
      *
      * @param key the sink's key
      * @return the instance, owned by the caller
-     * @throws IllegalStateException if the instance cannot be created
+     * @throws CaptureException if the instance cannot be created
      */
     MemorySegment newDelegate(long key) {
         var instance = ObjC.newInstance(delegateClass);
         if (ObjC.isNull(instance)) {
-            throw new IllegalStateException("cannot create a delegate instance");
+            throw new CaptureException.DeviceFailure("class_createInstance", "cannot create a delegate instance");
         }
         instance.reinterpret(keyOffset + JAVA_LONG.byteSize()).set(JAVA_LONG, keyOffset, key);
         return instance;
@@ -330,9 +329,10 @@ final class ObjcBridge {
      * @param action what is being done, in words, for failure messages
      * @param call sends the message, given the block literal
      * @return the resolved completion
-     * @throws MediaException.Io if the handler is not called in time or the wait is interrupted
+     * @throws CaptureException if the handler is not called in time
+     * @throws InterruptedException if the thread is interrupted while it waits for the handler
      */
-    BlockCompletion await(Handler handler, long timeoutMillis, String action, Consumer<MemorySegment> call) {
+    BlockCompletion await(Handler handler, long timeoutMillis, String action, Consumer<MemorySegment> call) throws InterruptedException {
         var completion = new BlockCompletion();
         var key = registry.register(completion);
         try {
@@ -340,13 +340,9 @@ final class ObjcBridge {
                 call.accept(literal(arena, handler, key));
             }
             if (!completion.await(timeoutMillis)) {
-                throw new MediaException.Io(action + " timed out after " + timeoutMillis + " ms",
-                        new InterruptedIOException(action + " timed out"));
+                throw new CaptureException.DeviceFailure(action, action + " timed out after " + timeoutMillis + " ms");
             }
             return completion;
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new MediaException.Io(action + " was interrupted", new InterruptedIOException(action + " was interrupted"));
         } finally {
             registry.unregister(key);
         }

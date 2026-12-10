@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
@@ -342,6 +341,12 @@ final class Pulse {
 
     private static final Streams STREAMS = FUNCTIONS == null ? null : Streams.load();
 
+    /**
+     * The error codes {@code PA_ERR_ACCESS}, {@code PA_ERR_NOENTITY}, {@code PA_ERR_KILLED} (the server
+     * removed the stream's sink or source) and {@code PA_ERR_BUSY}.
+     */
+    private static final int ERR_ACCESS = 1, ERR_NOENTITY = 5, ERR_KILLED = 12, ERR_BUSY = 26;
+
     private Pulse() {
         throw new AssertionError();
     }
@@ -353,7 +358,7 @@ final class Pulse {
                              MethodHandle mainloopFree, MethodHandle mainloopLock, MethodHandle mainloopUnlock,
                              MethodHandle mainloopWait, MethodHandle mainloopSignal, MethodHandle mainloopApi,
                              MethodHandle contextNew, MethodHandle contextStateCallback, MethodHandle contextConnect,
-                             MethodHandle contextState, MethodHandle contextDisconnect, MethodHandle contextUnref,
+                             MethodHandle contextState, MethodHandle contextErrno, MethodHandle contextDisconnect, MethodHandle contextUnref,
                              MethodHandle sinkList, MethodHandle sourceList, MethodHandle serverInfo,
                              MethodHandle subscribe, MethodHandle subscribeCallback, MethodHandle operationState,
                              MethodHandle operationUnref, MethodHandle proplistGets, MethodHandle strerror,
@@ -380,6 +385,7 @@ final class Pulse {
                         Native.function(pulse, "pa_context_set_state_callback", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS)),
                         Native.function(pulse, "pa_context_connect", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS)),
                         Native.function(pulse, "pa_context_get_state", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
+                        Native.function(pulse, "pa_context_errno", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
                         Native.function(pulse, "pa_context_disconnect", FunctionDescriptor.ofVoid(ADDRESS)),
                         Native.function(pulse, "pa_context_unref", FunctionDescriptor.ofVoid(ADDRESS)),
                         Native.function(pulse, "pa_context_get_sink_info_list", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS)),
@@ -476,13 +482,14 @@ final class Pulse {
     }
 
     /**
-     * Returns the bound functions of the asynchronous streams and volumes.
+     * Returns the bound functions of the asynchronous streams and volumes; callers check
+     * {@link #streamsAvailable()} first.
      *
-     * @throws MediaException.Unsupported if one is missing
+     * @throws IllegalStateException if one is missing
      */
     private static Streams streams() {
         if (STREAMS == null) {
-            throw new MediaException.Unsupported.Feature("pulseaudio", "libpulse.so.0 is missing or lacks the asynchronous stream API");
+            throw new IllegalStateException("libpulse.so.0 is missing or lacks the asynchronous stream API");
         }
         return STREAMS;
     }
@@ -748,13 +755,13 @@ final class Pulse {
     }
 
     /**
-     * Returns the bound functions.
+     * Returns the bound functions; callers check {@link #available()} first.
      *
-     * @throws MediaException.Unsupported if a library is missing
+     * @throws IllegalStateException if a library is missing
      */
     private static Functions functions() {
         if (FUNCTIONS == null) {
-            throw new MediaException.Unsupported.Feature("pulseaudio", "libpulse.so.0 or libpulse-simple.so.0 is not installed");
+            throw new IllegalStateException("libpulse.so.0 or libpulse-simple.so.0 is not installed");
         }
         return FUNCTIONS;
     }
@@ -1041,7 +1048,7 @@ final class Pulse {
      * @param channels the channel count
      * @param bufferBytes the target length of a playback buffer or the fragment size of a recording
      * @return the stream
-     * @throws MediaException.Io if the server refuses the stream
+     * @throws CaptureException if the server refuses the stream
      */
     static MemorySegment simpleNew(int direction, String device, String streamName, int rate, int channels, int bufferBytes) {
         try (var arena = Arena.ofConfined()) {
@@ -1061,12 +1068,12 @@ final class Pulse {
             var stream = (MemorySegment) functions().simpleNew.invokeExact(MemorySegment.NULL, arena.allocateFrom("Smalt"),
                     direction, name, arena.allocateFrom(streamName), spec, MemorySegment.NULL, attributes, error);
             if (stream.equals(MemorySegment.NULL)) {
-                throw failure("cannot open the PulseAudio " + (direction == STREAM_PLAYBACK ? "sink " : "source ")
+                throw failure("pa_simple_new", "cannot open the PulseAudio " + (direction == STREAM_PLAYBACK ? "sink " : "source ")
                         + (device == null ? "(default)" : device), error.get(JAVA_INT, 0));
             }
             return stream;
         } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
+            throw Native.raise(throwable);
         }
     }
 
@@ -1139,15 +1146,36 @@ final class Pulse {
     }
 
     /**
-     * Builds the failure of a request.
+     * Calls {@code pa_context_errno}; called with the loop's lock held.
      *
+     * @param context the context
+     * @return the error code of the context's last failed request
+     */
+    static int error(MemorySegment context) {
+        try {
+            return (int) functions().contextErrno.invokeExact(context);
+        } catch (Throwable throwable) {
+            throw Native.rethrow(throwable);
+        }
+    }
+
+    /**
+     * Builds the failure of a request: the subtype the error identifies, or a
+     * {@link CaptureException.DeviceFailure} carrying it.
+     *
+     * @param operation the name of the failed call
      * @param what what failed
      * @param error the error code
      * @return the failure
      */
-    static MediaException.Io failure(String what, int error) {
-        var cause = new IOException(what + ": " + describe(error));
-        return new MediaException.Io(cause.getMessage(), cause);
+    static CaptureException failure(String operation, String what, int error) {
+        var message = what + ": " + describe(error);
+        return switch (error) {
+            case ERR_ACCESS -> new CaptureException.AccessDenied(message);
+            case ERR_NOENTITY, ERR_KILLED -> new CaptureException.DeviceUnavailable(message);
+            case ERR_BUSY -> new CaptureException.DeviceBusy(message);
+            default -> new CaptureException.DeviceFailure(operation, error, message);
+        };
     }
 
     /**

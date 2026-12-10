@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -533,13 +533,22 @@ final class PipeWire {
     }
 
     /**
-     * Returns the bound functions.
+     * Returns whether the library has the functions of a connection that lists objects.
      *
-     * @throws MediaException.Unsupported if the library is missing
+     * @return whether {@link PipeWireGraph} connections can be opened
+     */
+    static boolean graphAvailable() {
+        return FUNCTIONS != null && GRAPH != null;
+    }
+
+    /**
+     * Returns the bound functions; callers check {@link #available()} first.
+     *
+     * @throws IllegalStateException if the library is missing
      */
     private static Functions functions() {
         if (FUNCTIONS == null) {
-            throw new MediaException.Unsupported.Feature("pipewire", "libpipewire-0.3.so.0 is not installed");
+            throw new IllegalStateException("libpipewire-0.3.so.0 is not installed");
         }
         return FUNCTIONS;
     }
@@ -788,13 +797,14 @@ final class PipeWire {
     }
 
     /**
-     * Returns the bound functions of a connection that lists objects.
+     * Returns the bound functions of a connection that lists objects; callers check
+     * {@link #graphAvailable()} first.
      *
-     * @throws MediaException.Unsupported if the library is missing
+     * @throws IllegalStateException if the library is missing
      */
     private static GraphFunctions graph() {
         if (GRAPH == null) {
-            throw new MediaException.Unsupported.Feature("pipewire", "libpipewire-0.3.so.0 is not installed");
+            throw new IllegalStateException("libpipewire-0.3.so.0 is not installed");
         }
         return GRAPH;
     }
@@ -842,7 +852,7 @@ final class PipeWire {
      * @param object the proxy, which starts with its {@code spa_interface}
      * @param offset the offset of the method in the table
      * @return the method's address and the object to pass first
-     * @throws MediaException.Unsupported if the implementation has no such method
+     * @throws CaptureException.Unsupported if the implementation has no such method
      */
     private static MemorySegment[] method(MemorySegment object, long offset) {
         var iface = object.reinterpret(SPA_INTERFACE.byteSize());
@@ -851,7 +861,7 @@ final class PipeWire {
         var function = funcs.equals(MemorySegment.NULL) ? MemorySegment.NULL
                 : funcs.reinterpret(offset + ADDRESS.byteSize()).get(ADDRESS, offset);
         if (function.equals(MemorySegment.NULL)) {
-            throw new MediaException.Unsupported.Feature("pipewire", "the PipeWire interface has no method at offset " + offset);
+            throw new CaptureException.Unsupported("pipewire", "the PipeWire interface has no method at offset " + offset);
         }
         return new MemorySegment[]{function, data};
     }

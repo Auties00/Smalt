@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.YuvPicture;
 
 /**
@@ -29,7 +29,7 @@ interface ScreenGrabber extends AutoCloseable {
      *
      * @return the planar 4:2:0 picture, valid until the next grab, or {@code null} when the screen
      *         no longer exists
-     * @throws MediaException.Io if the grab fails
+     * @throws CaptureException if the grab fails
      */
     YuvPicture grab();
 

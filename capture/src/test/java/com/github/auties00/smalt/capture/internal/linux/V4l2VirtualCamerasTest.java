@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -160,11 +160,11 @@ class V4l2VirtualCamerasTest {
     void refusals() {
         var busy = new FakeOutput();
         busy.formatError = Posix.EBUSY;
-        assertThrows(MediaException.Io.class,
+        assertThrows(CaptureException.DeviceBusy.class,
                 () -> V4l2VirtualCameraSession.negotiate(busy, "/dev/video9", 64, 48, new Rational(30, 1)));
         var resized = new FakeOutput();
         resized.forcedWidth = 640;
-        var failure = assertThrows(MediaException.Unsupported.class,
+        var failure = assertThrows(CaptureException.Unsupported.class,
                 () -> V4l2VirtualCameraSession.negotiate(resized, "/dev/video9", 64, 48, new Rational(30, 1)));
         assertTrue(failure.getMessage().contains("640x48"), failure.getMessage());
     }

@@ -4,13 +4,12 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -169,9 +168,9 @@ class RingSessionTest {
         void failure() throws InterruptedException {
             var session = new RingCaptureSession(INPUT, voicePlan());
             session.deliver(new float[100], 100, System.nanoTime());
-            session.fail(new MediaException.Io("unplugged", new IOException("unplugged")));
+            session.fail(new CaptureException.DeviceUnavailable("unplugged"));
             assertEquals(100, session.read().frames());
-            assertThrows(MediaException.Io.class, session::read);
+            assertThrows(CaptureException.DeviceUnavailable.class, session::read);
             assertNull(session.read());
         }
 
@@ -264,8 +263,8 @@ class RingSessionTest {
         @DisplayName("throws the device failure once, then discards writes")
         void failure() throws InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());
-            session.fail(new MediaException.Io("unplugged", new IOException("unplugged")));
-            assertThrows(MediaException.Io.class, () -> session.write(new float[10], 0, 10));
+            session.fail(new CaptureException.DeviceUnavailable("unplugged"));
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> session.write(new float[10], 0, 10));
             assertEquals(0, session.write(new float[10], 0, 10));
             assertTrue(session.stopped());
         }

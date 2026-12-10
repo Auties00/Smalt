@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -170,12 +170,12 @@ final class GdiGrabber implements ScreenGrabber {
      * @param deviceName the monitor's GDI device name
      * @param fallback the rectangle to capture when the device has no readable mode, or
      * {@code null} to fail instead
-     * @throws MediaException.Io if GDI is unavailable, the device has no readable mode and no
+     * @throws CaptureException if GDI is unavailable, the device has no readable mode and no
      * fallback is given, or the bitmap cannot be created
      */
     GdiGrabber(String deviceName, Displays.Bounds fallback) {
         if (!Gdi.available()) {
-            throw Com.failure("GDI is not available", 0x80004005);
+            throw new CaptureException.Unsupported("gdi", "GDI is not available on this system");
         }
         this.deviceName = deviceName;
         this.arena = Arena.ofConfined();
@@ -190,7 +190,7 @@ final class GdiGrabber implements ScreenGrabber {
             }
             if (bounds == null) {
                 if (fallback == null) {
-                    throw Com.failure("no screen is named " + deviceName, 0);
+                    throw new CaptureException.DeviceUnavailable("no screen is named " + deviceName);
                 }
                 bounds = fallback;
             }
@@ -200,15 +200,15 @@ final class GdiGrabber implements ScreenGrabber {
             this.y = bounds.y();
             this.screenDc = Gdi.screenDc();
             if (screenDc.equals(MemorySegment.NULL)) {
-                throw Com.failure("GetDC failed", 0);
+                throw new CaptureException.DeviceFailure("GetDC", "GetDC failed");
             }
             this.memoryDc = Gdi.createCompatibleDc(screenDc);
             if (memoryDc.equals(MemorySegment.NULL)) {
-                throw Com.failure("CreateCompatibleDC failed", 0);
+                throw new CaptureException.DeviceFailure("CreateCompatibleDC", "CreateCompatibleDC failed");
             }
             createBitmap(bounds.width(), bounds.height());
             this.nextBoundsCheck = System.nanoTime() + BOUNDS_INTERVAL_NANOS;
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }
@@ -217,7 +217,7 @@ final class GdiGrabber implements ScreenGrabber {
     /**
      * Replaces the bitmap with one of a new size.
      *
-     * @throws MediaException.Io if the bitmap cannot be created
+     * @throws CaptureException if the bitmap cannot be created
      */
     private void createBitmap(int width, int height) {
         releaseBitmap();
@@ -231,7 +231,7 @@ final class GdiGrabber implements ScreenGrabber {
         bitmap = Gdi.createDibSection(memoryDc, bitmapInfo, slot);
         if (bitmap.equals(MemorySegment.NULL) || slot.get(ADDRESS, 0).equals(MemorySegment.NULL)) {
             bitmap = MemorySegment.NULL;
-            throw Com.failure("CreateDIBSection failed", 0);
+            throw new CaptureException.DeviceFailure("CreateDIBSection", "CreateDIBSection failed");
         }
         pixels = slot.get(ADDRESS, 0).reinterpret(4L * width * height);
         replaced = Gdi.selectObject(memoryDc, bitmap);

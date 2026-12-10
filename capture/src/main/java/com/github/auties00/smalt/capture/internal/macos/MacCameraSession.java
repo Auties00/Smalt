@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
@@ -12,7 +12,6 @@ import com.github.auties00.smalt.capture.internal.PacketQueue;
 import com.github.auties00.smalt.capture.internal.convert.CompressedFrames;
 import com.github.auties00.smalt.image.YuvPicture;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.List;
@@ -140,10 +139,11 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      *
      * @param mode the requested mode, or {@code null} for the device's active one
      * @return the running session
-     * @throws MediaException.Io if access is denied, the camera is gone or does not start
-     * @throws MediaException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws CaptureException if access is denied, the camera is gone or does not start
+     * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode) {
+    static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return open(bridge, camera, mode, false);
     }
 
@@ -158,10 +158,11 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param camera the camera to open
      * @param mode the requested mode, whose format is compressed
      * @return the session, whose samples {@link #packets()} queues
-     * @throws MediaException.Io if the camera cannot be opened
-     * @throws MediaException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws CaptureException if the camera cannot be opened
+     * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    static MacCameraSession openCompressed(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode) {
+    static MacCameraSession openCompressed(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         return open(bridge, camera, mode, true);
     }
 
@@ -172,7 +173,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param compressed whether the samples are passed through undecoded
      * @return the session
      */
-    private static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) {
+    private static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) throws InterruptedException {
         authorize(bridge);
         var id = CoreFoundation.createString(camera.id());
         MemorySegment device;
@@ -182,27 +183,26 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
             CoreFoundation.release(id);
         }
         if (ObjC.isNull(device)) {
-            throw new MediaException.Io("the camera " + camera.name() + " is not connected",
-                    new IOException("no AVCaptureDevice has the unique id " + camera.id()));
+            throw new CaptureException.DeviceUnavailable("the camera " + camera.name() + " is not connected");
         }
         MacCameraSession session = null;
         try {
             var formatArray = ObjC.id(device, AvFoundation.FORMATS);
             var formats = MacCameras.formats(formatArray);
             var selection = mode == null ? activeSelection(camera, device, formatArray, formats)
-                    : CameraFormats.select(formats, mode).orElseThrow(() -> new MediaException.Unsupported.Feature("capture mode",
+                    : CameraFormats.select(formats, mode).orElseThrow(() -> new CaptureException.Unsupported("capture mode",
                     "the camera " + camera.name() + " cannot capture at " + mode.width() + "x" + mode.height()
                             + " and " + mode.frameRate() + " frames per second"));
             var width = selection.mode().width() & ~1;
             var height = selection.mode().height() & ~1;
             if (width == 0 || height == 0) {
-                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name()
+                throw new CaptureException.Unsupported("capture mode", "the camera " + camera.name()
                         + " reports a " + selection.mode().width() + "x" + selection.mode().height() + " format");
             }
             var family = selection.mode().format();
             var packets = compressed && family != null && family.compressed() ? new PacketQueue(family) : null;
             if (compressed && packets == null) {
-                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name()
+                throw new CaptureException.Unsupported("capture mode", "the camera " + camera.name()
                         + " offers no compressed format for " + mode);
             }
             session = new MacCameraSession(bridge, camera, device, width, height, selection.mode(), packets);
@@ -222,9 +222,10 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
     /**
      * Checks the camera permission, asking the user when it was never asked.
      *
-     * @throws MediaException.Io if access is denied or restricted, or the prompt is not answered
+     * @throws CaptureException if access is denied or restricted, or the prompt is not answered
+     * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
-    private static void authorize(ObjcBridge bridge) {
+    private static void authorize(ObjcBridge bridge) throws InterruptedException {
         var status = ObjC.integer(AvFoundation.CAPTURE_DEVICE, AvFoundation.AUTHORIZATION_STATUS, AvFoundation.MEDIA_TYPE_VIDEO);
         if (status == AvFoundation.AUTHORIZATION_NOT_DETERMINED) {
             var completion = bridge.await(ObjcBridge.Handler.FLAG, ACCESS_TIMEOUT_MILLIS, "the camera permission prompt",
@@ -235,8 +236,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
         } else if (status == AvFoundation.AUTHORIZATION_DENIED) {
             throw denied();
         } else if (status == AvFoundation.AUTHORIZATION_RESTRICTED) {
-            throw new MediaException.Io("camera access is restricted on this Mac by a management profile or parental controls",
-                    new IOException("AVAuthorizationStatusRestricted"));
+            throw new CaptureException.AccessDenied(
+                    "camera access is restricted on this Mac by a management profile or parental controls");
         }
     }
 
@@ -245,9 +246,9 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      *
      * @return the failure
      */
-    private static MediaException.Io denied() {
-        return new MediaException.Io("camera access is denied to this application; allow it in System Settings"
-                + " > Privacy & Security > Camera", new IOException("AVAuthorizationStatusDenied"));
+    private static CaptureException.AccessDenied denied() {
+        return new CaptureException.AccessDenied("camera access is denied to this application; allow it in System Settings"
+                + " > Privacy & Security > Camera");
     }
 
     /**
@@ -257,7 +258,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param formatArray the device's {@code formats} array
      * @param formats the formats read from it
      * @return the selection
-     * @throws MediaException.Io if the device reports no usable format
+     * @throws CaptureException.Unsupported if the device reports no usable format
      */
     private static CameraFormats.Selection activeSelection(CaptureDevice.Camera camera, MemorySegment device,
                                                            MemorySegment formatArray, List<CameraFormats.Format> formats) {
@@ -271,8 +272,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
                 selection = CameraFormats.select(formats, modes.getFirst());
             }
         }
-        return selection.orElseThrow(() -> new MediaException.Io("the camera " + camera.name() + " reports no usable format",
-                new IOException("no AVCaptureDeviceFormat has a size and a frame rate")));
+        return selection.orElseThrow(() -> new CaptureException.Unsupported("capture mode",
+                "the camera " + camera.name() + " reports no format with a size and a frame rate"));
     }
 
     /**
@@ -280,38 +281,37 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      *
      * @param format the {@code AVCaptureDeviceFormat} to activate
      * @param duration the frame duration to configure
-     * @throws MediaException.Io if a step fails or the session does not start
+     * @throws CaptureException if a step fails or the session does not start
      */
     private void start(MemorySegment format, CmTime duration) {
         try (var arena = Arena.ofConfined()) {
             var error = arena.allocate(ADDRESS);
             input = ObjC.retain(ObjC.id(AvFoundation.DEVICE_INPUT, AvFoundation.INPUT_WITH_DEVICE, device, error));
             if (ObjC.isNull(input)) {
-                throw failure("cannot open the camera", error);
+                throw failure("deviceInputWithDevice:error:", "cannot open the camera", error);
             }
             captureSession = ObjC.newInstance(AvFoundation.CAPTURE_SESSION);
             output = ObjC.newInstance(AvFoundation.VIDEO_DATA_OUTPUT);
             if (ObjC.isNull(captureSession) || ObjC.isNull(output)) {
-                throw new MediaException.Io("cannot create the capture session", new IOException("AVCaptureSession init failed"));
+                throw new CaptureException.DeviceFailure("AVCaptureSession init", "cannot create the capture session");
             }
             var locked = false;
             ObjC.call(captureSession, AvFoundation.BEGIN_CONFIGURATION);
             try {
                 if (!ObjC.bool(captureSession, AvFoundation.CAN_ADD_INPUT, input)) {
-                    throw new MediaException.Io("the camera cannot be added to a capture session",
-                            new IOException("canAddInput: returned NO"));
+                    throw new CaptureException.DeviceFailure("canAddInput:", "the camera cannot be added to a capture session");
                 }
                 ObjC.call(captureSession, AvFoundation.ADD_INPUT, input);
                 if (!ObjC.bool(captureSession, AvFoundation.CAN_ADD_OUTPUT, output)) {
-                    throw new MediaException.Io("the camera output cannot be added to a capture session",
-                            new IOException("canAddOutput: returned NO"));
+                    throw new CaptureException.DeviceFailure("canAddOutput:",
+                            "the camera output cannot be added to a capture session");
                 }
                 ObjC.call(captureSession, AvFoundation.ADD_OUTPUT, output);
                 configureOutput();
                 error.set(ADDRESS, 0, MemorySegment.NULL);
                 locked = ObjC.bool(device, AvFoundation.LOCK_FOR_CONFIGURATION, error);
                 if (!locked) {
-                    throw failure("cannot configure the camera", error);
+                    throw failure("lockForConfiguration:", "cannot configure the camera", error);
                 }
                 ObjC.call(device, AvFoundation.SET_ACTIVE_FORMAT, format);
                 setFrameDuration(duration);
@@ -331,7 +331,7 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
                 ObjC.call(device, AvFoundation.UNLOCK_FOR_CONFIGURATION);
             }
             if (!ObjC.bool(captureSession, AvFoundation.IS_RUNNING)) {
-                throw new MediaException.Io("the camera did not start", new IOException("AVCaptureSession is not running"));
+                throw new CaptureException.DeviceFailure("startRunning", "the camera did not start");
             }
         }
     }
@@ -433,13 +433,14 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
     /**
      * Builds the failure of a call that reported an {@code NSError}.
      *
+     * @param operation the name of the call
      * @param message what failed
      * @param error the out-parameter the call wrote
      * @return the failure
      */
-    private static MediaException.Io failure(String message, MemorySegment error) {
+    private static CaptureException failure(String operation, String message, MemorySegment error) {
         var nsError = NsError.read(error.get(ADDRESS, 0));
-        return nsError != null ? nsError.toException(message) : new MediaException.Io(message, new IOException(message));
+        return nsError != null ? nsError.toException(operation, message) : new CaptureException.DeviceFailure(operation, message);
     }
 
     /**
@@ -519,11 +520,9 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
 
     @Override
     public void failed(Throwable failure) {
-        var error = failure instanceof MediaException.Io io ? io
-                : new MediaException.Io("camera capture failed", new IOException(String.valueOf(failure), failure));
-        exchange.fail(error);
+        exchange.fail(failure);
         if (packets != null) {
-            packets.fail(error);
+            packets.fail(failure);
         }
     }
 

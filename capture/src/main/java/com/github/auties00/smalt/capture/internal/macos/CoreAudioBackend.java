@@ -6,13 +6,12 @@ import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.PollingDeviceWatch;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
@@ -102,21 +101,21 @@ public final class CoreAudioBackend implements AudioBackend {
     }
 
     @Override
-    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) {
+    public AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options) throws InterruptedException {
         return CoreAudioStream.openCapture(device, options);
     }
 
     @Override
-    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) {
+    public AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options) throws InterruptedException {
         return CoreAudioStream.openPlayback(device, options);
     }
 
     /**
      * {@inheritDoc}
      *
-     * @throws MediaException.Unsupported if the system is older than macOS 14.2, which introduced
-     * process taps, the user refused the System Audio Recording permission, or {@code options} asks
-     * for the exclusive mode
+     * @throws CaptureException.AccessDenied if the user refused the System Audio Recording permission
+     * @throws CaptureException.Unsupported if the system is older than macOS 14.2, which introduced
+     * process taps, or {@code options} asks for the exclusive mode
      */
     @Override
     public AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options) {
@@ -131,18 +130,17 @@ public final class CoreAudioBackend implements AudioBackend {
      * @implNote This implementation taps the first stream of the default output for the processes of
      * the tree that are audio clients when the session opens ({@code kAudioHardwarePropertyProcessObjectList}).
      *
-     * @throws MediaException.Unsupported if the system is older than macOS 14.2, which introduced
-     * process taps, or the user refused the System Audio Recording permission
-     * @throws MediaException.Io if there is no default output or the tap cannot be created
+     * @throws CaptureException if there is no default output or the tap cannot be created
+     * @throws CaptureException.AccessDenied if the user refused the System Audio Recording permission
+     * @throws CaptureException.Unsupported if the system is older than macOS 14.2, which introduced
+     * process taps
      */
     @Override
     public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) {
         requireProcessTaps(CoreAudio.processTapsAvailable());
         requireTapPermission(CoreAudio.tapPermission());
-        var output = CoreAudioDevices.output(null).orElseThrow(() -> {
-            var message = "cannot capture the sound of a process: there is no default output";
-            return new MediaException.Io(message, new IOException(message));
-        });
+        var output = CoreAudioDevices.output(null).orElseThrow(() -> new CaptureException.DeviceUnavailable(
+                "cannot capture the sound of a process: there is no default output"));
         var include = mode == ProcessLoopbackMode.INCLUDE_TREE;
         return CoreAudioTap.openProcesses(ProcessLoopbackDevice.of(processId, include), output,
                 processObjects(processId, CoreAudio.processObjects()), include, options);
@@ -191,11 +189,11 @@ public final class CoreAudioBackend implements AudioBackend {
      * Fails on a system without process taps.
      *
      * @param available whether the system has them
-     * @throws MediaException.Unsupported if it has not
+     * @throws CaptureException.Unsupported if it has not
      */
     static void requireProcessTaps(boolean available) {
         if (!available) {
-            throw new MediaException.Unsupported.Feature("loopback capture",
+            throw new CaptureException.Unsupported("loopback capture",
                     "loopback capture needs macOS 14.2 or later");
         }
     }
@@ -204,11 +202,11 @@ public final class CoreAudioBackend implements AudioBackend {
      * Fails when the user refused the permission.
      *
      * @param permission the state from {@link CoreAudio#tapPermission()}
-     * @throws MediaException.Unsupported if the permission was refused
+     * @throws CaptureException.AccessDenied if the permission was refused
      */
     static void requireTapPermission(int permission) {
         if (permission == CoreAudio.TAP_PERMISSION_DENIED) {
-            throw new MediaException.Unsupported.Feature("loopback capture",
+            throw new CaptureException.AccessDenied(
                     "the user refused this application the System Audio Recording permission (System Settings, Privacy & Security)");
         }
     }

@@ -209,7 +209,7 @@ final class PulseDevices {
             var link = Files.readSymbolicLink(Path.of("/proc/asound").resolve(id)).getFileName().toString();
             var matcher = CARD_LINK.matcher(link);
             return matcher.matches() ? Optional.of(Integer.parseInt(matcher.group(1))) : Optional.empty();
-        } catch (IOException | RuntimeException exception) {
+        } catch (IOException | IllegalArgumentException exception) {
             return Optional.empty();
         }
     }

@@ -1,9 +1,7 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.YuvPicture;
-
-import java.io.IOException;
 
 /**
  * Delivers the frames of an open camera and adjusts its settings.
@@ -39,14 +37,14 @@ public interface CameraCaptureSession extends VideoCaptureSession {
      * @implSpec The default implementation copies the picture of the next {@link #read()}.
      *
      * @return the photo
+     * @throws CaptureException if the camera fails, stops or the session is closed before a frame arrives
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io if the camera fails, stops or the session is closed before a frame arrives
      */
     default YuvPicture capturePhoto() throws InterruptedException {
         var frame = read();
         if (frame == null) {
-            var message = "the camera " + device().name() + " stopped before delivering a frame";
-            throw new MediaException.Io(message, new IOException(message));
+            throw new CaptureException.DeviceUnavailable("the camera " + device().name()
+                    + " stopped before delivering a frame");
         }
         var picture = frame.picture();
         var builder = picture.toBuilder().luma(picture.y().clone(), picture.yStride());

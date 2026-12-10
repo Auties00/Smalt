@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture;
 
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -37,7 +37,7 @@ import java.util.Optional;
  *   <li>macOS: a ScreenCaptureKit stream in the HDR range of the display (macOS 15 and later), in 10-bit
  *       BT.2100 PQ as the system renders it.</li>
  *   <li>Linux: not available (neither X11 nor the screen cast portal deliver HDR); opening throws
- *       {@link MediaException.Unsupported}.</li>
+ *       {@link CaptureException.Unsupported}.</li>
  * </ul>
  *
  * <p>A session is read by one thread at a time; {@link #close()} may be called from any thread, also while
@@ -81,8 +81,8 @@ public interface HdrCaptureSession extends AutoCloseable {
      *
      * @return the frame, valid until the next call, or {@code null} once the session is closed or the
      * screen is gone
+     * @throws CaptureException if the capture fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io if the capture fails
      */
     Frame read() throws InterruptedException;
 

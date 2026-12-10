@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.IntFunction;
 
 /**
  * A D-Bus message and its little-endian wire encoding, as the D-Bus specification defines it.
@@ -22,7 +21,7 @@ import java.util.function.IntFunction;
  * {@link Variant}, an array a {@link List} except an array of dictionary entries, which is a
  * {@link Map}, and a structure a {@link List} of its fields. Decoding checks every length, alignment
  * and nesting depth against the bytes received, so a malformed message raises
- * {@link MediaException.Malformed} instead of reading out of bounds.
+ * {@link CaptureException.DeviceFailure} instead of reading out of bounds.
  *
  * @param type the message type: {@link #METHOD_CALL}, {@link #METHOD_RETURN}, {@link #ERROR} or
  * {@link #SIGNAL}
@@ -240,6 +239,31 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
     }
 
     /**
+     * Builds the failure raised for bytes that are not a valid message.
+     *
+     * @param message the description of the violation
+     * @return the failure
+     */
+    private static CaptureException.DeviceFailure malformed(String message) {
+        return new CaptureException.DeviceFailure("read D-Bus message", message);
+    }
+
+    /**
+     * Supplies the descriptors received with a message.
+     */
+    @FunctionalInterface
+    interface Descriptors {
+        /**
+         * Takes the descriptors of a message.
+         *
+         * @param count the number of descriptors the header of the message names
+         * @return the descriptors
+         * @throws CaptureException if fewer arrived
+         */
+        int[] take(int count) throws CaptureException;
+    }
+
+    /**
      * Returns the length of the message that starts a buffer, once its fixed header is there.
      *
      * @param buffer the received bytes
@@ -247,7 +271,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @param available the number of bytes received from {@code offset}
      * @return the message's total length, or {@code -1} when fewer than {@value #FIXED_HEADER} bytes
      * are available
-     * @throws MediaException.Malformed if the header is not a little-endian D-Bus 1 header or the
+     * @throws CaptureException.DeviceFailure if the header is not a little-endian D-Bus 1 header or the
      * message is too long
      */
     static int length(byte[] buffer, int offset, int available) {
@@ -255,13 +279,13 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             return -1;
         }
         if (buffer[offset] != 'l' || buffer[offset + 3] != 1) {
-            throw new MediaException.Malformed("a D-Bus message is not a little-endian version 1 message");
+            throw malformed("a D-Bus message is not a little-endian version 1 message");
         }
         var bodyLength = Integer.toUnsignedLong(getInt(buffer, offset + 4));
         var fieldsLength = Integer.toUnsignedLong(getInt(buffer, offset + 12));
         var total = align(FIXED_HEADER + fieldsLength, 8) + bodyLength;
         if (fieldsLength > MAX_MESSAGE || total > MAX_MESSAGE) {
-            throw new MediaException.Malformed("a D-Bus message of " + total + " bytes is too long");
+            throw malformed("a D-Bus message of " + total + " bytes is too long");
         }
         return (int) total;
     }
@@ -274,9 +298,9 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @param length the message's length, from {@link #length}
      * @param fds supplies the descriptors received with the message, given the count its header names
      * @return the message, its {@code h} values replaced by the descriptors
-     * @throws MediaException.Malformed if the message is malformed or names a missing descriptor
+     * @throws CaptureException.DeviceFailure if the message is malformed or names a missing descriptor
      */
-    static DBusMessage decode(byte[] buffer, int offset, int length, IntFunction<int[]> fds) {
+    static DBusMessage decode(byte[] buffer, int offset, int length, Descriptors fds) {
         var reader = new Reader(buffer, offset, length);
         reader.skip(1);
         var type = Byte.toUnsignedInt(reader.get());
@@ -315,13 +339,13 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
         }
         reader.align(8);
         if (reader.position() + bodyLength != length) {
-            throw new MediaException.Malformed("a D-Bus message body does not end the message");
+            throw malformed("a D-Bus message body does not end the message");
         }
         validateSignature(signature);
         if (unixFds > 255) {
-            throw new MediaException.Malformed("a D-Bus message names " + unixFds + " descriptors");
+            throw malformed("a D-Bus message names " + unixFds + " descriptors");
         }
-        reader.fds = fds.apply((int) unixFds);
+        reader.fds = fds.take((int) unixFds);
         var body = new ArrayList<Object>();
         var position = 0;
         while (position < signature.length()) {
@@ -330,7 +354,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             position = end;
         }
         if (reader.position() != length) {
-            throw new MediaException.Malformed("a D-Bus message body is longer than its signature");
+            throw malformed("a D-Bus message body is longer than its signature");
         }
         return new DBusMessage(type, flags, serial, path, iface, member, errorName, replySerial, destination, sender,
                 signature, body);
@@ -343,13 +367,13 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
         if (value instanceof String text) {
             return text;
         }
-        throw new MediaException.Malformed("a D-Bus header field has the wrong type");
+        throw malformed("a D-Bus header field has the wrong type");
     }
 
     /**
      * Checks that a signature is a sequence of complete types.
      *
-     * @throws MediaException.Malformed if it is not
+     * @throws CaptureException.DeviceFailure if it is not
      */
     static void validateSignature(String signature) {
         var position = 0;
@@ -364,7 +388,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @param signature a sequence of complete types
      * @param start the type's first character
      * @return the index after the type
-     * @throws MediaException.Malformed if no complete type starts there
+     * @throws CaptureException.DeviceFailure if no complete type starts there
      */
     static int typeEnd(String signature, int start) {
         return typeEnd(signature, start, 0);
@@ -375,7 +399,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      */
     private static int typeEnd(String signature, int start, int depth) {
         if (start >= signature.length() || depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("the D-Bus signature " + signature + " is incomplete or too deep");
+            throw malformed("the D-Bus signature " + signature + " is incomplete or too deep");
         }
         return switch (signature.charAt(start)) {
             case 'y', 'b', 'n', 'q', 'i', 'u', 'x', 't', 'd', 's', 'o', 'g', 'h', 'v' -> start + 1;
@@ -383,31 +407,31 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             case '(' -> {
                 var position = start + 1;
                 if (position < signature.length() && signature.charAt(position) == ')') {
-                    throw new MediaException.Malformed("the D-Bus signature " + signature + " has an empty structure");
+                    throw malformed("the D-Bus signature " + signature + " has an empty structure");
                 }
                 while (position < signature.length() && signature.charAt(position) != ')') {
                     position = typeEnd(signature, position, depth + 1);
                 }
                 if (position >= signature.length()) {
-                    throw new MediaException.Malformed("the D-Bus signature " + signature + " has an unclosed structure");
+                    throw malformed("the D-Bus signature " + signature + " has an unclosed structure");
                 }
                 yield position + 1;
             }
             case '{' -> {
                 if (start == 0 || signature.charAt(start - 1) != 'a') {
-                    throw new MediaException.Malformed("the D-Bus signature " + signature + " has a dictionary entry outside an array");
+                    throw malformed("the D-Bus signature " + signature + " has a dictionary entry outside an array");
                 }
                 var key = typeEnd(signature, start + 1, depth + 1);
                 if ("ybnqiuxtdsogh".indexOf(signature.charAt(start + 1)) < 0) {
-                    throw new MediaException.Malformed("the D-Bus signature " + signature + " has a dictionary key that is not basic");
+                    throw malformed("the D-Bus signature " + signature + " has a dictionary key that is not basic");
                 }
                 var value = typeEnd(signature, key, depth + 1);
                 if (value >= signature.length() || signature.charAt(value) != '}') {
-                    throw new MediaException.Malformed("the D-Bus signature " + signature + " has a malformed dictionary entry");
+                    throw malformed("the D-Bus signature " + signature + " has a malformed dictionary entry");
                 }
                 yield value + 1;
             }
-            default -> throw new MediaException.Malformed("the D-Bus signature " + signature + " has an unknown type");
+            default -> throw malformed("the D-Bus signature " + signature + " has an unknown type");
         };
     }
 
@@ -605,7 +629,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
 
         private void need(long count) {
             if (count < 0 || position + count > end) {
-                throw new MediaException.Malformed("a D-Bus message is truncated");
+                throw malformed("a D-Bus message is truncated");
             }
         }
 
@@ -636,7 +660,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             need(aligned - position);
             while (position < aligned) {
                 if (buffer[position++] != 0) {
-                    throw new MediaException.Malformed("a D-Bus message has non-zero padding");
+                    throw malformed("a D-Bus message has non-zero padding");
                 }
             }
         }
@@ -645,7 +669,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
             var length = shortLength ? Byte.toUnsignedInt(get()) : Integer.toUnsignedLong(getInt());
             need(length + 1);
             if (buffer[position + (int) length] != 0) {
-                throw new MediaException.Malformed("a D-Bus string is not terminated");
+                throw malformed("a D-Bus string is not terminated");
             }
             var text = new String(buffer, position, (int) length, StandardCharsets.UTF_8);
             position += (int) length + 1;
@@ -654,7 +678,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
 
         Object value(String type, int depth) {
             if (depth > MAX_DEPTH) {
-                throw new MediaException.Malformed("a D-Bus value is nested too deeply");
+                throw malformed("a D-Bus value is nested too deeply");
             }
             var code = type.charAt(0);
             align(alignment(code));
@@ -663,7 +687,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
                 case 'b' -> {
                     var value = getInt();
                     if (value != 0 && value != 1) {
-                        throw new MediaException.Malformed("a D-Bus boolean is " + value);
+                        throw malformed("a D-Bus boolean is " + value);
                     }
                     yield value == 1;
                 }
@@ -683,7 +707,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
                 case 'h' -> {
                     var index = getInt();
                     if (index < 0 || index >= fds.length) {
-                        throw new MediaException.Malformed("a D-Bus message names descriptor " + index + " of " + fds.length);
+                        throw malformed("a D-Bus message names descriptor " + index + " of " + fds.length);
                     }
                     yield fds[index];
                 }
@@ -699,14 +723,14 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
                 case 'v' -> {
                     var signature = getString(true);
                     if (signature.isEmpty() || typeEnd(signature, 0) != signature.length()) {
-                        throw new MediaException.Malformed("a D-Bus variant has the signature " + signature);
+                        throw malformed("a D-Bus variant has the signature " + signature);
                     }
                     yield new Variant(signature, value(signature, depth + 1));
                 }
                 case 'a' -> {
                     var length = Integer.toUnsignedLong(getInt());
                     if (length > 1 << 26) {
-                        throw new MediaException.Malformed("a D-Bus array of " + length + " bytes");
+                        throw malformed("a D-Bus array of " + length + " bytes");
                     }
                     var element = type.substring(1);
                     align(alignment(element.charAt(0)));
@@ -723,7 +747,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
                             map.put(key, value(valueType, depth + 1));
                         }
                         if (position != limit) {
-                            throw new MediaException.Malformed("a D-Bus dictionary overruns its length");
+                            throw malformed("a D-Bus dictionary overruns its length");
                         }
                         yield map;
                     }
@@ -732,7 +756,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
                         list.add(value(element, depth + 1));
                     }
                     if (position != limit) {
-                        throw new MediaException.Malformed("a D-Bus array overruns its length");
+                        throw malformed("a D-Bus array overruns its length");
                     }
                     yield list;
                 }
@@ -747,7 +771,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
                     }
                     yield fields;
                 }
-                default -> throw new MediaException.Malformed("unsupported D-Bus type " + type);
+                default -> throw malformed("unsupported D-Bus type " + type);
             };
         }
     }

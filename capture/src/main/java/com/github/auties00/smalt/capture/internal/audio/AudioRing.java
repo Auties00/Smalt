@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.Native;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
@@ -20,7 +21,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <p>The ring ends in one of three ways: {@link #close()} by the session (blocked and later
  * reads and writes return at once), {@link #end()} when the device stops, or
- * {@link #fail(MediaException)} when it fails, whose exception the next read or write throws
+ * {@link #fail(Throwable)} when it fails, whose exception the next read or write throws
  * once, after the frames queued before the failure have been read. The ring is thread-safe.
  */
 public final class AudioRing {
@@ -83,7 +84,7 @@ public final class AudioRing {
     /**
      * The failure to report once, or {@code null}.
      */
-    private MediaException failure;
+    private Throwable failure;
 
     /**
      * Creates an empty ring.
@@ -248,9 +249,9 @@ public final class AudioRing {
      * @return the number of frames read: {@code frames}; fewer when the ring ended meanwhile, or
      *         when the thread was interrupted after part of a long read was taken, in which case
      *         its interrupt status is set; or {@code -1} when it had ended with nothing queued
+     * @throws CaptureException the device's failure, once, when no frame is left
      * @throws InterruptedException if the calling thread is interrupted before any frame was
      *                              taken; nothing is consumed then
-     * @throws MediaException       the device's failure, once, when no frame is left
      */
     public int read(float[] target, int offset, int frames) throws InterruptedException {
         lock.lockInterruptibly();
@@ -305,9 +306,9 @@ public final class AudioRing {
      * @param frames the number of frames; non-negative
      * @return the number of frames written: {@code frames}, or fewer when the ring ended
      *         meanwhile
+     * @throws CaptureException the device's failure, once
      * @throws InterruptedException if the calling thread is interrupted while waiting; the frames
      *                              written so far stay queued
-     * @throws MediaException       the device's failure, once
      */
     public int write(float[] source, int offset, int frames) throws InterruptedException {
         lock.lockInterruptibly();
@@ -340,8 +341,8 @@ public final class AudioRing {
     /**
      * Waits until every queued frame has been consumed or the ring ends.
      *
+     * @throws CaptureException the device's failure, once
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException       the device's failure, once
      */
     public void awaitEmpty() throws InterruptedException {
         lock.lockInterruptibly();
@@ -388,9 +389,10 @@ public final class AudioRing {
     /**
      * Marks the device as failed and stopped.
      *
-     * @param exception the failure, thrown once by a read or write
+     * @param exception the failure, thrown once by a read or write: a {@link CaptureException}, or the unchecked exception or error of a
+     * defect
      */
-    public void fail(MediaException exception) {
+    public void fail(Throwable exception) {
         lock.lock();
         try {
             if (failure == null && !closed && !ended) {
@@ -421,13 +423,13 @@ public final class AudioRing {
     /**
      * Throws the pending failure, clearing it; called with the lock held.
      *
-     * @throws MediaException the failure, if one is pending
+     * @throws CaptureException the failure, if one is pending
      */
     private void throwFailure() {
         var pending = failure;
         if (pending != null) {
             failure = null;
-            throw pending;
+            throw Native.raise(pending);
         }
     }
 

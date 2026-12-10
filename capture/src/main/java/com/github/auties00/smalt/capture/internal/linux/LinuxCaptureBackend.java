@@ -10,12 +10,12 @@ import com.github.auties00.smalt.capture.VideoDeviceEvent;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
 import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.ScreenAudio;
 import com.github.auties00.smalt.capture.internal.VideoDeviceWatch;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.nio.file.Path;
@@ -88,7 +88,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * portal shares.
      */
     @Override
-    public List<CaptureDevice.Camera> cameras() {
+    public List<CaptureDevice.Camera> cameras() throws InterruptedException {
         var v4l2 = V4l2Cameras.list();
         var all = new ArrayList<>(v4l2);
         all.addAll(PipeWireCameras.list(nodes(v4l2.stream().map(CaptureDevice.Camera::id).toList())));
@@ -102,7 +102,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * PipeWire cameras only when there is none.
      */
     @Override
-    public Optional<CaptureDevice.Camera> defaultCamera() {
+    public Optional<CaptureDevice.Camera> defaultCamera() throws InterruptedException {
         var first = V4l2Cameras.first();
         if (first.isPresent()) {
             return first;
@@ -117,12 +117,12 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * node of a PipeWire camera's identifier.
      */
     @Override
-    public Optional<CaptureDevice.Camera> camera(String id) {
+    public Optional<CaptureDevice.Camera> camera(String id) throws InterruptedException {
         return id.startsWith(PipeWireCameras.PREFIX) ? PipeWireCameras.find(id) : V4l2Cameras.find(id);
     }
 
     @Override
-    public List<String> cameraIds() {
+    public List<String> cameraIds() throws InterruptedException {
         var v4l2 = V4l2Cameras.ids();
         var all = new ArrayList<>(v4l2);
         all.addAll(PipeWireCameras.ids(nodes(v4l2)));
@@ -140,7 +140,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
         for (var id : ids) {
             try {
                 nodes.add(V4l2Cameras.nodePath(id));
-            } catch (MediaException unresolved) {
+            } catch (CaptureException unresolved) {
                 // the camera went away since it was listed
             }
         }
@@ -191,7 +191,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * disappears from {@code /dev}, and every ten seconds besides.
      */
     @Override
-    public AutoCloseable watch(Consumer<VideoDeviceEvent> sink) {
+    public AutoCloseable watch(Consumer<VideoDeviceEvent> sink) throws InterruptedException {
         var watch = new VideoDeviceWatch(this::cameraIds, this::screens, sink, Duration.ofSeconds(1), CAMERA_EVERY);
         var dev = DevWatch.start(watch::poke);
         return () -> {
@@ -209,7 +209,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * a PipeWire camera through a PipeWire stream.
      */
     @Override
-    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         if (camera.id().startsWith(PipeWireCameras.PREFIX)) {
             return PipeWireCameraSession.open(camera, mode);
         }
@@ -223,7 +223,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * {@code HEVC} buffers through Video4Linux2 as the driver fills them.
      */
     @Override
-    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
+    public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
         if (camera.id().startsWith(PipeWireCameras.PREFIX)) {
             return PipeWireCameraSession.openCompressed(camera, mode);
         }
@@ -262,9 +262,9 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * process ({@link PulseRecorder}); neither X11 nor the portal can leave a window out.
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {
         if (!options.excludedWindows().isEmpty()) {
-            throw new MediaException.Unsupported.Feature("excluded windows",
+            throw new CaptureException.Unsupported("excluded windows",
                     "neither X11 nor the screen cast portal can"
                     + " leave a window out of a screen capture");
         }
@@ -286,7 +286,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * @param originNanos the {@link System#nanoTime()} reading at which the video's timestamp zero falls
      * @return the audio session
      */
-    private static AudioCaptureSession screenSound(ScreenCaptureOptions options, long originNanos) {
+    private static AudioCaptureSession screenSound(ScreenCaptureOptions options, long originNanos) throws InterruptedException {
         if (!options.excludesCurrentProcessAudio()) {
             return ScreenAudio.defaultLoopback(options, originNanos);
         }
@@ -303,9 +303,9 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * does not say which process owns the picked window, so its sound cannot be recorded.
      */
     @Override
-    public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) {
+    public VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws InterruptedException {
         if (options.capturesAudio()) {
-            throw new MediaException.Unsupported.Feature("window sound",
+            throw new CaptureException.Unsupported("window sound",
                     "the screen cast portal does not say which application"
                     + " owns the window the user picks, so its sound cannot be told from the others'");
         }
@@ -319,13 +319,13 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * streams of the process tree its {@code _NET_WM_PID} names ({@link PulseRecorder}).
      */
     @Override
-    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
+    public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) throws InterruptedException {
         requireDisplay("window capture");
         var windowing = X11Windowing.instance();
         if (windowing == null) {
-            throw new MediaException.Unsupported.Feature("window capture", "window capture needs libX11");
+            throw new CaptureException.Unsupported("window capture", "window capture needs libX11");
         }
-        var process = options.capturesAudio() ? X11Windows.processId(window.id()).orElseThrow(() -> new MediaException.Unsupported.Feature(
+        var process = options.capturesAudio() ? X11Windows.processId(window.id()).orElseThrow(() -> new CaptureException.Unsupported(
                 "window sound", "the window " + window.name() + " does not name its process (_NET_WM_PID), so its sound"
                 + " cannot be told from the others'")) : -1;
         var session = new PacedCaptureSession(window, X11WindowGrabber.open(windowing, window, options),
@@ -338,13 +338,13 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * Returns the Xlib bindings when an X11 display is configured.
      *
      * @param what the capture, named in the failure
-     * @throws MediaException.Unsupported without {@code DISPLAY} or {@code libX11.so.6}
+     * @throws CaptureException.Unsupported without {@code DISPLAY} or {@code libX11.so.6}
      */
     private static X11 requireDisplay(String what) {
         var display = System.getenv("DISPLAY");
         var x11 = X11.instance();
         if (display == null || display.isEmpty() || x11 == null) {
-            throw new MediaException.Unsupported.Feature(what, what + " needs an X11 display");
+            throw new CaptureException.Unsupported(what, what + " needs an X11 display");
         }
         return x11;
     }

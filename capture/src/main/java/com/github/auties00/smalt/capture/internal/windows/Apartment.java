@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.CaptureTask;
 import com.github.auties00.smalt.capture.internal.Native;
-
-import java.util.function.Supplier;
 
 /**
  * Runs native work on a dedicated platform thread that belongs to the COM multithreaded
@@ -21,21 +21,22 @@ final class Apartment {
     /**
      * Runs a task on a new apartment thread and waits for its result.
      *
-     * <p>Unchecked exceptions and errors thrown by the task are rethrown on the calling thread.
-     * An interrupt of the calling thread does not abandon the task: the call still waits for it
-     * and then restores the interrupt status.
+     * <p>Whatever the task throws is rethrown on the calling thread. An interrupt of the calling
+     * thread does not abandon the task: the call still waits for it and returns with the interrupt
+     * status set.
      *
      * @param name the name of the thread
      * @param task the work
      * @param <T> the type of the result
      * @return the task's result
+     * @throws CaptureException the capture failure of the task, or if COM cannot be initialized
      */
-    static <T> T call(String name, Supplier<T> task) {
+    static <T> T call(String name, CaptureTask<T, RuntimeException> task) {
         return Native.callOnPlatformThread(name, () -> {
             Gdi.usePhysicalPixels();
             var initialized = Com.initialize();
             try {
-                return task.get();
+                return task.run();
             } finally {
                 if (initialized) {
                     Com.uninitialize();

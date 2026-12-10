@@ -1,18 +1,16 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
+import com.github.auties00.smalt.capture.internal.CaptureLimits;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
 
-import com.github.auties00.smalt.internal.limits.LimitChecks;
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
@@ -39,7 +37,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  *
  * <p>A grab that fails because the rectangle left the root window (the screen was unplugged or
  * the resolution reduced) or because the connection was lost reports that the screen no longer
- * exists; other failures raise {@link MediaException.Io}.
+ * exists; other failures raise {@link CaptureException}.
  */
 final class X11ScreenGrabber implements ScreenGrabber {
     /**
@@ -174,9 +172,9 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param x11 the bindings
      * @param options the region and pointer settings
      * @return the grabber
-     * @throws MediaException.Io if the X server cannot be reached or the screen lies
+     * @throws CaptureException if the X server cannot be reached or the screen lies
      * outside the root window
-     * @throws MediaException.Unsupported if the screen's pixel format is not a TrueColor format of
+     * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
     static X11ScreenGrabber open(X11 x11, CaptureDevice.Screen screen, ScreenCaptureOptions options) {
@@ -190,9 +188,9 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param name the display name, or {@code null} for the one {@code DISPLAY} names
      * @param options the region and pointer settings
      * @return the grabber
-     * @throws MediaException.Io if the X server cannot be reached or the screen lies
+     * @throws CaptureException if the X server cannot be reached or the screen lies
      * outside the root window
-     * @throws MediaException.Unsupported if the screen's pixel format is not a TrueColor format of
+     * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
     static X11ScreenGrabber open(X11 x11, String name, CaptureDevice.Screen screen, ScreenCaptureOptions options) {
@@ -207,16 +205,16 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param options the region and pointer settings
      * @param shm whether to grab through MIT-SHM when the server offers it
      * @return the grabber
-     * @throws MediaException.Io if the X server cannot be reached or the screen lies
+     * @throws CaptureException if the X server cannot be reached or the screen lies
      * outside the root window
-     * @throws MediaException.Unsupported if the screen's pixel format is not a TrueColor format of
+     * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
     static X11ScreenGrabber open(X11 x11, String name, CaptureDevice.Screen screen, ScreenCaptureOptions options, boolean shm) {
         var display = x11.openDisplay(name);
         if (display.equals(MemorySegment.NULL)) {
-            throw new MediaException.Io("cannot connect to the X server",
-                    new IOException("XOpenDisplay(\"" + (name != null ? name : System.getenv("DISPLAY")) + "\") failed"));
+            throw new CaptureException.DeviceFailure("XOpenDisplay", "cannot connect to the X server "
+                    + (name != null ? name : System.getenv("DISPLAY")));
         }
         X11ErrorTrap.register(x11, display);
         SharedImage shared = null;
@@ -228,15 +226,14 @@ final class X11ScreenGrabber implements ScreenGrabber {
             var right = (int) Math.min((long) screen.x() + screen.width(), x11.displayWidth(display, number));
             var bottom = (int) Math.min((long) screen.y() + screen.height(), x11.displayHeight(display, number));
             if (right <= left || bottom <= top) {
-                throw new MediaException.Io("the screen " + screen.id() + " is not on the display",
-                        new IOException("rectangle outside the root window"));
+                throw new CaptureException.DeviceUnavailable("the screen " + screen.id() + " is not on the display");
             }
             var area = CaptureArea.of(options, right - left, bottom - top, "the screen " + screen.id());
             left += area.x();
             top += area.y();
             var width = area.width();
             var height = area.height();
-            LimitChecks.checkPicture(MediaLimits.DEFAULT, width, height);
+            CaptureLimits.checkPicture("the captured area of the screen " + screen.id(), width, height);
             if (shm && x11.shmQueryExtension(display)) {
                 shared = SharedImage.create(x11, display, number, width, height);
             }
@@ -245,9 +242,10 @@ final class X11ScreenGrabber implements ScreenGrabber {
                 image = shared.image();
             } else {
                 image = x11.getImage(display, root, left, top, width, height);
-                X11ErrorTrap.takeError(display);
+                var error = X11ErrorTrap.takeError(display);
                 if (image.equals(MemorySegment.NULL)) {
-                    throw new MediaException.Io("cannot grab the screen " + screen.id(), new IOException("XGetImage failed"));
+                    throw new CaptureException.DeviceFailure("XGetImage", error, "cannot grab the screen " + screen.id()
+                            + " (X error " + error + ")");
                 }
             }
             var header = image.reinterpret(X11.IMAGE.byteSize());
@@ -259,18 +257,18 @@ final class X11ScreenGrabber implements ScreenGrabber {
                 x11.destroyImage(image);
             }
             if (format == null) {
-                throw new MediaException.Unsupported.Feature("x11 visual", "the screen's pixel format is not a TrueColor format of 16,"
+                throw new CaptureException.Unsupported("x11 visual", "the screen's pixel format is not a TrueColor format of 16,"
                         + " 24 or 32 bits per pixel");
             }
             if (bytesPerLine < (long) format.bytesPerPixel() * width) {
-                throw new MediaException.Io("the X server returned a malformed image",
-                        new IOException("bytes_per_line " + bytesPerLine + " for " + width + " pixels"));
+                throw new CaptureException.DeviceFailure("XGetImage", "the X server returned an image of " + bytesPerLine
+                        + " bytes per line for " + width + " pixels");
             }
-            LimitChecks.checkAllocation(MediaLimits.DEFAULT, (long) bytesPerLine * height);
+            CaptureLimits.checkAllocation("the image of the screen " + screen.id(), (long) bytesPerLine * height);
             var windowing = options.cursor() ? X11Windowing.instance() : null;
             var cursor = windowing != null && windowing.hasFixes(display) ? new X11Cursor(windowing, display) : null;
             return new X11ScreenGrabber(x11, display, root, left, top, width, height, shared, bytesPerLine, format, cursor);
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (shared != null) {
                 shared.close(x11, display);
             }
@@ -329,8 +327,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
             try {
                 var header = image.reinterpret(X11.IMAGE.byteSize());
                 if (header.get(JAVA_INT, X11.IMAGE_BYTES_PER_LINE) != bytesPerLine) {
-                    throw new MediaException.Io("the screen's pixel format changed",
-                            new IOException("bytes_per_line changed to " + header.get(JAVA_INT, X11.IMAGE_BYTES_PER_LINE)));
+                    throw new CaptureException.DeviceFailure("XGetImage", "the screen's pixel format changed to "
+                            + header.get(JAVA_INT, X11.IMAGE_BYTES_PER_LINE) + " bytes per line");
                 }
                 var data = MemorySegment.ofAddress(header.get(JAVA_LONG, X11.IMAGE_DATA)).reinterpret(pixels.length);
                 MemorySegment.copy(data, JAVA_BYTE, 0, pixels, 0, pixels.length);
@@ -397,7 +395,7 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param request the failed request
      * @param error the recorded X error code, or {@code 0}
      * @return {@code null} when the screen no longer exists
-     * @throws MediaException.Io when the screen still exists
+     * @throws CaptureException when the screen still exists
      */
     private YuvPicture failed(String request, int error) {
         if (X11ErrorTrap.broken(display)) {
@@ -408,7 +406,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
         if (size == null || (long) x + width > size[0] || (long) y + height > size[1]) {
             return null;
         }
-        throw new MediaException.Io("cannot grab the screen", new IOException(request + " failed with X error " + error));
+        throw new CaptureException.DeviceFailure(request, error, "cannot grab the screen: " + request + " failed with X error "
+                + error);
     }
 
     @Override

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.track.Packet;
 
 /**
@@ -61,8 +61,8 @@ public interface CompressedCaptureSession extends AutoCloseable {
      *
      * @return the frame, owned by the caller, or {@code null} once the session is closed or the camera
      * stopped
+     * @throws CaptureException if the camera fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException.Io if the camera fails
      */
     Packet read() throws InterruptedException;
 

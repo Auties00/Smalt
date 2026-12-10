@@ -184,7 +184,7 @@ public final class FixtureWindow implements AutoCloseable {
      * @param timeout the longest wait
      * @return the window as listed
      */
-    public CaptureDevice.Window find(Duration timeout) {
+    public CaptureDevice.Window find(Duration timeout) throws InterruptedException {
         var deadline = System.nanoTime() + timeout.toNanos();
         while (true) {
             Optional<CaptureDevice.Window> found = VideoDevices.windows().stream()

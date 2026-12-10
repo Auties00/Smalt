@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.io.IOException;
 import java.net.StandardProtocolFamily;
@@ -53,6 +53,16 @@ final class WaylandOutputs {
     }
 
     /**
+     * Builds the failure raised for data that violates the Wayland protocol.
+     *
+     * @param message the description of the violation
+     * @return the failure
+     */
+    private static CaptureException.DeviceFailure malformed(String message) {
+        return new CaptureException.DeviceFailure("read Wayland event", message);
+    }
+
+    /**
      * Returns the compositor's socket of the session.
      *
      * @return the path, or {@code null} outside a Wayland session
@@ -89,7 +99,7 @@ final class WaylandOutputs {
     static List<CaptureDevice.Screen> list(Path socket) {
         try {
             return list(socket, TIMEOUT);
-        } catch (IOException | MediaException exception) {
+        } catch (IOException | CaptureException exception) {
             return List.of();
         }
     }
@@ -100,8 +110,9 @@ final class WaylandOutputs {
      * @param socket the compositor's socket
      * @param timeout how long each round trip may take
      * @return the screens
-     * @throws IOException if the connection fails or times out
-     * @throws MediaException.Malformed if the compositor sends a malformed message or an error
+     * @throws IOException if the socket fails
+     * @throws CaptureException.DeviceFailure if the compositor does not answer in time, closes the connection or sends
+     * a malformed message or an error
      */
     static List<CaptureDevice.Screen> list(Path socket, Duration timeout) throws IOException {
         try (var channel = SocketChannel.open(StandardProtocolFamily.UNIX);
@@ -124,11 +135,15 @@ final class WaylandOutputs {
      *
      * @param events the events, as the compositor would write them to the socket
      * @return the screens
-     * @throws IOException if the events end before the listing completes
-     * @throws MediaException.Malformed if an event is malformed or is an error
+     * @throws CaptureException.DeviceFailure if an event is malformed or is an error, or the events end before the
+     * listing completes
      */
-    static List<CaptureDevice.Screen> replay(byte[] events) throws IOException {
-        return new Client(ByteBuffer.wrap(events), Duration.ZERO).run();
+    static List<CaptureDevice.Screen> replay(byte[] events) {
+        try {
+            return new Client(ByteBuffer.wrap(events), Duration.ZERO).run();
+        } catch (IOException exception) {
+            throw new AssertionError("a replay uses no socket", exception);
+        }
     }
 
     /**
@@ -250,7 +265,7 @@ final class WaylandOutputs {
             var size = word >>> 16;
             var opcode = word & 0xFFFF;
             if (size < 8 || size > MAX_MESSAGE || (size & 3) != 0) {
-                throw new MediaException.Malformed("a Wayland message of " + size + " bytes");
+                throw malformed("a Wayland message of " + size + " bytes");
             }
             if (input.remaining() < size) {
                 return false;
@@ -269,7 +284,7 @@ final class WaylandOutputs {
                 if (opcode == 0) {
                     integer(message);
                     var code = integer(message);
-                    throw new MediaException.Malformed("the Wayland compositor reported error " + code + ": " + string(message));
+                    throw malformed("the Wayland compositor reported error " + code + ": " + string(message));
                 }
                 return;
             }
@@ -346,26 +361,26 @@ final class WaylandOutputs {
          */
         private void receive(long deadline) throws IOException {
             if (channel == null) {
-                throw new IOException("the recorded events end before the listing completes");
+                throw malformed("the recorded events end before the listing completes");
             }
             input.compact();
             try {
                 while (true) {
                     var left = (deadline - System.nanoTime()) / 1_000_000;
                     if (left <= 0) {
-                        throw new IOException("the Wayland compositor did not answer within " + timeout);
+                        throw malformed("the Wayland compositor did not answer within " + timeout);
                     }
                     selector.select(left);
                     selector.selectedKeys().clear();
                     var read = channel.read(input);
                     if (read < 0) {
-                        throw new IOException("the Wayland compositor closed the connection");
+                        throw malformed("the Wayland compositor closed the connection");
                     }
                     if (read > 0) {
                         return;
                     }
                     if (!input.hasRemaining()) {
-                        throw new MediaException.Malformed("a Wayland message exceeds the buffer");
+                        throw malformed("a Wayland message exceeds the buffer");
                     }
                 }
             } finally {
@@ -412,11 +427,11 @@ final class WaylandOutputs {
         /**
          * Reads an integer argument.
          *
-         * @throws MediaException.Malformed if it leaves the message
+         * @throws CaptureException.DeviceFailure if it leaves the message
          */
         private static int integer(ByteBuffer message) {
             if (message.remaining() < 4) {
-                throw new MediaException.Malformed("a truncated Wayland event");
+                throw malformed("a truncated Wayland event");
             }
             return message.getInt();
         }
@@ -424,28 +439,28 @@ final class WaylandOutputs {
         /**
          * Reads a string argument.
          *
-         * @throws MediaException.Malformed if it leaves the message or is not terminated
+         * @throws CaptureException.DeviceFailure if it leaves the message or is not terminated
          */
         private static String string(ByteBuffer message) {
             if (message.remaining() < 4) {
-                throw new MediaException.Malformed("a truncated Wayland string");
+                throw malformed("a truncated Wayland string");
             }
             var length = message.getInt();
             if (length == 0) {
                 return null;
             }
             if (length < 0 || length > message.remaining()) {
-                throw new MediaException.Malformed("a Wayland string of " + length + " bytes leaves its message");
+                throw malformed("a Wayland string of " + length + " bytes leaves its message");
             }
             var padded = (length + 3) & ~3;
             if (padded > message.remaining()) {
-                throw new MediaException.Malformed("a Wayland string of " + length + " bytes leaves its message");
+                throw malformed("a Wayland string of " + length + " bytes leaves its message");
             }
             var bytes = new byte[length];
             message.get(bytes);
             message.position(message.position() + padded - length);
             if (bytes[length - 1] != 0) {
-                throw new MediaException.Malformed("a Wayland string is not terminated");
+                throw malformed("a Wayland string is not terminated");
             }
             return new String(bytes, 0, length - 1, StandardCharsets.UTF_8);
         }

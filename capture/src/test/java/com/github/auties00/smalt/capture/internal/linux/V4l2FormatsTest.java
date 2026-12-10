@@ -2,8 +2,8 @@ package com.github.auties00.smalt.capture.internal.linux;
 
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.ScalarConversionKernel;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.ColorRange;
@@ -96,13 +96,13 @@ class V4l2FormatsTest {
         }
 
         @Test
-        @DisplayName("an empty card name gets a placeholder and a failing query raises Io")
+        @DisplayName("an empty card name gets a placeholder and a failing query raises DeviceFailure")
         void emptyCardAndFailure() {
             var camera = new FakeCamera();
             camera.card = "";
             assertEquals("Camera", V4l2Formats.query(camera).card());
             camera.errors.put(V4l2.VIDIOC_QUERYCAP, Posix.ENOTTY);
-            var failure = assertThrows(MediaException.Io.class, () -> V4l2Formats.query(camera));
+            var failure = assertThrows(CaptureException.DeviceFailure.class, () -> V4l2Formats.query(camera));
             assertTrue(failure.getMessage().contains("ENOTTY"), failure.getMessage());
         }
     }
@@ -129,11 +129,11 @@ class V4l2FormatsTest {
         }
 
         @Test
-        @DisplayName("a failing enumeration raises Io")
+        @DisplayName("a failing enumeration raises DeviceFailure")
         void failure() {
             var camera = new FakeCamera().format(V4l2PixelFormat.YUYV);
             camera.errors.put(V4l2.VIDIOC_ENUM_FMT, Posix.EIO);
-            assertThrows(MediaException.Io.class, () -> V4l2Formats.pixelFormats(camera));
+            assertThrows(CaptureException.DeviceFailure.class, () -> V4l2Formats.pixelFormats(camera));
         }
 
         @Test
@@ -271,8 +271,8 @@ class V4l2FormatsTest {
                     V4l2Formats.select(camera, CaptureMode.of(640, 480, 30, CameraPixelFormat.BAYER_HIGH_DEPTH)).format());
             assertEquals(V4l2PixelFormat.H264,
                     V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 30, CameraPixelFormat.H264)).format());
-            assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 30)));
-            assertThrows(MediaException.Unsupported.Feature.class,
+            assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 30)));
+            assertThrows(CaptureException.Unsupported.class,
                     () -> V4l2Formats.select(camera, CaptureMode.of(640, 480, 30, CameraPixelFormat.HEVC)));
             assertEquals(V4l2PixelFormat.YUYV, V4l2Formats.select(camera, null).format());
         }
@@ -300,9 +300,9 @@ class V4l2FormatsTest {
         @DisplayName("a mode the camera does not offer raises Unsupported")
         void unsupportedMode() {
             var camera = webcam();
-            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 60)));
+            var failure = assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 60)));
             assertEquals("v4l2 mode", failure.feature());
-            assertThrows(MediaException.Unsupported.Feature.class, () -> V4l2Formats.select(camera, CaptureMode.of(800, 600, 30)));
+            assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(800, 600, 30)));
         }
 
         @Test
@@ -355,7 +355,7 @@ class V4l2FormatsTest {
         void noFormat() {
             var camera = new FakeCamera().rawFormat(V4l2.fourcc('V', 'P', '8', '0'));
             camera.current = new int[]{640, 480, V4l2.fourcc('V', 'P', '8', '0')};
-            assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.select(camera, null));
+            assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.select(camera, null));
         }
     }
 
@@ -380,7 +380,7 @@ class V4l2FormatsTest {
             var camera = webcam();
             camera.substitute = new int[]{640, 360, V4l2PixelFormat.YUYV.fourcc()};
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.YUYV, 640, 480, new Rational(30, 1));
-            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
+            var failure = assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
             assertTrue(failure.getMessage().contains("640x360"), failure.getMessage());
         }
 
@@ -402,10 +402,10 @@ class V4l2FormatsTest {
             }
             var unknown = webcam();
             unknown.field = 10;
-            assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.negotiate(unknown, offer, new ScalarConversionKernel()));
+            assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.negotiate(unknown, offer, new ScalarConversionKernel()));
             var halved = webcam();
             halved.substitute = new int[]{640, 240, V4l2PixelFormat.YUYV.fourcc()};
-            assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.negotiate(halved, offer, new ScalarConversionKernel()),
+            assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.negotiate(halved, offer, new ScalarConversionKernel()),
                     "a progressive frame of half the height is a substitution");
         }
 
@@ -441,7 +441,7 @@ class V4l2FormatsTest {
             assertEquals(new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709, TransferCharacteristics.BT709),
                     negotiated.converter().convert(frame, frame.length).color());
             camera.reportedPlanes = 1;
-            assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
+            assertThrows(CaptureException.Unsupported.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
         }
 
         @Test
@@ -487,12 +487,12 @@ class V4l2FormatsTest {
         }
 
         @Test
-        @DisplayName("a busy camera raises Io")
+        @DisplayName("a busy camera raises DeviceBusy")
         void busy() {
             var camera = webcam();
             camera.errors.put(V4l2.VIDIOC_S_FMT, Posix.EBUSY);
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.YUYV, 640, 480, new Rational(30, 1));
-            var failure = assertThrows(MediaException.Io.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
+            var failure = assertThrows(CaptureException.DeviceBusy.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
             assertTrue(failure.getMessage().contains("in use"), failure.getMessage());
         }
 

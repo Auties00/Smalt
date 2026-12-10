@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 /**
  * Opens a PipeWire connection to the cameras through the {@code org.freedesktop.portal.Camera}
@@ -28,10 +28,12 @@ final class CameraPortal {
      *
      * @return the descriptor of the PipeWire connection, which the caller owns, or {@code -1} when the
      * portal reports no camera
-     * @throws MediaException.Unsupported if no session bus or camera portal is reachable
-     * @throws MediaException.Io if the user denies the camera or the portal fails
+     * @throws CaptureException.Unsupported if no session bus or camera portal is reachable
+     * @throws CaptureException if the portal fails
+     * @throws CaptureException.AccessDenied if the user denies the camera
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static int open() {
+    static int open() throws InterruptedException {
         return open(DBusConnection.session(PortalClient.CALL_TIMEOUT));
     }
 
@@ -41,13 +43,15 @@ final class CameraPortal {
      * @param bus the connection, closed before this method returns
      * @return the descriptor of the PipeWire connection, which the caller owns, or {@code -1} when the
      * portal reports no camera
-     * @throws MediaException.Unsupported if no camera portal answers
-     * @throws MediaException.Io if the user denies the camera or the portal fails
+     * @throws CaptureException.Unsupported if no camera portal answers
+     * @throws CaptureException if the portal fails
+     * @throws CaptureException.AccessDenied if the user denies the camera
+     * @throws InterruptedException if the thread is interrupted while it waits for the user to allow the cameras
      */
-    static int open(PortalBus bus) {
+    static int open(PortalBus bus) throws InterruptedException {
         try (var portal = new PortalClient(bus, CAMERA, "camera")) {
             if (!(portal.property("IsCameraPresent") instanceof Boolean present)) {
-                throw new MediaException.Unsupported.Feature("camera",
+                throw new CaptureException.Unsupported("camera",
                         "the camera portal does not report IsCameraPresent");
             }
             if (!present) {

@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.CameraPixelFormat;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.CompressedFrames;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
@@ -20,7 +20,7 @@ import java.util.function.LongSupplier;
  * and the queue then refuses every frame that is not a key frame, so that the reader resumes on a frame it
  * can decode. The queue has the end-of-stream semantics of {@link FrameExchange}: {@link #take()} returns
  * {@code null} after {@link #close()} and, once the queued frames are read, after {@link #finish()}, and
- * throws the failure of {@link #fail(MediaException)} once. Timestamps are microseconds since the queue was
+ * throws the failure of {@link #fail(Throwable)} once. Timestamps are microseconds since the queue was
  * created, on the monotonic clock. This class is thread-safe.
  */
 public final class PacketQueue {
@@ -87,7 +87,7 @@ public final class PacketQueue {
     /**
      * The failure not yet thrown by {@link #take()}, or {@code null}.
      */
-    private MediaException failure;
+    private Throwable failure;
 
     /**
      * Creates a queue of the default capacity on the system's monotonic clock.
@@ -176,8 +176,8 @@ public final class PacketQueue {
      * Returns the oldest queued frame, blocking until one arrives.
      *
      * @return the frame, or {@code null} once the queue is closed, or finished and empty
+     * @throws CaptureException the failure of {@link #fail(Throwable)}, once, after the queued frames
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws MediaException the failure of {@link #fail(MediaException)}, once, after the queued frames
      */
     public Packet take() throws InterruptedException {
         lock.lockInterruptibly();
@@ -193,7 +193,7 @@ public final class PacketQueue {
                 if (failure != null) {
                     var error = failure;
                     failure = null;
-                    throw error;
+                    throw Native.raise(error);
                 }
                 if (finished) {
                     return null;
@@ -249,9 +249,10 @@ public final class PacketQueue {
     /**
      * Ends the frames with a failure, thrown by {@link #take()} after the queued frames.
      *
-     * @param error the failure
+     * @param error the failure: a {@link CaptureException}, or the unchecked exception or error of a
+     * defect
      */
-    public void fail(MediaException error) {
+    public void fail(Throwable error) {
         lock.lock();
         try {
             if (!closed && !finished) {

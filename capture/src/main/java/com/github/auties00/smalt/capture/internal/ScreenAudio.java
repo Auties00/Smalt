@@ -4,13 +4,12 @@ import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Opens the sound of a screen or window capture and attaches it to the video session, for the backends
@@ -47,12 +46,13 @@ public final class ScreenAudio {
      * @param options the options of the capture, whose {@link ScreenCaptureOptions#audioOptions()} apply
      * @param originNanos the {@link System#nanoTime()} reading at which the video's timestamp zero falls
      * @return the audio session
-     * @throws MediaException.Unsupported if there is no default output or it has no loopback
-     * @throws MediaException.Io if the loopback cannot be opened
+     * @throws CaptureException if there is no default output or its loopback cannot be opened
+     * @throws CaptureException.Unsupported if the output has no loopback
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    public static AudioCaptureSession defaultLoopback(ScreenCaptureOptions options, long originNanos) {
+    public static AudioCaptureSession defaultLoopback(ScreenCaptureOptions options, long originNanos) throws InterruptedException {
         var backend = AudioBackend.current();
-        var output = backend.defaultOutput().orElseThrow(() -> new MediaException.Unsupported.Feature("screen sound",
+        var output = backend.defaultOutput().orElseThrow(() -> new CaptureException.DeviceUnavailable(
                 "there is no default audio output whose sound the screen capture could record"));
         return align(backend.openLoopback(output, options.audioOptions()), originNanos);
     }
@@ -65,13 +65,15 @@ public final class ScreenAudio {
      * @param audio opens the audio session
      * @return a session that delivers the frames of {@code video}, has the audio session as its
      * {@link VideoCaptureSession#audio()} and closes both
-     * @throws MediaException if the audio session cannot be opened
+     * @throws CaptureException if the audio session cannot be opened
+     * @throws InterruptedException if the thread is interrupted while the audio session opens
      */
-    public static VideoCaptureSession attach(VideoCaptureSession video, Supplier<AudioCaptureSession> audio) {
+    public static VideoCaptureSession attach(VideoCaptureSession video,
+                                             CaptureTask<AudioCaptureSession, InterruptedException> audio) throws InterruptedException {
         AudioCaptureSession opened;
         try {
-            opened = Objects.requireNonNull(audio.get(), "audio");
-        } catch (RuntimeException failure) {
+            opened = Objects.requireNonNull(audio.run(), "audio");
+        } catch (Throwable failure) {
             video.close();
             throw failure;
         }

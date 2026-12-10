@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Encodes and decodes D-Bus messages: a {@code Hello} call against bytes laid out by hand from the
  * specification's alignment rules, round trips of every type the portal uses, the portal's
  * {@code Start} response, bus addresses, and truncated and corrupted messages, which may only raise
- * {@link MediaException.Malformed}.
+ * {@link CaptureException.DeviceFailure}.
  */
 @DisplayName("D-Bus messages")
 class DBusMessageTest {
@@ -134,11 +134,11 @@ class DBusMessageTest {
     @DisplayName("signatures are validated: incomplete, unclosed, empty and misplaced types are malformed")
     void signatures() {
         for (var signature : List.of("a", "(i", "()", "{sv}", "a{vs}", "a{s}", "a{sva}", "z", "(ii")) {
-            assertThrows(MediaException.Malformed.class, () -> DBusMessage.validateSignature(signature), signature);
+            assertThrows(CaptureException.DeviceFailure.class, () -> DBusMessage.validateSignature(signature), signature);
         }
         DBusMessage.validateSignature("a{sv}a(ua{sv})(ii)vh");
         var deep = "a".repeat(70) + "i";
-        assertThrows(MediaException.Malformed.class, () -> DBusMessage.validateSignature(deep));
+        assertThrows(CaptureException.DeviceFailure.class, () -> DBusMessage.validateSignature(deep));
     }
 
     @Test
@@ -168,7 +168,7 @@ class DBusMessageTest {
             }
             assertEquals(bytes.length, announced);
             var end = length;
-            assertThrows(MediaException.Malformed.class, () -> DBusMessage.decode(prefix, 0, end, count -> new int[count]));
+            assertThrows(CaptureException.DeviceFailure.class, () -> DBusMessage.decode(prefix, 0, end, count -> new int[count]));
         }
     }
 
@@ -192,7 +192,7 @@ class DBusMessageTest {
                 if (length >= 0 && length <= copy.length) {
                     DBusMessage.decode(copy, 0, length, count -> new int[Math.min(count, 1)]);
                 }
-            } catch (MediaException.Malformed expected) {
+            } catch (CaptureException.DeviceFailure expected) {
                 assertTrue(expected.getMessage() != null);
             }
         }

@@ -4,14 +4,13 @@ import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -245,10 +244,11 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * @param channels the source's channel count, or {@code 0}
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the server refuses the stream
-     * @throws MediaException.Unsupported if no server answers or the library lacks the stream API
+     * @throws CaptureException if the server refuses the stream
+     * @throws CaptureException.Unsupported if no server answers or the library lacks the stream API
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openVoice(AudioDevice.Input device, String source, int rate, int channels, AudioStreamOptions options) {
+    static AudioCaptureSession openVoice(AudioDevice.Input device, String source, int rate, int channels, AudioStreamOptions options) throws InterruptedException {
         return start(new PulseRecorder(device, options, source, rate, channels, -1, false));
     }
 
@@ -260,19 +260,20 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * @param includeTree whether the target's tree is recorded rather than left out
      * @param options the stream options
      * @return the session
-     * @throws MediaException.Io if the server refuses the streams
-     * @throws MediaException.Unsupported if no server answers or the library lacks the stream API
+     * @throws CaptureException if the server refuses the streams
+     * @throws CaptureException.Unsupported if no server answers or the library lacks the stream API
+     * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
-    static AudioCaptureSession openProcesses(AudioDevice.Output device, long processId, boolean includeTree, AudioStreamOptions options) {
+    static AudioCaptureSession openProcesses(AudioDevice.Output device, long processId, boolean includeTree, AudioStreamOptions options) throws InterruptedException {
         return start(new PulseRecorder(device, options, null, 0, 0, processId, includeTree));
     }
 
     /**
      * Starts the thread and waits until the recording is open.
      */
-    private static AudioCaptureSession start(PulseRecorder recorder) {
+    private static AudioCaptureSession start(PulseRecorder recorder) throws InterruptedException {
         if (!Pulse.available() || !Pulse.streamsAvailable()) {
-            throw new MediaException.Unsupported.Feature("pulseaudio", "this capture needs libpulse.so.0 with its asynchronous stream API");
+            throw new CaptureException.Unsupported("pulseaudio", "this capture needs libpulse.so.0 with its asynchronous stream API");
         }
         recorder.pump.start(recorder);
         recorder.pump.awaitOpen(OPEN_TIMEOUT, "the audio device " + recorder.device.name(), recorder::stop);
@@ -303,23 +304,16 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         try {
             try {
                 open();
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 pump.failOpen(exception);
-                return;
-            } catch (RuntimeException exception) {
-                var message = "cannot open the audio device " + device.name();
-                pump.failOpen(new MediaException.Io(message, new IOException(message, exception)));
                 return;
             } finally {
                 pump.markOpen();
             }
             try {
                 record();
-            } catch (MediaException exception) {
+            } catch (Throwable exception) {
                 captureSession.fail(exception);
-            } catch (RuntimeException exception) {
-                var message = "the audio device " + device.name() + " failed";
-                captureSession.fail(new MediaException.Io(message, new IOException(message, exception)));
             }
         } finally {
             release();
@@ -332,7 +326,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     private void open() {
         var connection = PulseServer.connect();
         if (connection == null) {
-            throw new MediaException.Unsupported.Feature("pulseaudio", "this capture needs a PulseAudio or PipeWire sound server, and none answers");
+            throw new CaptureException.Unsupported("pulseaudio", "this capture needs a PulseAudio or PipeWire sound server, and none answers");
         }
         synchronized (serverLock) {
             server = connection;
@@ -349,7 +343,8 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         plan = StreamPlan.resolve(options, rate > 0 ? rate : DEFAULT_RATE, channels > 0 ? channels : DEFAULT_CHANNELS);
         if (processId >= 0) {
             if (!connection.subscribeSinkInputs(this::onChange)) {
-                throw failure("cannot follow the playback streams of the sound server");
+                throw Pulse.failure("pa_context_subscribe", "cannot follow the playback streams of the sound server",
+                        connection.error());
             }
         } else {
             Pulse.lock(connection.mainloop());
@@ -372,13 +367,13 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * @param sink the sink of that sink input, or {@code -1}
      * @param target the source to record, or {@code null} for the default source
      * @return the stream
-     * @throws MediaException.Io if the server refuses the stream
+     * @throws CaptureException if the server refuses the stream
      */
     private Source connect(Map<String, String> properties, int sinkInput, int sink, String target) {
         var mainloop = server.mainloop();
         var stream = Pulse.streamNew(server.context(), sinkInput < 0 ? "capture" : "loopback", plan.sampleRate(), plan.channels(), properties);
         if (stream.equals(MemorySegment.NULL)) {
-            throw failure("cannot create a record stream on the sound server");
+            throw failure("pa_stream_new_with_proplist", "cannot create a record stream on the sound server");
         }
         Pulse.setStreamCallbacks(stream, STATE_CALLBACK, READ_CALLBACK, mainloop);
         var frameBytes = plan.channels() * AudioSampleFormat.FLOAT32.bytes();
@@ -386,13 +381,15 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         if (sinkInput >= 0) {
             flags |= Pulse.STREAM_DONT_MOVE;
             if (Pulse.setMonitorStream(stream, sinkInput) < 0) {
+                var refused = failure("pa_stream_set_monitor_stream", "cannot monitor the playback stream " + sinkInput);
                 Pulse.streamFree(stream);
-                throw failure("cannot monitor the playback stream " + sinkInput);
+                throw refused;
             }
         }
         if (Pulse.connectRecord(stream, target, plan.periodFrames() * frameBytes, flags) < 0) {
+            var refused = failure("pa_stream_connect_record", "cannot record " + (target == null ? "the default source" : target));
             Pulse.streamFree(stream);
-            throw failure("cannot record " + (target == null ? "the default source" : target));
+            throw refused;
         }
         while (true) {
             var state = Pulse.streamState(stream);
@@ -400,8 +397,10 @@ final class PulseRecorder implements DeviceEngine, Runnable {
                 break;
             }
             if (state == Pulse.STREAM_FAILED || state == Pulse.STREAM_TERMINATED || stopping) {
+                var refused = failure("pa_stream_connect_record", "the sound server refused to record "
+                        + (target == null ? "the default source" : target));
                 Pulse.streamFree(stream);
-                throw failure("the sound server refused to record " + (target == null ? "the default source" : target));
+                throw refused;
             }
             Pulse.await(mainloop);
         }
@@ -451,7 +450,8 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         var inputs = server.sinkInputs();
         var monitors = server.sinkMonitors();
         if (inputs == null || monitors == null) {
-            throw failure("the sound server " + device.name() + " closed the connection");
+            throw new CaptureException.DeviceFailure("pa_context_get_sink_input_info_list",
+                    "the sound server of " + device.name() + " closed the connection");
         }
         var wanted = new LinkedHashMap<Integer, PulseServer.SinkInput>();
         for (var input : recorded(inputs, tree(processId), includeTree)) {
@@ -477,7 +477,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
                 }
                 try {
                     sources.put(input.index(), connect(Map.of(), input.index(), input.sink(), monitor));
-                } catch (MediaException.Io exception) {
+                } catch (CaptureException exception) {
                     // the sink input ended meanwhile; the change it made lists the sink inputs again
                 }
             }
@@ -526,7 +526,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
             var state = Pulse.streamState(source.stream);
             if (state == Pulse.STREAM_FAILED || state == Pulse.STREAM_TERMINATED) {
                 if (entry.getKey() < 0) {
-                    throw failure("the audio device " + device.name() + " failed");
+                    throw failure("pa_stream_peek", "the audio device " + device.name() + " failed");
                 }
                 changed = true;
                 continue;
@@ -653,13 +653,14 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     }
 
     /**
-     * Builds the failure of a request the server refused or a connection it lost.
+     * Builds the failure of a request the server refused; called with the loop's lock held.
      *
+     * @param operation the name of the failed call
      * @param message the description
      * @return the exception
      */
-    private static MediaException.Io failure(String message) {
-        return new MediaException.Io(message, new IOException(message));
+    private CaptureException failure(String operation, String message) {
+        return Pulse.failure(operation, message, Pulse.error(server.context()));
     }
 
     /**

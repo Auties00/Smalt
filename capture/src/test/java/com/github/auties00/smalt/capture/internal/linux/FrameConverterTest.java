@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.BayerDemosaic;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
 import com.github.auties00.smalt.capture.internal.convert.ScalarConversionKernel;
@@ -299,22 +299,22 @@ class FrameConverterTest {
         @Test
         @DisplayName("a stride that cannot hold a row raises Unsupported")
         void narrowStride() {
-            assertThrows(MediaException.Unsupported.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> new FrameConverter(V4l2PixelFormat.YUYV, 64, 48, 100, ColorInfo.BT601_LIMITED, new ScalarConversionKernel()));
-            assertThrows(MediaException.Unsupported.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> new FrameConverter(V4l2PixelFormat.YUV420, 64, 48, 63, ColorInfo.BT601_LIMITED, new ScalarConversionKernel()));
         }
 
         @Test
         @DisplayName("degenerate and oversized frames are rejected")
         void sizes() {
-            assertThrows(MediaException.Unsupported.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> new FrameConverter(V4l2PixelFormat.NV12, 1, 1, 0, ColorInfo.BT601_LIMITED, new ScalarConversionKernel()));
-            assertThrows(MediaException.Malformed.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> new FrameConverter(V4l2PixelFormat.NV12, 0, 480, 0, ColorInfo.BT601_LIMITED, new ScalarConversionKernel()));
-            assertThrows(MediaException.LimitExceeded.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> new FrameConverter(V4l2PixelFormat.NV12, 20_000, 480, 0, ColorInfo.BT601_LIMITED, new ScalarConversionKernel()));
-            assertThrows(MediaException.LimitExceeded.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> new FrameConverter(V4l2PixelFormat.YUYV, 64, 48, Integer.MAX_VALUE / 16, ColorInfo.BT601_LIMITED, new ScalarConversionKernel()));
         }
     }

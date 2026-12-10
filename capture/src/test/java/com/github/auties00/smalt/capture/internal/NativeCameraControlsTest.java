@@ -2,7 +2,7 @@ package com.github.auties00.smalt.capture.internal;
 
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -97,10 +97,10 @@ class NativeCameraControlsTest {
         assertThrows(IllegalArgumentException.class, () -> controls.set(CameraControl.ZOOM, 99));
         assertThrows(IllegalArgumentException.class, () -> controls.set(CameraControl.ZOOM, 401));
         assertThrows(IllegalArgumentException.class, () -> controls.set(CameraControl.POWER_LINE_FREQUENCY, 55));
-        assertThrows(MediaException.Unsupported.class, () -> controls.set(CameraControl.FOCUS, 3));
-        assertThrows(MediaException.Unsupported.class, () -> controls.setAutomatic(CameraControl.ZOOM, true));
-        assertThrows(MediaException.Unsupported.class, () -> controls.get(CameraControl.EXPOSURE));
-        assertThrows(MediaException.Unsupported.class, () -> controls.set(CameraControl.EXPOSURE, 1000));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.set(CameraControl.FOCUS, 3));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.setAutomatic(CameraControl.ZOOM, true));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.get(CameraControl.EXPOSURE));
+        assertThrows(CaptureException.Unsupported.class, () -> controls.set(CameraControl.EXPOSURE, 1000));
         assertThrows(NullPointerException.class, () -> controls.get(null));
         assertEquals(List.of(), controls.calls);
     }
@@ -127,7 +127,7 @@ class NativeCameraControlsTest {
         assertEquals(List.of(), controls.capabilities());
         for (var control : CameraControl.values()) {
             assertFalse(controls.capability(control).isPresent());
-            assertThrows(MediaException.Unsupported.class, () -> controls.get(control));
+            assertThrows(CaptureException.Unsupported.class, () -> controls.get(control));
         }
     }
 

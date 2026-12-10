@@ -3,11 +3,10 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.math.BigInteger;
@@ -84,7 +83,7 @@ final class V4l2Formats {
      * Queries the identity and capabilities of the opened node.
      *
      * @return the capability summary
-     * @throws MediaException.Io if the node does not answer {@code VIDIOC_QUERYCAP}
+     * @throws CaptureException if the node does not answer {@code VIDIOC_QUERYCAP}
      */
     static Capability query(V4l2Device device) {
         try (var arena = Arena.ofConfined()) {
@@ -109,7 +108,7 @@ final class V4l2Formats {
      * them, they are skipped.
      *
      * @return the formats in the order of preference of {@link V4l2PixelFormat}
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static List<V4l2PixelFormat> pixelFormats(V4l2Device device) {
         var found = EnumSet.noneOf(V4l2PixelFormat.class);
@@ -140,7 +139,7 @@ final class V4l2Formats {
      *
      * @param format the pixel format
      * @return the sizes; unknown when the driver does not enumerate them
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static Sizes frameSizes(V4l2Device device, V4l2PixelFormat format) {
         var discrete = new ArrayList<Size>();
@@ -186,7 +185,7 @@ final class V4l2Formats {
      * @param width the frame width
      * @param height the frame height
      * @return the rates; unknown when the driver does not enumerate them
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static Rates frameRates(V4l2Device device, V4l2PixelFormat format, int width, int height) {
         var discrete = new ArrayList<Rational>();
@@ -230,7 +229,7 @@ final class V4l2Formats {
      * Lists every combination of pixel format, size and rate the device offers.
      *
      * @return the offers, in the order of preference of {@link V4l2PixelFormat}
-     * @throws MediaException.Io if an enumeration fails
+     * @throws CaptureException if an enumeration fails
      */
     static List<Offer> offers(V4l2Device device) {
         var offers = new ArrayList<Offer>();
@@ -277,9 +276,9 @@ final class V4l2Formats {
      *
      * @param mode the requested mode, or {@code null} for the default
      * @return the offer
-     * @throws MediaException.Unsupported if the camera cannot capture {@code mode}, or offers no
+     * @throws CaptureException.Unsupported if the camera cannot capture {@code mode}, or offers no
      * pixel format this backend converts
-     * @throws MediaException.Io if an enumeration fails
+     * @throws CaptureException if an enumeration fails
      */
     static Offer select(V4l2Device device, CaptureMode mode) {
         if (mode == null) {
@@ -301,7 +300,7 @@ final class V4l2Formats {
                 return new Offer(format, mode.width(), mode.height(), rate);
             }
         }
-        throw new MediaException.Unsupported.Feature("v4l2 mode", "the camera cannot capture " + mode.width() + "x"
+        throw new CaptureException.Unsupported("v4l2 mode", "the camera cannot capture " + mode.width() + "x"
                 + mode.height() + " at " + rate + " frames per second in "
                 + (mode.format() == null ? "a supported pixel format" : mode.format()));
     }
@@ -312,9 +311,9 @@ final class V4l2Formats {
      *
      * @param kernel the row kernel of the converter
      * @return the negotiated frames
-     * @throws MediaException.Unsupported if the driver substitutes another format or size, or
+     * @throws CaptureException.Unsupported if the driver substitutes another format or size, or
      * reports a field order or plane layout this backend does not assemble
-     * @throws MediaException.Io if the request fails, for example because another
+     * @throws CaptureException if the request fails, for example because another
      * process is capturing
      */
     static Negotiated negotiate(V4l2Device device, Offer offer, ConversionKernel kernel) {
@@ -336,9 +335,9 @@ final class V4l2Formats {
      * @param kernel the row kernel of the converter
      * @param field the requested {@code field}, {@link V4l2#FIELD_ANY} to let the driver choose
      * @return the negotiated frames
-     * @throws MediaException.Unsupported if the driver substitutes another format or size, or
+     * @throws CaptureException.Unsupported if the driver substitutes another format or size, or
      * reports a field order or plane layout this backend does not assemble
-     * @throws MediaException.Io if the request fails, for example because another
+     * @throws CaptureException if the request fails, for example because another
      * process is capturing
      */
     static Negotiated negotiate(V4l2Device device, Offer offer, ConversionKernel kernel, int field) {
@@ -355,7 +354,7 @@ final class V4l2Formats {
             }
             var error = device.ioctl(V4l2.VIDIOC_S_FMT, format);
             if (error != 0) {
-                throw failure(error == Posix.EBUSY ? "VIDIOC_S_FMT (the camera is in use)" : "VIDIOC_S_FMT", error);
+                throw failure("VIDIOC_S_FMT", error);
             }
             var width = format.get(JAVA_INT, pix + V4l2.PIX_WIDTH);
             var rows = format.get(JAVA_INT, pix + V4l2.PIX_HEIGHT);
@@ -363,7 +362,7 @@ final class V4l2Formats {
             var actualField = format.get(JAVA_INT, pix + V4l2.PIX_FIELD);
             var height = fieldRows(actualField) ? 2L * rows : rows;
             if (fourcc != offer.format().fourcc() || width != offer.width() || height != offer.height()) {
-                throw new MediaException.Unsupported.Feature("v4l2 mode", "the driver replaced " + offer.width() + "x" + offer.height()
+                throw new CaptureException.Unsupported("v4l2 mode", "the driver replaced " + offer.width() + "x" + offer.height()
                         + " " + V4l2.fourccName(offer.format().fourcc()) + " with " + width + "x" + height + " "
                         + V4l2.fourccName(fourcc));
             }
@@ -375,7 +374,7 @@ final class V4l2Formats {
             if (device.multiPlanar()) {
                 var planes = Byte.toUnsignedInt(format.get(JAVA_BYTE, pix + V4l2.MP_NUM_PLANES));
                 if (planes != offer.format().memoryPlanes()) {
-                    throw new MediaException.Unsupported.Feature("v4l2 planes", "the driver describes " + V4l2.fourccName(fourcc)
+                    throw new CaptureException.Unsupported("v4l2 planes", "the driver describes " + V4l2.fourccName(fourcc)
                             + " with " + planes + " memory planes instead of " + offer.format().memoryPlanes());
                 }
                 strides = new int[planes];
@@ -424,7 +423,7 @@ final class V4l2Formats {
      * 32 bits.
      *
      * @param rate the frame rate
-     * @throws MediaException.Io if the device is busy
+     * @throws CaptureException if the device is busy
      */
     static void requestRate(V4l2Device device, Rational rate) {
         try (var arena = Arena.ofConfined()) {
@@ -444,7 +443,7 @@ final class V4l2Formats {
             parameters.set(JAVA_INT, V4l2.STREAMPARM_TIMEPERFRAME + 4, (int) denominator);
             var error = device.ioctl(V4l2.VIDIOC_S_PARM, parameters);
             if (error == Posix.EBUSY) {
-                throw failure("VIDIOC_S_PARM (the camera is in use)", error);
+                throw failure("VIDIOC_S_PARM", error);
             }
         }
     }
@@ -465,8 +464,8 @@ final class V4l2Formats {
      * Returns the device's current format as an offer.
      *
      * @return the offer at the current size, with {@link #FALLBACK_RATE}
-     * @throws MediaException.Unsupported if the current pixel format is not converted
-     * @throws MediaException.Io if the format cannot be read
+     * @throws CaptureException.Unsupported if the current pixel format is not converted
+     * @throws CaptureException if the format cannot be read
      */
     private static Offer current(V4l2Device device) {
         try (var arena = Arena.ofConfined()) {
@@ -482,7 +481,7 @@ final class V4l2Formats {
             var height = fieldRows(format.get(JAVA_INT, V4l2.FORMAT_PIX + V4l2.PIX_FIELD)) ? 2 * rows : rows;
             if (pixelFormat == null || !pixelFormat.family().decodable() || (!pixelFormat.contiguous() && !device.multiPlanar())
                     || !validSize(width, height)) {
-                throw new MediaException.Unsupported.Feature("v4l2 pixel format", "the camera offers no pixel format this backend converts");
+                throw new CaptureException.Unsupported("v4l2 pixel format", "the camera offers no pixel format this backend converts");
             }
             return new Offer(pixelFormat, width, height, FALLBACK_RATE);
         }
@@ -547,15 +546,15 @@ final class V4l2Formats {
     }
 
     /**
-     * Builds the failure of a request.
+     * Builds the failure of a request: the subtype the error number identifies, or a
+     * {@link CaptureException.DeviceFailure} carrying it.
      *
      * @param request the request name
      * @param errno the error number
      * @return the failure
      */
-    static MediaException.Io failure(String request, int errno) {
-        var cause = new IOException(request + " failed: " + Posix.describe(errno));
-        return new MediaException.Io(cause.getMessage(), cause);
+    static CaptureException failure(String request, int errno) {
+        return Posix.failure(request, request + " failed" + (errno == Posix.EBUSY ? " (the camera is in use)" : ""), errno);
     }
 
     /**

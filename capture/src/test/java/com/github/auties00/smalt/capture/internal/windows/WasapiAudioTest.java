@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceListener;
@@ -168,13 +168,13 @@ class WasapiAudioTest {
     @DisplayName("robustness")
     class Robustness {
         @Test
-        @DisplayName("fails with MediaException.Io when the device does not exist")
+        @DisplayName("reports an unavailable device when the device does not exist")
         void missingDevice() {
             var missing = new AudioDevice.Input("{0.0.1.00000000}.{00000000-0000-0000-0000-000000000000}", "missing", false, List.of());
-            var failure = assertThrows(MediaException.Io.class, () -> AudioDevices.openCapture(missing, AudioStreamOptions.forVoice()));
+            var failure = assertThrows(CaptureException.DeviceUnavailable.class, () -> AudioDevices.openCapture(missing, AudioStreamOptions.forVoice()));
             System.out.println("missing device: " + failure.getMessage());
             var missingOutput = new AudioDevice.Output("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}", "missing", false, List.of());
-            assertThrows(MediaException.Io.class, () -> AudioDevices.openPlayback(missingOutput, AudioStreamOptions.forVoice()));
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> AudioDevices.openPlayback(missingOutput, AudioStreamOptions.forVoice()));
             assertEquals(List.of(), audioThreads());
         }
 
@@ -257,7 +257,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("opens the loopback of an output with the default options")
-        void defaultLoopback() {
+        void defaultLoopback() throws InterruptedException {
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             var defaults = AudioStreamOptions.defaults();
@@ -275,7 +275,7 @@ class WasapiAudioTest {
         void exclusiveLoopback() {
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
-            assertThrows(MediaException.Unsupported.class,
+            assertThrows(CaptureException.Unsupported.class,
                     () -> AudioDevices.openLoopback(output.get(),
                             AudioStreamOptions.forVoice().toBuilder().shareMode(AudioShareMode.EXCLUSIVE).build()));
         }
@@ -404,7 +404,7 @@ class WasapiAudioTest {
 
         @Test
         @DisplayName("rejects a buffer of another format")
-        void wrongBuffer() {
+        void wrongBuffer() throws InterruptedException {
             var output = AudioDevices.defaultOutput();
             Skip.unlessDevice(output.isPresent(), "audio-output", "no output");
             try (var session = AudioDevices.openPlayback(output.get(), AudioStreamOptions.forVoice())) {
@@ -497,7 +497,7 @@ class WasapiAudioTest {
                     assertNotNull(session.read());
                 }
                 System.out.println("exclusive capture at " + format + ": device buffer " + session.latencyMicros() + " us");
-            } catch (MediaException.Unsupported exception) {
+            } catch (CaptureException.Unsupported exception) {
                 Skip.unlessDevice(false, "audio-exclusive", exception.getMessage());
             }
         }
@@ -781,11 +781,11 @@ class WasapiAudioTest {
         }
 
         @Test
-        @DisplayName("an endpoint that is gone reports an I/O failure")
+        @DisplayName("an endpoint that is gone is unavailable")
         void missingEndpoint() {
             var gone = new AudioDevice.Output("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}", "gone", false, List.of());
-            assertThrows(MediaException.Io.class, () -> AudioDevices.volume(gone));
-            assertThrows(MediaException.Io.class, () -> AudioDevices.setMuted(gone, true));
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> AudioDevices.volume(gone));
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> AudioDevices.setMuted(gone, true));
         }
     }
 }

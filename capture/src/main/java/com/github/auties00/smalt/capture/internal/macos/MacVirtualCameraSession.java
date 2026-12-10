@@ -2,12 +2,11 @@ package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.VirtualFrames;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.concurrent.locks.ReentrantLock;
@@ -157,7 +156,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
             var out = arena.allocate(ADDRESS);
             var status = CoreMediaIo.createPixelBuffer(width, height, pixelFormat, attributes, out);
             if (status != CoreMediaIo.SUCCESS) {
-                throw ioFailure("CVPixelBufferCreate failed (CVReturn " + status + ")");
+                throw CoreMediaIo.failure("CVPixelBufferCreate", status, camera.name());
             }
             var pixelBuffer = out.get(ADDRESS, 0);
             try {
@@ -176,11 +175,11 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      *
      * @param pixelBuffer the pixel buffer
      * @param picture the picture, checked
-     * @throws MediaException.Io if the buffer cannot be locked or has no memory
+     * @throws CaptureException if the buffer cannot be locked or has no memory
      */
     private void fill(MemorySegment pixelBuffer, YuvPicture picture) {
         if (!CoreMediaIo.lockForWriting(pixelBuffer)) {
-            throw ioFailure("CVPixelBufferLockBaseAddress failed");
+            throw new CaptureException.DeviceFailure("CVPixelBufferLockBaseAddress", "CVPixelBufferLockBaseAddress failed");
         }
         try {
             if (pixelFormat == FourCc.PLANAR_420) {
@@ -188,7 +187,8 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
                 var cb = writable(CoreVideo.plane(pixelBuffer, 1));
                 var cr = writable(CoreVideo.plane(pixelBuffer, 2));
                 if (cb.stride() != cr.stride()) {
-                    throw ioFailure("the Cb and Cr planes of a y420 buffer have different strides");
+                    throw new CaptureException.DeviceFailure("CVPixelBufferCreate",
+                            "the Cb and Cr planes of a y420 buffer have different strides");
                 }
                 VirtualFrames.planar(picture, luma.memory(), luma.stride(), cb.memory(), cr.memory(), cb.stride());
             } else if (pixelFormat == FourCc.NV12_VIDEO_RANGE || pixelFormat == FourCc.NV12_FULL_RANGE) {
@@ -209,13 +209,13 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      *
      * @param arena the allocator of the call
      * @param pixelBuffer the pixel buffer
-     * @throws MediaException.Io if the sample buffer cannot be made or enqueued
+     * @throws CaptureException if the sample buffer cannot be made or enqueued
      */
     private void enqueue(Arena arena, MemorySegment pixelBuffer) {
         var descriptionOut = arena.allocate(ADDRESS);
         var status = CoreMediaIo.createFormat(pixelBuffer, descriptionOut);
         if (status != CoreMediaIo.SUCCESS) {
-            throw ioFailure("CMVideoFormatDescriptionCreateForImageBuffer failed (OSStatus " + status + ")");
+            throw CoreMediaIo.failure("CMVideoFormatDescriptionCreateForImageBuffer", status, camera.name());
         }
         var description = descriptionOut.get(ADDRESS, 0);
         try {
@@ -225,13 +225,13 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
             var sampleOut = arena.allocate(ADDRESS);
             status = CoreMediaIo.createSample(pixelBuffer, description, timing, sampleOut);
             if (status != CoreMediaIo.SUCCESS) {
-                throw ioFailure("CMSampleBufferCreateReadyWithImageBuffer failed (OSStatus " + status + ")");
+                throw CoreMediaIo.failure("CMSampleBufferCreateReadyWithImageBuffer", status, camera.name());
             }
             var sample = sampleOut.get(ADDRESS, 0);
             status = CoreMediaIo.enqueue(queue, sample);
             if (status != CoreMediaIo.SUCCESS) {
                 CoreFoundation.release(sample);
-                throw ioFailure("CMSimpleQueueEnqueue failed for " + camera.name() + " (OSStatus " + status + ")");
+                throw CoreMediaIo.failure("CMSimpleQueueEnqueue", status, camera.name());
             }
         } finally {
             CoreFoundation.release(description);
@@ -243,11 +243,11 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      *
      * @param plane the plane to check
      * @return the plane
-     * @throws MediaException.Io if it has no memory
+     * @throws CaptureException if it has no memory
      */
     private static CoreVideo.Plane writable(CoreVideo.Plane plane) {
         if (!plane.readable()) {
-            throw ioFailure("a new pixel buffer has no memory");
+            throw new CaptureException.DeviceFailure("CVPixelBufferGetBaseAddress", "a new pixel buffer has no memory");
         }
         return plane;
     }
@@ -266,15 +266,5 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
         } finally {
             lock.unlock();
         }
-    }
-
-    /**
-     * Builds the failure of a device operation.
-     *
-     * @param message what failed
-     * @return the failure
-     */
-    private static MediaException.Io ioFailure(String message) {
-        return new MediaException.Io(message, new IOException(message));
     }
 }

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
-import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -36,6 +36,21 @@ final class MediaFoundation {
      * The {@code MF_E_NO_MORE_TYPES} result of {@code GetNativeMediaType} past the last type.
      */
     static final int MF_E_NO_MORE_TYPES = 0xC00D36B9;
+
+    /**
+     * The result of a camera whose hardware is taken by another stream.
+     */
+    static final int MF_E_HW_MFT_FAILED_START_STREAMING = 0xC00D3704;
+
+    /**
+     * The result of reading a camera that was removed.
+     */
+    static final int MF_E_VIDEO_RECORDING_DEVICE_INVALIDATED = 0xC00D3EA2;
+
+    /**
+     * The result of reading a camera that another application took over.
+     */
+    static final int MF_E_VIDEO_RECORDING_DEVICE_PREEMPTED = 0xC00D3EA3;
 
     /**
      * The {@code MF_SOURCE_READER_FIRST_VIDEO_STREAM} stream selector.
@@ -339,14 +354,14 @@ final class MediaFoundation {
     }
 
     /**
-     * Returns the bindings, failing when Media Foundation is not installed.
+     * Returns the bindings; callers check {@link #available()} first.
      *
      * @return the bindings
-     * @throws MediaException.Unsupported if Media Foundation is not installed
+     * @throws IllegalStateException if Media Foundation is not installed
      */
     private static Functions functions() {
         if (FUNCTIONS == null) {
-            throw new MediaException.Unsupported.Feature("media foundation", "Media Foundation is not installed on this system");
+            throw new IllegalStateException("Media Foundation is not installed on this system");
         }
         return FUNCTIONS;
     }
@@ -355,8 +370,7 @@ final class MediaFoundation {
      * Starts Media Foundation for the caller; every successful call is balanced by
      * {@link #shutdown()}.
      *
-     * @throws MediaException.Io if Media Foundation cannot start
-     * @throws MediaException.Unsupported if Media Foundation is not installed
+     * @throws CaptureException if Media Foundation cannot start
      */
     static void startup() {
         int result;
@@ -385,7 +399,7 @@ final class MediaFoundation {
      * @param capacity the initial number of entries
      * @param result a pointer-sized slot receiving the store
      * @return the {@code IMFAttributes} pointer
-     * @throws MediaException.Io if the store cannot be created
+     * @throws CaptureException if the store cannot be created
      */
     static MemorySegment createAttributes(int capacity, MemorySegment result) {
         int hr;
@@ -405,7 +419,7 @@ final class MediaFoundation {
      * @param array a pointer-sized slot receiving the {@code CoTaskMemAlloc} array of
      * {@code IMFActivate} pointers
      * @param count a 32-bit slot receiving the number of devices
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static void enumDeviceSources(MemorySegment attributes, MemorySegment array, MemorySegment count) {
         int hr;
@@ -439,7 +453,7 @@ final class MediaFoundation {
      * @param attributes the reader's configuration, or {@link MemorySegment#NULL}
      * @param result a pointer-sized slot receiving the {@code IMFSourceReader}
      * @return the reader
-     * @throws MediaException.Io if the reader cannot be created
+     * @throws CaptureException if the reader cannot be created
      */
     static MemorySegment createSourceReader(MemorySegment source, MemorySegment attributes, MemorySegment result) {
         int hr;

@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
 import com.github.auties00.smalt.capture.CaptureDevice;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
-import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,9 +39,10 @@ final class MacWindows {
      * <p>Runs on a platform thread inside an autorelease pool.
      *
      * @return the windows
-     * @throws MediaException.Io if the Screen Recording permission is missing or the content cannot be listed
+     * @throws CaptureException if the Screen Recording permission is missing or the content cannot be listed
+     * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    static List<CaptureDevice.Window> list(ObjcBridge bridge) {
+    static List<CaptureDevice.Window> list(ObjcBridge bridge) throws InterruptedException {
         MacDisplays.requireCapturePermission();
         var content = content(bridge);
         try {
@@ -67,16 +67,16 @@ final class MacWindows {
      * Lists the shareable content.
      *
      * @return the retained {@code SCShareableContent}
-     * @throws MediaException.Io if it cannot be listed
+     * @throws CaptureException if it cannot be listed
+     * @throws InterruptedException if the thread is interrupted while it waits for the system to list the windows
      */
-    static MemorySegment content(ObjcBridge bridge) {
+    static MemorySegment content(ObjcBridge bridge) throws InterruptedException {
         var listed = bridge.await(ObjcBridge.Handler.OBJECT_ERROR, CONTENT_TIMEOUT_MILLIS, "listing the windows",
                 block -> ObjC.call(ScreenCaptureKit.SHAREABLE_CONTENT, ScreenCaptureKit.GET_SHAREABLE_CONTENT, block));
         if (listed.error() != null || ObjC.isNull(listed.object())) {
             ObjC.release(listed.object());
-            var message = "cannot list the windows available for capture";
-            throw listed.error() == null ? new MediaException.Io(message, new IOException(message))
-                    : listed.error().toException(message);
+            throw MacStreamSession.failure("getShareableContentWithCompletionHandler:",
+                    "cannot list the windows available for capture", listed.error());
         }
         return listed.object();
     }

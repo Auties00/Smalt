@@ -3,8 +3,8 @@ package com.github.auties00.smalt.capture.internal.windows;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureDevice;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.track.Rational;
@@ -27,6 +27,12 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * <p>Every method must run on a thread that joined a COM apartment and started Media Foundation.
  */
 final class CameraDevices {
+    /**
+     * The results {@code HRESULT_FROM_WIN32} gives for {@code ERROR_FILE_NOT_FOUND} and
+     * {@code ERROR_PATH_NOT_FOUND}, which a symbolic link without a device gives.
+     */
+    private static final int E_FILE_NOT_FOUND = 0x80070002, E_PATH_NOT_FOUND = 0x80070003;
+
     /**
      * The largest number of native media types read from one stream, a bound that makes the
      * enumeration terminate whatever the driver reports.
@@ -56,7 +62,7 @@ final class CameraDevices {
      * <p>Runs on a thread in the multithreaded apartment with Media Foundation started.
      *
      * @return the links, in enumeration order
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static List<String> ids() {
         return list(null, false, false).stream().map(CaptureDevice.Camera::id).toList();
@@ -69,7 +75,7 @@ final class CameraDevices {
      * application holds it exclusively) is listed without modes.
      *
      * @return the cameras, in the system's order
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static List<CaptureDevice.Camera> list() {
         return list(null, false, true);
@@ -80,7 +86,7 @@ final class CameraDevices {
      *
      * @param id the symbolic link, or {@code null} for the first device in the system's order
      * @return the camera, or empty when none matches
-     * @throws MediaException.Io if the enumeration fails
+     * @throws CaptureException if the enumeration fails
      */
     static Optional<CaptureDevice.Camera> find(String id) {
         return list(id, true, true).stream().findFirst();
@@ -157,7 +163,7 @@ final class CameraDevices {
         try {
             reader = MediaFoundation.createSourceReader(source, MemorySegment.NULL, slot);
             return nativeTypes(reader, arena);
-        } catch (MediaException exception) {
+        } catch (CaptureException exception) {
             return List.of();
         } finally {
             Com.release(reader);
@@ -198,7 +204,7 @@ final class CameraDevices {
      * @param reader the {@code IMFSourceReader}
      * @param arena the arena of the temporary structures
      * @return the supported types, in the reader's order
-     * @throws MediaException.Io if reading a type fails
+     * @throws CaptureException if reading a type fails
      */
     static List<NativeType> nativeTypes(MemorySegment reader, Arena arena) {
         var types = new ArrayList<NativeType>();
@@ -334,7 +340,7 @@ final class CameraDevices {
      * @param id the camera's symbolic link
      * @param arena the arena of the temporary structures
      * @return the {@code IMFMediaSource}
-     * @throws MediaException.Io if the camera does not exist or cannot be opened
+     * @throws CaptureException if the camera does not exist or cannot be opened
      */
     static MemorySegment openSource(String id, Arena arena) {
         var slot = arena.allocate(ADDRESS);
@@ -346,7 +352,10 @@ final class CameraDevices {
                     arena.allocateFrom(id, StandardCharsets.UTF_16LE)), "IMFAttributes::SetString");
             var hr = MediaFoundation.createDeviceSource(attributes, slot);
             if (hr < 0) {
-                throw Com.failure("cannot open the camera " + id, hr);
+                var message = "cannot open the camera " + id;
+                throw hr == E_FILE_NOT_FOUND || hr == E_PATH_NOT_FOUND
+                        ? new CaptureException.DeviceUnavailable(message + ": it is not connected")
+                        : Com.failure("MFCreateDeviceSource", message, hr);
             }
             return slot.get(ADDRESS, 0);
         } finally {

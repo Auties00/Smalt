@@ -3,9 +3,9 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -14,7 +14,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -116,13 +116,13 @@ class SessionTest {
         }
 
         @Test
-        @DisplayName("a failed producer makes the consumer raise Io")
+        @DisplayName("a failed producer makes the consumer raise its failure")
         void failed() {
             assertTimeoutPreemptively(TIMEOUT, () -> {
                 var exchange = new RawFrameExchange(1);
-                exchange.finish(new IOException("VIDIOC_DQBUF failed"));
-                var failure = assertThrows(MediaException.Io.class, exchange::take);
-                assertEquals("VIDIOC_DQBUF failed", failure.getMessage());
+                var failure = new CaptureException.DeviceFailure("VIDIOC_DQBUF", "VIDIOC_DQBUF failed");
+                exchange.finish(failure);
+                assertSame(failure, assertThrows(CaptureException.class, exchange::take));
             });
         }
 

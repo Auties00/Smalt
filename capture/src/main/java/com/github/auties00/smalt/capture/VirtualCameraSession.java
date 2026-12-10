@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.track.Rational;
 
@@ -70,7 +70,7 @@ public interface VirtualCameraSession extends AutoCloseable {
      * plane is ignored
      * @throws IllegalArgumentException if the picture's size or chroma format differs from the session's
      * @throws IllegalStateException if the session is closed
-     * @throws MediaException.Io if the device fails or was removed
+     * @throws CaptureException if the device fails or was removed
      */
     void write(YuvPicture picture);
 

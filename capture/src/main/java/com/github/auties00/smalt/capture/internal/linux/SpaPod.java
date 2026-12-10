@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -132,6 +132,16 @@ final class SpaPod {
 
     private SpaPod() {
         throw new AssertionError();
+    }
+
+    /**
+     * Builds the failure raised for data that is not a valid pod.
+     *
+     * @param message the description of the violation
+     * @return the failure
+     */
+    private static CaptureException.DeviceFailure malformed(String message) {
+        return new CaptureException.DeviceFailure("read SPA pod", message);
     }
 
     /**
@@ -272,24 +282,24 @@ final class SpaPod {
      *
      * @param bytes the pod, in native byte order
      * @return the properties by key, or {@code null} when the pod is not a {@code Format} object
-     * @throws MediaException.Malformed if a size or offset leaves the pod, or a choice holds more than
+     * @throws CaptureException.DeviceFailure if a size or offset leaves the pod, or a choice holds more than
      * 4096 values
      */
     static Map<Integer, Values> readObject(byte[] bytes) {
         if (bytes.length < 8) {
-            throw new MediaException.Malformed("an SPA pod of " + bytes.length + " bytes");
+            throw malformed("an SPA pod of " + bytes.length + " bytes");
         }
         var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
         var size = buffer.getInt();
         var type = buffer.getInt();
         if (size < 0 || 8L + size > bytes.length) {
-            throw new MediaException.Malformed("an SPA pod of " + Integer.toUnsignedLong(size) + " bytes leaves its buffer");
+            throw malformed("an SPA pod of " + Integer.toUnsignedLong(size) + " bytes leaves its buffer");
         }
         if (type != TYPE_OBJECT) {
             return null;
         }
         if (size < 8) {
-            throw new MediaException.Malformed("an SPA object of " + size + " bytes");
+            throw malformed("an SPA object of " + size + " bytes");
         }
         if (buffer.getInt() != OBJECT_FORMAT) {
             return null;
@@ -304,7 +314,7 @@ final class SpaPod {
             var valueType = buffer.getInt();
             var bodyStart = buffer.position();
             if (valueSize < 0 || bodyStart + (long) valueSize > end) {
-                throw new MediaException.Malformed("an SPA property of " + Integer.toUnsignedLong(valueSize) + " bytes leaves its object");
+                throw malformed("an SPA property of " + Integer.toUnsignedLong(valueSize) + " bytes leaves its object");
             }
             var choice = CHOICE_NONE;
             var childType = valueType;
@@ -313,18 +323,18 @@ final class SpaPod {
             var count = 1;
             if (valueType == TYPE_CHOICE) {
                 if (valueSize < 16) {
-                    throw new MediaException.Malformed("an SPA choice of " + valueSize + " bytes");
+                    throw malformed("an SPA choice of " + valueSize + " bytes");
                 }
                 choice = buffer.getInt(bodyStart);
                 childSize = buffer.getInt(bodyStart + 8);
                 childType = buffer.getInt(bodyStart + 12);
                 start = bodyStart + 16;
                 if (childSize <= 0 || childSize > valueSize) {
-                    throw new MediaException.Malformed("an SPA choice of values of " + childSize + " bytes");
+                    throw malformed("an SPA choice of values of " + childSize + " bytes");
                 }
                 count = (valueSize - 16) / childSize;
                 if (count > MAX_CHOICE_VALUES) {
-                    throw new MediaException.Malformed("an SPA choice of " + count + " values");
+                    throw malformed("an SPA choice of " + count + " values");
                 }
             }
             var width = switch (childType) {
@@ -481,17 +491,17 @@ final class SpaPod {
      * @param pod the parameter the stream received
      * @return the format, or {@code null} when the pod is not a raw video format with a format id
      * and a size
-     * @throws MediaException.Malformed if a size or offset leaves the pod
+     * @throws CaptureException.DeviceFailure if a size or offset leaves the pod
      */
     static VideoFormat readVideoFormat(MemorySegment pod) {
         if (pod.byteSize() < 8) {
-            throw new MediaException.Malformed("an SPA pod of " + pod.byteSize() + " bytes");
+            throw malformed("an SPA pod of " + pod.byteSize() + " bytes");
         }
         var head = ByteBuffer.allocate(8).order(ByteOrder.nativeOrder());
         head.put(pod.asSlice(0, 8).toArray(JAVA_BYTE)).flip();
         var size = Integer.toUnsignedLong(head.getInt());
         if (size > 64 * 1024 || 8 + size > pod.byteSize()) {
-            throw new MediaException.Malformed("an SPA pod of " + size + " bytes leaves its buffer");
+            throw malformed("an SPA pod of " + size + " bytes leaves its buffer");
         }
         var bytes = pod.asSlice(0, 8 + size).toArray(JAVA_BYTE);
         return readVideoFormat(bytes);
@@ -503,23 +513,23 @@ final class SpaPod {
      * @param bytes the pod, in native byte order
      * @return the format, or {@code null} when the pod is not a raw video format with a format id
      * and a size
-     * @throws MediaException.Malformed if a size or offset leaves the pod
+     * @throws CaptureException.DeviceFailure if a size or offset leaves the pod
      */
     static VideoFormat readVideoFormat(byte[] bytes) {
         var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
         if (bytes.length < 8) {
-            throw new MediaException.Malformed("an SPA pod of " + bytes.length + " bytes");
+            throw malformed("an SPA pod of " + bytes.length + " bytes");
         }
         var size = buffer.getInt();
         var type = buffer.getInt();
         if (size < 0 || 8L + size > bytes.length) {
-            throw new MediaException.Malformed("an SPA pod of " + Integer.toUnsignedLong(size) + " bytes leaves its buffer");
+            throw malformed("an SPA pod of " + Integer.toUnsignedLong(size) + " bytes leaves its buffer");
         }
         if (type != TYPE_OBJECT) {
             return null;
         }
         if (size < 8) {
-            throw new MediaException.Malformed("an SPA object of " + size + " bytes");
+            throw malformed("an SPA object of " + size + " bytes");
         }
         if (buffer.getInt() != OBJECT_FORMAT) {
             return null;
@@ -542,21 +552,21 @@ final class SpaPod {
             var valueType = buffer.getInt();
             var bodyStart = buffer.position();
             if (valueSize < 0 || bodyStart + (long) valueSize > end) {
-                throw new MediaException.Malformed("an SPA property of " + Integer.toUnsignedLong(valueSize) + " bytes leaves its object");
+                throw malformed("an SPA property of " + Integer.toUnsignedLong(valueSize) + " bytes leaves its object");
             }
             var valueStart = bodyStart;
             var valueKind = valueType;
             var valueBytes = valueSize;
             if (valueType == TYPE_CHOICE) {
                 if (valueSize < 16) {
-                    throw new MediaException.Malformed("an SPA choice of " + valueSize + " bytes");
+                    throw malformed("an SPA choice of " + valueSize + " bytes");
                 }
                 var choiceType = buffer.getInt(bodyStart);
                 valueBytes = buffer.getInt(bodyStart + 8);
                 valueKind = buffer.getInt(bodyStart + 12);
                 valueStart = bodyStart + 16;
                 if (valueBytes < 0 || valueStart + (long) valueBytes > bodyStart + valueSize) {
-                    throw new MediaException.Malformed("an SPA choice child leaves its choice");
+                    throw malformed("an SPA choice child leaves its choice");
                 }
                 if (choiceType != CHOICE_NONE && key != KEY_VIDEO_MODIFIER) {
                     valueKind = -1;
@@ -568,7 +578,7 @@ final class SpaPod {
                 default -> 0;
             };
             if (valueBytes < needed) {
-                throw new MediaException.Malformed("an SPA value of type " + valueKind + " has " + valueBytes + " bytes");
+                throw malformed("an SPA value of type " + valueKind + " has " + valueBytes + " bytes");
             }
             switch (key) {
                 case KEY_MEDIA_TYPE -> mediaType = valueKind == TYPE_ID ? buffer.getInt(valueStart) : -1;

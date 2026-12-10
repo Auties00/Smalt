@@ -10,9 +10,9 @@ import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.convert.PqEncoder;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
@@ -226,7 +226,7 @@ class WindowsScreenOptionsLiveTest {
                 }
                 assertEquals(0, TopWindows.displayAffinity(own.handle()), "the affinity is restored at close");
                 var other = fixture.find(Duration.ofSeconds(15));
-                assertThrows(MediaException.Unsupported.class, () -> VideoDevices.openCapture(screen,
+                assertThrows(CaptureException.Unsupported.class, () -> VideoDevices.openCapture(screen,
                         ScreenCaptureOptions.builder().excludedWindows(List.of(other)).build()));
             }
         });

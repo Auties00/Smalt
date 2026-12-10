@@ -4,7 +4,7 @@ import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
@@ -177,7 +177,8 @@ final class CaptureLine implements TargetDataLine {
      * @param format the requested format
      * @param bufferSize the requested buffer size in bytes, or {@link AudioSystem#NOT_SPECIFIED}
      * @return the session
-     * @throws LineUnavailableException if the device is no longer listed or cannot be opened
+     * @throws LineUnavailableException if the device is no longer listed or cannot be opened, or the thread is
+     * interrupted while it waits for the device, whose interrupt status then stays set
      */
     private AudioCaptureSession openSession(AudioFormat format, int bufferSize) throws LineUnavailableException {
         var info = mixer.info();
@@ -203,12 +204,25 @@ final class CaptureLine implements TargetDataLine {
             return info.loopback()
                     ? AudioDevices.openLoopback((AudioDevice.Output) device, options.build())
                     : AudioDevices.openCapture((AudioDevice.Input) device, options.build());
-        } catch (MediaException exception) {
-            var unavailable = new LineUnavailableException("cannot open " + info.getName() + ": "
-                    + exception.getMessage());
-            unavailable.initCause(exception);
-            throw unavailable;
+        } catch (CaptureException exception) {
+            throw unavailable(info, exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw unavailable(info, exception);
         }
+    }
+
+    /**
+     * Builds the failure of a line whose device was not opened.
+     *
+     * @param info the info of the device's mixer
+     * @param cause why it was not opened
+     * @return the failure
+     */
+    private static LineUnavailableException unavailable(CaptureMixerInfo info, Exception cause) {
+        var unavailable = new LineUnavailableException("cannot open " + info.getName());
+        unavailable.initCause(cause);
+        return unavailable;
     }
 
     /**
@@ -251,7 +265,7 @@ final class CaptureLine implements TargetDataLine {
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-        } catch (MediaException exception) {
+        } catch (CaptureException exception) {
             // the device failed: the line stops below and keeps what it recorded
         } finally {
             end(session);

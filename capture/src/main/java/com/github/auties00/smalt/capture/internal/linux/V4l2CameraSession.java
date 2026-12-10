@@ -5,11 +5,10 @@ import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.PacketQueue;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
-import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -262,8 +261,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      *
      * @param mode the mode, or {@code null} for the default mode of {@link V4l2Formats#select}
      * @return the session
-     * @throws MediaException.Io if the camera cannot be opened, is in use, or fails
-     * @throws MediaException.Unsupported if the camera cannot capture {@code mode}
+     * @throws CaptureException if the camera cannot be opened, is in use, or fails
+     * @throws CaptureException.Unsupported if the camera cannot capture {@code mode}
      */
     static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode) {
         return open(camera, mode, null, V4l2.FIELD_ANY);
@@ -276,8 +275,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param format the pixel format, or {@code null} for the one {@link V4l2Formats#select} prefers
      * @param field the requested {@code field}, {@link V4l2#FIELD_ANY} to let the driver choose
      * @return the session
-     * @throws MediaException.Io if the camera cannot be opened, is in use, or fails
-     * @throws MediaException.Unsupported if the camera cannot capture {@code mode} in {@code format}
+     * @throws CaptureException if the camera cannot be opened, is in use, or fails
+     * @throws CaptureException.Unsupported if the camera cannot capture {@code mode} in {@code format}
      */
     static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode, V4l2PixelFormat format, int field) {
         return open(camera, mode, format, field, false);
@@ -288,8 +287,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      *
      * @param mode the requested mode, whose format is compressed
      * @return the session, whose frames {@link #packets()} queues
-     * @throws MediaException.Io if the device cannot be opened or a request fails
-     * @throws MediaException.Unsupported if the device is not a streaming capture device or
+     * @throws CaptureException if the device cannot be opened or a request fails
+     * @throws CaptureException.Unsupported if the device is not a streaming capture device or
      * cannot capture {@code mode}
      */
     static V4l2CameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) {
@@ -311,7 +310,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
         var posix = new Posix();
         var fd = posix.open(path, Posix.O_RDWR | Posix.O_NONBLOCK | Posix.O_CLOEXEC);
         if (fd < 0) {
-            throw V4l2Formats.failure("open " + path, posix.errno());
+            throw Posix.failure("open", "cannot open the camera " + camera.name() + " (" + path + ")", posix.errno());
         }
         var wakeup = -1;
         var type = V4l2.BUF_TYPE_VIDEO_CAPTURE;
@@ -320,7 +319,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
             V4l2Device requests = (request, argument) -> posix.ioctl(fd, request, argument);
             var capability = V4l2Formats.query(requests);
             if (!capability.canCapture()) {
-                throw new MediaException.Unsupported.Feature("v4l2 device", path
+                throw new CaptureException.Unsupported("v4l2 device", path
                         + " is not a streaming capture device");
             }
             var device = capability.device(requests);
@@ -339,12 +338,13 @@ final class V4l2CameraSession implements CameraCaptureSession {
                     var location = locations[plane];
                     var required = negotiated.layout().requiredBytes(plane);
                     if (location.length() < required) {
-                        throw new MediaException.Io("the driver allocated too small a buffer", new IOException("buffer of "
-                                + location.length() + " bytes for a plane of " + required + " bytes"));
+                        throw new CaptureException.DeviceFailure("VIDIOC_QUERYBUF", "the driver allocated a buffer of "
+                                + location.length() + " bytes for a plane of " + required + " bytes");
                     }
                     buffers[index][plane] = posix.mmap(fd, location.length(), location.offset());
                     if (buffers[index][plane] == null) {
-                        throw V4l2Formats.failure("mmap", posix.errno());
+                        throw new CaptureException.DeviceFailure("mmap", posix.errno(),
+                                "cannot map a buffer of the camera: " + Posix.describe(posix.errno()));
                     }
                 }
             }
@@ -356,7 +356,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
             }
             wakeup = posix.eventfd();
             if (wakeup < 0) {
-                throw V4l2Formats.failure("eventfd", posix.errno());
+                throw new CaptureException.DeviceFailure("eventfd", posix.errno(), "eventfd failed: " + Posix.describe(posix.errno()));
             }
             var origin = posix.monotonicNanos() / 1_000;
             var error = stream(device, V4l2.VIDIOC_STREAMON);
@@ -367,7 +367,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
             return new V4l2CameraSession(camera, posix, fd, type, wakeup, buffers, negotiated, origin,
                     V4l2Controls.query(device), packets,
                     new CaptureMode(offer.width(), offer.height(), offer.rate(), offer.format().family()));
-        } catch (RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             release(posix, fd, type, wakeup, buffers);
             throw failure;
         }
@@ -377,7 +377,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * Requests the driver buffers.
      *
      * @return the number of allocated buffers
-     * @throws MediaException.Io if the request fails or allocates no buffer
+     * @throws CaptureException if the request fails or allocates no buffer
      */
     private static int allocateBuffers(V4l2Device device) {
         try (var arena = Arena.ofConfined()) {
@@ -387,12 +387,11 @@ final class V4l2CameraSession implements CameraCaptureSession {
             request.set(JAVA_INT, V4l2.REQBUFS_MEMORY, V4l2.MEMORY_MMAP);
             var error = device.ioctl(V4l2.VIDIOC_REQBUFS, request);
             if (error != 0) {
-                throw V4l2Formats.failure(error == Posix.EBUSY ? "VIDIOC_REQBUFS (the camera is in use)" : "VIDIOC_REQBUFS", error);
+                throw V4l2Formats.failure("VIDIOC_REQBUFS", error);
             }
             var count = request.get(JAVA_INT, V4l2.REQBUFS_COUNT);
             if (count < 1 || count > MAX_BUFFERS) {
-                throw new MediaException.Io("the driver allocated " + count + " buffers",
-                        new IOException("VIDIOC_REQBUFS returned " + count + " buffers"));
+                throw new CaptureException.DeviceFailure("VIDIOC_REQBUFS", "the driver allocated " + count + " buffers");
             }
             return count;
         }
@@ -404,7 +403,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param index the buffer index
      * @param planes the number of memory planes
      * @return the location of each memory plane
-     * @throws MediaException.Io if the query fails or a length is not usable
+     * @throws CaptureException if the query fails or a length is not usable
      */
     private static BufferLocation[] locate(V4l2Device device, int index, int planes) {
         try (var arena = Arena.ofConfined()) {
@@ -420,8 +419,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
                 return locations;
             }
             if (buffer.get(JAVA_INT, V4l2.BUFFER_LENGTH) != planes) {
-                throw new MediaException.Io("the driver described a buffer of another plane count",
-                        new IOException("buffer " + index + " has " + buffer.get(JAVA_INT, V4l2.BUFFER_LENGTH) + " planes"));
+                throw new CaptureException.DeviceFailure("VIDIOC_QUERYBUF", "the driver described buffer " + index + " with "
+                        + buffer.get(JAVA_INT, V4l2.BUFFER_LENGTH) + " planes instead of " + planes);
             }
             var array = MemorySegment.ofAddress(buffer.get(JAVA_LONG, V4l2.BUFFER_PLANES)).reinterpret(planes * V4l2.PLANE.byteSize());
             for (var plane = 0; plane < planes; plane++) {
@@ -440,12 +439,12 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param offset the offset to pass to {@code mmap}
      * @param length the length in bytes
      * @return the location
-     * @throws MediaException.Io if the length is not usable
+     * @throws CaptureException if the length is not usable
      */
     private static BufferLocation location(int index, long offset, long length) {
         if (length == 0 || length > Math.min(MediaLimits.DEFAULT.maxBytes(), Integer.MAX_VALUE - 16)) {
-            throw new MediaException.Io("the driver allocated an unusable buffer",
-                    new IOException("buffer " + index + " of " + length + " bytes"));
+            throw new CaptureException.DeviceFailure("VIDIOC_QUERYBUF", "the driver allocated buffer " + index + " of " + length
+                    + " bytes, which is not usable");
         }
         return new BufferLocation(offset, length);
     }
@@ -567,8 +566,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
                     return new Frame(picture, raw.timestampMicros());
                 }
                 if (++unusable >= MAX_UNUSABLE_FRAMES) {
-                    var cause = new IOException("the camera delivered " + unusable + " consecutive frames that could not be converted");
-                    throw new MediaException.Io(cause.getMessage(), cause);
+                    throw new CaptureException.DeviceFailure("convert camera frame", "the camera " + camera.name()
+                            + " delivered " + unusable + " consecutive frames that cannot be converted");
                 }
             }
         } finally {
@@ -629,7 +628,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
                 descriptors.set(JAVA_SHORT, Posix.POLLFD_REVENTS, (short) 0);
                 descriptors.set(JAVA_SHORT, stride + Posix.POLLFD_REVENTS, (short) 0);
                 if (posix.poll(descriptors, 2, -1) < 0) {
-                    end(Posix.failure("poll", posix.errno()));
+                    end(Posix.failure("poll", "the camera " + camera.name() + " failed", posix.errno()));
                     return;
                 }
                 if (closed.get() || descriptors.get(JAVA_SHORT, stride + Posix.POLLFD_REVENTS) != 0) {
@@ -648,10 +647,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
                     return;
                 }
             }
-        } catch (MediaException.Io failure) {
-            end(failure.getCause());
-        } catch (Throwable unexpected) {
-            end(new IOException("the capture thread failed", unexpected));
+        } catch (Throwable failure) {
+            end(failure);
         }
     }
 
@@ -663,7 +660,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param array its {@code v4l2_plane} array, or {@code null} on a single-planar device
      * @return the buffer index, {@code -1} when no buffer is filled, {@code -2} when the device
      * is gone, or {@code -3 - index} for a buffer that holds no usable data
-     * @throws MediaException.Io if the request fails for another reason than the device leaving
+     * @throws CaptureException if the request fails for another reason than the device leaving
      */
     private int dequeue(MemorySegment buffer, MemorySegment array) {
         var planes = buffers[0].length;
@@ -680,8 +677,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
         }
         var index = buffer.get(JAVA_INT, V4l2.BUFFER_INDEX);
         if (index < 0 || index >= buffers.length) {
-            throw new MediaException.Io("the driver returned an unknown buffer",
-                    new IOException("VIDIOC_DQBUF returned buffer " + index + " of " + buffers.length));
+            throw new CaptureException.DeviceFailure("VIDIOC_DQBUF", "the driver returned buffer " + index + " of " + buffers.length);
         }
         var usable = (buffer.get(JAVA_INT, V4l2.BUFFER_FLAGS) & V4l2.BUF_FLAG_ERROR) == 0;
         for (var plane = 0; plane < planes; plane++) {
@@ -718,7 +714,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param requeued a scratch {@code struct v4l2_buffer} for the requeues
      * @param requeuedArray its {@code v4l2_plane} array, or {@code null}
      * @return {@link #PUBLISHED}, {@link #NOTHING} or {@link #STOPPED}
-     * @throws MediaException.Io if a request fails for another reason than the device leaving
+     * @throws CaptureException if a request fails for another reason than the device leaving
      */
     private int drain(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray) {
         if (packets != null) {
@@ -769,7 +765,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param requeued a scratch {@code struct v4l2_buffer} for the requeues
      * @param requeuedArray its {@code v4l2_plane} array, or {@code null}
      * @return {@link #PUBLISHED}, {@link #NOTHING} or {@link #STOPPED}
-     * @throws MediaException.Io if a request fails for another reason than the device leaving
+     * @throws CaptureException if a request fails for another reason than the device leaving
      */
     private int drainFields(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray) {
         var outcome = NOTHING;
@@ -821,7 +817,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param requeued a scratch {@code struct v4l2_buffer} for the requeues
      * @param requeuedArray its {@code v4l2_plane} array, or {@code null}
      * @return {@link #PUBLISHED}, {@link #NOTHING} or {@link #STOPPED}
-     * @throws MediaException.Io if a request fails for another reason than the device leaving
+     * @throws CaptureException if a request fails for another reason than the device leaving
      */
     private int drainAll(MemorySegment buffer, MemorySegment array, MemorySegment requeued, MemorySegment requeuedArray) {
         var outcome = NOTHING;
@@ -858,7 +854,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      *
      * @param failure the failure, or {@code null} when the device stopped
      */
-    private void end(IOException failure) {
+    private void end(Throwable failure) {
         exchange.finish(failure);
         if (packets == null) {
             return;
@@ -866,7 +862,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
         if (failure == null) {
             packets.finish();
         } else {
-            packets.fail(new MediaException.Io(failure.getMessage(), failure));
+            packets.fail(failure);
         }
     }
 
@@ -920,7 +916,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param array its {@code v4l2_plane} array, or {@code null}
      * @param index the buffer index
      * @return {@code 0} on success, non-zero when the device is gone
-     * @throws MediaException.Io if the request fails for another reason
+     * @throws CaptureException if the request fails for another reason
      */
     private int requeue(MemorySegment scratch, MemorySegment array, int index) {
         prepare(scratch, array, bufferType, index, buffers[0].length);
