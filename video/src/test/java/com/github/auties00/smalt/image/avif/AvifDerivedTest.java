@@ -122,7 +122,7 @@ class AvifDerivedTest {
         }
 
         @Test
-        @DisplayName("reject a missing input, two inputs, a cycle and a chain deeper than eight")
+        @DisplayName("reject a missing input, two inputs, a cycle and a chain deeper than the limits")
         void malformed() {
             var coded = tile(0, 0, "yuv420p");
             var missing = new HeifBuilder();
@@ -146,7 +146,7 @@ class AvifDerivedTest {
                 assertThrows(MediaException.Malformed.class, () -> AvifDecoder.probe(MediaSource.of(cycle.build())));
             });
 
-            for (var depth : new int[]{8, 9}) {
+            for (var depth : new int[]{64, 65}) {
                 var chain = new HeifBuilder();
                 var current = hidden(chain, coded);
                 for (var i = 0; i < depth; i++) {
@@ -156,10 +156,11 @@ class AvifDerivedTest {
                     }
                 }
                 chain.primary(current);
-                if (depth == 8) {
+                if (depth == 64) {
                     assertEquals(64, decode(chain.build()).picture().width());
                 } else {
-                    assertThrows(MediaException.Malformed.class, () -> decode(chain.build()));
+                    var exceeded = assertThrows(MediaException.LimitExceeded.class, () -> decode(chain.build()));
+                    assertEquals(MediaException.LimitExceeded.Limit.DEPTH, exceeded.limit());
                 }
             }
         }

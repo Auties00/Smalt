@@ -512,7 +512,7 @@ class HeicStructureTest {
         }
 
         @Test
-        @DisplayName("reject derivation cycles, chains deeper than eight and prediction cycles")
+        @DisplayName("reject derivation cycles, chains deeper than the limits and prediction cycles")
         void hostile() {
             var coded = tile(0, 0, "yuv420p");
             var cycle = heic();
@@ -524,13 +524,15 @@ class HeicStructureTest {
             var deep = heic();
             var base = still(deep, coded);
             var previous = base;
-            for (var i = 0; i < 12; i++) {
+            for (var i = 0; i < 65; i++) {
                 var next = deep.item("iden", new byte[0], plain(HeifBuilder.ispe(64, 64)));
                 deep.reference("dimg", next, previous);
                 previous = next;
             }
             deep.primary(previous);
-            assertThrows(MediaException.Malformed.class, () -> HeicDecoder.decode(MediaSource.of(deep.build())));
+            var exceeded = assertThrows(MediaException.LimitExceeded.class,
+                    () -> HeicDecoder.decode(MediaSource.of(deep.build())));
+            assertEquals(MediaException.LimitExceeded.Limit.DEPTH, exceeded.limit());
 
             var predicted = heic();
             var a = still(predicted, coded);
