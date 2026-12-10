@@ -50,7 +50,7 @@ class Vp9GoodEncoderTest {
         for (var i = 0; i < frames; i++) {
             encoder.encode(pictures.get(i), i * 3000L, 3000, TICKS, false, packets::add);
         }
-        encoder.flush(packets::add);
+        encoder.finish(packets::add);
         assertEquals(frames, packets.size());
         var keys = new ArrayList<Integer>();
         for (var i = 0; i < frames; i++) {

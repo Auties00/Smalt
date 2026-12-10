@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -49,9 +50,9 @@ class Vp9EncoderFormatTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -64,7 +65,7 @@ class Vp9EncoderFormatTest {
         var out = new ArrayList<Picture>();
         try (var decoder = new Vp9Decoder(track, options)) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> out.add(copy(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> out.add(copy(frame.picture())));
             }
         }
         return out;

@@ -32,8 +32,8 @@ import java.util.Set;
  *       and the {@link Vp9EncoderSpeed#SPEED_4} speed;</li>
  *   <li>otherwise, for a file or an on-demand stream: {@link Vp9EncoderOptions#ofBitrate(long)} at
  *       the bitrate, with the frame rate and the {@link Vp9EncoderSpeed#SPEED_4} speed, libvpx's
- *       good-quality usage at {@code cpu-used} 4; the lookahead holds frames back, which
- *       {@link VideoEncoder#flush} drains;</li>
+ *       good-quality usage at {@code cpu-used} 4; the lookahead holds frames back until
+ *       {@link VideoEncoder#finish()};</li>
  *   <li>a key frame interval or the absence of periodic key frames in place of the preset's;</li>
  *   <li>a thread count above one: {@link Vp9EncoderOptions#threads()}, which caps it at 64;
  *       {@code 0} and {@code 1} keep the single thread of the presets;</li>

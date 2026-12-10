@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -52,7 +53,8 @@ public final class Av1EncTesting {
         var out = new ArrayList<YuvPicture>();
         try (var decoder = new Av1Decoder(track)) {
             for (var i = 0; i < units.size(); i++) {
-                decoder.decode(new Packet(1, units.get(i), i, i, 1, false), frame -> out.add(copy((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, new Packet(1, units.get(i), i, i, 1, false),
+                        frame -> out.add(copy((YuvPicture) frame.picture())));
             }
         }
         return out;

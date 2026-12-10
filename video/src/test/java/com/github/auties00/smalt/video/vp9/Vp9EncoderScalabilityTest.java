@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp9;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.track.Packet;
@@ -94,14 +95,14 @@ class Vp9EncoderScalabilityTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i, 1, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 1, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var digest = Vp9VideoEncoderTest.md5();
         try (var decoder = new Vp9Decoder(Vp9VideoEncoderTest.track(width, height))) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> {
+                Codecs.decode(decoder, packet, frame -> {
                     var data = Vp9VideoEncoderTest.i420((YuvPicture) frame.picture());
                     digest.update(data);
                     decoded.add(data);
@@ -468,7 +469,7 @@ class Vp9EncoderScalabilityTest {
                     recon.add(frames);
                     var index = i;
                     var shown = new int[1];
-                    decoder.decode(packet, frame -> {
+                    Codecs.decode(decoder, packet, frame -> {
                         shown[0]++;
                         assertEquals(width, frame.picture().width());
                         assertArrayEquals(frames.get(layers - 1), Vp9VideoEncoderTest.i420((YuvPicture) frame.picture()),
@@ -491,7 +492,7 @@ class Vp9EncoderScalabilityTest {
                 var name = "layer " + layer;
                 try (var decoder = new Vp9Decoder(Vp9VideoEncoderTest.track(sub.width(), sub.height()))) {
                     for (var packet : sub.packets()) {
-                        decoder.decode(packet, frame -> {
+                        Codecs.decode(decoder, packet, frame -> {
                             assertArrayEquals(sub.recon().get(index[0]),
                                     Vp9VideoEncoderTest.i420((YuvPicture) frame.picture()), name + " frame " + index[0]);
                             index[0]++;

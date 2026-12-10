@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.MasteringDisplay;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.subtitle.ClosedCaptions;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Codec;
@@ -77,9 +78,9 @@ class Av1EncoderMetadataTest {
             for (var i = 0; i < frames; i++) {
                 var side = captions.containsKey(i)
                         ? FrameSideData.builder().closedCaptions(captions.get(i)).build() : FrameSideData.NONE;
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             config = encoder.codecConfig().orElseThrow();
         }
         assertEquals(frames, packets.size());
@@ -118,7 +119,7 @@ class Av1EncoderMetadataTest {
         var decoded = new ArrayList<ColorInfo>();
         try (var decoder = new Av1Decoder(track)) {
             for (var p : packets) {
-                decoder.decode(p, frame -> decoded.add(((YuvPicture) frame.picture()).color()));
+                Codecs.decode(decoder, p, frame -> decoded.add(((YuvPicture) frame.picture()).color()));
             }
         }
         assertEquals(frames, decoded.size());

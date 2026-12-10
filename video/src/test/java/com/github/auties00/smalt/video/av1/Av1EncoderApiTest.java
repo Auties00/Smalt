@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.vp9.internal.Vp9TestVideo;
@@ -189,7 +190,7 @@ class Av1EncoderApiTest {
                         actual.requestKeyframe();
                     }
                     var references = new ArrayList<Packet>();
-                    expected.encode(frame, references::add);
+                    Codecs.encode(expected, frame, references::add);
                     var reference = references.isEmpty() ? null : references.getFirst();
                     var packet = actual.encodeFrame(frame);
                     assertEquals(reference == null, packet.isEmpty());
@@ -239,9 +240,9 @@ class Av1EncoderApiTest {
             var frame = new VideoFrame(Vp9TestVideo.synthesize(64, 48, 1).getFirst(), 0, 3000, false);
             var encoder = new Av1Encoder(64, 48, options);
             encoder.close();
-            assertThrows(IllegalStateException.class, () -> encoder.encode(frame, _ -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.encode(encoder, frame, _ -> {
             }));
-            assertThrows(IllegalStateException.class, () -> encoder.flush(_ -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.finish(encoder, _ -> {
             }));
             assertThrows(IllegalStateException.class, () -> encoder.reconfigure(options));
             assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(300_000));

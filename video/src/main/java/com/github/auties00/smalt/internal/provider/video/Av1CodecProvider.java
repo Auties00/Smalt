@@ -33,8 +33,8 @@ import java.util.Set;
  *             <li>otherwise, for a file or an on-demand stream:
  *                 {@link Av1EncoderOptions#ofBitrate(long)} at the bitrate, with the frame rate and
  *                 the {@link Av1EncoderSpeed#FAST} speed, libaom's good-quality usage at
- *                 {@code cpu-used} 6. The lookahead holds frames back, which
- *                 {@link VideoEncoder#flush} drains; on 720p video this spends about 60% fewer
+ *                 {@code cpu-used} 6. The lookahead holds frames back until
+ *                 {@link VideoEncoder#finish()}; on 720p video this spends about 60% fewer
  *                 bits than the real-time engine for the same PSNR and SSIM, at about nine times
  *                 its encoding time, and the slower good-quality speeds save a further 1 to 2% for
  *                 a third more time;</li>

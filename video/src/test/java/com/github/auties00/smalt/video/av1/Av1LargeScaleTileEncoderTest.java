@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
@@ -210,15 +211,15 @@ class Av1LargeScaleTileEncoderTest {
         var outputFrames = new ArrayList<Picture>();
         try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().highBitDepth(true).threads(1).build())) {
             for (var packet : anchorPackets) {
-                decoder.decode(packet, frame -> decodedAnchors.add(copy(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> decodedAnchors.add(copy(frame.picture())));
             }
-            decoder.flush(frame -> decodedAnchors.add(copy(frame.picture())));
+            Codecs.finish(decoder, frame -> decodedAnchors.add(copy(frame.picture())));
             assertEquals(anchors.length, decodedAnchors.size(), "anchor frames");
             decoder.setAnchorFrames(decodedAnchors);
             for (var packet : listPackets) {
-                decoder.decode(packet, frame -> outputFrames.add(copy(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> outputFrames.add(copy(frame.picture())));
             }
-            decoder.flush(frame -> outputFrames.add(copy(frame.picture())));
+            Codecs.finish(decoder, frame -> outputFrames.add(copy(frame.picture())));
         }
         assertEquals(lists.length, outputFrames.size(), "one output frame per tile list");
         for (var l = 0; l < lists.length; l++) {

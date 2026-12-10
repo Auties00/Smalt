@@ -232,7 +232,7 @@ public final class Av1EncoderOptions {
      * speed, 8-bit 4:2:0.
      *
      * @apiNote The encoder holds pictures back until its lookahead is full, so packets arrive in
-     * bursts of a frame group and the last ones only at {@link Av1Encoder#flush}. 60 is a typical
+     * bursts of a frame group and the last ones only at {@link Av1Encoder#finish()}. 60 is a typical
      * web quality, 75 a high one.
      * @param quality the quality, from 0 (smallest) to 100 (finest); see {@link #quality()}
      * @return the options

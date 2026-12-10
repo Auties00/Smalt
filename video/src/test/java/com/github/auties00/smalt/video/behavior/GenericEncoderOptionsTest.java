@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -134,10 +135,10 @@ class GenericEncoderOptionsTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = VideoEncoders.create(codec, options)) {
             for (var index = 0; index < pictures.size(); index++) {
-                encoder.encode(new VideoFrame(pictures.get(index), index * 3600L, 3600, index == 0),
+                Codecs.encode(encoder, new VideoFrame(pictures.get(index), index * 3600L, 3600, index == 0),
                         packet -> packets.add(packet.withTrackId(1)));
             }
-            encoder.flush(packet -> packets.add(packet.withTrackId(1)));
+            Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(1)));
             var track = VideoTrack.builder().id(1).codec(codec).timeBase(encoder.timeBase()).width(WIDTH)
                     .height(HEIGHT).frameRate(RATE).codecConfig(encoder.codecConfig().orElse(null)).build();
             return new Encoded(track, packets);

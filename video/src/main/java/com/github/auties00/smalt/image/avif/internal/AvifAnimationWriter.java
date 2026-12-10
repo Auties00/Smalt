@@ -13,7 +13,6 @@ import com.github.auties00.smalt.internal.heif.HeifWriter;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
-import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.av1.Av1Encoder;
@@ -171,7 +170,8 @@ public final class AvifAnimationWriter implements AnimationWriter {
             }
         }
         if (video != null) {
-            video.encode(new VideoFrame(yuv(image), pts, durationMicros, false), this::colorPacket);
+            video.encode(new VideoFrame(yuv(image), pts, durationMicros, false));
+            colorPackets();
             pts += durationMicros;
         } else {
             color.add(AvifStillEncoder.code(image, options.quality(), options, true));
@@ -227,17 +227,18 @@ public final class AvifAnimationWriter implements AnimationWriter {
     }
 
     /**
-     * Keeps one packet of the color sequence as a sample, without its temporal delimiter.
-     *
-     * @param packet the coded temporal unit of one color frame
+     * Keeps the complete packets of the color sequence, each the temporal unit of one color frame, as samples without
+     * their temporal delimiters.
      */
-    private void colorPacket(Packet packet) {
-        var data = packet.data();
-        if (data.length >= 2 && ((data[0] >> 3) & 15) == Obu.OBU_TD) {
-            data = java.util.Arrays.copyOfRange(data, 2, data.length);
+    private void colorPackets() {
+        for (var packet = video.poll(); packet != null; packet = video.poll()) {
+            var data = packet.data();
+            if (data.length >= 2 && ((data[0] >> 3) & 15) == Obu.OBU_TD) {
+                data = java.util.Arrays.copyOfRange(data, 2, data.length);
+            }
+            color.add(new AvifStillEncoder.Coded(data, null, 0, 0));
+            sync.add(packet.keyframe());
         }
-        color.add(new AvifStillEncoder.Coded(data, null, 0, 0));
-        sync.add(packet.keyframe());
     }
 
     /**
@@ -264,7 +265,8 @@ public final class AvifAnimationWriter implements AnimationWriter {
         }
         done = true;
         if (video != null) {
-            video.flush(this::colorPacket);
+            video.finish();
+            colorPackets();
             var config = video.codecConfig().orElseThrow();
             var profile = (config[1] & 0xFF) >> 5;
             var level = config[1] & 0x1F;

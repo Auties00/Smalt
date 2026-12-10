@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -67,9 +68,9 @@ class Av1EncoderTwoPassTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -139,7 +140,7 @@ final class Av1RateControlTool {
         }
         var decoded = new ArrayList<YuvPicture>();
         for (var unit : units) {
-            dec.decode(new Packet(1, unit, System.nanoTime(), System.nanoTime(), 1, false),
+            Codecs.decode(dec, new Packet(1, unit, System.nanoTime(), System.nanoTime(), 1, false),
                     f -> decoded.add(Av1EncTesting.copy((YuvPicture) f.picture())));
         }
         var trace = Boolean.getBoolean("av1rc.trace");

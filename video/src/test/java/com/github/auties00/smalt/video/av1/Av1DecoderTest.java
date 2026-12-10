@@ -1,9 +1,11 @@
 package com.github.auties00.smalt.video.av1;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -13,14 +15,16 @@ import com.github.auties00.smalt.video.vp9.internal.Vp9TestVideo;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Covers the {@link Av1Decoder} contracts that do not depend on conformance streams: the color
@@ -67,7 +71,7 @@ class Av1DecoderTest {
             var packet = withLightLevel(encode(1).getFirst());
             var colors = new ArrayList<ColorInfo>();
             try (var decoder = new Av1Decoder(track(declared))) {
-                decoder.decode(packet, frame -> colors.add(((YuvPicture) frame.picture()).color()));
+                Codecs.decode(decoder, packet, frame -> colors.add(((YuvPicture) frame.picture()).color()));
             }
             assertEquals(1, colors.size());
             return colors.getFirst();
@@ -92,37 +96,37 @@ class Av1DecoderTest {
     }
 
     @Nested
-    @DisplayName("consumer failures")
-    class ConsumerFailures {
-        @Test
-        @DisplayName("an exception thrown by the consumer of decode reaches the caller unchanged")
-        void decode() {
-            var failure = new IllegalStateException("consumer failure");
-            try (var decoder = new Av1Decoder(track(Optional.empty()))) {
-                var thrown = assertThrows(IllegalStateException.class,
-                        () -> decoder.decode(encode(1).getFirst(), _ -> {
-                            throw failure;
-                        }));
-                assertSame(failure, thrown);
-            }
-        }
-
-        @Test
-        @DisplayName("an exception thrown by the consumer of flush reaches the caller unchanged")
-        void flush() {
-            var failure = new IllegalStateException("consumer failure");
+    @DisplayName("corrupt packets")
+    class Corrupt {
+        @ParameterizedTest(name = "at a frame delay of {0}")
+        @ValueSource(ints = {1, 4})
+        @DisplayName("fail one poll and keep the frames of the packets before them")
+        void framesSurvive(int delay) {
             var packets = encode(3);
-            var options = Av1DecoderOptions.builder().maxFrameDelay(4).build();
+            var last = packets.get(2);
+            packets.set(2, last.withData(Arrays.copyOf(last.data(), last.data().length / 2)));
+            var frames = new ArrayList<Long>();
+            var failures = 0;
+            var options = Av1DecoderOptions.builder().maxFrameDelay(delay).build();
             try (var decoder = new Av1Decoder(track(Optional.empty()), options)) {
-                for (var packet : packets) {
-                    decoder.decode(packet, _ -> {
-                    });
+                for (var step = 0; step <= packets.size(); step++) {
+                    if (step < packets.size()) {
+                        decoder.decode(packets.get(step));
+                    } else {
+                        decoder.finish();
+                    }
+                    try {
+                        for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+                            frames.add(frame.pts());
+                        }
+                    } catch (MediaException.Malformed expected) {
+                        failures++;
+                        assertNull(decoder.poll());
+                    }
                 }
-                var thrown = assertThrows(IllegalStateException.class, () -> decoder.flush(_ -> {
-                    throw failure;
-                }));
-                assertSame(failure, thrown);
             }
+            assertEquals(List.of(0L, 3000L), frames);
+            assertEquals(1, failures);
         }
     }
 
@@ -132,7 +136,7 @@ class Av1DecoderTest {
         try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
             for (var i = 0; i < frames; i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
         }
         assertEquals(frames, packets.size());

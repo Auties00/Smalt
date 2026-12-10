@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
@@ -132,8 +133,8 @@ class Vp9OptionsTest {
                         b.reconfigure(b.options().toBuilder().bitrate(80_000).build());
                     }
                     var frame = new VideoFrame(frames.get(i), i * 3000L, 3000, false);
-                    a.encode(frame, viaSetter::add);
-                    b.encode(frame, viaReconfigure::add);
+                    Codecs.encode(a, frame, viaSetter::add);
+                    Codecs.encode(b, frame, viaReconfigure::add);
                 }
             }
             assertEquals(viaReconfigure.size(), viaSetter.size());
@@ -154,7 +155,7 @@ class Vp9OptionsTest {
             try (var encoder = new Vp9Encoder(640, 360, Vp9EncoderOptions.forRealtime().toBuilder().bitrate(800_000)
                     .build())) {
                 for (var i = 0; i < frames.size(); i++) {
-                    encoder.encode(new VideoFrame(frames.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(frames.get(i), i * 3000L, 3000, false), packets::add);
                 }
             }
             var pooled = decode(packets, VideoDecoderOptions.defaults());
@@ -170,7 +171,7 @@ class Vp9OptionsTest {
             try (var decoder = new Vp9Decoder(Vp9VideoEncoderTest.track(640, 360), options)) {
                 assertEquals(options.threads(), decoder.options().threads());
                 for (var packet : packets) {
-                    decoder.decode(packet, frame -> {
+                    Codecs.decode(decoder, packet, frame -> {
                         var picture = (YuvPicture) frame.picture();
                         pictures.add(Arrays.copyOf(picture.y(), picture.y().length));
                     });

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.container.IvfReader;
@@ -78,7 +79,7 @@ public class Av1DecoderBenchmark {
         var count = new int[1];
         try (var decoder = new Av1Decoder(track)) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> count[0]++);
+                Codecs.decode(decoder, packet, frame -> count[0]++);
             }
         }
         return count[0];

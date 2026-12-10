@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -55,7 +56,7 @@ class Vp9DecoderTest {
     static List<VideoFrame> decodeAll(Vp9Decoder decoder, List<byte[]> packets) {
         var frames = new ArrayList<VideoFrame>();
         for (var i = 0; i < packets.size(); i++) {
-            decoder.decode(new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false), frame -> {
+            Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false), frame -> {
                 var picture = (YuvPicture) frame.picture();
                 frames.add(new VideoFrame(copy(picture), frame.pts(), frame.duration(), frame.keyframe()));
             });
@@ -91,7 +92,7 @@ class Vp9DecoderTest {
                 reference.decodePacket(data, 0, data.length);
                 var frame = reference.shownFrame();
                 var outputs = new ArrayList<VideoFrame>();
-                decoder.decode(new Packet(1, data, i, i, 1, false), outputs::add);
+                Codecs.decode(decoder, new Packet(1, data, i, i, 1, false), outputs::add);
                 assertEquals(frame == null ? 0 : 1, outputs.size());
                 if (frame != null) {
                     shown++;
@@ -121,7 +122,8 @@ class Vp9DecoderTest {
                 reference.decodePacket(data, 0, data.length);
                 var frame = reference.shownFrame();
                 var outputs = new ArrayList<YuvPicture>();
-                decoder.decode(new Packet(1, data, i, i, 1, false), out -> outputs.add(copy((YuvPicture) out.picture())));
+                Codecs.decode(decoder, new Packet(1, data, i, i, 1, false),
+                        out -> outputs.add(copy((YuvPicture) out.picture())));
                 if (frame == null) {
                     assertTrue(outputs.isEmpty());
                     continue;
@@ -154,9 +156,9 @@ class Vp9DecoderTest {
             for (var i = 0; i < Math.min(packets.size(), 6); i++) {
                 var packet = new Packet(1, packets.get(i), i, i, 1, false);
                 var expected = new ArrayList<YuvPicture>();
-                narrow.decode(packet, out -> expected.add(copy((YuvPicture) out.picture())));
+                Codecs.decode(narrow, packet, out -> expected.add(copy((YuvPicture) out.picture())));
                 var actual = new ArrayList<YuvPicture>();
-                wide.decode(packet, out -> {
+                Codecs.decode(wide, packet, out -> {
                     var picture = assertInstanceOf(Yuv16Picture.class, out.picture());
                     assertEquals(depth, picture.bitDepth());
                     actual.add(copy(ImageOps.toEightBit(picture)));
@@ -176,7 +178,7 @@ class Vp9DecoderTest {
         try (var decoder = new Vp9Decoder(track(Optional.empty()),
                 VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).highBitDepth(true).build())) {
             var outputs = new ArrayList<VideoFrame>();
-            decoder.decode(new Packet(1, packets.getFirst(), 0, 0, 1, true), outputs::add);
+            Codecs.decode(decoder, new Packet(1, packets.getFirst(), 0, 0, 1, true), outputs::add);
             assertInstanceOf(YuvPicture.class, outputs.getFirst().picture());
         }
     }
@@ -203,7 +205,7 @@ class Vp9DecoderTest {
         try (var decoder = new Vp9Decoder(track(Optional.empty()),
                 VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).highBitDepth(wide).threads(2).build())) {
             for (var i = 0; i < packets.size(); i++) {
-                decoder.decode(new Packet(1, packets.get(i), i, i, 1, false), frame -> {
+                Codecs.decode(decoder, new Packet(1, packets.get(i), i, i, 1, false), frame -> {
                     var picture = frame.picture();
                     if (wide) {
                         var yuv = assertInstanceOf(Yuv16Picture.class, picture);
@@ -245,9 +247,10 @@ class Vp9DecoderTest {
             for (var i = 0; i < Math.min(packets.size(), 4); i++) {
                 var packet = new Packet(1, packets.get(i), i, i, 1, false);
                 var expected = new ArrayList<YuvPicture>();
-                wide.decode(packet, out -> expected.add(copy(ImageOps.toEightBit((Yuv16Picture) out.picture()))));
+                Codecs.decode(wide, packet,
+                        out -> expected.add(copy(ImageOps.toEightBit((Yuv16Picture) out.picture()))));
                 var actual = new ArrayList<YuvPicture>();
-                narrow.decode(packet, out -> actual.add(copy((YuvPicture) out.picture())));
+                Codecs.decode(narrow, packet, out -> actual.add(copy((YuvPicture) out.picture())));
                 assertEquals(expected.size(), actual.size());
                 for (var index = 0; index < expected.size(); index++) {
                     assertEquals(ChromaFormat.YUV440, actual.get(index).chromaFormat());
@@ -359,7 +362,7 @@ class Vp9DecoderTest {
         data[4] = (byte) ((data[4] & 0x1F) | colorSpace << 5);
         try (var decoder = new Vp9Decoder(track(Optional.empty()))) {
             var colors = new ArrayList<ColorInfo>();
-            decoder.decode(new Packet(1, data, 0, 0, 1, true), frame -> colors.add(frame.picture() instanceof
+            Codecs.decode(decoder, new Packet(1, data, 0, 0, 1, true), frame -> colors.add(frame.picture() instanceof
                     YuvPicture yuv ? yuv.color() : null));
             assertEquals(matrix, colors.getFirst().matrix());
             assertEquals(primaries, colors.getFirst().primaries());
@@ -377,9 +380,9 @@ class Vp9DecoderTest {
             assertInstanceOf(Vp9Decoder.class, decoder);
             var count = new int[1];
             for (var packet : packets) {
-                decoder.decode(new Packet(1, packet, 0, 0, 1, false), frame -> count[0]++);
+                Codecs.decode(decoder, new Packet(1, packet, 0, 0, 1, false), frame -> count[0]++);
             }
-            decoder.flush(frame -> count[0]++);
+            Codecs.finish(decoder, frame -> count[0]++);
             assertEquals(packets.size(), count[0]);
         }
     }
@@ -399,7 +402,8 @@ class Vp9DecoderTest {
             for (var i = 0; i < packets.size(); i++) {
                 Thread.currentThread().interrupt();
                 try {
-                    decoder.decode(new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false), frame -> actual
+                    Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false),
+                            frame -> actual
                             .add(new VideoFrame(copy((YuvPicture) frame.picture()), frame.pts(), frame.duration(),
                                     frame.keyframe())));
                     assertTrue(Thread.currentThread().isInterrupted(), "packet " + i + " cleared the interrupt");

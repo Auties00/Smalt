@@ -41,10 +41,10 @@ import java.util.OptionalInt;
  * it returns, and each call returns the frames its temporal unit shows. With a larger frame delay
  * ({@link #frameDelay(int)}), up to that many frames are decoded at once on the module's shared
  * pool, each frame's reconstruction overlapping with the frames before it (see {@link FrameJob});
- * a shown frame is then returned by a later call once the frames decoded before it are done, or by
- * {@link #flush(List)}, and the failure of a corrupt frame is raised by the call that would return
- * it. The frames, and the calls that return them, never depend on the number of threads. Instances
- * are not thread-safe.
+ * a shown frame then becomes due at a later call once the frames decoded before it are done, or at
+ * {@link #finish()}. {@link #next()} returns the frames that became due, then raises the failure of the
+ * frames that became due corrupt. The frames, and the calls that make them due, never depend on the number of
+ * threads. Instances are not thread-safe.
  *
  * @implNote This implementation ports dav1d's OBU dispatcher {@code dav1d_parse_obus}
  * ({@code src/obu.c}), {@code dav1d_submit_frame} and {@code dav1d_decode_frame}
@@ -377,10 +377,10 @@ public final class Av1Context {
     private int frameDelay = 1;
 
     /**
-     * The failure of a frame retired while later frames were submitted, raised once the current
-     * call has submitted the frames of its temporal unit; {@code null} when none.
+     * The failure of the current temporal unit, or else of a frame retired while later frames were submitted, raised
+     * once the frames due are returned; {@code null} when none.
      */
-    private MediaException deferred;
+    private RuntimeException deferred;
 
     /**
      * The scheduler of the frames decoded in two passes.
@@ -419,9 +419,9 @@ public final class Av1Context {
     private final ArrayDeque<Output> freeOutputs = new ArrayDeque<>();
 
     /**
-     * The frames shown by the current call, in order.
+     * The frames due, in showing order, without film grain.
      */
-    private final List<Av1Picture> shown = new ArrayList<>();
+    private final ArrayDeque<Av1Picture> shown = new ArrayDeque<>();
 
     /**
      * The order hints of the references of the frame being set up.
@@ -673,51 +673,71 @@ public final class Av1Context {
         if (config.length <= 4 || (config[0] & 0x80) == 0) {
             return;
         }
-        var out = new ArrayList<Av1Picture>();
-        try {
-            decodeUnit(config, 4, config.length - 4, 0, 0, out, false);
-            flush(out);
-        } finally {
-            for (var picture : out) {
-                picture.release();
-            }
+        submit(config, 4, config.length - 4, 0, 0, false);
+        releaseDue();
+        finish();
+        releaseDue();
+    }
+
+    /**
+     * Releases the frames due and raises the failure that follows them, if any.
+     */
+    private void releaseDue() {
+        for (var picture = next(); picture != null; picture = next()) {
+            picture.release();
         }
     }
 
     /**
-     * Decodes the OBUs of one temporal unit and appends the frames that became due: with a frame
-     * delay of one, the frames the unit shows.
+     * Decodes the OBUs of one temporal unit and appends the frames that became due, as {@link #submit(byte[], int,
+     * int, long, long)} and {@link #next()} do.
      *
      * @param data the buffer
      * @param offset the first byte
      * @param length the number of bytes
      * @param pts the presentation timestamp of the unit
      * @param duration the duration of the unit
-     * @param out receives the shown pictures, which the caller releases
+     * @param out receives the shown pictures, which the caller releases, also those received before a failure
      * @throws MediaException.Malformed if the data is corrupt, or a frame submitted earlier that
      * would be returned now is
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      */
     public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out) {
-        decodeUnit(data, offset, length, pts, duration, out, annexB);
+        submit(data, offset, length, pts, duration, annexB);
+        for (var picture = next(); picture != null; picture = next()) {
+            out.add(picture);
+        }
     }
 
     /**
-     * Decodes the OBUs of one temporal unit in either format, as {@link #decode} describes.
+     * Takes the OBUs of one temporal unit and makes frames due: with a frame delay of one, the frames the unit shows.
+     * Frames still due from the call before are dropped. A failure is raised by {@link #next()} after the frames the
+     * call made due.
+     *
+     * @param data the buffer, not read once this method returns
+     * @param offset the first byte
+     * @param length the number of bytes
+     * @param pts the presentation timestamp of the unit
+     * @param duration the duration of the unit
+     */
+    public void submit(byte[] data, int offset, int length, long pts, long duration) {
+        submit(data, offset, length, pts, duration, annexB);
+    }
+
+    /**
+     * Takes the OBUs of one temporal unit in either format.
      *
      * @param data the buffer
      * @param offset the first byte
      * @param length the number of bytes
      * @param pts the presentation timestamp of the unit
      * @param duration the duration of the unit
-     * @param out receives the shown pictures, which the caller releases
      * @param lengthDelimited whether the unit is in the length-delimited format of Annex B
      */
-    private void decodeUnit(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out,
-                            boolean lengthDelimited) {
+    private void submit(byte[] data, int offset, int length, long pts, long duration, boolean lengthDelimited) {
         this.pts = pts;
         this.duration = duration;
-        shown.clear();
+        releaseShown();
         unitMetadata.clear();
         var unitStart = outputs.size();
         try {
@@ -730,53 +750,65 @@ public final class Av1Context {
                     pos += parseObu(data, pos, end - pos);
                 }
             }
-            attachMetadata(unitStart);
+            retainPendingTiles();
         } catch (RuntimeException exception) {
             frameHdr = null;
             nTiles = 0;
             collected.nTileData = 0;
-            deferred = null;
-            releaseShown();
-            throw exception;
+            deferred = exception;
         }
-        retainPendingTiles();
+        attachMetadata(unitStart);
         if (maxSpatialId != 0 && !allLayers) {
             dropLowerLayers(unitStart);
         }
         collectOutputs();
-        raiseDeferred();
-        deliver(out);
     }
 
     /**
-     * Raises the failure of a frame retired by the current call, if any, dropping the frames the
-     * call would have returned.
+     * Returns the next frame due, with film grain applied.
      *
-     * @throws MediaException the failure
+     * @return the picture, which the caller releases, or {@code null} when none is due
+     * @throws MediaException.Malformed once the frames due are returned, if the last unit or a frame that would be
+     * due is corrupt
+     * @throws MediaException.LimitExceeded once the frames due are returned, if a frame of the last unit exceeds the
+     * limits
      */
-    private void raiseDeferred() {
+    public Av1Picture next() {
+        var picture = shown.poll();
+        if (picture != null) {
+            return applyGrain(picture);
+        }
         var failure = deferred;
         if (failure != null) {
             deferred = null;
-            releaseShown();
             throw failure;
         }
+        return null;
+    }
+
+    /**
+     * Retires every frame in flight, which makes every frame still to show due. Frames still due from the call before
+     * are dropped.
+     */
+    public void finish() {
+        releaseShown();
+        while (!inFlight.isEmpty()) {
+            retireDeferring();
+        }
+        collectOutputs();
     }
 
     /**
      * Retires every frame in flight and appends the frames still to show.
      *
-     * @param out receives the shown pictures, which the caller releases
+     * @param out receives the shown pictures, which the caller releases, also those received before a failure
      * @throws MediaException.Malformed if a frame in flight is corrupt
      */
     public void flush(List<Av1Picture> out) {
-        shown.clear();
-        while (!inFlight.isEmpty()) {
-            retireDeferring();
+        finish();
+        for (var picture = next(); picture != null; picture = next()) {
+            out.add(picture);
         }
-        collectOutputs();
-        raiseDeferred();
-        deliver(out);
     }
 
     /**
@@ -829,8 +861,8 @@ public final class Av1Context {
     }
 
     /**
-     * Moves the frames whose pictures are final to the frames shown by the current call, in
-     * showing order, skipping the frames of corrupt pictures.
+     * Makes the frames whose pictures are final due, in showing order, skipping the frames of corrupt
+     * pictures.
      */
     private void collectOutputs() {
         while (!outputs.isEmpty() && outputs.peekFirst().after <= retired) {
@@ -854,28 +886,6 @@ public final class Av1Context {
             entry.itutT35 = List.of();
             entry.timecode = null;
             shown.add(picture);
-        }
-    }
-
-    /**
-     * Applies film grain to the frames shown by the current call and appends them.
-     *
-     * @param out receives the shown pictures
-     */
-    private void deliver(List<Av1Picture> out) {
-        try {
-            for (var i = 0; i < shown.size(); i++) {
-                var picture = shown.get(i);
-                shown.set(i, null);
-                out.add(applyGrain(picture));
-            }
-        } finally {
-            for (var picture : shown) {
-                if (picture != null) {
-                    picture.release();
-                }
-            }
-            shown.clear();
         }
     }
 
@@ -916,19 +926,18 @@ public final class Av1Context {
     }
 
     /**
-     * Releases the pictures collected for the call.
+     * Drops the frames due and the failure that would follow them.
      */
     private void releaseShown() {
         for (var picture : shown) {
-            if (picture != null) {
-                picture.release();
-            }
+            picture.release();
         }
         shown.clear();
+        deferred = null;
     }
 
     /**
-     * Discards the frames in flight, the frames waiting to be shown, the references, the anchor
+     * Discards the frames in flight, the frames due or waiting to be shown, the references, the anchor
      * frames and the decoding state.
      */
     public void reset() {
@@ -944,7 +953,7 @@ public final class Av1Context {
             }
         }
         outputs.clear();
-        deferred = null;
+        releaseShown();
         for (var i = 0; i < 8; i++) {
             clearSlot(i);
         }

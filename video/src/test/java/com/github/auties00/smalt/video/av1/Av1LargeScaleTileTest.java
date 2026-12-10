@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -106,24 +107,24 @@ class Av1LargeScaleTileTest {
                 .build())) {
             var anchors = new ArrayList<Picture>();
             for (var i = 0; i < vector.anchors(); i++) {
-                decoder.decode(packet(units.get(i).data(), i), frame -> anchors.add(copy(frame).picture()));
+                Codecs.decode(decoder, packet(units.get(i).data(), i), frame -> anchors.add(copy(frame).picture()));
             }
-            decoder.flush(frame -> anchors.add(copy(frame).picture()));
+            Codecs.finish(decoder, frame -> anchors.add(copy(frame).picture()));
             assertEquals(vector.anchors(), anchors.size());
             decoder.setAnchorFrames(anchors);
-            decoder.decode(packet(units.get(vector.anchors()).data(), 0), frame -> {
+            Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), frame -> {
                 throw new AssertionError("the camera frame header shows a frame");
             });
             for (var i = vector.anchors() + 1; i < units.size(); i++) {
                 var unit = units.get(i).data();
                 var frames = new ArrayList<VideoFrame>();
-                decoder.decode(packet(unit, i), frames::add);
+                Codecs.decode(decoder, packet(unit, i), frames::add);
                 assertEquals(1, frames.size(), "tile list " + i);
                 assertEquals(i, frames.getFirst().pts());
                 writeTiles(out, (YuvPicture) frames.getFirst().picture(), layout(unit));
             }
             var rest = new ArrayList<VideoFrame>();
-            decoder.flush(rest::add);
+            Codecs.finish(decoder, rest::add);
             assertTrue(rest.isEmpty());
         }
         assertEquals(vector.tilesSha256(), Av1AnnexBTest.sha256(out.toByteArray()));
@@ -145,13 +146,13 @@ class Av1LargeScaleTileTest {
         try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
             setAnchors(decoder, units, vector.anchors());
             var frames = new ArrayList<VideoFrame>();
-            decoder.decode(packet(units.get(vector.anchors()).data(), 77), frames::add);
+            Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 77), frames::add);
             assertTrue(frames.isEmpty(), "the camera frame header shows no frame");
             for (var i = vector.anchors() + 1; i < units.size(); i++) {
                 var data = units.get(i).data();
                 var layout = layout(data);
                 frames.clear();
-                decoder.decode(packet(data, 1000 + i), frame -> frames.add(copy(frame)));
+                Codecs.decode(decoder, packet(data, 1000 + i), frame -> frames.add(copy(frame)));
                 assertEquals(1, frames.size(), "one frame per tile list");
                 var frame = frames.getFirst();
                 assertEquals(1000 + i, frame.pts());
@@ -195,12 +196,12 @@ class Av1LargeScaleTileTest {
         try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
             setAnchors(decoder, units, vector.anchors());
             assertEquals(vector.anchors(), decoder.anchorFrameCount());
-            decoder.decode(packet(units.get(vector.anchors()).data(), 0), _ -> {
+            Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), _ -> {
             });
             decoder.setAnchorFrames(List.of());
             assertEquals(0, decoder.anchorFrameCount());
             var frames = new ArrayList<VideoFrame>();
-            decoder.decode(packet(units.getLast().data(), 0), frames::add);
+            Codecs.decode(decoder, packet(units.getLast().data(), 0), frames::add);
             assertTrue(frames.isEmpty());
         }
     }
@@ -213,14 +214,14 @@ class Av1LargeScaleTileTest {
         try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
             var anchors = anchors(decoder, units, vector.anchors());
             decoder.setAnchorFrames(anchors);
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(units.getLast().data(), 0),
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(units.getLast().data(), 0),
                     _ -> {
                     }));
-            decoder.decode(packet(units.get(vector.anchors()).data(), 0), _ -> {
+            Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), _ -> {
             });
             decoder.setAnchorFrames(anchors);
             var frames = new ArrayList<VideoFrame>();
-            decoder.decode(packet(units.getLast().data(), 0), frames::add);
+            Codecs.decode(decoder, packet(units.getLast().data(), 0), frames::add);
             assertEquals(1, frames.size(), "the camera frame header outlives a change of anchor frames");
         }
     }
@@ -259,14 +260,14 @@ class Av1LargeScaleTileTest {
                 var full = YuvPicture.allocate(anchors.getFirst().width(), anchors.getFirst().height(),
                         ChromaFormat.YUV444, false, ColorInfo.BT709_LIMITED);
                 decoder.setAnchorFrames(anchors);
-                decoder.decode(packet(units.get(vector.anchors()).data(), 0), _ -> {
+                Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), _ -> {
                 });
                 for (Picture wrong : List.<Picture>of(small, deep, full)) {
                     var replaced = new ArrayList<Picture>(anchors);
                     Collections.fill(replaced, wrong);
                     decoder.setAnchorFrames(replaced);
                     var failure = assertThrows(MediaException.Malformed.class,
-                            () -> decoder.decode(packet(units.get(vector.anchors() + 1).data(), 0), _ -> {
+                            () -> Codecs.decode(decoder, packet(units.get(vector.anchors() + 1).data(), 0), _ -> {
                             }));
                     assertTrue(failure.getMessage().contains("anchor frame"), failure.getMessage());
                 }
@@ -293,7 +294,7 @@ class Av1LargeScaleTileTest {
             var list = units.get(vector.anchors() + 1).data();
             try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
                 setAnchors(decoder, units, vector.anchors());
-                decoder.decode(packet(units.get(vector.anchors()).data(), 0), _ -> {
+                Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), _ -> {
                 });
                 var payload = (int) Av1Streams.leb128(list, 1)[1];
                 for (var length = payload; length < list.length; length += Math.max(1, list.length / 97)) {
@@ -304,11 +305,11 @@ class Av1LargeScaleTileTest {
                     Av1Streams.writeLeb128(rewritten, size, null);
                     rewritten.write(list, payload, size);
                     var cut = rewritten.toByteArray();
-                    assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(cut, 0), _ -> {
+                    assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(cut, 0), _ -> {
                     }), () -> "cut at " + size);
                 }
                 var frames = new ArrayList<VideoFrame>();
-                decoder.decode(packet(list, 0), frames::add);
+                Codecs.decode(decoder, packet(list, 0), frames::add);
                 assertEquals(1, frames.size());
             }
         }
@@ -322,19 +323,19 @@ class Av1LargeScaleTileTest {
             var payload = (int) Av1Streams.leb128(list, 1)[1];
             try (var decoder = new Av1Decoder(Av1Streams.track(vector.stream()))) {
                 setAnchors(decoder, units, vector.anchors());
-                decoder.decode(packet(units.get(vector.anchors()).data(), 0), _ -> {
+                Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), _ -> {
                 });
                 for (var field = 0; field < 3; field++) {
                     var broken = list.clone();
                     broken[payload + 4 + field] = (byte) 200;
-                    assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(broken, 0), _ -> {
+                    assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(broken, 0), _ -> {
                     }), "field " + field);
                 }
                 var crowded = list.clone();
                 crowded[payload] = 0;
                 crowded[payload + 1] = 0;
                 if (layout(list).count() > 1) {
-                    assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(crowded, 0), _ -> {
+                    assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(crowded, 0), _ -> {
                     }), "more tiles than the output frame holds");
                 }
             }
@@ -359,7 +360,7 @@ class Av1LargeScaleTileTest {
             var anchors = anchors(decoder, units, vector.anchors());
             decoder.setAnchorFrames(wide ? anchors.stream().map(anchor -> (Picture) widen((YuvPicture) anchor))
                     .toList() : anchors);
-            decoder.decode(packet(units.get(vector.anchors()).data(), 0), frame -> {
+            Codecs.decode(decoder, packet(units.get(vector.anchors()).data(), 0), frame -> {
                 throw new AssertionError("the camera frame header shows a frame");
             });
             var lists = 0;
@@ -367,7 +368,7 @@ class Av1LargeScaleTileTest {
                 var unit = units.get(i).data();
                 var layout = layout(unit);
                 var frames = new ArrayList<VideoFrame>();
-                decoder.decode(packet(unit, i), frames::add);
+                Codecs.decode(decoder, packet(unit, i), frames::add);
                 assertEquals(1, frames.size());
                 writeTiles(out, (YuvPicture) frames.getFirst().picture(), layout);
                 lists++;
@@ -419,7 +420,7 @@ class Av1LargeScaleTileTest {
         var anchors = new ArrayList<Picture>();
         for (var i = 0; i < count; i++) {
             var shown = new ArrayList<Picture>();
-            decoder.decode(packet(units.get(i).data(), i), frame -> shown.add(copy(frame).picture()));
+            Codecs.decode(decoder, packet(units.get(i).data(), i), frame -> shown.add(copy(frame).picture()));
             assertEquals(1, shown.size(), "anchor temporal unit " + i);
             anchors.add(shown.getFirst());
         }

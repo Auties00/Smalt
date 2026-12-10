@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -57,7 +58,7 @@ class Av1EncoderRobustnessTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i, 1, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i, 1, false), packets::add);
             }
             var decoded = decode(encoder, packets, width, height);
             assertEquals(packets.size(), decoded);
@@ -71,7 +72,7 @@ class Av1EncoderRobustnessTest {
         var count = new int[1];
         try (var decoder = new Av1Decoder(track)) {
             for (var p : packets) {
-                decoder.decode(p, frame -> count[0]++);
+                Codecs.decode(decoder, p, frame -> count[0]++);
             }
         }
         return count[0];

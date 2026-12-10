@@ -400,7 +400,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    public void flush(Consumer<Packet> output) {
+    public void finish(Consumer<Packet> output) {
         rc.finishStats();
         while (!queue.isEmpty()) {
             codeNext(output);

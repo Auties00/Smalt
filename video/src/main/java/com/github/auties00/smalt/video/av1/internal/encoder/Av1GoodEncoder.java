@@ -35,7 +35,7 @@ import static com.github.auties00.smalt.video.av1.internal.encoder.FrameUpdateTy
  * control that sets each frame's quantizer from its place in the pyramid.
  *
  * <p>Pictures are copied into the lookahead as they arrive; once it holds a full group (or at
- * {@link #flush}), the group is coded. A group of {@code n} frames starting after the previous
+ * {@link #finish}), the group is coded. A group of {@code n} frames starting after the previous
  * group's last frame codes its last frame first as a hidden alternate reference, then the frames
  * before it recursively: the middle frame of each range as a hidden internal alternate reference,
  * the frames before it, the middle frame shown again through {@code show_existing_frame}, and the
@@ -671,7 +671,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      *
      * @param output the receiver of the coded temporal units
      */
-    public void flush(Consumer<Unit> output) {
+    public void finish(Consumer<Unit> output) {
         while (!queue.isEmpty()) {
             codeGroup(true, output);
         }

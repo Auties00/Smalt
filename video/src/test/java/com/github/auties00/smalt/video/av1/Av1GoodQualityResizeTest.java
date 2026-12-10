@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
@@ -112,11 +113,11 @@ class Av1GoodQualityResizeTest {
                     var scaled = scale(master.get(index), segment.width(), segment.height());
                     var picture = depth == 8 ? scaled : widen(scaled, depth);
                     sources.add(picture);
-                    encoder.encode(new VideoFrame(picture, index * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, index * 3000L, 3000, false), packets::add);
                 }
                 configs.add(encoder.codecConfig().orElseThrow());
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return new Run(packets, sources, configs);
     }
@@ -181,7 +182,7 @@ class Av1GoodQualityResizeTest {
         var out = new ArrayList<Picture>();
         try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().highBitDepth(true).build())) {
             for (var p : run.packets()) {
-                decoder.decode(p, frame -> out.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
+                Codecs.decode(decoder, p, frame -> out.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
             }
         }
         return out;
@@ -481,9 +482,9 @@ class Av1GoodQualityResizeTest {
                     if (variant.forceKeys() && i % FRAMES == 0) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(source, i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(source, i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(sources.size(), packets.size(), "packets");
             for (var s = 0; s < segments.size(); s++) {
@@ -500,7 +501,7 @@ class Av1GoodQualityResizeTest {
             var decoded = new ArrayList<Picture>();
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().highBitDepth(true).build())) {
                 for (var p : packets) {
-                    decoder.decode(p, frame -> decoded.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
+                    Codecs.decode(decoder, p, frame -> decoded.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
                 }
             }
             assertEquals(sources.size(), decoded.size(), "decoded frames");
@@ -555,16 +556,17 @@ class Av1GoodQualityResizeTest {
                     }
                     var picture = scale(master.get(i), encoder.width(), encoder.height());
                     sizes.add(new int[]{picture.width(), picture.height()});
-                    encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 var run = new Run(packets, List.of(), List.of(encoder.codecConfig().orElseThrow()));
                 var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE)
                         .codecConfig(run.configs().getFirst()).width(96).height(64).build();
                 var decoded = new ArrayList<Picture>();
                 try (var decoder = new Av1Decoder(track, Av1DecoderOptions.defaults())) {
                     for (var p : packets) {
-                        decoder.decode(p, frame -> decoded.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
+                        Codecs.decode(decoder, p,
+                                frame -> decoded.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
                     }
                 }
                 assertEquals(12, decoded.size());
@@ -592,9 +594,9 @@ class Av1GoodQualityResizeTest {
                         encoder.reconfigure(96, 64);
                     }
                     var picture = scale(master.get(i), 96, 64);
-                    encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 var last = encoder.codecConfig().orElseThrow();
                 assertFalse(Arrays.equals(first, last));
                 assertEquals(128, Av1EncoderTimingTest.sequence(last).maxWidth);
@@ -608,7 +610,8 @@ class Av1GoodQualityResizeTest {
                 var decoded = new ArrayList<Picture>();
                 try (var decoder = new Av1Decoder(track, Av1DecoderOptions.defaults())) {
                     for (var p : packets) {
-                        decoder.decode(p, frame -> decoded.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
+                        Codecs.decode(decoder, p,
+                                frame -> decoded.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
                     }
                 }
                 assertEquals(10, decoded.size());
@@ -625,7 +628,7 @@ class Av1GoodQualityResizeTest {
             var encoder = new Av1Encoder(64, 48, options(8, Av1TimingInfo.NONE));
             encoder.reconfigure(48, 32);
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(master.getFirst(), 0, 3000, false), _ -> {
+                    () -> Codecs.encode(encoder, new VideoFrame(master.getFirst(), 0, 3000, false), _ -> {
                     }));
             assertThrows(IllegalArgumentException.class, () -> encoder.reconfigure(0, 32));
             encoder.close();

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.plane.Narrow;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -26,7 +27,6 @@ import com.github.auties00.smalt.video.vp9.internal.Vp9Frame;
 import com.github.auties00.smalt.video.vp9.internal.Vp9FrameDecoder;
 
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes a VP9 video stream into pictures.
@@ -35,7 +35,7 @@ import java.util.function.Consumer;
  * hidden frames (alternate references) are decoded without output. A packet yields at most one
  * frame, carrying the packet's timestamps: the frame its last coded frame shows, either itself
  * or, with {@code show_existing_frame}, a reference. Frames are never reordered, so
- * {@link #flush(Consumer)} has nothing to drain.
+ * none is held back for {@link #finish()}, and packets may follow it.
  *
  * <p>All four profiles are decoded: profile 0 (8-bit 4:2:0), profile 1 (8-bit 4:2:2, 4:4:4 and
  * 4:4:0), profile 2 (10 and 12-bit 4:2:0) and profile 3 (10 and 12-bit 4:2:2, 4:4:4 and 4:4:0).
@@ -47,8 +47,7 @@ import java.util.function.Consumer;
  * {@link Yuv16Picture}s of the stream's bit depth instead, holding the full-precision samples;
  * reducing them with
  * {@link com.github.auties00.smalt.image.ops.ImageOps#toEightBit(Yuv16Picture)} gives exactly the
- * default 8-bit output. 8-bit frames are always {@link YuvPicture}s. The picture handed to the
- * consumer is recycled and valid only until the consumer returns.
+ * default 8-bit output. 8-bit frames are always {@link YuvPicture}s.
  *
  * <p>The color description comes from the track when the container declares one, otherwise from
  * the frame header's color space and range:
@@ -117,6 +116,13 @@ public final class Vp9Decoder implements VideoDecoder {
      */
     private final ParallelBands.Operation operation = new ParallelBands.Operation();
 
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The packet whose frame is due, or {@code null}.
+     */
+    private Packet coded;
+
     /**
      * Constructs a decoder for a VP9 track with {@link VideoDecoderOptions#defaults()}.
      *
@@ -179,28 +185,41 @@ public final class Vp9Decoder implements VideoDecoder {
         return frame == null ? 0 : frame.renderHeight;
     }
 
+    @Override
+    public void decode(Packet packet) {
+        Objects.requireNonNull(packet, "packet");
+        output.requireDrained();
+        coded = packet;
+        output.open();
+    }
+
     /**
-     * Decodes one packet holding one VP9 frame or superframe.
+     * {@inheritDoc}
      *
-     * @param packet the next packet in decoding order
-     * @param output receives the frame when the packet shows one
+     * <p>A packet yields one frame when it shows one, and none otherwise.
+     *
      * @throws MediaException.Malformed if a frame is corrupt, or is an inter frame without valid
      * references
      * @throws MediaException.LimitExceeded if a frame exceeds the decoder's limits
      */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
+    public VideoFrame poll() throws MediaException {
+        if (!output.take() || coded == null) {
+            return null;
+        }
+        var packet = coded;
+        coded = null;
         try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(packet, "packet");
-            Objects.requireNonNull(output, "output");
             var data = packet.data();
             decoder.decodePacket(data, 0, data.length);
             var frame = decoder.shownFrame();
             if (frame == null) {
-                return;
+                return null;
             }
-            output.accept(new VideoFrame(picture(frame), packet.pts(),
-                    packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, decoder.shownKeyFrame()));
+            var shown = new VideoFrame(picture(frame), packet.pts(),
+                    packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, decoder.shownKeyFrame());
+            output.open();
+            return shown;
         }
     }
 
@@ -279,16 +298,17 @@ public final class Vp9Decoder implements VideoDecoder {
 
     /**
      * {@inheritDoc}
-     * <p>VP9 frames are never held back, so nothing is emitted.
+     * <p>No frame is ever held back, so this makes none due.
      */
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        output.requireDrained();
+        output.open();
     }
 
     /**
      * {@inheritDoc}
-     * <p>The decoder owns no threads and no work of it runs once {@link #decode} has returned, so
+     * <p>The decoder owns no threads and no work of it runs once {@link #poll()} has returned, so
      * this does nothing.
      */
     @Override

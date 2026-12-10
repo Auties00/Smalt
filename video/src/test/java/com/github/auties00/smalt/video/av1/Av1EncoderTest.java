@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -51,7 +52,7 @@ class Av1EncoderTest {
     private static List<Packet> encodeAll(Av1Encoder encoder, List<YuvPicture> pictures) {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < pictures.size(); i++) {
-            encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+            Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
         }
         return packets;
     }
@@ -62,7 +63,7 @@ class Av1EncoderTest {
         var out = new ArrayList<YuvPicture>();
         try (var decoder = new Av1Decoder(track)) {
             for (var p : packets) {
-                decoder.decode(p, frame -> out.add(Av1EncTesting.copy((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, p, frame -> out.add(Av1EncTesting.copy((YuvPicture) frame.picture())));
             }
         }
         return out;
@@ -183,7 +184,7 @@ class Av1EncoderTest {
                 assertEquals(bitrate * 600L / 1000, encoder.stats().bufferLevelBits());
                 var packets = new ArrayList<Packet>();
                 for (var i = 0; i < smaller.size(); i++) {
-                    encoder.encode(new VideoFrame(smaller.get(i), (30 + i) * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(smaller.get(i), (30 + i) * 3000L, 3000, false), packets::add);
                 }
                 assertEquals(10, packets.size());
                 assertTrue(packets.getFirst().keyframe());
@@ -370,7 +371,7 @@ class Av1EncoderTest {
                 assertEquals(900_000, encoder.options().bitrate());
                 var high = new ArrayList<Packet>();
                 for (var i = 30; i < 60; i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), high::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), high::add);
                 }
                 var highBytes = high.stream().skip(10).mapToLong(Packet::size).sum();
                 assertTrue(highBytes > 2 * low, "low " + low + " high " + highBytes);
@@ -476,7 +477,7 @@ class Av1EncoderTest {
                 var decoded = new ArrayList<YuvPicture>();
                 try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().highBitDepth(true).build())) {
                     for (var p : packets) {
-                        decoder.decode(p, frame -> {
+                        Codecs.decode(decoder, p, frame -> {
                             if (frame.picture() instanceof com.github.auties00.smalt.image.Yuv16Picture deep) {
                                 assertEquals(depth, deep.bitDepth());
                                 assertEquals(format, deep.chromaFormat());

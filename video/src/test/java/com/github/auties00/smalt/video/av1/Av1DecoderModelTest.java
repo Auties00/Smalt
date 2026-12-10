@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -68,9 +69,9 @@ class Av1DecoderModelTest {
         var frameTicks = 90_000L / fps;
         try (var encoder = new Av1Encoder(width, height, options(usage, fps, bitrate, layers))) {
             for (var i = 0; i < sources.size(); i++) {
-                encoder.encode(new VideoFrame(sources.get(i), i * frameTicks, frameTicks, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(sources.get(i), i * frameTicks, frameTicks, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(FRAMES, Av1EncoderPictureFormatTest.decode(encoder, packets).size(), "decoded frames");
         }
         var units = new ArrayList<byte[]>();

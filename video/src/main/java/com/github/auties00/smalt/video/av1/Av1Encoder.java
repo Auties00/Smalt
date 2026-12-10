@@ -42,7 +42,6 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures to an AV1 stream: low-delay at a constant bitrate for real-time
@@ -59,7 +58,7 @@ import java.util.function.Consumer;
  * set, and the first frame after a size change through {@link #reconfigure(int, int)} that the
  * references cannot predict. When frame dropping is enabled the rate control may
  * drop a frame whose buffer is empty, or a coded frame so large that it would empty the buffer;
- * {@link #encodeFrame} then returns an empty result and {@link #encode} produces no packet. With
+ * {@link #encodeFrame} then returns an empty result and {@link #encode} completes no packet. With
  * {@link Av1EncoderOptions#maxKeyframeBitratePercent()} set, a key frame's size target is capped
  * and a key frame that overshoots it by more than half is coded again at a coarser quantizer.
  * With {@link Av1EncoderOptions#temporalLayers()} above one, each frame belongs to a temporal layer
@@ -73,8 +72,8 @@ import java.util.function.Consumer;
  * <p><b>Good quality</b> ({@link Av1EncoderUsage#GOOD_QUALITY}, {@link Av1EncoderOptions#ofQuality(int)},
  * {@link Av1EncoderOptions#ofBitrate(long)}, {@link Av1EncoderOptions#forArchive()}). Pictures
  * are copied into a lookahead of {@link Av1EncoderOptions#lookahead()} frames and coded a frame
- * group at a time: {@link #encode} produces no packet until the lookahead fills, then the packets
- * of a whole group, and {@link #flush} the rest. Each group of up to 16 frames is coded as a
+ * group at a time: {@link #encode} completes no packet until the lookahead fills, then the packets
+ * of a whole group, and {@link #finish()} the rest. Each group of up to 16 frames is coded as a
  * pyramid: its last frame first, temporally filtered and hidden, then the frames before it,
  * predicting from up to seven earlier and later frames and from averages of a past and a future
  * one; every packet still holds exactly one shown frame, in display order, with the hidden frames
@@ -142,6 +141,11 @@ public final class Av1Encoder implements VideoEncoder {
      * The picture height.
      */
     private int height;
+
+    /**
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * The coding engine of the usage: the real-time loop, the good-quality loop or the intra-only
@@ -390,6 +394,7 @@ public final class Av1Encoder implements VideoEncoder {
         if (width < 1 || height < 1) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
+        LimitChecks.checkEncoderSize(width, height);
         LimitChecks.checkPicture(options.limits(), width, height);
     }
 
@@ -491,24 +496,27 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void encode(VideoFrame frame) {
         if (engine instanceof Av1GoodEncoder good) {
-            encodeGood(good, frame, output);
+            encodeGood(good, frame);
             return;
         }
-        encodeFrame(frame).ifPresent(output);
+        encodeFrame(frame).ifPresent(packets::add);
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
-     * Adds a picture to the good-quality lookahead, passing on the packets of every frame group it
+     * Adds a picture to the good-quality lookahead, queuing the packets of every frame group it
      * completes.
      *
      * @param good the good-quality loop
      * @param frame the picture and its timestamp
-     * @param output the receiver of the packets
      */
-    private void encodeGood(Av1GoodEncoder good, VideoFrame frame, Consumer<Packet> output) {
+    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
@@ -518,24 +526,22 @@ public final class Av1Encoder implements VideoEncoder {
             clock.clock().commit(timing.pts());
             var coded = prepare(frame.picture(), null, timing.pts());
             frame.sideData().closedCaptions().ifPresent(cc -> lookaheadCaptions.add(new Captions(timing.pts(), cc)));
-            good.encode(coded, timing.pts(), timing.duration(), forced, preparedGrain,
-                    unit -> output.accept(packet(unit)));
+            good.encode(coded, timing.pts(), timing.duration(), forced, preparedGrain, this::complete);
         }
     }
 
     /**
-     * Counts a good-quality temporal unit and wraps it in a packet.
+     * Counts a good-quality temporal unit and queues it as a packet for {@link #poll()}.
      *
      * @param unit the temporal unit
-     * @return the packet
      */
-    private Packet packet(Av1GoodEncoder.Unit unit) {
+    private void complete(Av1GoodEncoder.Unit unit) {
         var captions = new ByteArrayOutputStream();
         while (!lookaheadCaptions.isEmpty() && lookaheadCaptions.peekFirst().pts() <= unit.pts()) {
             captions.writeBytes(lookaheadCaptions.pollFirst().ccData());
         }
         var data = packetData(withMetadata(unit.data(), unit.key(), captions.toByteArray()));
-        return clock.delivered(data, new FrameClock.Timing(unit.pts(), unit.duration()), unit.key());
+        packets.add(clock.delivered(data, new FrameClock.Timing(unit.pts(), unit.duration()), unit.key()));
     }
 
     /**
@@ -592,7 +598,8 @@ public final class Av1Encoder implements VideoEncoder {
     }
 
     /**
-     * Encodes one picture and returns its packet, in the real-time and intra-only usages.
+     * Encodes one picture and returns its packet, which {@link #poll()} then does not return, in the real-time and
+     * intra-only usages.
      *
      * <p>The frame is a key frame when it is the first, {@link #requestKeyframe()} was called since
      * the last frame, the interval of {@link Av1EncoderOptions#keyframeInterval()} is due, or it is
@@ -603,15 +610,15 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
-     * whose packets {@link #encode} passes on
+     * whose packets {@link #poll()} returns after {@link #encode}
      */
     public Optional<Packet> encodeFrame(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (engine instanceof Av1GoodEncoder) {
-                throw new IllegalStateException("a good-quality encoder holds frames back; use encode(frame, output) "
-                        + "and requestKeyframe()");
+                throw new IllegalStateException("a good-quality encoder holds frames back; use encode(frame), "
+                        + "poll() and requestKeyframe()");
             }
             checkSize(frame);
             var timing = clock.clock().resolve(frame);
@@ -710,22 +717,20 @@ public final class Av1Encoder implements VideoEncoder {
     }
 
     /**
-     * Codes the pictures a good-quality encoder holds back and passes on their packets; the
+     * Codes the pictures a good-quality encoder holds back, completing their packets; the
      * other usages hold no pictures back. The encoder stays usable: later pictures continue the
      * stream in new frame groups, predicting from the frames already coded.
      *
-     * @param output the receiver of the packets
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
         checkOpen();
         if (!(engine instanceof Av1GoodEncoder good)) {
             return;
         }
         try (var _ = ParallelBands.operation(operation)) {
-            good.flush(unit -> output.accept(packet(unit)));
+            good.finish(this::complete);
         }
     }
 

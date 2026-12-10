@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -140,9 +141,9 @@ class Av1EncoderGoldenTest {
                 if (key > 0 && i == key) {
                     encoder.requestKeyframe();
                 }
-                encoder.encode(new VideoFrame(frames.get(i), i, 1, false), output);
+                Codecs.encode(encoder, new VideoFrame(frames.get(i), i, 1, false), output);
             }
-            encoder.flush(output);
+            Codecs.finish(encoder, output);
         }
         return HexFormat.of().formatHex(sha.digest());
     }

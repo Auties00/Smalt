@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.fuzz;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzSeeds;
@@ -214,9 +215,9 @@ class FuzzSeedWriter {
             for (var i = 0; i < 2; i++) {
                 var side = metadata ? FrameSideData.builder().closedCaptions(new byte[]{(byte) 0xFC, 0x41,
                         (byte) (0x42 + i)}).build() : FrameSideData.NONE;
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var obus = new ByteArrayOutputStream();
         obus.writeBytes(new byte[]{0x2A, 0x06, 0x04, (byte) 0xFF, 0x12, (byte) 0xAA, (byte) 0xBB, (byte) 0x80});

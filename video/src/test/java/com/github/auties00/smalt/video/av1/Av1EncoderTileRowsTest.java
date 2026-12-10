@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Packet;
@@ -118,9 +119,9 @@ class Av1EncoderTileRowsTest {
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
                 Picture picture = pictures.get(i);
-                encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }

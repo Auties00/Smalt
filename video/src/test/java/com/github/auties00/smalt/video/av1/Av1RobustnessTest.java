@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
@@ -178,7 +179,7 @@ class Av1RobustnessTest {
 
     static String decodeQuietly(Av1Decoder decoder, Packet packet, String label) {
         try {
-            decoder.decode(packet, frame -> {
+            Codecs.decode(decoder, packet, frame -> {
                 var picture = (YuvPicture) frame.picture();
                 if (picture.width() <= 0 || picture.height() <= 0) {
                     fail(label + ": empty picture");
@@ -194,7 +195,7 @@ class Av1RobustnessTest {
 
     static String flushQuietly(Av1Decoder decoder, String label) {
         try {
-            decoder.flush(frame -> {
+            Codecs.finish(decoder, frame -> {
                 var picture = (YuvPicture) frame.picture();
                 if (picture.width() <= 0 || picture.height() <= 0) {
                     fail(label + ": empty picture");
@@ -284,13 +285,15 @@ class Av1RobustnessTest {
                 .maxBytes(1 << 26).build();
         try (var decoder = new Av1Decoder(stream.track(), Av1DecoderOptions.builder().limits(tight).build())) {
             assertThrows(MediaException.LimitExceeded.class,
-                    () -> decoder.decode(stream.packets().getFirst(), frame -> fail("decoded an oversized frame")));
+                    () -> Codecs.decode(decoder, stream.packets().getFirst(),
+                            frame -> fail("decoded an oversized frame")));
         }
         var pixels = MediaLimits.builder().maxDimension(1024).maxPixels(352 * 288 - 1).maxFrames(1_000).maxChannels(4)
                 .maxBytes(1 << 26).build();
         try (var decoder = new Av1Decoder(stream.track(), Av1DecoderOptions.builder().limits(pixels).build())) {
             assertThrows(MediaException.LimitExceeded.class,
-                    () -> decoder.decode(stream.packets().getFirst(), frame -> fail("decoded an oversized frame")));
+                    () -> Codecs.decode(decoder, stream.packets().getFirst(),
+                            frame -> fail("decoded an oversized frame")));
         }
     }
 
@@ -301,12 +304,13 @@ class Av1RobustnessTest {
         var packets = stream.packets();
         try (var decoder = new Av1Decoder(stream.track())) {
             var outputs = new ArrayList<Object>();
-            decoder.decode(new Packet(1, new byte[0], 0, 0, 1, false), outputs::add);
+            Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 1, false), outputs::add);
             assertEquals(0, outputs.size());
             var inter = withoutSequenceHeader(packets.get(1).data());
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(new Packet(1, inter, 1, 1, 1, false), outputs::add));
-            decoder.decode(packets.getFirst(), outputs::add);
-            decoder.decode(packets.get(1), outputs::add);
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder,
+                    new Packet(1, inter, 1, 1, 1, false), outputs::add));
+            Codecs.decode(decoder, packets.getFirst(), outputs::add);
+            Codecs.decode(decoder, packets.get(1), outputs::add);
             assertEquals(2, outputs.size());
         }
     }
@@ -364,14 +368,15 @@ class Av1RobustnessTest {
                 try (var decoder = new Av1Decoder(stream.track(), options)) {
                     for (var i = 0; i < data.size(); i++) {
                         try {
-                            decoder.decode(new Packet(1, data.get(i), i, i, 1, false),
+                            Codecs.decode(decoder, new Packet(1, data.get(i), i, i, 1, false),
                                     frame -> outputs.put((int) frame.pts(), i420((YuvPicture) frame.picture())));
                         } catch (MediaException expected) {
                             // A corrupt frame and the frames that depend on it may be rejected.
                         }
                     }
                     try {
-                        decoder.flush(frame -> outputs.put((int) frame.pts(), i420((YuvPicture) frame.picture())));
+                        Codecs.finish(decoder,
+                                frame -> outputs.put((int) frame.pts(), i420((YuvPicture) frame.picture())));
                     } catch (MediaException expected) {
                         // The last frames may depend on the corrupt one too.
                     }
@@ -389,7 +394,7 @@ class Av1RobustnessTest {
             try (var decoder = new Av1Decoder(track)) {
                 for (var i = 0; i < packets.size(); i++) {
                     var index = i;
-                    decoder.decode(new Packet(1, packets.get(i), i, i, 1, false),
+                    Codecs.decode(decoder, new Packet(1, packets.get(i), i, i, 1, false),
                             frame -> frames.put(index, i420((YuvPicture) frame.picture())));
                 }
             }
