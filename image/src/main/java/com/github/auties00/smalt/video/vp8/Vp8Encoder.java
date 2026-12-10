@@ -287,9 +287,9 @@ public final class Vp8Encoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
-     * <p>In the real-time usage at most one packet is emitted per frame, before this method
+     * <p>In the real-time usage at most one packet is completed per frame, before this method
      * returns; none when the rate control drops the frame. In the good-quality usage the picture
-     * enters the lookahead and the packets of the frames it lets out are passed on.
+     * enters the lookahead and the packets of the frames it lets out are completed.
      *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not increase
