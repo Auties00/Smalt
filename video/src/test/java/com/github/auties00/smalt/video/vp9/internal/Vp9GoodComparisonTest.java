@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.track.Packet;
@@ -112,9 +113,10 @@ class Vp9GoodComparisonTest {
         var packets = new ArrayList<byte[]>();
         try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < source.size(); i++) {
-                encoder.encode(new VideoFrame(source.get(i), i * 3000L, 3000, false), p -> packets.add(p.data()));
+                Codecs.encode(encoder, new VideoFrame(source.get(i), i * 3000L, 3000, false),
+                        p -> packets.add(p.data()));
             }
-            encoder.flush(p -> packets.add(p.data()));
+            Codecs.finish(encoder, p -> packets.add(p.data()));
         }
         return packets;
     }

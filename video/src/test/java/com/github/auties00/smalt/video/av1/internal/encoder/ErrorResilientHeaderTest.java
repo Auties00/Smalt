@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.av1.Av1Encoder;
@@ -97,7 +98,7 @@ class ErrorResilientHeaderTest {
                 .build())) {
             for (var i = 0; i < 3; i++) {
                 var picture = picture(i);
-                encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
             }
         }
         return packets;

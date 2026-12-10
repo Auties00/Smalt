@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Packet;
@@ -111,7 +112,7 @@ class Av1EncoderResizeTest {
         var out = new ArrayList<Picture>();
         try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().build())) {
             for (var p : packets) {
-                decoder.decode(p, frame -> {
+                Codecs.decode(decoder, p, frame -> {
                     var yuv = (YuvPicture) frame.picture();
                     out.add(yuv.toBuilder().luma(yuv.y().clone(), yuv.yStride())
                             .chroma(yuv.u().clone(), yuv.v().clone(), yuv.uvStride()).build());

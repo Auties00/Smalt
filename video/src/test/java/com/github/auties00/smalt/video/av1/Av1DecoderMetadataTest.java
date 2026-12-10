@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -201,9 +202,9 @@ class Av1DecoderMetadataTest {
             for (var i = 0; i < frames; i++) {
                 var side = captions.containsKey(i)
                         ? FrameSideData.builder().closedCaptions(captions.get(i)).build() : FrameSideData.NONE;
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var decoded = new ArrayList<FrameSideData>();
         decode(packets.stream().map(Packet::data).toList(), Av1DecoderOptions.defaults(),
@@ -274,9 +275,9 @@ class Av1DecoderMetadataTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             var exported = new ArrayList<Av1FilmGrain>();
             decode(packets.stream().map(Packet::data).toList(), Av1DecoderOptions.defaults(),
@@ -374,9 +375,9 @@ class Av1DecoderMetadataTest {
                 .timeBase(TIME_BASE).build();
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < frames; i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         assertEquals(frames, packets.size());
         return packets;
@@ -387,10 +388,10 @@ class Av1DecoderMetadataTest {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE).width(WIDTH).height(HEIGHT).build();
         try (var decoder = new Av1Decoder(track, options)) {
             for (var i = 0; i < units.size(); i++) {
-                decoder.decode(new Packet(1, units.get(i), i * 3000L, i * 3000L, 3000, i == 0),
+                Codecs.decode(decoder, new Packet(1, units.get(i), i * 3000L, i * 3000L, 3000, i == 0),
                         frame -> sink.accept(decoder, frame));
             }
-            decoder.flush(frame -> sink.accept(decoder, frame));
+            Codecs.finish(decoder, frame -> sink.accept(decoder, frame));
         }
     }
 
@@ -405,9 +406,9 @@ class Av1DecoderMetadataTest {
                     sink.accept(d, frame);
                 };
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, frame -> both.accept(decoder, frame));
+                    Codecs.decode(decoder, packet, frame -> both.accept(decoder, frame));
                 }
-                decoder.flush(frame -> both.accept(decoder, frame));
+                Codecs.finish(decoder, frame -> both.accept(decoder, frame));
             }
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);

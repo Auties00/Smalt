@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -149,7 +150,8 @@ class FrameEncoderFormatTest {
         var decoded = new ArrayList<int[]>();
         try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().highBitDepth(true).build())) {
             for (var i = 0; i < units.size(); i++) {
-                decoder.decode(new Packet(1, units.get(i), i, i, 1, false), frame -> decoded.add(samples(frame.picture())));
+                Codecs.decode(decoder, new Packet(1, units.get(i), i, i, 1, false),
+                        frame -> decoded.add(samples(frame.picture())));
             }
         }
         assertEquals(units.size(), decoded.size(), "frames");

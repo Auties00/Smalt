@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -110,9 +111,9 @@ class Av1SuperresTest {
                     write8(out, picture.v(), picture.uvStride(), picture.chromaWidth(), picture.chromaHeight());
                 };
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, sink);
+                    Codecs.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
         }
         assertEquals(vector.decodedSha256(), sha256(out.toByteArray()), vector + " decoded");

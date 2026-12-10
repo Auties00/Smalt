@@ -98,7 +98,7 @@ public final class Av1DecoderOptions {
      * streams such as the video of a call. A larger value lets the decoder overlap the decoding of
      * up to that many consecutive frames, which multiplies the throughput on many threads,
      * especially for streams coded as a single tile, at the price of returning each frame up to that
-     * many packets minus one later (the rest come from {@link Av1Decoder#flush}). It has no effect
+     * many packets minus one later (the rest come from {@link Av1Decoder#finish()}). It has no effect
      * with {@link #threads()} 1.
      */
     public int maxFrameDelay() {

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -44,9 +45,9 @@ class Av1GoodQualityTest {
     private static List<Packet> encodeAll(Av1Encoder encoder, List<YuvPicture> pictures, int first) {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < pictures.size(); i++) {
-            encoder.encode(new VideoFrame(pictures.get(i), (first + i) * 3000L, 3000, false), packets::add);
+            Codecs.encode(encoder, new VideoFrame(pictures.get(i), (first + i) * 3000L, 3000, false), packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -56,7 +57,7 @@ class Av1GoodQualityTest {
         var out = new ArrayList<YuvPicture>();
         try (var decoder = new Av1Decoder(track)) {
             for (var p : packets) {
-                decoder.decode(p, frame -> out.add(Av1EncTesting.copy((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, p, frame -> out.add(Av1EncTesting.copy((YuvPicture) frame.picture())));
             }
         }
         return out;
@@ -176,7 +177,7 @@ class Av1GoodQualityTest {
                     .build())) {
                 var packets = new ArrayList<Packet>();
                 for (var i = 0; i < 6; i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
                 assertTrue(packets.isEmpty());
                 assertThrows(IllegalStateException.class,
@@ -185,7 +186,7 @@ class Av1GoodQualityTest {
                         () -> encoder.reconfigure(Av1EncoderOptions.ofQuality(50).toBuilder()
                                 .usage(Av1EncoderUsage.REALTIME)
                                 .automaticQuality().build()));
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 assertEquals(6, packets.size());
             }
         }
@@ -247,9 +248,9 @@ class Av1GoodQualityTest {
                     if (i == 7) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 assertEquals(30, packets.size());
                 for (var i = 0; i < packets.size(); i++) {
                     assertEquals(i == 0 || i == 7 || i == 27, packets.get(i).keyframe(), "packet " + i);

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,9 +30,9 @@ class Av1HighBitDepthTest {
              var wide = new Av1Decoder(stream.track(), Av1DecoderOptions.builder().highBitDepth(true).build())) {
             for (var packet : stream.packets().subList(0, Math.min(6, stream.packets().size()))) {
                 var expected = new ArrayList<byte[]>();
-                narrow.decode(packet, frame -> expected.add(raw((YuvPicture) frame.picture())));
+                Codecs.decode(narrow, packet, frame -> expected.add(raw((YuvPicture) frame.picture())));
                 var actual = new ArrayList<byte[]>();
-                wide.decode(packet, frame -> {
+                Codecs.decode(wide, packet, frame -> {
                     var picture = assertInstanceOf(Yuv16Picture.class, frame.picture());
                     assertEquals(10, picture.bitDepth());
                     actual.add(raw(ImageOps.toEightBit(picture)));
@@ -52,7 +53,7 @@ class Av1HighBitDepthTest {
         var stream = Av1RobustnessTest.vector("av1-1-b8-01-size-66x66.ivf");
         var frames = new ArrayList<VideoFrame>();
         try (var decoder = new Av1Decoder(stream.track(), Av1DecoderOptions.builder().highBitDepth(true).build())) {
-            decoder.decode(stream.packets().getFirst(), frames::add);
+            Codecs.decode(decoder, stream.packets().getFirst(), frames::add);
         }
         assertInstanceOf(YuvPicture.class, frames.getFirst().picture());
     }

@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -60,9 +61,9 @@ class Vp9GoodQualityTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -112,7 +113,7 @@ class Vp9GoodQualityTest {
         var out = new ArrayList<Picture>();
         try (var decoder = new Vp9Decoder(track, options)) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> out.add(planarCopy(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> out.add(planarCopy(frame.picture())));
             }
         }
         return out;
@@ -379,10 +380,10 @@ class Vp9GoodQualityTest {
             var encoder = new Vp9Encoder(WIDTH, HEIGHT, options);
             var sink = new ArrayList<Packet>();
             for (var i = 0; i < 3; i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), sink::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), sink::add);
             }
             var extra = new VideoFrame(pictures.get(3), 3 * 3000L, 3000, false);
-            assertThrows(IllegalStateException.class, () -> encoder.encode(extra, sink::add));
+            assertThrows(IllegalStateException.class, () -> Codecs.encode(encoder, extra, sink::add));
         }
 
         @Test
@@ -396,9 +397,9 @@ class Vp9GoodQualityTest {
                     if (i == 11) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertTrue(packets.get(11).keyframe());
             assertFalse(packets.get(10).keyframe());

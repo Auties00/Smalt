@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp9;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -44,9 +45,9 @@ class Vp9EncoderApiTest {
         var out = new ArrayList<YuvPicture>();
         try (decoder) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> out.add((YuvPicture) frame.picture()));
+                Codecs.decode(decoder, packet, frame -> out.add((YuvPicture) frame.picture()));
             }
-            decoder.flush(frame -> out.add((YuvPicture) frame.picture()));
+            Codecs.finish(decoder, frame -> out.add((YuvPicture) frame.picture()));
         }
         return out;
     }
@@ -143,7 +144,7 @@ class Vp9EncoderApiTest {
                         actual.requestKeyframe();
                     }
                     var references = new ArrayList<Packet>();
-                    expected.encode(frame, references::add);
+                    Codecs.encode(expected, frame, references::add);
                     var reference = references.isEmpty() ? null : references.getFirst();
                     var packet = actual.encodeFrame(frame);
                     assertEquals(reference == null, packet.isEmpty());

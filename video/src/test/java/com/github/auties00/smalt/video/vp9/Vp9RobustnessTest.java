@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp9;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -152,7 +153,7 @@ class Vp9RobustnessTest {
                 try (var decoder = new Vp9Decoder(track(), VideoDecoderOptions.builder().limits(limits).build())) {
                     for (var i = 0; i < packets.size(); i++) {
                         var packet = new Packet(1, packets.get(i), i, i, 1, false);
-                        expectMediaException(() -> decoder.decode(packet, frame -> {
+                        expectMediaException(() -> Codecs.decode(decoder, packet, frame -> {
                             var picture = (YuvPicture) frame.picture();
                             if (picture.width() <= 0 || picture.height() <= 0) {
                                 fail("empty picture");
@@ -218,12 +219,12 @@ class Vp9RobustnessTest {
         var packets = packets("vp90-2-03-size-196x198.webm");
         try (var decoder = new Vp9Decoder(track())) {
             var outputs = new ArrayList<Object>();
-            decoder.decode(new Packet(1, new byte[0], 0, 0, 1, false), outputs::add);
+            Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 1, false), outputs::add);
             assertEquals(0, outputs.size());
             assertThrows(MediaException.Malformed.class,
-                    () -> decoder.decode(new Packet(1, packets.get(1), 1, 1, 1, false), outputs::add));
-            decoder.decode(new Packet(1, packets.getFirst(), 2, 2, 1, false), outputs::add);
-            decoder.decode(new Packet(1, packets.get(1), 3, 3, 1, false), outputs::add);
+                    () -> Codecs.decode(decoder, new Packet(1, packets.get(1), 1, 1, 1, false), outputs::add));
+            Codecs.decode(decoder, new Packet(1, packets.getFirst(), 2, 2, 1, false), outputs::add);
+            Codecs.decode(decoder, new Packet(1, packets.get(1), 3, 3, 1, false), outputs::add);
             assertEquals(2, outputs.size());
         }
     }
@@ -327,7 +328,7 @@ class Vp9RobustnessTest {
                     for (var i = 0; i < packets.size(); i++) {
                         var packet = new Packet(1, packets.get(i), i, i, 1, false);
                         try {
-                            decoder.decode(packet, frame -> { });
+                            Codecs.decode(decoder, packet, frame -> { });
                             outcomes.add("ok");
                         } catch (MediaException expected) {
                             outcomes.add(expected.getClass().getSimpleName());

@@ -20,9 +20,9 @@ import com.github.auties00.smalt.video.vp9.internal.Vp9GoodEncoder;
 import com.github.auties00.smalt.video.vp9.internal.Vp9RtEncoder;
 import com.github.auties00.smalt.video.vp9.internal.Vp9SvcEncoder;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures to a VP9 stream, in real time at a constant bitrate for video calls and other
@@ -40,7 +40,7 @@ import java.util.function.Consumer;
  * first-pass statistics or from those of a whole clip ({@link Vp9FirstPass}), and codes each group
  * after a hidden alternate reference made by temporally filtering the picture that ends it. Packets
  * arrive in display order, each showing one frame and carrying the hidden frames coded before it
- * in a superframe; the last ones arrive at {@link #flush}. Only {@link #encode} codes in this
+ * in a superframe; the last ones are completed by {@link #finish()}. Only {@link #encode} codes in this
  * usage. The best-quality usage ({@link Vp9EncoderUsage#BEST_QUALITY}) codes the same way with a
  * fuller search; what this class says of the good-quality usage applies to it too.
  *
@@ -104,6 +104,11 @@ public final class Vp9Encoder implements VideoEncoder {
     private final int width;
 
     private final int height;
+
+    /**
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * The real-time frame encoder, or {@code null} in the good-quality usage below the constant
@@ -339,7 +344,7 @@ public final class Vp9Encoder implements VideoEncoder {
      * <p>When frames are coded one by one, in the real-time usage and at the constant bitrate of
      * the others, the packet, if any, is the one {@link #encodeFrame(VideoFrame)} returns. In the
      * good-quality lookahead loop the picture enters the lookahead and the packets of the frames it
-     * lets out are passed on, in display order.
+     * lets out are completed, in display order.
      *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
@@ -347,10 +352,9 @@ public final class Vp9Encoder implements VideoEncoder {
      * pictures than its first pass measured
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void encode(VideoFrame frame) {
         if (good == null) {
-            encodeFrame(frame).ifPresent(output);
+            encodeFrame(frame).ifPresent(packets::add);
             return;
         }
         Objects.requireNonNull(frame, "frame");
@@ -365,31 +369,34 @@ public final class Vp9Encoder implements VideoEncoder {
             if (alpha != null) {
                 alpha.push(picture, timing.pts(), timing.duration());
             }
-            Consumer<Vp9GoodEncoder.Packet> sink = packet -> output.accept(packet(packet));
             if (pictures.high() && pictures.toCodedHigh(picture) instanceof Yuv16Picture high) {
-                good.encode(high, timing.pts(), timing.duration(), ticks, key, sink);
+                good.encode(high, timing.pts(), timing.duration(), ticks, key, this::complete);
             } else {
-                good.encode(pictures.toCoded(picture), timing.pts(), timing.duration(), ticks, key, sink);
+                good.encode(pictures.toCoded(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
             }
             clock.commit(timing.pts());
         }
     }
 
-    /**
-     * Counts a good-quality packet and wraps it in a packet.
-     *
-     * @param packet the loop's packet
-     * @return the packet
-     */
-    private Packet packet(Vp9GoodEncoder.Packet packet) {
-        var delivered = state.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),
-                packet.key());
-        return alpha != null ? alpha.attach(delivered) : delivered;
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
-     * Encodes one picture and returns its packet, when frames are coded one by one: in the
-     * real-time usage and at the constant bitrate of the others.
+     * Counts a good-quality packet and queues it for {@link #poll()}.
+     *
+     * @param packet the loop's packet
+     */
+    private void complete(Vp9GoodEncoder.Packet packet) {
+        var delivered = state.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),
+                packet.key());
+        packets.add(alpha != null ? alpha.attach(delivered) : delivered);
+    }
+
+    /**
+     * Encodes one picture and returns its packet, which {@link #poll()} then does not return, when frames are coded one
+     * by one: in the real-time usage and at the constant bitrate of the others.
      *
      * <p>The frame is a key frame when it is the first, {@link #requestKeyframe()} was called since
      * the previous frame was encoded, or the interval of {@link Vp9EncoderOptions#keyframeInterval()}
@@ -402,15 +409,15 @@ public final class Vp9Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage
      * below the constant bitrate, whose lookahead holds pictures back; use
-     * {@link #encode(VideoFrame, Consumer)} there
+     * {@link #encode(VideoFrame)} and {@link #poll()} there
      */
     public Optional<Packet> encodeFrame(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (good != null) {
-                throw new IllegalStateException("a good-quality vp9 encoder holds frames back; use encode(frame, "
-                        + "output) and flush(output)");
+                throw new IllegalStateException("a good-quality vp9 encoder holds frames back; use encode(frame) "
+                        + "and poll()");
             }
             checkSize(frame);
             var picture = frame.picture();
@@ -466,21 +473,20 @@ public final class Vp9Encoder implements VideoEncoder {
 
     /**
      * {@inheritDoc}
-     * <p>In the real-time usage the encoder holds no frame back, so nothing is emitted. In the
-     * good-quality usage the pictures of the lookahead are coded and their packets passed on; the
+     * <p>In the real-time usage the encoder holds no frame back, so this completes no packet. In the
+     * good-quality usage the pictures of the lookahead are coded. In both the
      * encoder stays usable, later pictures continuing the stream.
      *
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
         checkOpen();
         if (good == null) {
             return;
         }
         try (var _ = ParallelBands.operation(operation)) {
-            good.flush(packet -> output.accept(packet(packet)));
+            good.finish(this::complete);
         }
     }
 
@@ -587,7 +593,7 @@ public final class Vp9Encoder implements VideoEncoder {
 
     /**
      * {@inheritDoc}
-     * <p>Later calls of {@link #encode}, {@link #encodeFrame}, {@link #flush} and
+     * <p>Later calls of {@link #encode}, {@link #encodeFrame}, {@link #finish()} and
      * {@link #reconfigure} throw {@link IllegalStateException}; closing again has no effect.
      */
     @Override

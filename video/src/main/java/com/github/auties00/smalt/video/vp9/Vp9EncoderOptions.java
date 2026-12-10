@@ -214,7 +214,7 @@ public final class Vp9EncoderOptions {
      * {@link Vp9EncoderSpeed#SPEED_2} speed, 8-bit 4:2:0.
      *
      * @apiNote The encoder holds pictures back until its lookahead is full, so the last packets
-     * arrive only at {@link Vp9Encoder#flush}. The bitrate is met over the stream, not per frame;
+     * arrive only at {@link Vp9Encoder#finish()}. The bitrate is met over the stream, not per frame;
      * for a bounded buffer, use {@link #forRealtime()}. A first pass ({@link Vp9FirstPass}) lets
      * the bitrate follow the content of the whole clip.
      * @param bitrate the target bitrate in bits per second, from 1 to {@link Integer#MAX_VALUE}

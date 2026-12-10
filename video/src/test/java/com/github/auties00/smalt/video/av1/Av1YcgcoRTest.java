@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.avif.AvifDecoder;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -286,13 +287,13 @@ class Av1YcgcoRTest {
                         data[random.nextInt(data.length)] ^= (byte) (1 << random.nextInt(8));
                     }
                     try {
-                        decoder.decode(packet.withData(data), frame -> assertOpaque(frame.picture()));
+                        Codecs.decode(decoder, packet.withData(data), frame -> assertOpaque(frame.picture()));
                     } catch (com.github.auties00.smalt.exception.MediaException expected) {
                         // a damaged packet may be rejected
                     }
                 }
                 try {
-                    decoder.flush(frame -> assertOpaque(frame.picture()));
+                    Codecs.finish(decoder, frame -> assertOpaque(frame.picture()));
                 } catch (com.github.auties00.smalt.exception.MediaException expected) {
                     // a damaged stream may be rejected at the end
                 }
@@ -479,9 +480,9 @@ class Av1YcgcoRTest {
             var track = trackEdit.apply((VideoTrack) demuxer.tracks().getFirst());
             try (var decoder = new Av1Decoder(track, options)) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, frame -> sink.accept(frame.picture()));
+                    Codecs.decode(decoder, packet, frame -> sink.accept(frame.picture()));
                 }
-                decoder.flush(frame -> sink.accept(frame.picture()));
+                Codecs.finish(decoder, frame -> sink.accept(frame.picture()));
             }
         }
     }
@@ -521,9 +522,9 @@ class Av1YcgcoRTest {
         }
         try (var decoder = new Av1Decoder(first.toBuilder().color(color).build(), options)) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> sink.accept(frame.picture()));
+                Codecs.decode(decoder, packet, frame -> sink.accept(frame.picture()));
             }
-            decoder.flush(frame -> sink.accept(frame.picture()));
+            Codecs.finish(decoder, frame -> sink.accept(frame.picture()));
         }
     }
 

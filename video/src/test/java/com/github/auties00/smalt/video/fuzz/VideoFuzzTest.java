@@ -31,6 +31,7 @@ import com.github.auties00.smalt.video.av1.Av1EncoderSpeed;
 import com.github.auties00.smalt.video.av1.Av1FilmGrainTable;
 import com.github.auties00.smalt.video.av1.Av1FirstPassStatistics;
 import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.testkit.Codecs;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -85,9 +86,9 @@ class VideoFuzzTest {
         try (var opened = decoder.get()) {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = packet(input.packets().get(index), index);
-                run.step("packet " + index, () -> opened.decode(packet, sink));
+                run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
             }
-            run.step("flush", () -> opened.flush(sink));
+            run.step("flush", () -> Codecs.finish(opened, sink));
         }
     }
 
@@ -115,9 +116,9 @@ class VideoFuzzTest {
             };
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = packet(input.packets().get(index), index);
-                run.step("packet " + index, () -> opened.decode(packet, sink));
+                run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
             }
-            run.step("flush", () -> opened.flush(sink));
+            run.step("flush", () -> Codecs.finish(opened, sink));
         }
     }
 
@@ -143,7 +144,7 @@ class VideoFuzzTest {
                 var packet = packet(input.packets().get(index), index);
                 var anchor = index < anchorCount;
                 var shown = new ArrayList<Picture>();
-                run.step("packet " + index, () -> opened.decode(packet, frame -> {
+                run.step("packet " + index, () -> Codecs.decode(opened, packet, frame -> {
                     touch(run, frame.picture(), frames[0]++ == 0);
                     if (anchor) {
                         shown.add(copy(frame.picture()));
@@ -153,7 +154,7 @@ class VideoFuzzTest {
                     anchors.add(shown.getLast());
                 }
             }
-            run.step("flush", () -> opened.flush(frame -> touch(run, frame.picture(), false)));
+            run.step("flush", () -> Codecs.finish(opened, frame -> touch(run, frame.picture(), false)));
         }
     }
 
@@ -223,9 +224,9 @@ class VideoFuzzTest {
                 java.util.Arrays.fill(picture.y(), (byte) (100 + 20 * i));
                 java.util.Arrays.fill(picture.u(), (byte) 128);
                 java.util.Arrays.fill(picture.v(), (byte) 128);
-                encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(new Rational(1, 90_000))
                 .width(GRAIN_SIZE).height(GRAIN_SIZE).build();
@@ -233,7 +234,7 @@ class VideoFuzzTest {
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().limits(Fuzz.LIMITS).threads(1)
                     .build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, frame -> touch(run, frame.picture(), false));
+                    Codecs.decode(decoder, packet, frame -> touch(run, frame.picture(), false));
                 }
             }
         });
@@ -274,9 +275,9 @@ class VideoFuzzTest {
                 }
                 java.util.Arrays.fill(picture.u(), (byte) 128);
                 java.util.Arrays.fill(picture.v(), (byte) 128);
-                encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(new Rational(1, 90_000)).width(width)
                 .height(height).build();
@@ -284,7 +285,7 @@ class VideoFuzzTest {
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().limits(Fuzz.LIMITS).threads(1)
                     .build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, frame -> touch(run, frame.picture(), false));
+                    Codecs.decode(decoder, packet, frame -> touch(run, frame.picture(), false));
                 }
             }
         });

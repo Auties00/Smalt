@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Packet;
@@ -158,10 +159,10 @@ class Av1AnnexBTest {
         var unit = Av1Streams.units(file).getFirst().data();
         var annexB = Av1Streams.toAnnexB(unit, new SplittableRandom(3));
         try (var decoder = new Av1Decoder(Av1Streams.bareTrack(), Av1DecoderOptions.builder().annexB(true).build())) {
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(unit), _ -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(unit), _ -> {
             }));
             var frames = new ArrayList<VideoFrame>();
-            decoder.decode(packet(annexB), frames::add);
+            Codecs.decode(decoder, packet(annexB), frames::add);
             assertEquals(1, frames.size(), "the decoder recovers on the next unit");
         }
     }
@@ -216,15 +217,15 @@ class Av1AnnexBTest {
         void empty() {
             try (var decoder = new Av1Decoder(Av1Streams.bareTrack(), Av1DecoderOptions.builder().annexB(true).build())) {
                 var frames = new ArrayList<VideoFrame>();
-                decoder.decode(packet(new byte[]{0}), frames::add);
-                decoder.decode(packet(new byte[0]), frames::add);
+                Codecs.decode(decoder, packet(new byte[]{0}), frames::add);
+                Codecs.decode(decoder, packet(new byte[0]), frames::add);
                 assertTrue(frames.isEmpty());
             }
         }
 
         private static void assertRejected(byte[] data) {
             try (var decoder = new Av1Decoder(Av1Streams.bareTrack(), Av1DecoderOptions.builder().annexB(true).build())) {
-                assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(data), _ -> {
+                assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(data), _ -> {
                 }), () -> "length " + data.length);
             }
         }
@@ -239,9 +240,9 @@ class Av1AnnexBTest {
         Consumer<VideoFrame> sink = frame -> md5.add(Av1Streams.md5(frame.picture()));
         try (var decoder = new Av1Decoder(track, options)) {
             for (var unit : units) {
-                decoder.decode(new Packet(1, unit.data(), unit.pts(), unit.pts(), 1, false), sink);
+                Codecs.decode(decoder, new Packet(1, unit.data(), unit.pts(), unit.pts(), 1, false), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return md5;
     }
@@ -256,9 +257,9 @@ class Av1AnnexBTest {
         };
         try (var decoder = new Av1Decoder(track, options)) {
             for (var unit : units) {
-                decoder.decode(new Packet(1, unit.data(), unit.pts(), unit.pts(), 1, false), sink);
+                Codecs.decode(decoder, new Packet(1, unit.data(), unit.pts(), unit.pts(), 1, false), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return out.toByteArray();
     }

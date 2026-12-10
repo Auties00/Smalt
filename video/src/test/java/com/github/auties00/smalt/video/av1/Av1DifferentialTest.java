@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -257,9 +258,9 @@ class Av1DifferentialTest {
                     }
                 };
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, sink);
+                    Codecs.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);

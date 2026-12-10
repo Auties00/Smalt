@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.av1;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -94,7 +95,7 @@ class Av1DecoderOptionsTest {
         try (var encoder = new Av1Encoder(320, 256, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
             for (var i = 0; i < 3; i++) {
-                encoder.encode(new VideoFrame(picture(320, 256, i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture(320, 256, i), i * 3000L, 3000, false), packets::add);
             }
         }
         var pooled = decode(packets, Av1DecoderOptions.defaults());
@@ -114,7 +115,7 @@ class Av1DecoderOptionsTest {
         try (var encoder = new Av1Encoder(320, 256, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
             for (var i = 0; i < 10; i++) {
-                encoder.encode(new VideoFrame(picture(320, 256, i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture(320, 256, i), i * 3000L, 3000, false), packets::add);
             }
         }
         var direct = decode(packets, Av1DecoderOptions.defaults());
@@ -129,14 +130,14 @@ class Av1DecoderOptionsTest {
                 try (var decoder = new Av1Decoder(track(320, 256), options)) {
                     for (var i = 0; i < packets.size(); i++) {
                         var call = i;
-                        decoder.decode(packets.get(i), frame -> {
+                        Codecs.decode(decoder, packets.get(i), frame -> {
                             var picture = (YuvPicture) frame.picture();
                             frames.add(Arrays.copyOf(picture.y(), picture.y().length));
                             timestamps.add(frame.pts());
                             calls.add(call);
                         });
                     }
-                    decoder.flush(frame -> {
+                    Codecs.finish(decoder, frame -> {
                         var picture = (YuvPicture) frame.picture();
                         frames.add(Arrays.copyOf(picture.y(), picture.y().length));
                         timestamps.add(frame.pts());
@@ -160,9 +161,9 @@ class Av1DecoderOptionsTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(192, 128, Av1EncoderOptions.ofQuality(55))) {
             for (var i = 0; i < 24; i++) {
-                encoder.encode(new VideoFrame(picture(192, 128, i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture(192, 128, i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var direct = decodeAll(packets, Av1DecoderOptions.builder().threads(1).build(), 192, 128);
         assertEquals(24, direct.size());
@@ -186,29 +187,29 @@ class Av1DecoderOptionsTest {
         try (var encoder = new Av1Encoder(320, 256, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
             for (var i = 0; i < 6; i++) {
-                encoder.encode(new VideoFrame(picture(320, 256, i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture(320, 256, i), i * 3000L, 3000, false), packets::add);
             }
         }
         var count = new int[1];
         var decoder = new Av1Decoder(track(320, 256), Av1DecoderOptions.builder().maxFrameDelay(8).build());
         for (var packet : packets) {
-            decoder.decode(packet, frame -> count[0]++);
+            Codecs.decode(decoder, packet, frame -> count[0]++);
         }
         decoder.close();
         assertEquals(0, count[0]);
-        assertThrows(IllegalStateException.class, () -> decoder.flush(frame -> count[0]++));
+        assertThrows(IllegalStateException.class, () -> Codecs.finish(decoder, frame -> count[0]++));
     }
 
     private static List<byte[]> decodeAll(List<Packet> packets, Av1DecoderOptions options, int width, int height) {
         var pictures = new ArrayList<byte[]>();
         try (var decoder = new Av1Decoder(track(width, height), options)) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> {
+                Codecs.decode(decoder, packet, frame -> {
                     var picture = (YuvPicture) frame.picture();
                     pictures.add(Arrays.copyOf(picture.y(), picture.y().length));
                 });
             }
-            decoder.flush(frame -> {
+            Codecs.finish(decoder, frame -> {
                 var picture = (YuvPicture) frame.picture();
                 pictures.add(Arrays.copyOf(picture.y(), picture.y().length));
             });
@@ -221,7 +222,7 @@ class Av1DecoderOptionsTest {
         try (var decoder = new Av1Decoder(track(320, 256), options)) {
             assertEquals(options, decoder.options());
             for (var packet : packets) {
-                decoder.decode(packet, frame -> {
+                Codecs.decode(decoder, packet, frame -> {
                     var picture = (YuvPicture) frame.picture();
                     pictures.add(Arrays.copyOf(picture.y(), picture.y().length));
                 });

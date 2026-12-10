@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -168,10 +169,10 @@ class NaturalContentEncodeTest {
         VideoTrack track;
         try (var encoder = encoder(clip, codec)) {
             for (var i = 0; i < frames; i++) {
-                encoder.encode(new VideoFrame(picture(clip, raw, i), i * 1000L, 1000L, i == 0),
+                Codecs.encode(encoder, new VideoFrame(picture(clip, raw, i), i * 1000L, 1000L, i == 0),
                         packet -> packets.add(packet.withTrackId(1)));
             }
-            encoder.flush(packet -> packets.add(packet.withTrackId(1)));
+            Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(1)));
             track = VideoTrack.builder().id(1).codec(codec).timeBase(encoder.timeBase()).width(WIDTH).height(HEIGHT)
                     .frameRate(new Rational(30, 1)).codecConfig(encoder.codecConfig().orElse(null)).build();
         }
@@ -224,10 +225,10 @@ class NaturalContentEncodeTest {
         VideoTrack track;
         try (var encoder = VideoEncoders.create(codec, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 1000L, 1000L, i == 0),
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 1000L, 1000L, i == 0),
                         packet -> packets.add(packet.withTrackId(1)));
             }
-            encoder.flush(packet -> packets.add(packet.withTrackId(1)));
+            Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(1)));
             track = VideoTrack.builder().id(1).codec(codec).timeBase(encoder.timeBase()).width(width).height(height)
                     .frameRate(new Rational(30, 1)).codecConfig(encoder.codecConfig().orElse(null)).build();
         }

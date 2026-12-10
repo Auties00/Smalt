@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.av1.Av1Encoder;
 import com.github.auties00.smalt.video.av1.Av1EncoderOptions;
 import org.junit.jupiter.api.DisplayName;
@@ -57,8 +58,9 @@ class AvifYuv440Test {
         java.util.Arrays.fill(picture.v(), (byte) 140);
         var packets = new java.util.ArrayList<com.github.auties00.smalt.track.Packet>();
         try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false).build())) {
-            encoder.encode(new com.github.auties00.smalt.video.VideoFrame(picture, 0, 3000, true), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new com.github.auties00.smalt.video.VideoFrame(picture, 0, 3000, true),
+                    packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         assertEquals(1, packets.size());
     }

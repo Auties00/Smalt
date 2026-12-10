@@ -15,8 +15,9 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.color.YcgcoR;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.plane.Narrow;
 import com.github.auties00.smalt.internal.plane.Planes;
@@ -42,7 +43,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Decodes an AV1 video track (AOMedia AV1 Bitstream and Decoding Process Specification) into
@@ -70,7 +70,7 @@ import java.util.function.Consumer;
  * with every layer output), carrying the packet's timestamps, or none when it only holds hidden
  * frames; with a larger frame delay, a packet yields the frames of earlier packets whose decoding
  * completed, each carrying the timestamps of the packet that showed it, and
- * {@link #flush(Consumer)} yields the rest. Which call
+ * {@link #finish()} yields the rest. Which call
  * yields a frame depends only on the frame delay, never on the threads. A frame is a keyframe when
  * it is a shown key frame or the display of an existing key frame.
  *
@@ -87,8 +87,8 @@ import java.util.function.Consumer;
  * the frame's samples (the R'G'B' of a lossless 10-bit YCgCo-Re stream exactly), as the AVIF decoder
  * does. A decoder created with {@link Av1DecoderOptions#highBitDepth()} set hands out the frames
  * of 10 and 12-bit streams as {@link Yuv16Picture}s of the stream's bit depth instead, with the
- * samples of the normative decoding process; 8-bit streams always produce {@link YuvPicture}s. The
- * picture handed to the consumer is recycled and valid only until the consumer returns.
+ * samples of the normative decoding process; 8-bit streams always produce {@link YuvPicture}s. Packets may follow
+ * {@link #finish()}.
  *
  * <p>The color description of a picture comes from the sequence header: its matrix, primaries,
  * transfer and range, with unspecified components defaulting to BT.709 for frames wider than 1024
@@ -107,7 +107,7 @@ import java.util.function.Consumer;
  * {@code spatial_id} as the {@linkplain VideoLayer#id() identifier}, view 0,
  * {@link VideoLayer.Type#PRIMARY}. What else the stream signals about a frame (the
  * {@code temporal_id} and {@code spatial_id}, the render size, every T.35 message, the timecode
- * and the film grain parameters) is available from {@link #frameInfo()} while the consumer runs.
+ * and the film grain parameters) is available from {@link #frameInfo()} once the frame is polled.
  * T.35 and timecode metadata OBUs belong to the frames their temporal unit shows, only to those of
  * the OBU's layer when the OBU has an extension header. Film grain is synthesized unless
  * {@link Av1DecoderOptions#applyFilmGrain()} is cleared.
@@ -117,10 +117,9 @@ import java.util.function.Consumer;
  * the decoding of consecutive frames overlaps as well. The pictures do not depend on the number of
  * threads; see {@link com.github.auties00.smalt.MediaRuntime} for the threading model.
  *
- * <p>A corrupt packet raises {@link MediaException.Malformed}, from the call that would yield its
- * frame; the reference slots the frame refreshed are emptied, so frames predicting from them fail
- * until a key frame restores them. An exception thrown by the consumer reaches the caller
- * unchanged. Instances are not thread-safe.
+ * <p>A corrupt packet raises {@link MediaException.Malformed}, from the poll that follows the
+ * frames that are due with it; the reference slots the frame refreshed are emptied, so frames predicting from them fail
+ * until a key frame restores them. Instances are not thread-safe.
  *
  * @implNote This implementation keeps samples in 16-bit planes at every bit depth and reproduces
  * dav1d's 8-bit template for 8-bit streams and its high bit depth template otherwise. Large frames
@@ -139,10 +138,7 @@ public final class Av1Decoder implements VideoDecoder {
      */
     private final VideoTrack track;
 
-    /**
-     * The pictures shown by the current call, released once handed out.
-     */
-    private final List<Av1Picture> shown = new ArrayList<>();
+    private final PendingOutput output = new PendingOutput();
 
     /**
      * The recycled 8-bit output picture.
@@ -186,7 +182,7 @@ public final class Av1Decoder implements VideoDecoder {
     private boolean closed;
 
     /**
-     * The information of the frame last handed to a consumer, or {@code null} before the first.
+     * The information of the frame polled last, or {@code null} before the first.
      */
     private Av1FrameInfo frameInfo;
 
@@ -254,11 +250,28 @@ public final class Av1Decoder implements VideoDecoder {
     }
 
     /**
-     * Decodes one packet holding one temporal unit.
+     * {@inheritDoc}
      *
-     * @param packet the next packet in decoding order
-     * @param output receives the frames the unit shows, if any, or with a frame delay above 1 the
-     * frames of earlier units that became due
+     * <p>The packet holds one temporal unit. The frames it shows are due, or with a frame delay above 1 the frames of
+     * earlier units whose decoding completed.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     */
+    @Override
+    public void decode(Packet packet) {
+        Objects.requireNonNull(packet, "packet");
+        checkOpen();
+        output.requireDrained();
+        try (var _ = ParallelBands.operation(operation)) {
+            var data = packet.data();
+            context.submit(data, 0, data.length, packet.pts(), packet.duration());
+        }
+        output.open();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
      * @throws IllegalStateException if the decoder is closed
      * @throws MediaException.Malformed if the unit is corrupt or references a missing frame, or a
      * frame of an earlier unit that became due is corrupt, or a tile list of the unit uses an anchor
@@ -266,48 +279,53 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws MediaException.LimitExceeded if a frame exceeds the decoder's limits
      */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
+    public VideoFrame poll() throws MediaException {
+        checkOpen();
+        if (!output.take()) {
+            return null;
+        }
         try (var _ = ParallelBands.operation(operation)) {
-            if (closed) {
-                throw new IllegalStateException("decoder is closed");
+            var decoded = context.next();
+            if (decoded == null) {
+                return null;
             }
-            var data = packet.data();
-            shown.clear();
-            ConsumerFailure.<VideoFrame>run("av1 packet", output, sink -> {
-                context.decode(data, 0, data.length, packet.pts(), packet.duration(), shown);
-                emit(sink);
-            });
+            try {
+                var frame = frame(decoded);
+                output.open();
+                return frame;
+            } finally {
+                decoded.release();
+            }
+        } catch (RuntimeException exception) {
+            throw Guards.translate("av1 packet", exception);
         }
     }
 
     /**
-     * Hands the frames the decoder still holds to {@code output}: with a frame delay above 1, the
-     * frames of the last units, which this call finishes decoding.
+     * {@inheritDoc}
      *
-     * @param output receives the frames
-     * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed if one of the frames is corrupt
+     * <p>With a frame delay above 1 the frames of the last units become due, which this call finishes decoding.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      */
     @Override
-    public void flush(Consumer<VideoFrame> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        checkOpen();
+        output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {
-            if (closed) {
-                throw new IllegalStateException("decoder is closed");
-            }
-            shown.clear();
-            ConsumerFailure.<VideoFrame>run("av1 packet", output, sink -> {
-                context.flush(shown);
-                emit(sink);
-            });
+            context.finish();
+        }
+        output.open();
+    }
+
+    private void checkOpen() {
+        if (closed) {
+            throw new IllegalStateException("decoder is closed");
         }
     }
 
     /**
-     * Returns what the stream signals about the frame last handed to a consumer beyond its picture;
-     * during a consumer call, about the frame being handed out.
+     * Returns what the stream signals about the frame polled last beyond its picture.
      *
      * @return the information, or empty before the first frame
      */
@@ -316,27 +334,18 @@ public final class Av1Decoder implements VideoDecoder {
     }
 
     /**
-     * Converts the pictures the context returned and hands them to {@code output}, releasing them
-     * even when {@code output} fails.
+     * Converts a shown picture into the recycled output picture.
      *
-     * @param output receives the frames
+     * @param p the picture, not read once this method returns
+     * @return the frame
      */
-    private void emit(Consumer<VideoFrame> output) {
-        try {
-            for (var p : shown) {
-                Picture frame = p.bpc <= 8 ? convert(p, colorInfo(p.seqHdr, p.w, p.h))
-                        : highBitDepth ? convertWide(p) : convertEightBit(p);
-                var keyframe = p.frameHdr != null && p.frameHdr.frameType == FrameHeader.KEY;
-                frameInfo = frameInfo(p);
-                output.accept(new VideoFrame(frame, p.pts, p.duration > 0 ? p.duration : Track.UNKNOWN_DURATION,
-                        keyframe, sideData(p)));
-            }
-        } finally {
-            for (var p : shown) {
-                p.release();
-            }
-            shown.clear();
-        }
+    private VideoFrame frame(Av1Picture p) {
+        Picture converted = p.bpc <= 8 ? convert(p, colorInfo(p.seqHdr, p.w, p.h))
+                : highBitDepth ? convertWide(p) : convertEightBit(p);
+        var keyframe = p.frameHdr != null && p.frameHdr.frameType == FrameHeader.KEY;
+        frameInfo = frameInfo(p);
+        return new VideoFrame(converted, p.pts, p.duration > 0 ? p.duration : Track.UNKNOWN_DURATION,
+                keyframe, sideData(p));
     }
 
     /**

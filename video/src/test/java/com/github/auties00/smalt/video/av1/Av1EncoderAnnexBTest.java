@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Skip;
@@ -64,9 +65,9 @@ class Av1EncoderAnnexBTest {
         var out = new ArrayList<Picture>();
         try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().annexB(annexB).threads(1).build())) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> out.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
+                Codecs.decode(decoder, packet, frame -> out.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
             }
-            decoder.flush(frame -> out.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
+            Codecs.finish(decoder, frame -> out.add(Av1EncoderPictureFormatTest.copy(frame.picture())));
         }
         return out;
     }

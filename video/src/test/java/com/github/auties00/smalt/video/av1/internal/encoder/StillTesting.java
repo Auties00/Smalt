@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -282,7 +283,8 @@ public final class StillTesting {
                 .height(height).build();
         var out = new ArrayList<Picture>();
         try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().highBitDepth(true).threads(1).build())) {
-            decoder.decode(new Packet(1, temporalUnit(obus), 0, 0, 1, true), frame -> out.add(copy(frame.picture())));
+            Codecs.decode(decoder, new Packet(1, temporalUnit(obus), 0, 0, 1, true),
+                    frame -> out.add(copy(frame.picture())));
         }
         if (out.size() != 1) {
             throw new AssertionError("decoded " + out.size() + " frames");

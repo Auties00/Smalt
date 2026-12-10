@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Codec;
@@ -339,7 +340,7 @@ class Av1EncoderScalabilityTest {
         var out = new ArrayList<Picture>();
         try (var decoder = new Av1Decoder(builder.build(), options)) {
             for (var p : packets) {
-                decoder.decode(p, frame -> out.add(Av1EncTesting.copy((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, p, frame -> out.add(Av1EncTesting.copy((YuvPicture) frame.picture())));
             }
         }
         return out;

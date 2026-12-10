@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp9;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -174,19 +175,21 @@ class Vp9AlphaDifferentialTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp9Encoder(width, height, options)) {
                 for (var index = 0; index < 8; index++) {
-                    encoder.encode(new VideoFrame(AlphaClips.frame(index, width, height), index * 9000L, 9000, false),
+                    Codecs.encode(encoder,
+                            new VideoFrame(AlphaClips.frame(index, width, height), index * 9000L, 9000, false),
                             packet -> packets.add(packet.withTrackId(1)));
                 }
-                encoder.flush(packet -> packets.add(packet.withTrackId(1)));
+                Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(1)));
             }
             assertEquals(8, packets.size());
             var narrow = new ArrayList<byte[]>();
             try (var decoder = VideoDecoders.create(track)) {
-                packets.forEach(packet -> decoder.decode(packet, frame -> narrow.add(AlphaClips.alpha(frame.picture()))));
+                packets.forEach(packet -> Codecs.decode(decoder, packet,
+                        frame -> narrow.add(AlphaClips.alpha(frame.picture()))));
             }
             var deep = new ArrayList<byte[]>();
             try (var decoder = VideoDecoders.create(track, VideoDecoderOptions.builder().highBitDepth(true).build())) {
-                packets.forEach(packet -> decoder.decode(packet, frame -> {
+                packets.forEach(packet -> Codecs.decode(decoder, packet, frame -> {
                     var picture = assertInstanceOf(Yuv16Picture.class, frame.picture());
                     assertEquals(10, picture.bitDepth());
                     deep.add(AlphaClips.alpha(picture));
@@ -216,10 +219,10 @@ class Vp9AlphaDifferentialTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp9Encoder(64, 48, options)) {
                 for (var index = 0; index < frames; index++) {
-                    encoder.encode(new VideoFrame(AlphaClips.frame(index, 64, 48), index * 9000L, 9000, false),
+                    Codecs.encode(encoder, new VideoFrame(AlphaClips.frame(index, 64, 48), index * 9000L, 9000, false),
                             packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             return packets;
         }
@@ -260,7 +263,7 @@ class Vp9AlphaDifferentialTest {
                 for (var packet : shown) {
                     var index = (int) (packet.pts() / 9000);
                     var got = new ArrayList<byte[]>();
-                    decoder.decode(packet, frame -> got.add(AlphaClips.alpha(frame.picture())));
+                    Codecs.decode(decoder, packet, frame -> got.add(AlphaClips.alpha(frame.picture())));
                     assertEquals(1, got.size());
                     var expected = AlphaClips.alpha(AlphaClips.frame(index * 3, width, height));
                     PAIRED.assertWithin("frame " + index + " pairs with its alpha", expected, got.getFirst());
@@ -332,12 +335,12 @@ class Vp9AlphaDifferentialTest {
         var alphas = new ArrayList<com.github.auties00.smalt.image.Picture>();
         try (var decoder = VideoDecoders.create(stream.track(), VideoDecoderOptions.builder().highBitDepth(deep).build())) {
             for (var packet : stream.packets()) {
-                decoder.decode(packet, frame -> {
+                Codecs.decode(decoder, packet, frame -> {
                     colors.writeBytes(RawVideo.raw(frame.picture(), false));
                     alphas.add(frame.picture());
                 });
             }
-            decoder.flush(frame -> {
+            Codecs.finish(decoder, frame -> {
                 colors.writeBytes(RawVideo.raw(frame.picture(), false));
                 alphas.add(frame.picture());
             });

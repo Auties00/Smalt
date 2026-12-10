@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Packet;
@@ -134,9 +135,9 @@ class Av1EncoderFilmGrainTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -372,9 +373,9 @@ class Av1EncoderFilmGrainTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Av1Encoder(WIDTH * 2, HEIGHT * 2, options)) {
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             var plain = decode(packets, false);
             var grainy = decode(packets, true);
@@ -464,7 +465,7 @@ class Av1EncoderFilmGrainTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Av1Encoder(WIDTH * 2, HEIGHT * 2, options)) {
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
             }
             var theirs = synthesizedDeviation(reference);
@@ -500,7 +501,7 @@ class Av1EncoderFilmGrainTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Av1Encoder(640, 360, options)) {
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
             }
             var theirs = deviation(reference, 640 * 360);
@@ -537,7 +538,7 @@ class Av1EncoderFilmGrainTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Av1Encoder(WIDTH * 2, HEIGHT * 2, options)) {
                 for (var i = 0; i < noisy.size(); i++) {
-                    encoder.encode(new VideoFrame(noisy.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(noisy.get(i), i * 3000L, 3000, false), packets::add);
                 }
             }
             var plain = decode(packets, false);
