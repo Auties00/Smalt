@@ -71,7 +71,8 @@ public final class JpegProbe {
                 throw new MediaException.Malformed("unknown JPEG marker 0x" + Integer.toHexString(marker));
             }
             if (marker == 0xDE) {
-                throw new MediaException.Unsupported.Feature("jpeg hierarchical", "hierarchical JPEG images are not supported");
+                throw new MediaException.Unsupported.Feature("jpeg hierarchical",
+                        "hierarchical JPEG images are not supported");
             }
             if (marker == 0xF7 || marker == 0xF9) {
                 throw new MediaException.Unsupported.Feature("jpeg-ls", "JPEG-LS images are not supported");

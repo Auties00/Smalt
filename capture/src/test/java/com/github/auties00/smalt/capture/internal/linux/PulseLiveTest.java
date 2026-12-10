@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.FixtureWindow;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoDevices;
@@ -12,6 +11,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -73,7 +73,8 @@ final class PictureTile implements CodedFrame {
                     premultiplied);
             case RgbaPicture rgba -> new PictureTile(planar(rgba), true, premultiplied);
             case Rgba16Picture rgba -> new PictureTile(planar(rgba), true, premultiplied);
-            default -> throw new com.github.auties00.smalt.exception.MediaException.Unsupported.Feature(FORMAT, "items decoding to "
+            default -> throw new com.github.auties00.smalt.exception.MediaException.Unsupported.Feature(FORMAT,
+                    "items decoding to "
                     + picture.getClass().getSimpleName());
         };
     }

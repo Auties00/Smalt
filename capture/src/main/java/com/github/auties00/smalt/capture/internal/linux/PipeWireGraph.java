@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.Native;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -149,7 +149,8 @@ final class PipeWireGraph implements AutoCloseable {
             if (fd >= 0) {
                 new Posix().close(fd);
             }
-            throw new MediaException.Unsupported.Feature("pipewire camera", "PipeWire cameras need libpipewire-0.3.so.0");
+            throw new MediaException.Unsupported.Feature("pipewire camera",
+                    "PipeWire cameras need libpipewire-0.3.so.0");
         }
         var graph = new PipeWireGraph();
         try {

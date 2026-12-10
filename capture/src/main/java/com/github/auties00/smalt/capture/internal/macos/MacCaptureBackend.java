@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -11,6 +10,7 @@ import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.io.IOException;
@@ -125,7 +125,8 @@ public final class MacCaptureBackend implements CaptureBackend {
             }
             if (CoreGraphics.canSnapshot()) {
                 if (!options.excludedWindows().isEmpty()) {
-                    throw new MediaException.Unsupported.Feature("excluded windows", "leaving windows out of a screen capture"
+                    throw new MediaException.Unsupported.Feature("excluded windows",
+                            "leaving windows out of a screen capture"
                             + " needs ScreenCaptureKit (macOS 12.3 or later)");
                 }
                 if (options.capturesAudio()) {
@@ -149,7 +150,8 @@ public final class MacCaptureBackend implements CaptureBackend {
     @Override
     public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
         if (!ScreenCaptureKit.AVAILABLE) {
-            throw new MediaException.Unsupported.Feature("HDR screen capture", "ScreenCaptureKit captures in high dynamic range"
+            throw new MediaException.Unsupported.Feature("HDR screen capture",
+                    "ScreenCaptureKit captures in high dynamic range"
                     + " from macOS 15");
         }
         return guard("cannot open the screen " + screen.name(), () -> {

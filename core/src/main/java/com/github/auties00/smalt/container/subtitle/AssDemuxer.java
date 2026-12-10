@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.AssFile;
 import com.github.auties00.smalt.internal.subtitle.AssScript;
 import com.github.auties00.smalt.io.MediaSource;

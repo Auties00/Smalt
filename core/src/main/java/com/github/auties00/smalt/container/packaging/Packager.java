@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaDocType;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -324,7 +324,8 @@ public final class Packager {
                 }
                 if (alternateAudio) {
                     if (video == null) {
-                        throw new MediaException.Unsupported.Feature("packaging", "rendition " + name + " has no video track "
+                        throw new MediaException.Unsupported.Feature("packaging", "rendition " + name
+                                + " has no video track "
                                 + format + " carries; next to audio renditions, a variant carries video only");
                     }
                     audio = null;
@@ -334,7 +335,8 @@ public final class Packager {
             case AUDIO -> {
                 var track = select(rendition, tracks, name, "audio");
                 if (!(track instanceof AudioTrack audio) || !carries(segments, track)) {
-                    throw new MediaException.Unsupported.Feature("packaging", "rendition " + name + " has no audio track "
+                    throw new MediaException.Unsupported.Feature("packaging", "rendition " + name
+                            + " has no audio track "
                             + format + " carries");
                 }
                 return new Presentation.Member(index, name, rendition, null, audio, null, tags,

@@ -322,7 +322,8 @@ public final class TiffPageDecoder {
         }
         // no specification gives complex samples an L*a*b* meaning, and no reader renders them
         if (lab && formatCode >= 5) {
-            throw new MediaException.Unsupported.Feature("tiff cielab complex", "complex L*a*b* TIFF images are not supported");
+            throw new MediaException.Unsupported.Feature("tiff cielab complex",
+                    "complex L*a*b* TIFF images are not supported");
         }
         var declared = perSample(directory.longs(TiffTags.BITS_PER_SAMPLE), samples);
         compression = (int) directory.longValue(TiffTags.COMPRESSION, NONE);
@@ -356,7 +357,8 @@ public final class TiffPageDecoder {
         if (inks > 0) {
             colorChannels = inks;
         } else if (inkSet != 1) {
-            throw new MediaException.Unsupported.Feature("tiff ink set", "TIFF separated images with an ink set other than CMYK"
+            throw new MediaException.Unsupported.Feature("tiff ink set",
+                    "TIFF separated images with an ink set other than CMYK"
                     + " convert only through an embedded ICC profile with one channel per ink");
         }
         if (samples < colorChannels) {
@@ -458,7 +460,9 @@ public final class TiffPageDecoder {
             chunkWidth = positive(directory.longValue(TiffTags.TILE_WIDTH, 0), "TileWidth");
             chunkHeight = positive(directory.longValue(TiffTags.TILE_LENGTH, 0), "TileLength");
             if ((long) chunkWidth * chunkHeight > limits.maxPixels() * 4) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS, (long) chunkWidth * chunkHeight, limits.maxPixels() * 4, "TIFF tile of " + chunkWidth + "x" + chunkHeight + " pixels");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS,
+                        (long) chunkWidth * chunkHeight, limits.maxPixels() * 4, "TIFF tile of " + chunkWidth + "x"
+                        + chunkHeight + " pixels");
             }
             offsets = directory.has(TiffTags.TILE_OFFSETS) ? directory.longs(TiffTags.TILE_OFFSETS)
                     : directory.longs(TiffTags.STRIP_OFFSETS);
@@ -1845,7 +1849,8 @@ public final class TiffPageDecoder {
         switch (compression) {
             case NONE, LZW, PACKBITS, ADOBE_DEFLATE, DEFLATE, JPEG, OLD_JPEG -> {
             }
-            default -> throw new MediaException.Unsupported.Feature("tiff " + compressionName(compression) + " compression",
+            default -> throw new MediaException.Unsupported.Feature("tiff " + compressionName(compression)
+                    + " compression",
                     "TIFF compression " + compressionName(compression) + " (" + compression + ") is not supported");
         }
     }

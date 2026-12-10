@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.compress.BrotliDecoder;
 import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -754,7 +754,8 @@ public final class HeifUncompressed {
                     throw new MediaException.Malformed(name + ": " + what + " is a complex value of " + depth + " bits");
                 }
             }
-            default -> throw new MediaException.Unsupported.Feature(name, "uncompressed components of format " + format);
+            default -> throw new MediaException.Unsupported.Feature(name, "uncompressed components of format "
+                    + format);
         }
     }
 
@@ -882,7 +883,7 @@ public final class HeifUncompressed {
     private void discardExcess(long size, MediaLimits limits) throws DataFormatException {
         var total = size;
         if (total > limits.maxBytes()) {
-            throw new MediaException.LimitExceeded(name + ": the compressed data of " + subject
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, total, limits.maxBytes(), name + ": the compressed data of " + subject
                     + " inflates past " + limits.maxBytes() + " bytes");
         }
         while (!inflater.finished()) {
@@ -895,7 +896,7 @@ public final class HeifUncompressed {
             }
             total += count;
             if (total > limits.maxBytes()) {
-                throw new MediaException.LimitExceeded(name + ": the compressed data of " + subject
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, total, limits.maxBytes(), name + ": the compressed data of " + subject
                         + " inflates past " + limits.maxBytes() + " bytes");
             }
         }
@@ -924,7 +925,7 @@ public final class HeifUncompressed {
             while (!inflater.finished()) {
                 if (size == out.length) {
                     if (out.length >= cap) {
-                        throw new MediaException.LimitExceeded(name + ": the compressed data of " + subject
+                        throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.length + 1L, cap, name + ": the compressed data of " + subject
                                 + " inflates past " + maxBytes + " bytes");
                     }
                     out = Arrays.copyOf(out, (int) Math.min(2L * out.length, cap));
@@ -937,7 +938,7 @@ public final class HeifUncompressed {
                 size += count;
             }
             if (size > maxBytes) {
-                throw new MediaException.LimitExceeded(name + ": the compressed data of " + subject
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, size, maxBytes, name + ": the compressed data of " + subject
                         + " inflates past " + maxBytes + " bytes");
             }
             return Arrays.copyOf(out, size);

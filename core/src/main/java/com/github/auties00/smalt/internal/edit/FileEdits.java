@@ -169,11 +169,12 @@ public final class FileEdits {
      * @param original the original bytes
      * @param plan the edits to apply
      * @return the output bytes
-     * @throws MediaException.LimitExceeded if the output does not fit an array
+     * @throws MediaException.CapacityExceeded if the output does not fit an array
      */
     public static byte[] apply(byte[] original, EditPlan plan) {
         if (plan.length() > Integer.MAX_VALUE - 16) {
-            throw new MediaException.CapacityExceeded("edited file of " + plan.length() + " bytes does not fit an array");
+            throw new MediaException.CapacityExceeded("edited file of " + plan.length()
+                    + " bytes does not fit an array");
         }
         var sink = MediaSink.memory();
         plan.writeTo(MediaSource.of(original), sink);

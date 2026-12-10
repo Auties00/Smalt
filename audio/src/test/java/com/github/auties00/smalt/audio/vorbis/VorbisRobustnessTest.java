@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;

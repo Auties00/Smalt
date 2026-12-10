@@ -897,7 +897,8 @@ public final class WavDemuxer implements Demuxer {
                 ? "wav iec61937 type " + format.tag() : format.subFormat() == WaveFormat.SubFormat.UNKNOWN
                 ? "wav subformat" : String.format("wav format 0x%04x", format.tag());
         if (format.byteRate() == 0 || format.byteRate() > Integer.MAX_VALUE) {
-            throw new MediaException.Unsupported.Feature(name, "an unknown format without an average byte rate cannot be "
+            throw new MediaException.Unsupported.Feature(name,
+                    "an unknown format without an average byte rate cannot be "
                     + "timed");
         }
         header.payload = Payload.OPAQUE;

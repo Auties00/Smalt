@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraPosition;
 import com.github.auties00.smalt.capture.CaptureMode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -260,7 +260,8 @@ final class PipeWireCameraFormats {
                 return offer;
             }
         }
-        throw new MediaException.Unsupported.Feature("pipewire camera mode", "the camera cannot capture " + mode.width() + "x"
+        throw new MediaException.Unsupported.Feature("pipewire camera mode", "the camera cannot capture "
+                + mode.width() + "x"
                 + mode.height() + " at " + rate + " frames per second in "
                 + (mode.format() == null ? "a supported pixel format" : mode.format()));
     }

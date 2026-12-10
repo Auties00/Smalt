@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.AttachedPicture;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -351,7 +351,7 @@ public final class ApeTag {
      * @param tags the tags to write
      * @param preserved the opaque items to carry over
      * @return the encoded tag, or an empty array when there is no item to write
-     * @throws MediaException.LimitExceeded if the tag exceeds the 2 GiB a tag can hold
+     * @throws MediaException.CapacityExceeded if the tag exceeds the 2 GiB a tag can hold
      */
     public static byte[] encode(MediaTags tags, List<Item> preserved) {
         var out = new ByteWriter(4096);

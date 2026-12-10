@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.audio.opus;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -13,6 +12,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.ogg.OggDemuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;

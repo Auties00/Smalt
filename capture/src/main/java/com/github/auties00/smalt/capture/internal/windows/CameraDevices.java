@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.internal.convert.YuvCoefficients;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.track.Rational;

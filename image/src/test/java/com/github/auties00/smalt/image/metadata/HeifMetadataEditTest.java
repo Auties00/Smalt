@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
@@ -395,7 +395,7 @@ class HeifMetadataEditTest {
             var stco = indexOf(edited, "stco".getBytes(StandardCharsets.US_ASCII));
             assertEquals(8, ByteBuffer.wrap(edited).getInt(stco + 12));
             var overflow = sequence(new long[]{0xFFFF_FFF0L, data, data, data});
-            assertThrows(MediaException.LimitExceeded.class, () -> ImageMetadataEditor.apply(overflow,
+            assertThrows(MediaException.CapacityExceeded.class, () -> ImageMetadataEditor.apply(overflow,
                     icc(ColorProfile.displayP3())));
         }
 

@@ -191,7 +191,7 @@ public final class ApngEncoder {
      * @param sink the output, written from its position and not closed
      * @return the writer
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas has more than {@code 2^28} pixels
+     * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, ApngEncoderOptions options,
                                                       MediaSink sink) {
@@ -206,7 +206,7 @@ public final class ApngEncoder {
      * @param canvasWidth the canvas width, positive
      * @param canvasHeight the canvas height, positive
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas has more than {@code 2^28} pixels
+     * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
     public ApngEncoder(int canvasWidth, int canvasHeight) {
         this(canvasWidth, canvasHeight, ApngEncoderOptions.defaults());
@@ -219,7 +219,7 @@ public final class ApngEncoder {
      * @param canvasHeight the canvas height, positive
      * @param options the encoder settings
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if the canvas has more than {@code 2^28} pixels
+     * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
     public ApngEncoder(int canvasWidth, int canvasHeight, ApngEncoderOptions options) {
         Objects.requireNonNull(options, "options");
@@ -382,8 +382,8 @@ public final class ApngEncoder {
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory or the datastream would
-     * exceed the largest Java array
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws MediaException.Io if writing the sink fails
      */
     public void finish(MediaSink sink) {
@@ -398,8 +398,8 @@ public final class ApngEncoder {
      * fallback image
      * @throws IllegalStateException if no frame was added or the encoder is already
      * finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory or the datastream
-     * would exceed the largest Java array
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public byte[] finish() {
         try (var _ = ParallelBands.operation(operation)) {

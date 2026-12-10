@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
@@ -10,6 +9,7 @@ import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
 import com.github.auties00.smalt.capture.internal.audio.RateConverter;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.lang.foreign.Arena;

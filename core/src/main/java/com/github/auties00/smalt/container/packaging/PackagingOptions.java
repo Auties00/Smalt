@@ -513,8 +513,8 @@ public final class PackagingOptions {
      * key frame after {@link #segmentMicros()}, so a later segment can run longer than that when key frames are
      * sparse or irregular; an application that knows the spacing of its key frames bounds the target with
      * {@link Builder#targetDuration(int)}. Either way, packaging fails with {@link
-     * com.github.auties00.smalt.exception.MediaException.Unsupported} when a segment rounded to whole seconds would exceed the
-     * target, before the playlist listing it is written. The target also sets the three target durations a
+     * com.github.auties00.smalt.exception.MediaException.Unsupported} when a segment rounded to whole seconds would
+     * exceed the target, before the playlist listing it is written. The target also sets the three target durations a
      * {@link Presentation#LIVE} window lasts. Without {@link #hlsEnabled() HLS} the declared target has no effect.
      */
     public OptionalInt targetDuration() {

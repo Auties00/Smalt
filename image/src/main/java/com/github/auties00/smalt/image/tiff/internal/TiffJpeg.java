@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jpeg.internal.JpegOutput;
 import com.github.auties00.smalt.image.jpeg.internal.JpegPlanes;
 import com.github.auties00.smalt.image.jpeg.internal.JpegReader;

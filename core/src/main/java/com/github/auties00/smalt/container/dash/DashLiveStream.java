@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.container.dash;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.internal.StreamMerge;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;

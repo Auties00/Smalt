@@ -148,11 +148,13 @@ final class Rotation {
      *
      * @param side the side, already rounded
      * @return the side as an integer
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the side exceeds the largest integer
+     * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if the side exceeds the largest
+     * integer
      */
     private static int size(double side) {
         if (side > Integer.MAX_VALUE) {
-            throw new com.github.auties00.smalt.exception.MediaException.LimitExceeded("rotated picture side " + side + " is too large");
+            throw new com.github.auties00.smalt.exception.MediaException.CapacityExceeded("rotated picture side " + side
+                    + " is too large");
         }
         return (int) Math.max(1, side);
     }

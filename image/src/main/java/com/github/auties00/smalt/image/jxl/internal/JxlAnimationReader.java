@@ -2,8 +2,8 @@
    contributors; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -380,7 +380,8 @@ public final class JxlAnimationReader implements AnimationReader {
         while (!codestream.finished()) {
             var frame = codestream.skipFrame();
             if (++frames > limits.maxFrames() * 4L + 16) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, frames, limits.maxFrames() * 4L + 16, "too many JPEG XL frames");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, frames,
+                        limits.maxFrames() * 4L + 16, "too many JPEG XL frames");
             }
             if (frame.isKeyframe()) {
                 count++;

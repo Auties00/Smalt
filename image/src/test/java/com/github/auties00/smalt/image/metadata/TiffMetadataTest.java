@@ -769,7 +769,7 @@ class TiffMetadataTest {
             };
             var edit = ImageMetadataEdit.keepAll().toBuilder().xmp(XmpPacket.empty().with(XmpPacket.DC, "title",
                     "t".repeat(400))).build();
-            var failure = assertThrows(MediaException.LimitExceeded.class, () -> ImageMetadataEditor.apply(source,
+            var failure = assertThrows(MediaException.CapacityExceeded.class, () -> ImageMetadataEditor.apply(source,
                     MediaSink.memory(), edit));
             assertTrue(failure.getMessage().contains("4 GiB"), failure.getMessage());
             var small = ImageMetadataEdit.keepAll().toBuilder().orientation(Orientation.ROTATE_180).build();

@@ -51,12 +51,12 @@ class HeicStillEncoderTest {
     void gridFits() {
         HeicStillEncoder.checkGrid(256, 255, false);
         HeicStillEncoder.checkGrid(255, 128, true);
-        assertThrows(MediaException.LimitExceeded.class, () -> HeicStillEncoder.checkGrid(257, 1, false));
-        assertThrows(MediaException.LimitExceeded.class, () -> HeicStillEncoder.checkGrid(1, 257, false));
+        assertThrows(MediaException.CapacityExceeded.class, () -> HeicStillEncoder.checkGrid(257, 1, false));
+        assertThrows(MediaException.CapacityExceeded.class, () -> HeicStillEncoder.checkGrid(1, 257, false));
         // 65536 images, one more than the 16-bit item identifiers number
-        assertThrows(MediaException.LimitExceeded.class, () -> HeicStillEncoder.checkGrid(256, 256, false));
+        assertThrows(MediaException.CapacityExceeded.class, () -> HeicStillEncoder.checkGrid(256, 256, false));
         // 2 x 32768 images with alpha: the 16384x8192 picture at the smallest tile side and the default limits
-        assertThrows(MediaException.LimitExceeded.class, () -> HeicStillEncoder.checkGrid(256, 128, true));
+        assertThrows(MediaException.CapacityExceeded.class, () -> HeicStillEncoder.checkGrid(256, 128, true));
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.audio.aac.internal.AacKernels;
 import com.github.auties00.smalt.audio.aac.internal.SamplingTables;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacTestStream.Frame;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacTestStream.Plan;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Tolerance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;

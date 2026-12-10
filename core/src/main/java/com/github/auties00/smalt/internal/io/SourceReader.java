@@ -502,7 +502,8 @@ public final class SourceReader {
             throw new MediaException.Malformed("negative length " + length);
         }
         if (length > maxBytes || length > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, length, Math.min(maxBytes, Integer.MAX_VALUE - 16L), "field of " + length + " bytes exceeds the " + maxBytes + " byte limit");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, length, Math.min(maxBytes,
+                    Integer.MAX_VALUE - 16L), "field of " + length + " bytes exceeds the " + maxBytes + " byte limit");
         }
         if (length > remaining()) {
             throw new MediaException.Malformed("field of " + length + " bytes at offset " + position()

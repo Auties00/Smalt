@@ -165,7 +165,8 @@ public final class HeicStillEncoder {
                 options.premultipliedAlpha());
         var matrix = image.color().matrix();
         if (YcgcoR.applies(matrix)) {
-            throw new MediaException.Unsupported.Feature("heic", "the HEIC encoder does not code the " + matrix + " matrix");
+            throw new MediaException.Unsupported.Feature("heic", "the HEIC encoder does not code the " + matrix
+                    + " matrix");
         }
         if (matrix == MatrixCoefficients.IDENTITY && (image.format() != ChromaFormat.YUV444
                 || !lossless && options.chromaFormat().isEmpty())) {
@@ -268,7 +269,7 @@ public final class HeicStillEncoder {
      * @param cols the images per row
      * @param rows the images per column
      * @param alpha whether the picture has an alpha grid besides its color grid
-     * @throws MediaException.LimitExceeded if the grid does not fit
+     * @throws MediaException.CapacityExceeded if the grid does not fit
      */
     static void checkGrid(int cols, int rows, boolean alpha) {
         if (cols > 256 || rows > 256) {
@@ -332,8 +333,8 @@ public final class HeicStillEncoder {
      * @param picture the picture, in any representation
      * @param options the encoder settings
      * @return the file
-     * @throws MediaException.LimitExceeded if the grid needs more than 256 images per side, the file would hold
-     * more than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
+     * @throws MediaException.CapacityExceeded if the grid needs more than 256 images per side, the file would hold more
+     * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, HeicEncoderOptions options) {
@@ -351,8 +352,8 @@ public final class HeicStillEncoder {
      * {@code options}; ignored without a gain map
      * @return the file
      * @throws IllegalArgumentException if a gain map metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if the grid needs more than 256 images per side, the file would hold
-     * more than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
+     * @throws MediaException.CapacityExceeded if the grid needs more than 256 images per side, the file would hold more
+     * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, HeicEncoderOptions options, List<HeicAuxiliaryPicture> auxiliary,

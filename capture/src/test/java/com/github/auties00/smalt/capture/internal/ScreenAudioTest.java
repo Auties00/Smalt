@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.StreamPlan;
+import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

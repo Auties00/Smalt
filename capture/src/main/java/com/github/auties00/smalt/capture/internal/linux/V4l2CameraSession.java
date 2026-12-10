@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.capture.internal.PacketQueue;
 import com.github.auties00.smalt.capture.internal.convert.ConversionKernel;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -320,7 +320,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
             V4l2Device requests = (request, argument) -> posix.ioctl(fd, request, argument);
             var capability = V4l2Formats.query(requests);
             if (!capability.canCapture()) {
-                throw new MediaException.Unsupported.Feature("v4l2 device", path + " is not a streaming capture device");
+                throw new MediaException.Unsupported.Feature("v4l2 device", path
+                        + " is not a streaming capture device");
             }
             var device = capability.device(requests);
             type = device.bufferType();

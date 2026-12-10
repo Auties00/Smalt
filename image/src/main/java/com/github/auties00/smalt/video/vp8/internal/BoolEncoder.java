@@ -287,7 +287,7 @@ final class BoolEncoder {
      * @param first the first partition, finished
      * @param parts the token partitions, finished; 1, 2, 4 or 8 of them
      * @return the frame
-     * @throws MediaException.Unsupported if a partition exceeds the size the format allows
+     * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
     static byte[] assembleFrame(boolean key, int version, int width, int height, BoolEncoder first,
                                 BoolEncoder[] parts) {
@@ -306,14 +306,13 @@ final class BoolEncoder {
      * @param first the first partition
      * @param parts the token partitions
      * @return the frame
-     * @throws MediaException.Unsupported if a partition exceeds the size the format allows
+     * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
      */
     static byte[] assembleFrame(boolean key, boolean show, int version, int width, int height, BoolEncoder first,
                                 BoolEncoder[] parts) {
         var size0 = first.size();
         if (size0 >= 1 << 19) {
-            throw new MediaException.CapacityExceeded(
-                    "the vp8 first partition exceeds 512 KiB (" + size0 + " bytes)");
+            throw new MediaException.CapacityExceeded("the vp8 first partition exceeds 512 KiB (" + size0 + " bytes)");
         }
         var n = parts.length;
         long total = (key ? 10 : 3) + size0 + 3L * (n - 1);

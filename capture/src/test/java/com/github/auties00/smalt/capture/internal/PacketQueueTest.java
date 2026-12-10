@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

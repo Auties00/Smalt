@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.caption.QuickTimeCaptions;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.tags.Mp4ChapterTrack;
@@ -993,7 +993,8 @@ public final class Mp4Muxer implements Muxer {
                     + ", which the MP4 muxer stores only between " + SWITCHABLE);
         }
         if (!supports(options.brand(), replacement.codec())) {
-            throw new MediaException.Unsupported.Feature("MP4 codec switch", "the " + options.brand() + " brand cannot store "
+            throw new MediaException.Unsupported.Feature("MP4 codec switch", "the " + options.brand()
+                    + " brand cannot store "
                     + replacement.codec().displayName());
         }
         if (config == null) {

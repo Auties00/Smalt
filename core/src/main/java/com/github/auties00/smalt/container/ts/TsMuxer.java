@@ -688,7 +688,7 @@ public final class TsMuxer implements Muxer {
      * stored. The program map and service description tables of the tracks declared before are built here, so tags
      * they cannot hold are rejected before any packet is written.
      *
-     * @throws MediaException.LimitExceeded if a program map table of the declared tracks or the service description
+     * @throws MediaException.CapacityExceeded if a program map table of the declared tracks or the service description
      * table outgrows the 1021 bytes a section holds, or a title and publisher the 252 bytes of a service descriptor
      * @throws IllegalArgumentException if the tags name a service while a declared PID is {@code 0x11}
      */
@@ -718,7 +718,7 @@ public final class TsMuxer implements Muxer {
      * @param tags the program's tags; empty tags name no service
      * @throws IllegalArgumentException if no track of the program was declared, or the tags name a service while a
      * declared PID is {@code 0x11}
-     * @throws MediaException.LimitExceeded if the service description table outgrows the 1021 bytes a section holds,
+     * @throws MediaException.CapacityExceeded if the service description table outgrows the 1021 bytes a section holds,
      * or the title and publisher the 252 bytes of a service descriptor
      * @throws IllegalStateException if a packet was already written or the muxer is finished
      */
@@ -744,7 +744,7 @@ public final class TsMuxer implements Muxer {
     /**
      * Builds the tables of the declared tracks and tags, so that what they cannot hold is rejected.
      *
-     * @throws MediaException.LimitExceeded if a table outgrows its section
+     * @throws MediaException.CapacityExceeded if a table outgrows its section
      * @throws IllegalArgumentException if a service is named while a declared PID is {@code 0x11}
      */
     private void checkTables() {
@@ -802,7 +802,7 @@ public final class TsMuxer implements Muxer {
      * Builds the service description section of the named programs.
      *
      * @return the whole section, or {@code null} when no program is named
-     * @throws MediaException.LimitExceeded if the section or a service descriptor outgrows its length
+     * @throws MediaException.CapacityExceeded if the section or a service descriptor outgrows its length
      */
     private byte[] serviceDescription() {
         var named = new ArrayList<Program>();
@@ -2521,7 +2521,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param bodyLength the length of the section after its {@code section_length} field, CRC excluded
      * @return the section length, the CRC included
-     * @throws MediaException.LimitExceeded if the section exceeds the 1021 bytes a PSI section length allows, which
+     * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a PSI section length allows, which
      * the descriptors of many named tracks can reach
      */
     private static int checkSection(int bodyLength) {
@@ -2540,7 +2540,7 @@ public final class TsMuxer implements Muxer {
      * @param table the {@code table_id}
      * @param body the section after its {@code section_length} field, CRC excluded
      * @return the whole section
-     * @throws MediaException.LimitExceeded if the section exceeds the 1021 bytes a PSI section length allows, which
+     * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a PSI section length allows, which
      * the descriptors of many named tracks can reach
      */
     private static byte[] section(int table, byte[] body) {

@@ -81,7 +81,7 @@ public final class BmpEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete file
-     * @throws MediaException.LimitExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
      * @see #encode(Picture, BmpEncoderOptions)
      */
     public static byte[] encode(Picture picture) {
@@ -94,7 +94,7 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @return the complete file
-     * @throws MediaException.LimitExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
      */
     public static byte[] encode(Picture picture, BmpEncoderOptions options) {
         var sink = MediaSink.memory();
@@ -111,7 +111,7 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @param sink the output, written from its position; not closed
-     * @throws MediaException.LimitExceeded if the file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink) {

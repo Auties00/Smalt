@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.FixtureWindow;
 import com.github.auties00.smalt.capture.HdrCaptureSession;
@@ -13,6 +12,7 @@ import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.convert.PqEncoder;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;

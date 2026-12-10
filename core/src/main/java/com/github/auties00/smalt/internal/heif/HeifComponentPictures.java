@@ -247,7 +247,8 @@ public final class HeifComponentPictures {
                 case 17 -> ChromaFormat.YUV422;
                 case 18 -> ChromaFormat.YUV420;
                 case 33 -> ChromaFormat.YUV444;
-                default -> throw new MediaException.Unsupported.Feature(name, "chroma subsampled " + cb.subsamplingX() + "x"
+                default -> throw new MediaException.Unsupported.Feature(name, "chroma subsampled " + cb.subsamplingX()
+                        + "x"
                         + cb.subsamplingY());
             };
         } else if (luma != null || components.plane(HeifComponents.MONOCHROME) != null) {
@@ -267,7 +268,8 @@ public final class HeifComponentPictures {
             color = new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.UNSPECIFIED,
                     TransferCharacteristics.LINEAR);
         } else {
-            throw new MediaException.Unsupported.Feature(name, "images without luma, monochrome, RGB, CMYK or filter array "
+            throw new MediaException.Unsupported.Feature(name,
+                    "images without luma, monochrome, RGB, CMYK or filter array "
                     + "components");
         }
         check(name, first, width, height, 1, 1);
@@ -520,7 +522,8 @@ public final class HeifComponentPictures {
                 colors = new HeifComponents.Plane[]{luma != null ? luma : components.plane(HeifComponents.MONOCHROME)};
                 layout = PixelLayout.GRAY;
             } else {
-                throw new MediaException.Unsupported.Feature(name, "images without luma, monochrome, RGB or CMYK components");
+                throw new MediaException.Unsupported.Feature(name,
+                        "images without luma, monochrome, RGB or CMYK components");
             }
         }
         var alpha = components.plane(HeifComponents.ALPHA);

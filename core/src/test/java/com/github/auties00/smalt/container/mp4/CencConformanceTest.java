@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
@@ -92,7 +92,7 @@ class CencConformanceTest {
             EncryptedFixtures.assertSameData(encrypted, expected, only(demux(file, EncryptedFixtures.rotatedKeys())));
             EncryptedFixtures.assertSameData(encrypted, expected, only(demux(file, KEYS)));
             // the track encryption box names an all-zero default key ID, which only the seig groups override
-            assertThrows(MediaException.Unsupported.class, () -> demux(file, DecryptionKeys.of(new byte[16], KEY)),
+            assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.of(new byte[16], KEY)),
                     "the default key ID of the tenc box");
         }
 

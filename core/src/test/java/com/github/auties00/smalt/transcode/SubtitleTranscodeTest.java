@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.loudness.Loudness;
 import com.github.auties00.smalt.audio.loudness.LoudnessNormalization;
@@ -9,6 +8,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.PcmPackets;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.SubtitleCue;

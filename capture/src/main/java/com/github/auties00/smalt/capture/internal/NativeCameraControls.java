@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Comparator;
 import java.util.EnumMap;

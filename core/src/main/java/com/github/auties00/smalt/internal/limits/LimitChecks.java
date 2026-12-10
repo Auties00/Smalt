@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.internal.limits;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException.LimitExceeded.Limit;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Checks the sizes an input declares against a {@link MediaLimits} before a decoder allocates.

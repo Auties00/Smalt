@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.MpegVideoHeaders;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;

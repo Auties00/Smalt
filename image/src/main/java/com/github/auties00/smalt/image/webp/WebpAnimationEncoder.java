@@ -101,7 +101,7 @@ public final class WebpAnimationEncoder {
      * @param sink the output; not closed
      * @return the writer
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds 16383
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
     public static AnimationWriter openAnimationWriter(int width, int height, WebpAnimationEncoderOptions options,
                                                       MediaSink sink) {
@@ -116,7 +116,7 @@ public final class WebpAnimationEncoder {
      * @param canvasWidth the canvas width, from 1 to 16383
      * @param canvasHeight the canvas height, from 1 to 16383
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds 16383
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
     public WebpAnimationEncoder(int canvasWidth, int canvasHeight) {
         this(canvasWidth, canvasHeight, WebpAnimationEncoderOptions.defaults());
@@ -129,7 +129,7 @@ public final class WebpAnimationEncoder {
      * @param canvasHeight the canvas height, from 1 to 16383
      * @param options the encoder settings
      * @throws IllegalArgumentException if a dimension is not positive
-     * @throws MediaException.LimitExceeded if a dimension exceeds 16383
+     * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
     public WebpAnimationEncoder(int canvasWidth, int canvasHeight, WebpAnimationEncoderOptions options) {
         Objects.requireNonNull(options, "options");
@@ -214,8 +214,8 @@ public final class WebpAnimationEncoder {
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory or the file would exceed
-     * the RIFF size limit
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      * @throws MediaException.Io if writing the sink fails
      */
     public void finish(MediaSink sink) {
@@ -231,8 +231,8 @@ public final class WebpAnimationEncoder {
      *
      * @return the WebP file
      * @throws IllegalStateException if no frame was added or the encoder is already finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory or the file would exceed
-     * the RIFF size limit
+     * @throws MediaException.LimitExceeded if encoding runs out of memory
+     * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      */
     public byte[] finish() {
         try (var _ = ParallelBands.operation(operation)) {

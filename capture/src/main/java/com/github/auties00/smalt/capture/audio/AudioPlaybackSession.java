@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Plays audio on an open output device.

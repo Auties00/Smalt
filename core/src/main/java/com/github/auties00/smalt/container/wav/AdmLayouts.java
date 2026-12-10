@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.xml.XmlReader;
 

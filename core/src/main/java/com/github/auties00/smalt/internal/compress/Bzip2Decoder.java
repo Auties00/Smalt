@@ -2,8 +2,8 @@
  * Seward; bzip2 license (BSD-style). Modified for Smalt. */
 package com.github.auties00.smalt.internal.compress;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.Arrays;

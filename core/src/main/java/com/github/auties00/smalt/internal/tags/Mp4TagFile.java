@@ -1702,7 +1702,8 @@ final class Mp4TagFile implements TagFile {
         var sample = rewrite.samplePatch();
         if (sample != null) {
             if (sample.offset() < slotEnd && sample.offset() + sample.length() > slotStart) {
-                throw new MediaException.Unsupported.Feature("mp4", "the sample of the timecode track lies in the movie box");
+                throw new MediaException.Unsupported.Feature("mp4",
+                        "the sample of the timecode track lies in the movie box");
             }
             splices.add(sample);
         }
@@ -1827,7 +1828,8 @@ final class Mp4TagFile implements TagFile {
             }
             if (!neutralized.isEmpty() && (type.equals("moof") || type.equals("mfra"))) {
                 if (box[1] > MAX_FRAGMENT) {
-                    throw new MediaException.Unsupported.Feature("mp4", "a movie fragment of " + box[1] + " bytes names a"
+                    throw new MediaException.Unsupported.Feature("mp4", "a movie fragment of " + box[1]
+                            + " bytes names a"
                             + " removed track");
                 }
                 var bytes = TagIo.read(source, box[0], box[1], limits);
@@ -1866,7 +1868,8 @@ final class Mp4TagFile implements TagFile {
                     // the file with its compressed boxes uncompressed moves); the samples of new chapter and timecode
                     // tracks are placed at offsets of the file as it is, which a compressed box before the movie box
                     // makes differ
-                    throw new MediaException.Unsupported.Feature("mp4 compressed movie fragments", "a recompressed movie"
+                    throw new MediaException.Unsupported.Feature("mp4 compressed movie fragments",
+                            "a recompressed movie"
                             + " fragment outgrows its box before the movie box");
                 }
                 checkNoChunksAfter(box[0]);
@@ -1912,7 +1915,8 @@ final class Mp4TagFile implements TagFile {
                         && tracks.contains(ByteArrays.u32be(fragment, tfhd.payload() + 4));
             }
             if (named && after) {
-                throw new MediaException.Unsupported.Feature("mp4", "a truncated track run hides where the track fragments"
+                throw new MediaException.Unsupported.Feature("mp4",
+                        "a truncated track run hides where the track fragments"
                         + " around the removed timecode track's fragment start");
             }
         }
@@ -1943,7 +1947,8 @@ final class Mp4TagFile implements TagFile {
      * @param shift the distance
      * @return the offset in {@code fragment} and the size of each changed {@code trun} box
      * @throws MediaException.Unsupported if a track run that starts the data of the track fragment states no data
-     * offset, or an offset no longer fits 32 bits
+     * offset
+     * @throws MediaException.CapacityExceeded if an offset no longer fits 32 bits
      */
     private static List<int[]> shiftRuns(byte[] fragment, Mp4Boxes.Box traf, long shift) {
         var result = new ArrayList<int[]>();
@@ -1956,7 +1961,8 @@ final class Mp4TagFile implements TagFile {
                     && trun.end() - trun.payload() >= 12;
             if (!hasOffset) {
                 if (first) {
-                    throw new MediaException.Unsupported.Feature("mp4", "a track fragment after the removed timecode track"
+                    throw new MediaException.Unsupported.Feature("mp4",
+                            "a track fragment after the removed timecode track"
                             + " counts its data from the end of that track's data without a data offset");
                 }
                 continue;
@@ -2019,7 +2025,8 @@ final class Mp4TagFile implements TagFile {
             if (trak.type().equals("trak")) {
                 for (var chunk : chunkOffsets(trak)) {
                     if (chunk > offset) {
-                        throw new MediaException.Unsupported.Feature("mp4 compressed movie fragments", "a recompressed movie"
+                        throw new MediaException.Unsupported.Feature("mp4 compressed movie fragments",
+                                "a recompressed movie"
                                 + " fragment outgrows its box before media data the movie box addresses");
                     }
                 }
@@ -2497,7 +2504,8 @@ final class Mp4TagFile implements TagFile {
             } else {
                 this.timecodeId = chapterTrack != null ? chapterId + 1 : chapterId;
                 if (timecodeId > U32_MAX) {
-                    throw new MediaException.Unsupported.Feature("mp4", "no track identifier is left for a timecode track");
+                    throw new MediaException.Unsupported.Feature("mp4",
+                            "no track identifier is left for a timecode track");
                 }
             }
             this.timecodeReference = layout != null ? timecodeId : -1;
@@ -2532,7 +2540,8 @@ final class Mp4TagFile implements TagFile {
          */
         private Timecode timecodeAt(String text, TimecodeInfo track) {
             if (track.sampleOffset() < 0) {
-                throw new MediaException.Unsupported.Feature("mp4", "the sample of the timecode track cannot be located");
+                throw new MediaException.Unsupported.Feature("mp4",
+                        "the sample of the timecode track cannot be located");
             }
             var nominal = Mp4TimecodeTrack.nominalRate(track.fields());
             try {
@@ -2542,7 +2551,8 @@ final class Mp4TagFile implements TagFile {
                 }
                 return timecode;
             } catch (IllegalArgumentException exception) {
-                throw new MediaException.Unsupported.Feature("mp4", "the timecode track counts " + nominal + " frames per"
+                throw new MediaException.Unsupported.Feature("mp4", "the timecode track counts " + nominal
+                        + " frames per"
                         + " second, so \"" + text + "\" is no address it holds: " + exception.getMessage());
             }
         }
@@ -2568,7 +2578,8 @@ final class Mp4TagFile implements TagFile {
             try {
                 return Mp4TimecodeTrack.of(text, rate);
             } catch (IllegalArgumentException exception) {
-                throw new MediaException.Unsupported.Feature("mp4", "a QuickTime timecode track holds a time address at the"
+                throw new MediaException.Unsupported.Feature("mp4",
+                        "a QuickTime timecode track holds a time address at the"
                         + " frame rate of the video: " + exception.getMessage());
             }
         }
@@ -3336,7 +3347,8 @@ final class Mp4TagFile implements TagFile {
                     try {
                         LocationInformation.parse(value);
                     } catch (IllegalArgumentException exception) {
-                        throw new MediaException.Unsupported.Feature("mp4", "the 3GPP loci box holds ISO 6709 coordinates, "
+                        throw new MediaException.Unsupported.Feature("mp4",
+                                "the 3GPP loci box holds ISO 6709 coordinates, "
                                 + exception.getMessage());
                     }
                 }
@@ -3504,7 +3516,8 @@ final class Mp4TagFile implements TagFile {
                     try {
                         loci.bytes(LocationInformation.box(null, 0, 0, value));
                     } catch (IllegalArgumentException exception) {
-                        throw new MediaException.Unsupported.Feature("mp4", "the 3GPP loci box holds ISO 6709 coordinates, "
+                        throw new MediaException.Unsupported.Feature("mp4",
+                                "the 3GPP loci box holds ISO 6709 coordinates, "
                                 + exception.getMessage());
                     }
                 }

@@ -48,7 +48,7 @@ public final class ImageCompositing {
      * @param x the backdrop column of the overlay's left edge; may be negative
      * @param y the backdrop row of the overlay's top edge; may be negative
      * @return the composited picture, as {@link #composite(Picture, Picture, int, int, CompositeOptions)} describes
-     * @throws MediaException.LimitExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static Picture composite(Picture base, Picture overlay, int x, int y) {
         return composite(base, overlay, x, y, CompositeOptions.defaults());
@@ -68,7 +68,7 @@ public final class ImageCompositing {
      * @param y the backdrop row of the overlay's top edge; may be negative
      * @param options the blend mode, opacity and linear-light option
      * @return a new picture with the size of the backdrop
-     * @throws MediaException.LimitExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static Picture composite(Picture base, Picture overlay, int x, int y, CompositeOptions options) {
         try (var _ = ParallelBands.operation()) {
@@ -97,8 +97,8 @@ public final class ImageCompositing {
      * @param mark the watermark, typically with transparency
      * @param options the placement, size and blending
      * @return a new picture with the size of {@code picture}
-     * @throws MediaException.LimitExceeded if the resized mark is larger than the mark and exceeds the default
-     * limits, or the RGBA form of a picture does not fit one Java array
+     * @throws MediaException.LimitExceeded if the resized mark is larger than the mark and exceeds the default limits
+     * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
      */
     public static Picture watermark(Picture picture, Picture mark, WatermarkOptions options) {
         try (var _ = ParallelBands.operation()) {

@@ -3,8 +3,8 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayList;
@@ -303,13 +303,15 @@ final class JpegReader {
         width = u16(pos + 5);
         var count = u8(pos + 7);
         if (precision != 8) {
-            throw new MediaException.Unsupported.Feature("JPEG XL", precision + "-bit JPEG samples cannot be recompressed");
+            throw new MediaException.Unsupported.Feature("JPEG XL", precision
+                    + "-bit JPEG samples cannot be recompressed");
         }
         if (width < 1) {
             throw malformed("zero image width");
         }
         if (height < 1) {
-            throw new MediaException.Unsupported.Feature("JPEG XL", "a JPEG file whose height a DNL marker defines cannot be "
+            throw new MediaException.Unsupported.Feature("JPEG XL",
+                    "a JPEG file whose height a DNL marker defines cannot be "
                     + "recompressed");
         }
         if (count != 1 && count != 3) {

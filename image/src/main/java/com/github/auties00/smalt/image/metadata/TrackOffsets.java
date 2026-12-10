@@ -233,7 +233,7 @@ final class TrackOffsets {
      * @param width the field size, 4 or 8
      * @param from the first original offset that moves
      * @param delta the shift
-     * @throws MediaException.LimitExceeded if the moved offset does not fit the field
+     * @throws MediaException.CapacityExceeded if the moved offset does not fit the field
      */
     private static void move(byte[] data, int at, int width, long from, long delta) {
         var value = width == 4 ? ByteArrays.u32be(data, at) : ByteArrays.i64be(data, at);

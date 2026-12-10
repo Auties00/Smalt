@@ -280,7 +280,8 @@ public final class HlsDemuxer implements Demuxer {
                 var plan = planned.get(index);
                 var live = hlsOptions.followsLive() && !plan.playlist().ended();
                 if (live && plan.uri().isEmpty()) {
-                    throw new MediaException.Unsupported.Feature("hls", "following a live media playlist read from a source:"
+                    throw new MediaException.Unsupported.Feature("hls",
+                            "following a live media playlist read from a source:"
                             + " open it by its URI to reload it");
                 }
                 if (live) {
@@ -1243,7 +1244,8 @@ public final class HlsDemuxer implements Demuxer {
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
                                              DemuxerOptions options, Map<String, byte[]> fetched) {
         if (!key.method().equals("SAMPLE-AES")) {
-            throw new MediaException.Unsupported.Feature("hls", "the key method " + key.method() + " for transport stream "
+            throw new MediaException.Unsupported.Feature("hls", "the key method " + key.method()
+                    + " for transport stream "
                     + "and packed audio segments");
         }
         var given = options.decryptionKeys().find(new byte[16]).orElse(null);

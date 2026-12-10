@@ -2,9 +2,9 @@
  * contributors, and Jeffrey A. Clark and contributors; MIT-CMU License. Modified for Smalt. */
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.MediaRuntime;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -132,7 +132,7 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already an {@link RgbaPicture}, otherwise a new one
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toRgba(Picture, ChromaUpsampling)
      */
     public static RgbaPicture toRgba(Picture picture) {
@@ -165,7 +165,7 @@ public final class ImageOps {
      * @param upsampling how to reconstruct subsampled chroma
      * @return the picture itself if it is already an {@link RgbaPicture}, otherwise a new one
      * @throws MediaException.Unsupported if the picture holds ink separations
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static RgbaPicture toRgba(Picture picture, ChromaUpsampling upsampling) {
         try (var _ = ParallelBands.operation()) {
@@ -192,7 +192,7 @@ public final class ImageOps {
      * @param format the chroma layout of the result
      * @param color the color description of the result
      * @return the picture itself if it already has this layout and color, otherwise a new one
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toYuv(Picture, ChromaFormat, ColorInfo, ChromaDownsampling)
      */
     public static YuvPicture toYuv(Picture picture, ChromaFormat format, ColorInfo color) {
@@ -239,7 +239,7 @@ public final class ImageOps {
      * @param color the color description of the result
      * @param downsampling how to average the pixels a subsampled chroma sample covers
      * @return the picture itself if it already has this layout and color, otherwise a new one
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static YuvPicture toYuv(Picture picture, ChromaFormat format, ColorInfo color, ChromaDownsampling downsampling) {
         return toYuv(picture, format, color, downsampling, PictureBuffers.FRESH);
@@ -291,7 +291,7 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already an {@link Rgba16Picture}, otherwise a new one
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toRgba16(Picture, ChromaUpsampling)
      */
     public static Rgba16Picture toRgba16(Picture picture) {
@@ -326,7 +326,7 @@ public final class ImageOps {
      * @param upsampling how to reconstruct subsampled chroma
      * @return the picture itself if it is already an {@link Rgba16Picture}, otherwise a new one
      * @throws MediaException.Unsupported if the picture holds ink separations
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Rgba16Picture toRgba16(Picture picture, ChromaUpsampling upsampling) {
         try (var _ = ParallelBands.operation()) {
@@ -357,7 +357,7 @@ public final class ImageOps {
      * @return the picture itself if it is a {@link Yuv16Picture} that already has this layout, color and depth,
      * otherwise a new one
      * @throws IllegalArgumentException if {@code bitDepth} is outside 8 to 16
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see #toYuv16(Picture, ChromaFormat, ColorInfo, int, ChromaDownsampling)
      */
     public static Yuv16Picture toYuv16(Picture picture, ChromaFormat format, ColorInfo color, int bitDepth) {
@@ -406,7 +406,7 @@ public final class ImageOps {
      * @return the picture itself if it is a {@link Yuv16Picture} that already has this layout, color and depth,
      * otherwise a new one
      * @throws IllegalArgumentException if {@code bitDepth} is outside 8 to 16
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Yuv16Picture toYuv16(Picture picture, ChromaFormat format, ColorInfo color, int bitDepth,
                                        ChromaDownsampling downsampling) {
@@ -1127,7 +1127,7 @@ public final class ImageOps {
      * @param picture the picture to count
      * @return the histogram
      * @throws MediaException.Unsupported if the picture is a {@link ChannelPicture}
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Histogram histogram(Picture picture) {
         return histogram(picture, null);
@@ -1149,7 +1149,7 @@ public final class ImageOps {
      * @throws IllegalArgumentException if the mask's size differs from the picture's
      * @throws MediaException.Unsupported if the picture is a {@link ChannelPicture}, or the mask a channel picture
      * of ink separations
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Histogram histogram(Picture picture, Picture mask) {
         try (var _ = ParallelBands.operation()) {
@@ -1188,7 +1188,7 @@ public final class ImageOps {
      *
      * @param picture the picture to split
      * @return the channels, an immutable list
-     * @throws MediaException.LimitExceeded if the channels do not fit Java arrays
+     * @throws MediaException.CapacityExceeded if the channels do not fit Java arrays
      */
     public static List<ChannelPicture> split(Picture picture) {
         try (var _ = ParallelBands.operation()) {
@@ -1216,7 +1216,7 @@ public final class ImageOps {
      * @throws NullPointerException if a channel is {@code null}
      * @throws IllegalArgumentException if the number of channels differs from {@code layout.count()}, or a channel is
      * not a single-channel picture of the size and sample type of the first one
-     * @throws MediaException.LimitExceeded if the result does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
     public static ChannelPicture merge(PixelLayout layout, List<? extends Picture> channels) {
         try (var _ = ParallelBands.operation()) {
@@ -1238,8 +1238,8 @@ public final class ImageOps {
      * {@link ImageAdjustments#grayscale} computes it), rescaled to the depth of the result as
      * {@code v * 257} or {@code (v * 255 + 32767) / 65535} (floating-point results take
      * {@code v / 255} or {@code v / 65535}). A {@link ChannelPicture} keeps its sample type and
-     * layout, its straight alpha channel replaced or, without one, an {@link
-     * com.github.auties00.smalt.image.ChannelType#ALPHA} channel appended; any other picture becomes
+     * layout, its straight alpha channel replaced or, without one, an
+     * {@link com.github.auties00.smalt.image.ChannelType#ALPHA} channel appended; any other picture becomes
      * its packed RGBA form, at its depth, with the new alpha. Colors are not changed. On 8-bit
      * pictures this equals Pillow's {@code Image.putalpha(alpha)}.
      *
@@ -1249,7 +1249,7 @@ public final class ImageOps {
      * @throws IllegalArgumentException if the sizes differ
      * @throws MediaException.Unsupported if the picture is a channel picture with premultiplied alpha, or either
      * picture a channel picture of ink separations that must be converted
-     * @throws MediaException.LimitExceeded if the result does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
     public static Picture putAlpha(Picture picture, Picture alpha) {
         try (var _ = ParallelBands.operation()) {
@@ -1274,7 +1274,7 @@ public final class ImageOps {
      * @return the new picture
      * @throws IllegalArgumentException if {@code alpha} is out of range
      * @throws MediaException.Unsupported if the picture is a channel picture with premultiplied alpha
-     * @throws MediaException.LimitExceeded if the result does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
     public static Picture putAlpha(Picture picture, int alpha) {
         if (alpha < 0 || alpha > 255) {
@@ -1300,7 +1300,7 @@ public final class ImageOps {
      * {@code 0} to {@code 255} (in 8-bit units, scaled by 257 for 16-bit pictures)
      * @return the bounds, as {@link #trimBounds(Picture, int, int)} describes
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Optional<Region> trimBounds(Picture picture, int tolerance) {
         return findBounds(picture, -1L, tolerance);
@@ -1319,7 +1319,7 @@ public final class ImageOps {
      * {@code 0} to {@code 255} (in 8-bit units, scaled by 257 for 16-bit pictures)
      * @return the bounds, or an empty optional when every pixel belongs to the border
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Optional<Region> trimBounds(Picture picture, int argbBorder, int tolerance) {
         return findBounds(picture, argbBorder & 0xFFFFFFFFL, tolerance);
@@ -1334,7 +1334,7 @@ public final class ImageOps {
      * @return the picture cropped to {@link #trimBounds(Picture, int)}, with its representation and depth; the input
      * itself when it has no border or is entirely border
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture trim(Picture picture, int tolerance) {
         return trimBounds(picture, tolerance)
@@ -1352,7 +1352,7 @@ public final class ImageOps {
      * @return the picture cropped to {@link #trimBounds(Picture, int, int)}, with its representation and depth; the
      * input itself when it has no border or is entirely border
      * @throws IllegalArgumentException if {@code tolerance} is outside {@code 0..255}
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture trim(Picture picture, int argbBorder, int tolerance) {
         return trimBounds(picture, argbBorder, tolerance)
@@ -1395,7 +1395,9 @@ public final class ImageOps {
             var width = (long) left + picture.width() + right;
             var height = (long) top + picture.height() + bottom;
             if (width > Integer.MAX_VALUE || height > Integer.MAX_VALUE) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, Math.max(width, height), MediaLimits.DEFAULT.maxDimension(), "extended picture " + width + "x" + height + " is too large");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, Math.max(width,
+                        height), MediaLimits.DEFAULT.maxDimension(), "extended picture " + width + "x" + height
+                        + " is too large");
             }
             OpChecks.checkResult(picture, (int) width, (int) height);
             try {
@@ -1526,7 +1528,7 @@ public final class ImageOps {
      * @param strategy how to choose the region
      * @return the region, inside the picture
      * @throws IllegalArgumentException if a part of the aspect ratio is not positive
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Region findSmartCrop(Picture picture, int aspectWidth, int aspectHeight, SmartCropStrategy strategy) {
         try (var _ = ParallelBands.operation()) {
@@ -1710,7 +1712,7 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already a {@link Channel8Picture}, otherwise a new one
-     * @throws MediaException.LimitExceeded if the result does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
     public static Channel8Picture toChannel8(Picture picture) {
         try (var _ = ParallelBands.operation()) {
@@ -1734,7 +1736,7 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already a {@link Channel16Picture}, otherwise a new one
-     * @throws MediaException.LimitExceeded if the result does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
     public static Channel16Picture toChannel16(Picture picture) {
         try (var _ = ParallelBands.operation()) {
@@ -1759,7 +1761,7 @@ public final class ImageOps {
      *
      * @param picture the picture to convert
      * @return the picture itself if it is already a {@link ChannelFloatPicture}, otherwise a new one
-     * @throws MediaException.LimitExceeded if the result does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the result does not fit one Java array
      */
     public static ChannelFloatPicture toChannelFloat(Picture picture) {
         try (var _ = ParallelBands.operation()) {
@@ -1784,7 +1786,7 @@ public final class ImageOps {
      * {@link #convertColor(Picture, ColorTransform)} describes
      * @throws MediaException.Malformed if a profile is damaged
      * @throws MediaException.Unsupported if a profile cannot be used as source or target
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see ColorTransform
      */
     public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target) {
@@ -1803,7 +1805,7 @@ public final class ImageOps {
      * {@link #convertColor(Picture, ColorTransform)} describes
      * @throws MediaException.Malformed if a profile is damaged
      * @throws MediaException.Unsupported if a profile cannot be used as source or target
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target,
                                        ColorTransformOptions options) {
@@ -1846,7 +1848,7 @@ public final class ImageOps {
      * @return the converted picture
      * @throws IllegalArgumentException if a profile of the transform does not fit the picture or is not RGB, gray,
      * CMYK or multi-ink
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture convertColor(Picture picture, ColorTransform transform) {
         try (var _ = ParallelBands.operation()) {
@@ -1877,7 +1879,7 @@ public final class ImageOps {
      * @param picture the picture to convert
      * @return the sRGB picture; the picture itself if it is an {@link RgbaPicture}
      * @throws MediaException.Unsupported if the picture's color description is not supported
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static RgbaPicture toSrgb(Picture picture) {
         return toSrgb(picture, ColorTransformOptions.defaults());
@@ -1890,7 +1892,7 @@ public final class ImageOps {
      * @param options the rendering intent, black point compensation and tone mapping
      * @return the sRGB picture; the picture itself if it is an {@link RgbaPicture}
      * @throws MediaException.Unsupported if the picture's color description is not supported
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static RgbaPicture toSrgb(Picture picture, ColorTransformOptions options) {
         try (var _ = ParallelBands.operation()) {
@@ -1926,7 +1928,7 @@ public final class ImageOps {
      * @param image the decoded image
      * @return the sRGB image, or {@code image} itself
      * @throws MediaException.Unsupported if the picture holds ink separations its profile cannot convert
-     * @throws MediaException.LimitExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      * @see ImageDecoderOptions#convertToSrgb()
      */
     public static DecodedImage toSrgb(DecodedImage image) {

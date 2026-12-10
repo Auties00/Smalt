@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.internal.Uris;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;

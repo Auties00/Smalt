@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.audio.ac3;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.internal.DitherClearing;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;

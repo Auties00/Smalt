@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.avif;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -420,7 +421,7 @@ class AvifConformanceTest {
     void oversizedApertures(String vector) {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30),
-                () -> org.junit.jupiter.api.Assertions.assertThrows(com.github.auties00.smalt.exception.MediaException.class,
+                () -> org.junit.jupiter.api.Assertions.assertThrows(MediaException.class,
                         () -> AvifDecoder.decode(MediaSource.of(data))));
     }
 
@@ -428,7 +429,7 @@ class AvifConformanceTest {
     @DisplayName("reject transformative properties that are not marked essential (MIAF), as libavif does")
     void nonEssentialTransforms() {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("libavif-clap_irot_imir_non_essential.avif"));
-        org.junit.jupiter.api.Assertions.assertThrows(com.github.auties00.smalt.exception.MediaException.Malformed.class,
+        org.junit.jupiter.api.Assertions.assertThrows(MediaException.Malformed.class,
                 () -> AvifDecoder.decode(MediaSource.of(data)));
     }
 

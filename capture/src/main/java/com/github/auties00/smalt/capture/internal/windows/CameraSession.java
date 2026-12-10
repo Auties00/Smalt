@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
@@ -10,6 +9,7 @@ import com.github.auties00.smalt.capture.internal.FrameExchange;
 import com.github.auties00.smalt.capture.internal.PacketQueue;
 import com.github.auties00.smalt.capture.internal.Pictures;
 import com.github.auties00.smalt.capture.internal.PumpThread;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -445,7 +445,8 @@ final class CameraSession implements CameraCaptureSession {
                           + (mode.format() == null ? "" : " in " + mode.format()));
             }
             if (chosen.width() < 2 || chosen.height() < 2) {
-                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name() + " delivers "
+                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name()
+                        + " delivers "
                         + chosen.width() + "x" + chosen.height() + " frames");
             }
             var slot = arena.allocate(ADDRESS);

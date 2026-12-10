@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 /**
@@ -47,7 +47,8 @@ final class AllocationBudget {
             throw new MediaException.Malformed("negative Vorbis allocation of " + count + " elements");
         }
         if (count > Long.MAX_VALUE / 64) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, Long.MAX_VALUE, limits.maxBytes(), "Vorbis allocation of " + count + " elements exceeds the limits");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, Long.MAX_VALUE,
+                    limits.maxBytes(), "Vorbis allocation of " + count + " elements exceeds the limits");
         }
         total += count * elementBytes;
         LimitChecks.checkAllocation(limits, total);

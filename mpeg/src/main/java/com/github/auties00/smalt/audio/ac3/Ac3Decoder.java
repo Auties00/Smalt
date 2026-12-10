@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.audio.ac3;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -14,6 +13,7 @@ import com.github.auties00.smalt.audio.ac3.internal.FrameDecoder;
 import com.github.auties00.smalt.audio.ac3.internal.FrameHeader;
 import com.github.auties00.smalt.audio.ac3.internal.ObjectAudioDecoder;
 import com.github.auties00.smalt.audio.ac3.internal.OutputHoldback;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;

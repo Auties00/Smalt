@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.audio.aac.internal.sbr;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Decodes the spectral band replication (and, for a single channel element, parametric

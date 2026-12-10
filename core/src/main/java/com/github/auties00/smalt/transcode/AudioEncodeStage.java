@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
@@ -19,6 +18,7 @@ import com.github.auties00.smalt.audio.loudness.TruePeakLimiter;
 import com.github.auties00.smalt.audio.loudness.TruePeakLimiterOptions;
 import com.github.auties00.smalt.audio.process.TimeStretcher;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.EncoderTail;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.AudioTrack;

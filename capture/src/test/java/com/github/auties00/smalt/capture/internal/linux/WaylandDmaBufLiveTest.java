@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.AfterEach;

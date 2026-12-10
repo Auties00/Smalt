@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.container.mp4.RemuxOptions;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;

@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.internal.Annotations;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.VorbisSetup;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.internal.io.ByteArrays;

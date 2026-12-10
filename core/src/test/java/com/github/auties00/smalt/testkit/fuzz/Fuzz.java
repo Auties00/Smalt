@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.testkit.fuzz;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Optional;
 

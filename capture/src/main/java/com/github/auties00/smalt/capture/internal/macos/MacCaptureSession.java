@@ -1,11 +1,11 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.internal.FrameExchange;
 import com.github.auties00.smalt.capture.internal.HdrFrameExchange;
 import com.github.auties00.smalt.capture.internal.PictureExchange;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;

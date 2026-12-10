@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.List;
 import java.util.Optional;

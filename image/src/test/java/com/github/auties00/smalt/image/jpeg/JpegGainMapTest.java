@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.jpeg;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.AuxiliaryImageType;
 import com.github.auties00.smalt.image.Channel16Picture;

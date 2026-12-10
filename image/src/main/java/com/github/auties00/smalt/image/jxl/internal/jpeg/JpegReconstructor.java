@@ -410,7 +410,8 @@ public final class JpegReconstructor {
         for (var marker : header.markers) {
             processMarker(marker);
             if (out.size() > maxBytes) {
-                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes, "reconstructed JPEG larger than " + maxBytes + " bytes");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes,
+                        "reconstructed JPEG larger than " + maxBytes + " bytes");
             }
         }
         return out.toByteArray();
@@ -816,7 +817,8 @@ public final class JpegReconstructor {
     void emit(byte[] bytes) {
         out.writeBytes(bytes);
         if (out.size() > maxBytes) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes, "reconstructed JPEG larger than " + maxBytes + " bytes");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, out.size(), maxBytes,
+                    "reconstructed JPEG larger than " + maxBytes + " bytes");
         }
     }
 

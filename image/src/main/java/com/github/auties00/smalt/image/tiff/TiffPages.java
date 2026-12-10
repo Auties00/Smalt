@@ -527,11 +527,13 @@ public final class TiffPages implements PageReader {
         try {
             converted = ImageOps.toSrgb(image);
         } catch (MediaException.Unsupported exception) {
-            throw new MediaException.Unsupported.Feature("tiff ink set", "the embedded ICC profile of the TIFF separated"
+            throw new MediaException.Unsupported.Feature("tiff ink set",
+                    "the embedded ICC profile of the TIFF separated"
                     + " image of " + inks + " inks does not convert to sRGB: " + exception.getMessage());
         }
         if (converted.picture() instanceof ChannelPicture) {
-            throw new MediaException.Unsupported.Feature("tiff ink set", "the embedded ICC profile of the TIFF separated"
+            throw new MediaException.Unsupported.Feature("tiff ink set",
+                    "the embedded ICC profile of the TIFF separated"
                     + " image of " + inks + " inks does not convert to sRGB");
         }
         if (!highBitDepth && converted.picture() instanceof Rgba16Picture wide) {

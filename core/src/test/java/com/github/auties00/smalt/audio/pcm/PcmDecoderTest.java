@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.audio.pcm;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;

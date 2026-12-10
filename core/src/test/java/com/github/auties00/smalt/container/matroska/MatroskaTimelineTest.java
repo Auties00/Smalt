@@ -622,7 +622,8 @@ class MatroskaTimelineTest {
                     av(0, 0, 4000));
             try (var demuxer = open(data)) {
                 assertEquals(80_000_000, demuxer.durationMicros());
-                assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class, () -> packets(demuxer));
+                assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class,
+                        () -> packets(demuxer));
                 demuxer.seek(0);
                 var first = demuxer.read();
                 assertEquals(new Origin(VIDEO, 0, 3200), origin(first));

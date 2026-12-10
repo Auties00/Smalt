@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.capture.audio;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Delivers the audio of an open input device, or of an output device's loopback.

@@ -242,7 +242,7 @@ public final class ImageMetadataEditor {
      * @param current the metadata of the file
      * @param edit the edit to apply
      * @return the change, with the new block when replaced
-     * @throws MediaException.LimitExceeded if a JPEG file's new block does not fit a segment
+     * @throws MediaException.CapacityExceeded if a JPEG file's new block does not fit a segment
      */
     private static Change<byte[]> resolveExif(ImageMetadata current, ImageMetadataEdit edit) {
         var original = current.rawExif();

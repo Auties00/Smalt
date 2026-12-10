@@ -8,12 +8,12 @@
    software licence (use in products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 import com.github.auties00.smalt.audio.aac.internal.mps.MpsDecorrelator;
 import com.github.auties00.smalt.audio.aac.internal.mps.MpsHybrid;
 import com.github.auties00.smalt.audio.aac.internal.mps.MpsLossless;
 import com.github.auties00.smalt.audio.aac.internal.mps.MpsTables;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 

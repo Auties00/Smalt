@@ -562,6 +562,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
+     * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
@@ -577,6 +578,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
+     * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
@@ -592,6 +594,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
+     * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if opening or reading a file fails
      * @see #open(Path, DemuxerOptions)
@@ -612,6 +615,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
+     * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if opening or reading a file fails
      */

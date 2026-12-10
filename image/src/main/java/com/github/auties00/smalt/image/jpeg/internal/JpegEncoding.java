@@ -61,7 +61,7 @@ public final class JpegEncoding {
      * do not fit the picture: a point transform not below the automatic precision, sampling factors that do
      * not divide the largest ones or give an MCU of more than 10 data units, a progressive bit position
      * beyond the precision's limit, or a lossless restart interval that is not a whole number of MCU rows
-     * @throws MediaException.LimitExceeded if the color profile needs more than 255 {@code APP2} segments
+     * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      */
     public static byte[] encode(Picture picture, JpegEncoderOptions options) {
         return encode(picture, options, true);

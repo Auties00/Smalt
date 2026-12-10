@@ -2,8 +2,8 @@
  * The Android Open Source Project; Apache License 2.0. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.AuxiliaryImageType;
 import com.github.auties00.smalt.image.gainmap.GainMapChannel;
@@ -194,7 +194,7 @@ public final class UltraHdr {
      * @param primaryXmp the caller's XMP packet of the primary image, or {@code null}
      * @param gainMapXmp the caller's XMP packet of the gain map image, or {@code null}
      * @return the file
-     * @throws MediaException.LimitExceeded if a packet cannot be split to fit its segments
+     * @throws MediaException.CapacityExceeded if a packet cannot be split to fit its segments
      */
     public static byte[] write(byte[] primary, byte[] gainMap, GainMapMetadata metadata, XmpPacket primaryXmp,
                                XmpPacket gainMapXmp) {
@@ -252,7 +252,7 @@ public final class UltraHdr {
      * @param out the output
      * @param description the Ultra HDR {@code rdf:Description} element, or an empty string for none
      * @param caller the caller's properties, or {@code null}
-     * @throws MediaException.LimitExceeded if the packet cannot be split to fit its segments
+     * @throws MediaException.CapacityExceeded if the packet cannot be split to fit its segments
      */
     private static void xmp(ByteArrayOutputStream out, String description, XmpPacket caller) {
         if (caller == null) {
@@ -349,7 +349,7 @@ public final class UltraHdr {
      * @param marker the marker code
      * @param id the identifier that starts the payload
      * @param payload the rest of the payload
-     * @throws MediaException.LimitExceeded if the payload exceeds a segment
+     * @throws MediaException.CapacityExceeded if the payload exceeds a segment
      */
     private static void segment(ByteArrayOutputStream out, int marker, byte[] id, byte[] payload) {
         var length = 2 + id.length + payload.length;

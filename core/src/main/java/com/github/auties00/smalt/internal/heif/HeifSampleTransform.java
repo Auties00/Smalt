@@ -378,7 +378,8 @@ public record HeifSampleTransform(int intermediateBits, int[] tokens, long[] con
                         + " layout");
             }
             if (input.hasAlpha() != first.hasAlpha()) {
-                throw new MediaException.Unsupported.Feature("heif", "a sample transform over inputs with and without alpha");
+                throw new MediaException.Unsupported.Feature("heif",
+                        "a sample transform over inputs with and without alpha");
             }
         }
         var width = first.width();

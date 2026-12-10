@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -1488,7 +1488,7 @@ public final class Id3v2Tag {
      * @param exactSize the size to fill, or {@code 0}
      * @param padding the padding when the tag does not fill {@code exactSize}
      * @return the encoded tag, header included
-     * @throws MediaException.LimitExceeded if the tag exceeds the 256 MiB an ID3v2 tag can hold
+     * @throws MediaException.CapacityExceeded if the tag exceeds the 256 MiB an ID3v2 tag can hold
      */
     public static byte[] encode(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, int major,
                                 long exactSize, int padding) {
@@ -1509,7 +1509,7 @@ public final class Id3v2Tag {
      * @param exactSize the size to fill, or {@code 0}
      * @param padding the padding when the tag does not fill {@code exactSize}
      * @return the encoded tag, header included
-     * @throws MediaException.LimitExceeded if the tag exceeds the 256 MiB an ID3v2 tag can hold
+     * @throws MediaException.CapacityExceeded if the tag exceeds the 256 MiB an ID3v2 tag can hold
      * @see #encode(MediaTags, List, List, int, long, int)
      */
     public static byte[] encode(MediaTags tags, List<Frame> preserved, List<Frame> chapterFrames, Frame xmpFrame,
@@ -2041,7 +2041,7 @@ public final class Id3v2Tag {
      * @param flags the stored flags
      * @param content the frame content
      * @param major the version
-     * @throws MediaException.LimitExceeded if the frame exceeds what a frame size can hold
+     * @throws MediaException.CapacityExceeded if the frame exceeds what a frame size can hold
      */
     private static void writeRaw(ByteWriter out, String id, int flags, byte[] content, int major) {
         if (content.length > MAX_BODY) {

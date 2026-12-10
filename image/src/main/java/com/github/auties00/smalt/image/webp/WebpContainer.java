@@ -153,7 +153,7 @@ public final class WebpContainer {
      * @return the new file
      * @throws MediaException.Malformed if the file structure or its bitstream header is invalid, or
      * the file holds no image
-     * @throws MediaException.LimitExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
     public static byte[] withExif(byte[] file, byte[] exifPayload) {
         Objects.requireNonNull(exifPayload, "exifPayload");
@@ -174,7 +174,7 @@ public final class WebpContainer {
      * @return the new file
      * @throws MediaException.Malformed if the file structure or its bitstream header is invalid, or
      * the file holds no image
-     * @throws MediaException.LimitExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
     public static byte[] withIccProfile(byte[] file, byte[] profile) {
         Objects.requireNonNull(profile, "profile");
@@ -232,7 +232,7 @@ public final class WebpContainer {
      * @return the new file
      * @throws MediaException.Malformed if the file structure or its bitstream header is
      * invalid, or the file holds no image
-     * @throws MediaException.LimitExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
     public static byte[] removeExif(byte[] file) {
         return rebuild(file, true, null, false, null, false, null);
@@ -249,7 +249,7 @@ public final class WebpContainer {
      * @return the new file
      * @throws MediaException.Malformed if the file structure or its bitstream header is
      * invalid, or the file holds no image
-     * @throws MediaException.LimitExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
     public static byte[] removeXmp(byte[] file) {
         return rebuild(file, false, null, false, null, true, null);
@@ -266,7 +266,7 @@ public final class WebpContainer {
      * @return the new file
      * @throws MediaException.Malformed if the file structure or its bitstream header is
      * invalid, or the file holds no image
-     * @throws MediaException.LimitExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
      */
     public static byte[] removeIccProfile(byte[] file) {
         return rebuild(file, false, null, true, null, false, null);

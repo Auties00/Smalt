@@ -1,12 +1,12 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.Timecode;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;

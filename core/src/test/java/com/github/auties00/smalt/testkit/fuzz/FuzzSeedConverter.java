@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.testkit.fuzz;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;

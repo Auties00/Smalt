@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -246,6 +246,10 @@ class FileFormatConformanceTest {
     record Rejected(String message) implements Expectation {
     }
 
+    /** The file is encrypted with a default key, which demuxing without keys reports as missing. */
+    record KeyMissing() implements Expectation {
+    }
+
     /**
      * Some samples of the file lie past its end: the demuxer returns the samples before the first of them (ffprobe
      * stops earlier, at the first sample of any track past the end), and then fails as malformed.
@@ -305,8 +309,8 @@ class FileFormatConformanceTest {
             Map.entry("published/isobmff/a3-tone-protected.mp4", new Unsupported("mp4 encryption")),
             Map.entry("published/isobmff/f2.mp4", new Unsupported("mp4 encryption")),
             Map.entry("published/isobmff/05_bifs_video_protected_v2.mp4", new Unsupported("mp4 encryption")),
-            Map.entry("published/isobmff/18_pssh_v2.mp4", new Unsupported("mp4 encryption")),
-            Map.entry("published/isobmff/FX-VY-9436R.3_qhd.mp4", new Unsupported("mp4 encryption")),
+            Map.entry("published/isobmff/18_pssh_v2.mp4", new KeyMissing()),
+            Map.entry("published/isobmff/FX-VY-9436R.3_qhd.mp4", new KeyMissing()),
             // TODO: read the FEC reservoir and FEC hint tracks of 3GPP MBMS files, whose mdhd timescale is 0
             Map.entry("published/isobmff/compact-no-code-fec-1.iso3", new Rejected("has timescale 0")),
             Map.entry("published/isobmff/compact-no-code-fec-2.iso3", new Rejected("has timescale 0")),
@@ -440,7 +444,8 @@ class FileFormatConformanceTest {
         var file = file(path);
         var expectation = EXPECTATIONS.get(path);
         if (expectation == null && path.startsWith("under_consideration/cenc/")) {
-            expectation = new Unsupported("mp4 encryption");
+            // a multi-key file names no single default key, so demuxing it without keys is not a missing key
+            expectation = path.contains("_mkey_") ? new Unsupported("mp4 encryption") : new KeyMissing();
         }
         if (expectation == null && path.startsWith("under_consideration/compressed_boxes/")) {
             expectation = new Compressed();
@@ -451,6 +456,8 @@ class FileFormatConformanceTest {
                         () -> ContainerProbe.demux(file, Mp4Demuxer::new));
                 assertEquals(format, failure.feature());
             }
+            case KeyMissing() -> assertThrows(MediaException.MissingKey.class,
+                    () -> ContainerProbe.demux(file, Mp4Demuxer::new));
             case External(var sibling) -> external(path, file, sibling);
             case Rejected(var message) -> {
                 var failure = assertThrows(MediaException.Malformed.class,

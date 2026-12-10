@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -9,6 +8,7 @@ import com.github.auties00.smalt.container.packaging.Packager;
 import com.github.auties00.smalt.container.packaging.PackagingEncryption;
 import com.github.auties00.smalt.container.packaging.PackagingOptions;
 import com.github.auties00.smalt.container.packaging.Rendition;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.SubtitleDecoder;

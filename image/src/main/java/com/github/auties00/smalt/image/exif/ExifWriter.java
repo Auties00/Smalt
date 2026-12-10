@@ -93,7 +93,7 @@ public final class ExifWriter {
      * @param data the directories and thumbnail
      * @param order the byte order
      * @return the block, starting with its byte-order mark
-     * @throws MediaException.LimitExceeded if the block exceeds what TIFF offsets address
+     * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
      */
     public static byte[] write(ExifData data, ByteOrder order) {
         Objects.requireNonNull(data, "data");
@@ -171,7 +171,7 @@ public final class ExifWriter {
      * @param edited the directories and thumbnail to store, usually derived from
      * {@code ExifReader.parse(original)}
      * @return the edited block, in the byte order of the original
-     * @throws MediaException.LimitExceeded if the block exceeds what TIFF offsets address
+     * @throws MediaException.CapacityExceeded if the block exceeds what TIFF offsets address
      */
     public static byte[] rewrite(byte[] original, ExifData edited) {
         Objects.requireNonNull(original, "original");

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Codec;
@@ -97,7 +97,8 @@ public final class WriterSupport {
      */
     public static void requireTags(Muxer muxer, MediaTags tags) {
         if (!tags.isEmpty() && !muxer.supportsTags()) {
-            throw new MediaException.Unsupported.Feature("tags", muxer.getClass().getSimpleName() + " cannot store tags");
+            throw new MediaException.Unsupported.Feature("tags", muxer.getClass().getSimpleName()
+                    + " cannot store tags");
         }
     }
 

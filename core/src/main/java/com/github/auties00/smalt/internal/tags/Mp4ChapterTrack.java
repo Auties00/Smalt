@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 
 import java.nio.charset.StandardCharsets;
@@ -15,11 +15,11 @@ import java.util.List;
  *
  * <p>Each sample is a 16-bit big-endian length, the title in UTF-8 (cut at a character boundary to {@value
  * #MAX_TITLE_BYTES} bytes) and an {@code encd} atom declaring UTF-8 (text encoding 256), followed for a chapter with a
- * {@linkplain Chapter#url() URL} of at most 255 UTF-8 bytes by an {@code href} hypertext box (3GPP TS 26.245, {@code
- * TextHyperTextBox}) linking the whole title to it; all samples form one chunk. A chapter's sample lasts until the next
- * chapter starts, the last one until its end, bounded by the movie end when that is known and later than its start. A
- * first chapter that starts after zero is preceded by an empty edit. The media timescale is 1000, or 1000000 when a
- * boundary is not a whole millisecond and every sample duration still fits 32 bits.
+ * {@linkplain Chapter#url() URL} of at most 255 UTF-8 bytes by an {@code href} hypertext box (3GPP TS 26.245,
+ * {@code TextHyperTextBox}) linking the whole title to it; all samples form one chunk. A chapter's sample lasts until
+ * the next chapter starts, the last one until its end, bounded by the movie end when that is known and later than its
+ * start. A first chapter that starts after zero is preceded by an empty edit. The media timescale is 1000, or 1000000
+ * when a boundary is not a whole millisecond and every sample duration still fits 32 bits.
  *
  * <p>In a fragmented file the {@code trak} has empty sample tables ({@link #fragmentedTrak(long)}) and the samples
  * are in a movie fragment, whose decoding time starts at the first chapter, so no edit is needed. Instances are
@@ -132,7 +132,7 @@ public final class Mp4ChapterTrack {
      * @param movieEndMicros the movie duration in microseconds, or a value at or below zero when unknown
      * @return the layout
      * @throws IllegalArgumentException if {@code chapters} is empty
-     * @throws MediaException.LimitExceeded if a chapter lasts longer than a 32-bit sample duration in
+     * @throws MediaException.CapacityExceeded if a chapter lasts longer than a 32-bit sample duration in
      * milliseconds holds
      */
     public static Mp4ChapterTrack of(List<Chapter> chapters, long movieEndMicros) {

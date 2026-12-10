@@ -245,7 +245,7 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
     public static byte[] encode(Picture picture, TiffEncoderOptions options) {
         var sink = MediaSink.memory();
@@ -262,7 +262,7 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink) {
@@ -279,7 +279,7 @@ public final class TiffEncoder {
      * @return the complete file
      * @throws NullPointerException if a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
     public static byte[] encode(List<? extends Picture> pictures) {
         return encode(pictures, TiffEncoderOptions.defaults());
@@ -294,7 +294,7 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument or a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      */
     public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options) {
         var sink = MediaSink.memory();
@@ -311,7 +311,7 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument or a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink) {
@@ -336,7 +336,7 @@ public final class TiffEncoder {
      * ({@link TiffEncoderOptions#tags()}) has a BigTIFF type and the file is a classic TIFF
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public void addPage(Picture picture) {
@@ -358,7 +358,7 @@ public final class TiffEncoder {
      * ({@link TiffEncoderOptions#tags()}) has a BigTIFF type and the file is a classic TIFF
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
-     * @throws MediaException.LimitExceeded if a classic file would exceed 4 GiB
+     * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws MediaException.Io if writing the sink fails
      */
     public void addPage(Picture picture, TiffEncoderOptions pageOptions) {
@@ -2160,7 +2160,7 @@ public final class TiffEncoder {
      * Requires an offset to fit a classic file.
      *
      * @param end the offset of the end of the data
-     * @throws MediaException.LimitExceeded if a classic file cannot address it
+     * @throws MediaException.CapacityExceeded if a classic file cannot address it
      */
     private void checkOffset(long end) {
         if (!big && end > 0xFFFF_FFFFL) {

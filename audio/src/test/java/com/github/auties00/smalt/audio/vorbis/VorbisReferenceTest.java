@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.vorbis.internal.Ilog;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.LsbBitWriter;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;

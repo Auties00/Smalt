@@ -3,8 +3,8 @@
    Copyright (c) 2010-2016, ITU/ISO/IEC; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorPrimaries;

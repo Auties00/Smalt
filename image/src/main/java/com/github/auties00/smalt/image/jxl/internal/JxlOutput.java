@@ -391,7 +391,8 @@ public final class JxlOutput {
         try {
             transform = ColorTransform.create(ColorProfile.parse(icc), ColorProfile.srgb());
         } catch (IllegalArgumentException exception) {
-            throw new MediaException.Unsupported.Feature("jxl", "CMYK profile cannot be applied: " + exception.getMessage());
+            throw new MediaException.Unsupported.Feature("jxl", "CMYK profile cannot be applied: "
+                    + exception.getMessage());
         }
         var out = new short[length * 3];
         transform.transform(ink, 0, 4, out, 0, 3, length);

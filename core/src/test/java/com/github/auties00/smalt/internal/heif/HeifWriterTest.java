@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ContentLightLevel;
@@ -127,11 +127,11 @@ class HeifWriterTest {
             }
             var last = writer.addItem("hvc1", data, false, extent);
             assertEquals(0xFFFF, last);
-            assertThrows(MediaException.LimitExceeded.class, () -> writer.addItem("hvc1", data, true));
-            assertThrows(MediaException.LimitExceeded.class, () -> writer.addIdatItem("grid", data));
-            assertThrows(MediaException.LimitExceeded.class, () -> writer.addMimeItem("text/plain", data));
-            assertThrows(MediaException.LimitExceeded.class, () -> writer.addSampleItem("hvc1", 0, 1));
-            assertThrows(MediaException.LimitExceeded.class,
+            assertThrows(MediaException.CapacityExceeded.class, () -> writer.addItem("hvc1", data, true));
+            assertThrows(MediaException.CapacityExceeded.class, () -> writer.addIdatItem("grid", data));
+            assertThrows(MediaException.CapacityExceeded.class, () -> writer.addMimeItem("text/plain", data));
+            assertThrows(MediaException.CapacityExceeded.class, () -> writer.addSampleItem("hvc1", 0, 1));
+            assertThrows(MediaException.CapacityExceeded.class,
                     () -> writer.reference("dimg", 1, new int[HeifWriter.MAX_ITEMS + 1]));
             writer.primary(last);
             var file = parse(writer.write());

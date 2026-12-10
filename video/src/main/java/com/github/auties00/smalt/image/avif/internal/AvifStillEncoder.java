@@ -415,7 +415,7 @@ public final class AvifStillEncoder {
      * @return the file
      * @throws MediaException.Unsupported if a picture's color description cannot be coded, or a 16-bit or layered
      * picture is given a gain map
-     * @throws MediaException.LimitExceeded if a grid needs more than 256 images per side, a layered picture is wider
+     * @throws MediaException.CapacityExceeded if a grid needs more than 256 images per side, a layered picture is wider
      * or taller than 8192 samples, or the file would exceed 2 GiB
      */
     public static byte[] encode(List<Page> pages, GainMap gainMap, AvifEncoderOptions gainMapOptions) {
@@ -551,7 +551,7 @@ public final class AvifStillEncoder {
      * @param height the image height
      * @param tileSize the cell side, 0 for a single image
      * @return the columns and rows, 0 and 0 for a single image
-     * @throws MediaException.LimitExceeded if the grid has more than 256 cells per side
+     * @throws MediaException.CapacityExceeded if the grid has more than 256 cells per side
      */
     private static int[] grid(int width, int height, int tileSize) {
         if (tileSize == 0) {

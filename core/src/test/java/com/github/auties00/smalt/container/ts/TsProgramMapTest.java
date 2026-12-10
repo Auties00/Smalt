@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerProbe;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StreamSourceOptions;
 import com.github.auties00.smalt.testkit.Fixtures;

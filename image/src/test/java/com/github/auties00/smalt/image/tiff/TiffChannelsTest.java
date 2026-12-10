@@ -312,7 +312,8 @@ class TiffChannelsTest {
                     () -> decode(counted, ImageDecoderOptions.defaults()));
             var invalid = TiffFiles.of(9, 5, 3, 16).photometric(5).tag(332, 2).tag(334, 4)
                     .data(TiffFiles.pack(values, 9, 5, 3, 16, true)).bytes();
-            assertThrows(com.github.auties00.smalt.exception.MediaException.Malformed.class, () -> decode(invalid, KEEP_WIDE));
+            assertThrows(com.github.auties00.smalt.exception.MediaException.Malformed.class, () -> decode(invalid,
+                    KEEP_WIDE));
         }
 
         @ParameterizedTest(name = "{0}-bit")

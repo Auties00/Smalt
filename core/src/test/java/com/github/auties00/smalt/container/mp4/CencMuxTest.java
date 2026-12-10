@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -131,7 +131,7 @@ class CencMuxTest {
             actualHashes.keySet().retainAll(Set.of(0));
         }
         assertEquals(expectedHashes, actualHashes, "ffmpeg's decryption");
-        assertThrows(MediaException.Unsupported.class, () -> demux(encrypted, DecryptionKeys.none()));
+        assertThrows(MediaException.MissingKey.class, () -> demux(encrypted, DecryptionKeys.none()));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -304,7 +304,7 @@ class CencMuxTest {
                 muxer.addTrack(video);
                 try {
                     muxer.writePacket(new Packet(video.id(), sample, 0, 0, 3000, true));
-                } catch (MediaException.Unsupported rejected) {
+                } catch (MediaException.CapacityExceeded rejected) {
                     assertTrue(rejected.getMessage().contains("subsamples"), rejected.getMessage());
                     break;
                 }

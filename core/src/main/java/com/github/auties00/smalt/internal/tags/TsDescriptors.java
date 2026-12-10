@@ -447,7 +447,7 @@ public final class TsDescriptors {
      * @param provider the {@code service_provider_name}, empty for none
      * @param name the {@code service_name}, empty for none
      * @return the descriptor, tag and length included
-     * @throws MediaException.LimitExceeded if the two strings take more than the 252 bytes the descriptor holds
+     * @throws MediaException.CapacityExceeded if the two strings take more than the 252 bytes the descriptor holds
      */
     public static byte[] serviceDescriptor(int type, String provider, String name) {
         var providerBytes = dvbText(provider);
@@ -477,7 +477,7 @@ public final class TsDescriptors {
      * @param services the {@code service_id} of each service, the {@code program_number} of its program
      * @param descriptors the service descriptor of each service, in the same order
      * @return the whole section, its {@code CRC_32} included
-     * @throws MediaException.LimitExceeded if the section exceeds the 1021 bytes a section length allows
+     * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a section length allows
      */
     public static byte[] sdt(int transportStreamId, int originalNetworkId, int[] services, byte[][] descriptors) {
         var body = new ByteWriter(64);
@@ -507,7 +507,7 @@ public final class TsDescriptors {
      * @param provider the new {@code service_provider_name}, empty for none
      * @param name the new {@code service_name}, empty for none
      * @return the rebuilt section, its {@code CRC_32} included
-     * @throws MediaException.LimitExceeded if the strings outgrow the descriptor or the section its length field
+     * @throws MediaException.CapacityExceeded if the strings outgrow the descriptor or the section its length field
      */
     public static byte[] rebuildSdt(byte[] section, int serviceId, int type, String provider, String name) {
         var end = section.length - 4;
@@ -587,7 +587,7 @@ public final class TsDescriptors {
      * @param table the {@code table_id}
      * @param body the section after its {@code section_length} field, CRC excluded
      * @return the whole section
-     * @throws MediaException.LimitExceeded if the section exceeds the 1021 bytes a section length allows
+     * @throws MediaException.CapacityExceeded if the section exceeds the 1021 bytes a section length allows
      */
     private static byte[] section(int table, byte[] body) {
         var length = body.length + 4;

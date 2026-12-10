@@ -5,8 +5,8 @@
    jh_trc_data.h), Copyright (c) 2012-2015 ISO, BSD License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.PixelLayout;

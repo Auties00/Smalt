@@ -1,8 +1,8 @@
 /* Ports libvorbis 1.3.7 (lib/floor0.c, lib/lsp.c). Copyright Xiph.Org Foundation; BSD 3-Clause. Modified for Smalt. */
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.vorbis.internal.Ilog;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Implements Vorbis floor type 0: the frequency response of an LSP filter on a Bark-scale

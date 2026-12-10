@@ -132,9 +132,9 @@ public final class SubtitleTranscodeOptions {
      * <p>Bitmap subtitle streams ({@link Codec#isBitmapSubtitle()}) are pictures: they are copied when the
      * container carries their codec and the options ask for no other codec (and {@link StreamMode#ENCODE} does not
      * ask for a new encoding). They cannot be converted: a stream the container cannot carry, or that the options ask
-     * to convert, is left out, or rejected with {@link com.github.auties00.smalt.exception.MediaException.Unsupported} when the
-     * options select it explicitly (a mode other than {@link StreamMode#AUTO} or a track identifier). Caption streams
-     * ({@link Codec#isCaption()}: closed caption tracks) are copied when the container carries their codec and
+     * to convert, is left out, or rejected with {@link com.github.auties00.smalt.exception.MediaException.Unsupported}
+     * when the options select it explicitly (a mode other than {@link StreamMode#AUTO} or a track identifier). Caption
+     * streams ({@link Codec#isCaption()}: closed caption tracks) are copied when the container carries their codec and
      * converted to text otherwise, the text of {@link #captionService()}.
      *
      * <p>Copied streams keep their packets, retimed to the output timeline; converted streams are

@@ -2,8 +2,8 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.webp.internal.riff;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lDecoder;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;

@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.audio.aac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.AacTestSupport.Decoded;
@@ -11,6 +10,7 @@ import com.github.auties00.smalt.audio.aac.internal.EncoderEngine;
 import com.github.auties00.smalt.audio.aac.internal.OutputStage;
 import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
 import com.github.auties00.smalt.audio.aac.internal.drc.InBandFrames;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;

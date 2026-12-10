@@ -42,7 +42,7 @@ public final class ImageQuantization {
      *
      * @param picture the picture to reduce
      * @return the quantized image
-     * @throws MediaException.LimitExceeded if the work arrays do not fit one Java array
+     * @throws MediaException.CapacityExceeded if the work arrays do not fit one Java array
      * @see QuantizeOptions#defaults()
      */
     public static QuantizedImage quantize(Picture picture) {
@@ -55,7 +55,7 @@ public final class ImageQuantization {
      * @param picture the picture to reduce
      * @param options the palette size, algorithm, dithering and alpha threshold
      * @return the quantized image
-     * @throws MediaException.LimitExceeded if the work arrays do not fit one Java array
+     * @throws MediaException.CapacityExceeded if the work arrays do not fit one Java array
      */
     public static QuantizedImage quantize(Picture picture, QuantizeOptions options) {
         try (var _ = ParallelBands.operation()) {

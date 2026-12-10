@@ -377,7 +377,8 @@ public final class JpegOutput {
                 }
                 return picture;
             }
-            default -> throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
+            default -> throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase()
+                    + " color space",
                     "a 12-bit JPEG coded as " + colorSpace + " has no 16-bit form");
         }
     }

@@ -86,8 +86,8 @@ final class Prober {
             return new MediaInfo(null, null, image, size, header.durationMicros, bitRate, List.of(stream), header.tags,
                     List.of(), List.of());
         }
-        var format = Containers.detect(source).orElseThrow(() -> new MediaException.Unsupported.Feature("unknown format",
-                "the input is neither a recognized image nor a recognized container"));
+        var format = Containers.detect(source).orElseThrow(() -> new MediaException.Unsupported.Feature(
+                "unknown format", "the input is neither a recognized image nor a recognized container"));
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build())) {
             return describe(demuxer, size, options);
         }

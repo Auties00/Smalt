@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -8,6 +7,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.DiscardedFrames;
 import com.github.auties00.smalt.container.internal.SeekTimes;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.codec.DecodeOrderTimestamps;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
@@ -192,7 +192,8 @@ public final class VideoReader implements AutoCloseable {
                     .filter(VideoTrack.class::isInstance)
                     .map(VideoTrack.class::cast)
                     .findFirst()
-                    .orElseThrow(() -> new MediaException.Unsupported.Feature("no video", "the input has no video track"));
+                    .orElseThrow(() -> new MediaException.Unsupported.Feature("no video",
+                            "the input has no video track"));
             return new VideoReader(demuxer, track, VideoDecoders.create(track, options), options);
         } catch (RuntimeException exception) {
             demuxer.close();

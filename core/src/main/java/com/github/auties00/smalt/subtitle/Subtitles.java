@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
 import com.github.auties00.smalt.io.MediaSink;

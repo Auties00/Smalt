@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
@@ -110,7 +110,7 @@ class MpegCencConformanceTest {
     @DisplayName("needs the rolled key of the seig groups")
     void rolledKey() {
         var file = Conformance.vector("mpegff-video_cenc_roll.mp4");
-        assertThrows(MediaException.Unsupported.class, () -> demux(file, "roll", keys(KEY_1, false)));
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, "roll", keys(KEY_1, false)));
     }
 
     // the multi-key files (ISO/IEC 23001-7:2023) protect each subsample with one of two keys, named in their seig
@@ -125,6 +125,6 @@ class MpegCencConformanceTest {
         EncryptedFixtures.assertSameData(name, reference, demux(name, keys));
         // the second key is needed as well
         var file = Conformance.vector("mpegff-" + name);
-        assertThrows(MediaException.Unsupported.class, () -> demux(file, name, keys(KEY_1, false)));
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, name, keys(KEY_1, false)));
     }
 }

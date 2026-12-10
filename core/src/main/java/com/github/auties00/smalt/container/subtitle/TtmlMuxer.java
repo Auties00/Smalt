@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.subtitle;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
 import com.github.auties00.smalt.internal.subtitle.TtmlMetadata;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;

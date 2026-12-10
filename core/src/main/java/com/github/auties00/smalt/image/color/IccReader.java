@@ -380,7 +380,8 @@ final class IccReader {
         } catch (IndexOutOfBoundsException | IllegalArgumentException | ArithmeticException exception) {
             throw new MediaException.Malformed("ICC tag " + name(tag) + " is truncated or invalid", exception);
         }
-        throw new MediaException.Unsupported.Feature("icc", "ICC lookup table type " + name(type) + " in tag " + name(tag));
+        throw new MediaException.Unsupported.Feature("icc", "ICC lookup table type " + name(type) + " in tag "
+                + name(tag));
     }
 
     /**

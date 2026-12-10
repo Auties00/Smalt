@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
 import com.github.auties00.smalt.container.ProtectionSystem;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -164,7 +164,7 @@ class CencKeysTest {
         var both = DecryptionKeys.ofHex(Map.of(HexFormat.of().formatHex(AUDIO_KEY_ID), HexFormat.of()
                 .formatHex(AUDIO_KEY), HexFormat.of().formatHex(VIDEO_KEY_ID), HexFormat.of().formatHex(VIDEO_KEY)));
         assertDecrypts(decrypt(plain, DecryptionKeys.none()), decrypt(encrypted, both), name);
-        assertThrows(MediaException.Unsupported.class, () -> decrypt(encrypted, DecryptionKeys.of(AUDIO_KEY_ID,
+        assertThrows(MediaException.MissingKey.class, () -> decrypt(encrypted, DecryptionKeys.of(AUDIO_KEY_ID,
                 AUDIO_KEY)), "the video key is needed");
         try (var source = MediaSource.of(encrypted); var demuxer = new Mp4Demuxer(source,
                 DemuxerOptions.builder().keepEncryption(true).build())) {

@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -11,6 +10,7 @@ import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.PollingDeviceWatch;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -195,7 +195,8 @@ public final class CoreAudioBackend implements AudioBackend {
      */
     static void requireProcessTaps(boolean available) {
         if (!available) {
-            throw new MediaException.Unsupported.Feature("loopback capture", "loopback capture needs macOS 14.2 or later");
+            throw new MediaException.Unsupported.Feature("loopback capture",
+                    "loopback capture needs macOS 14.2 or later");
         }
     }
 

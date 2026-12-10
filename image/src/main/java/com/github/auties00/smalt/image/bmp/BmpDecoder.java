@@ -304,7 +304,8 @@ public final class BmpDecoder {
             }
             if (header[BmpHeader.ARRAY_HEADER] == 'B' && header[BmpHeader.ARRAY_HEADER + 1] == 'M') {
                 if (entries.size() >= limits.maxFrames()) {
-                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, entries.size() + 1L, limits.maxFrames(), "the OS/2 bitmap array holds more than " + limits.maxFrames()
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.FRAMES, entries.size()
+                            + 1L, limits.maxFrames(), "the OS/2 bitmap array holds more than " + limits.maxFrames()
                             + " bitmaps");
                 }
                 entries.add(entry(source, position + BmpHeader.ARRAY_HEADER));

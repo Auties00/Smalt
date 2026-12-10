@@ -78,8 +78,9 @@ public final class HeicEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @return the HEIC file
-     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits, needs a grid of more than
-     * 256 images per side or more images than the file's 65535 items hold, or the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
+     * images than the file's 65535 items hold, or the file would exceed 2 GiB
      * @throws MediaException.Unsupported if the picture's color description cannot be coded: a YCgCo-R matrix, or
      * the identity matrix without lossless 4:4:4 coding
      */
@@ -124,8 +125,9 @@ public final class HeicEncoder {
      * @param auxiliaryImages the auxiliary images, in item order
      * @param options the encoder settings, of the auxiliary images too
      * @return the HEIC file
-     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits, needs a grid of more than
-     * 256 images per side, the file would hold more than 65535 items, or the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, the file
+     * would hold more than 65535 items, or the file would exceed 2 GiB
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, List<HeicAuxiliaryPicture> auxiliaryImages,
@@ -187,8 +189,9 @@ public final class HeicEncoder {
      * grid and threads
      * @return the HEIC file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
-     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options, needs a grid of more than
-     * 256 images per side, or the file would exceed 2 GiB
+     * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
+     * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
+     * would exceed 2 GiB
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      */
     public static byte[] encode(Picture picture, GainMap gainMap, HeicEncoderOptions options,
@@ -249,7 +252,7 @@ public final class HeicEncoder {
      * @return the writer, which the caller finishes and closes
      * @throws IllegalArgumentException if a dimension is not positive or exceeds the HEVC or AVC picture size
      * @throws MediaException.LimitExceeded if the canvas exceeds the options' limits; the writer's {@code finish}
-     * throws it when the file would exceed 2 GiB
+     * throws {@link MediaException.CapacityExceeded} when the file would exceed 2 GiB
      */
     public static AnimationWriter openAnimationWriter(int width, int height, HeicEncoderOptions options,
                                                       MediaSink sink) {

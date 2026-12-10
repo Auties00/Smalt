@@ -313,7 +313,8 @@ public final class HeifPages implements PageReader {
         var item = items.get(index - 1);
         var format = HeifImageCodec.formatOf(file, item);
         if (format == null) {
-            throw new MediaException.Unsupported.Feature("heif", "item " + item.id() + " is coded as '" + item.type() + "'");
+            throw new MediaException.Unsupported.Feature("heif", "item " + item.id() + " is coded as '" + item.type()
+                    + "'");
         }
         return HeifImageCodec.require(format);
     }

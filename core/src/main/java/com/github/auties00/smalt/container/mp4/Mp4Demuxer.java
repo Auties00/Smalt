@@ -596,7 +596,10 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @throws MediaException.Malformed if the file is not an ISO base media file or is corrupt
-     * @throws MediaException.Unsupported if a track is encrypted
+     * @throws MediaException.Unsupported if a track is encrypted with a scheme this demuxer lacks or without a default
+     * key
+     * @throws MediaException.MissingKey if a track is encrypted with a default key, which the default options do not
+     * give
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
@@ -610,7 +613,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
      * @throws MediaException.Malformed if the file is not an ISO base media file or is corrupt
-     * @throws MediaException.Unsupported if a track is encrypted
+     * @throws MediaException.Unsupported if a track is encrypted with a scheme this demuxer lacks, or names no default
+     * key and the options give no decryption key
+     * @throws MediaException.MissingKey if a track is encrypted with a default key and the options give no
+     * decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
@@ -931,7 +937,8 @@ public final class Mp4Demuxer implements Demuxer {
             return null;
         }
         if (params.multiKey()) {
-            throw new MediaException.Unsupported.Feature("mp4 encryption", "a sample protected with several keys, which "
+            throw new MediaException.Unsupported.Feature("mp4 encryption",
+                    "a sample protected with several keys, which "
                     + "the encryption of a packet cannot describe");
         }
         byte[] iv;
@@ -2002,7 +2009,8 @@ public final class Mp4Demuxer implements Demuxer {
                     }
                 }
                 if (lowest < released && !isHeld(lowest)) {
-                    throw new MediaException.Unsupported.Feature("seek", "seeking to " + micros + " us needs the bytes at"
+                    throw new MediaException.Unsupported.Feature("seek", "seeking to " + micros
+                            + " us needs the bytes at"
                             + " offset " + lowest + ", which a source read once no longer holds");
                 }
             }

@@ -384,7 +384,8 @@ class WavAdmLayoutTest {
         void invalid(String name) {
             try (var source = com.github.auties00.smalt.io.MediaSource.of(
                     com.github.auties00.smalt.testkit.Conformance.vector(name))) {
-                org.junit.jupiter.api.Assertions.assertThrows(com.github.auties00.smalt.exception.MediaException.class, () -> {
+                org.junit.jupiter.api.Assertions.assertThrows(com.github.auties00.smalt.exception.MediaException.class,
+                    () -> {
                     try (var demuxer = com.github.auties00.smalt.container.Containers.openDemuxer(source)) {
                         while (demuxer.read() != null) {
                             // the whole file

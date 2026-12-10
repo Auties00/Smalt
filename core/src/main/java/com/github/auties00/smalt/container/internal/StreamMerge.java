@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;

@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.SeekFilter;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.tags.MatroskaTags;
 import com.github.auties00.smalt.io.DataReference;

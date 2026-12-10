@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 
 import com.github.auties00.smalt.internal.compress.Bzip2Decoder;
 import com.github.auties00.smalt.internal.compress.Lzo1xDecoder;
@@ -137,7 +137,8 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
                         + encryption + " and AESSettingsCipherMode " + cipherMode + ", not WebM's AES-CTR");
             }
             if ((scope & SCOPE_PRIVATE) != 0) {
-                throw new MediaException.Unsupported.Feature("matroska encryption", "the codec private data is encrypted");
+                throw new MediaException.Unsupported.Feature("matroska encryption",
+                        "the codec private data is encrypted");
             }
             if (keyId == null || keyId.length == 0) {
                 throw new MediaException.Malformed("an encrypted track names no ContentEncKeyID");

@@ -655,7 +655,8 @@ final class AvTranscode {
             }
         }
         if (forwardOnly()) {
-            throw new MediaException.Unsupported.Feature("silence trim", "trimming silence reads the input twice, which a "
+            throw new MediaException.Unsupported.Feature("silence trim",
+                    "trimming silence reads the input twice, which a "
                     + "source read once cannot do");
         }
         // the files of a concatenation are measured at the first file's rate and layout, as their encode converts them
@@ -1327,13 +1328,15 @@ final class AvTranscode {
                         + " another, track " + track.id() + ", found while reading it");
             }
             if (!muxer.acceptsLate()) {
-                throw new MediaException.Unsupported.Feature("late track", container + " output takes no track after its"
+                throw new MediaException.Unsupported.Feature("late track", container
+                        + " output takes no track after its"
                         + " first packet, and the input has another audio track, " + track.id()
                         + ", found while reading it");
             }
             var plan = planAudio(audioTrack);
             if (!plan.copy() && settings.loudnessNormalization().isPresent() && !settings.singlePassNormalization()) {
-                throw new MediaException.Unsupported.Feature("late track", "two-pass loudness normalization measures a track"
+                throw new MediaException.Unsupported.Feature("late track",
+                        "two-pass loudness normalization measures a track"
                         + " before encoding it, and track " + track.id() + " was found while reading the input");
             }
             // TODO: carry the track tags of a track found while reading, which the tags resolved by setTags before the
@@ -1707,7 +1710,8 @@ final class AvTranscode {
                     continue;
                 }
                 if (settings.mode() == StreamMode.COPY && target != codec) {
-                    throw new MediaException.Unsupported.Feature(codec.displayName(), "cannot copy the " + codec.displayName()
+                    throw new MediaException.Unsupported.Feature(codec.displayName(), "cannot copy the "
+                            + codec.displayName()
                             + " subtitles into " + container + ": " + (container.supports(codec)
                             ? "the options ask for " + target.displayName() : container + " cannot carry " + codec.displayName()));
                 }

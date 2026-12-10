@@ -440,9 +440,9 @@ class GifEncoderTest {
             assertThrows(IllegalStateException.class, () -> encoder.addFrame(RgbaPicture.allocate(2, 2, false), 1));
             assertThrows(IllegalStateException.class, encoder::finish);
             assertThrows(IllegalArgumentException.class, () -> new GifAnimationEncoder(0, 1));
-            assertThrows(MediaException.LimitExceeded.class, () -> new GifAnimationEncoder(65_536, 1));
+            assertThrows(MediaException.CapacityExceeded.class, () -> new GifAnimationEncoder(65_536, 1));
             // 65535 x 65535 fits the GIF fields but not the encoder's int-indexed canvas buffers
-            assertThrows(MediaException.LimitExceeded.class, () -> new GifAnimationEncoder(65_535, 65_535));
+            assertThrows(MediaException.CapacityExceeded.class, () -> new GifAnimationEncoder(65_535, 65_535));
         }
 
         @Test
@@ -525,7 +525,7 @@ class GifEncoderTest {
             assertTrue(Images.isAnimationEncodable(ImageFormat.GIF));
             assertThrows(IllegalArgumentException.class, () -> Images.openAnimationWriter(ImageFormat.GIF, 2, 2,
                     ImageEncoderOptions.builder().loopCount(65_537).build(), MediaSink.memory()));
-            assertThrows(MediaException.LimitExceeded.class, () -> Images.openAnimationWriter(ImageFormat.GIF, 70_000, 2,
+            assertThrows(MediaException.CapacityExceeded.class, () -> Images.openAnimationWriter(ImageFormat.GIF, 70_000, 2,
                     MediaSink.memory()));
             try (var writer = Images.openAnimationWriter(ImageFormat.GIF, 2, 2, MediaSink.memory())) {
                 assertThrows(IllegalArgumentException.class, () -> writer.write(RgbaPicture.allocate(2, 2, false),

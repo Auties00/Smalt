@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.audio.aac.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.internal.drc.MpegDrcDecoder;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacDecoder;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 import java.util.function.Consumer;

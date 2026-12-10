@@ -1,9 +1,9 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.OpusHeader;
 import com.github.auties00.smalt.internal.header.XiphLacing;
@@ -479,7 +479,7 @@ public final class OggMuxer implements Muxer {
      * apply to the current link and to the links {@link #startLink()} starts after it, until replaced before the
      * first packet of a link.
      *
-     * @throws MediaException.LimitExceeded if the {@code VORBIS_COMMENT} block of a declared FLAC stream outgrows
+     * @throws MediaException.CapacityExceeded if the {@code VORBIS_COMMENT} block of a declared FLAC stream outgrows
      * the 16 MiB a block holds
      */
     @Override
@@ -496,7 +496,7 @@ public final class OggMuxer implements Muxer {
                     stream.flacHeaders();
                 }
             }
-        } catch (MediaException.LimitExceeded exception) {
+        } catch (MediaException.LimitExceeded | MediaException.CapacityExceeded exception) {
             this.tags = previous;
             throw exception;
         }
@@ -1271,7 +1271,7 @@ public final class OggMuxer implements Muxer {
          * {@code VORBIS_COMMENT} block, then the other kept blocks, the last one flagged.
          *
          * @return the packets
-         * @throws MediaException.LimitExceeded if the comment block exceeds the 16 MiB a block holds
+         * @throws MediaException.CapacityExceeded if the comment block exceeds the 16 MiB a block holds
          */
         private List<byte[]> flacHeaders() {
             var body = flacComment;

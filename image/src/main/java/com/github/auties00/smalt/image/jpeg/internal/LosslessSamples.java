@@ -32,8 +32,8 @@ public interface LosslessSamples {
      *
      * @param sink receives the rows
      * @throws IllegalStateException if a component is subsampled ({@link #fullResolution()} is {@code false})
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the components decoded first exceed the
-     * limits
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the components decoded first exceed
+     * the limits
      */
     void decode(LosslessJpeg.RowSink sink);
 

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * The rectangle of a source's image that a screen or window session captures, and the even size of its

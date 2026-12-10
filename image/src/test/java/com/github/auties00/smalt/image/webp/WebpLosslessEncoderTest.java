@@ -314,9 +314,9 @@ class WebpLosslessEncoderTest {
         @DisplayName("rejects 16384-pixel sides")
         void tooLarge() {
             var wide = RgbaPicture.of(16384, 1, 16384 * 4, new byte[16384 * 4], false);
-            assertThrows(MediaException.LimitExceeded.class, () -> WebpEncoder.encode(wide, WebpEncoderOptions.lossless()));
+            assertThrows(MediaException.CapacityExceeded.class, () -> WebpEncoder.encode(wide, WebpEncoderOptions.lossless()));
             var tall = RgbaPicture.of(1, 16384, 4, new byte[16384 * 4], false);
-            assertThrows(MediaException.LimitExceeded.class, () -> WebpEncoder.encode(tall, WebpEncoderOptions.lossless()));
+            assertThrows(MediaException.CapacityExceeded.class, () -> WebpEncoder.encode(tall, WebpEncoderOptions.lossless()));
         }
 
         @Test

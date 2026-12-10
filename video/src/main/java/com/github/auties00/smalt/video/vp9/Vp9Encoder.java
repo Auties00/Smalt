@@ -2,8 +2,8 @@
    authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp9;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaRuntime;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Yuv16Picture;

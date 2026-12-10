@@ -1,8 +1,8 @@
 package com.github.auties00.smalt.desktop.sound;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
+import com.github.auties00.smalt.exception.MediaException;
 
 import javax.sound.sampled.Mixer;
 import java.util.ArrayList;

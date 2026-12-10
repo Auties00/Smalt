@@ -74,7 +74,8 @@ public final class IccStream {
             throw new MediaException.Malformed("encoded ICC profile too large");
         }
         if (size > maxBytes) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, size, maxBytes, "encoded ICC profile of " + size + " bytes exceeds the limits");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, size, maxBytes,
+                    "encoded ICC profile of " + size + " bytes exceeds the limits");
         }
         var decoder = EntropyDecoder.read(br, 41);
         decoder.begin(br);
@@ -98,7 +99,8 @@ public final class IccStream {
             throw new MediaException.Malformed("invalid ICC commands size");
         }
         if (outputSize > MAX_SIZE || outputSize > maxBytes) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, outputSize, Math.min(MAX_SIZE, maxBytes), "ICC profile of " + outputSize + " bytes exceeds the limits");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, outputSize,
+                    Math.min(MAX_SIZE, maxBytes), "ICC profile of " + outputSize + " bytes exceeds the limits");
         }
         if (outputSize + 65536 < size) {
             throw new MediaException.Malformed("ICC output size far smaller than its stream");
@@ -329,7 +331,8 @@ public final class IccStream {
             throw new MediaException.Malformed("invalid ICC commands size");
         }
         if (outputSize > MAX_SIZE || outputSize > maxBytes) {
-            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, outputSize, Math.min(MAX_SIZE, maxBytes), "ICC profile of " + outputSize + " bytes exceeds the limits");
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, outputSize,
+                    Math.min(MAX_SIZE, maxBytes), "ICC profile of " + outputSize + " bytes exceeds the limits");
         }
         var commandsStart = cursor[0];
         var commandsEnd = (int) (commandsStart + commandsSize);

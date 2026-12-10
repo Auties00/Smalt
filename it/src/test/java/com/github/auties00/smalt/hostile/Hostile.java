@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.hostile;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.lang.management.ManagementFactory;
 import java.time.Duration;

@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -13,6 +12,7 @@ import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.capture.internal.CaptureBackend;
 import com.github.auties00.smalt.capture.internal.VideoDeviceWatch;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Rational;
 
 import java.time.Duration;
@@ -223,7 +223,8 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      */
     @Override
     public VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
-        throw new MediaException.Unsupported.Feature("virtual camera", "Windows virtual cameras (MFCreateVirtualCamera) need a"
+        throw new MediaException.Unsupported.Feature("virtual camera",
+                "Windows virtual cameras (MFCreateVirtualCamera) need a"
                 + " media source registered as a COM library that the Frame Server service loads; Smalt bundles no"
                 + " native library");
     }

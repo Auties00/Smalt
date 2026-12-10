@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.webp.internal.anim;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
@@ -73,7 +73,7 @@ public final class FrameEncoder {
      *
      * @param width the image width in pixels
      * @param height the image height in pixels
-     * @throws MediaException.LimitExceeded if a side exceeds 16383 pixels
+     * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels
      */
     public static void checkDimensions(int width, int height) {
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {

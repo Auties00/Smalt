@@ -7,9 +7,9 @@
    Open Source Project; Apache License 2.0. Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 import com.github.auties00.smalt.audio.aac.internal.sbr.SbrHuffman;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 

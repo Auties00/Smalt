@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.jpeg.internal.JpegExif;
 import com.github.auties00.smalt.image.jpeg.internal.JpegIcc;
@@ -593,7 +593,7 @@ final class JpegFile implements ImageFile {
      *
      * @param target the resolved metadata
      * @return the segments, empty when nothing remains
-     * @throws MediaException.LimitExceeded if the resources exceed one segment
+     * @throws MediaException.CapacityExceeded if the resources exceed one segment
      */
     private List<byte[]> photoshopSegments(Resolved target) {
         var resources = new ArrayList<PhotoshopResources.Resource>();
@@ -642,7 +642,7 @@ final class JpegFile implements ImageFile {
      * @param offset the index of the data
      * @param length the length of the data
      * @return the segment, marker included
-     * @throws MediaException.LimitExceeded if the payload exceeds a segment
+     * @throws MediaException.CapacityExceeded if the payload exceeds a segment
      */
     static byte[] segment(int marker, byte[] prefix, byte[] data, int offset, int length) {
         var payload = prefix.length + length;

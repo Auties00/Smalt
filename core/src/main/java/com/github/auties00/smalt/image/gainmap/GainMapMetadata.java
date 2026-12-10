@@ -195,7 +195,8 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
             //  published ISO 21496-1 text or a sample shows how readers treat it; the drafts' negated weight
             //  would dim the base toward a brighter rendition, and no writer is known to store the headrooms in
             //  that order with the flag
-            throw new MediaException.Unsupported.Feature("gain map", "the ISO 21496-1 backward direction with a base headroom ("
+            throw new MediaException.Unsupported.Feature("gain map",
+                    "the ISO 21496-1 backward direction with a base headroom ("
                     + baseHeadroom + ") below the alternate one (" + alternateHeadroom + ")");
         }
         var channels = new GainMapChannel[count];
