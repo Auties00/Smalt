@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
@@ -124,7 +125,7 @@ class AlacDecoderTest {
                         continue;
                     }
                     var chunks = new ArrayList<int[]>();
-                    alac.decodeIntegers(packet, block -> {
+                    Codecs.decodeIntegers(alac, packet, block -> {
                         var frames = block.frames();
                         var channels = block.channels();
                         var chunk = new int[frames * channels];
@@ -266,19 +267,8 @@ class AlacDecoderTest {
         @DisplayName("an uncompressed frame, a partial frame and fill elements decode as written")
         void handBuilt() {
             var decoder = new AlacDecoder(track(config(4096, 16, 1, 44100)));
-            decoder.decode(handBuiltPacket(), buffer -> assertEquals(3, buffer.frames()));
+            Codecs.decode(decoder, handBuiltPacket(), buffer -> assertEquals(3, buffer.frames()));
             assertArrayEquals(new int[]{-5, 7, -32768}, java.util.Arrays.copyOf(decoder.lastSamples()[0], 3));
-        }
-
-        @Test
-        @DisplayName("an exception of the output consumer reaches the caller unchanged")
-        void consumerFailure() {
-            var decoder = new AlacDecoder(track(config(4096, 16, 1, 44100)));
-            var failure = new IllegalStateException("consumer");
-            var thrown = assertThrows(IllegalStateException.class, () -> decoder.decode(handBuiltPacket(), buffer -> {
-                throw failure;
-            }));
-            assertSame(failure, thrown);
         }
 
         @Test
@@ -297,7 +287,7 @@ class AlacDecoderTest {
             writer.write(7, 3);
             writer.alignWithZeros();
             var packet = new Packet(0, writer.toByteArray(), 0, 0, 1, true);
-            var thrown = assertThrows(MediaException.Unsupported.class, () -> decoder.decode(packet, buffer -> {
+            var thrown = assertThrows(MediaException.Unsupported.class, () -> Codecs.decode(decoder, packet, buffer -> {
             }));
             assertTrue(thrown.getMessage().contains("33-bit"), thrown.getMessage());
         }
@@ -402,7 +392,7 @@ class AlacDecoderTest {
             var finalTrack = track;
             var outcomes = AudioMutations.assertRobust(packets, 300, 41, Duration.ofSeconds(5), data -> {
                 var decoder = new AlacDecoder(finalTrack);
-                decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> {
                 });
             });
             assertTrue(outcomes.getOrDefault("Malformed", 0) > 0, outcomes.toString());
@@ -412,9 +402,11 @@ class AlacDecoderTest {
         @DisplayName("empty and truncated packets raise Malformed")
         void truncated() {
             var decoder = new AlacDecoder(Configuration.track(Configuration.config(4096, 16, 2, 44100)));
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(new Packet(0, new byte[0], 0, 0, 0, true), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder,
+                    new Packet(0, new byte[0], 0, 0, 0, true), buffer -> {
             }));
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(new Packet(0, new byte[]{0x20, 0, 0}, 0, 0, 0, true), buffer -> {
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder,
+                    new Packet(0, new byte[]{0x20, 0, 0}, 0, 0, 0, true), buffer -> {
             }));
         }
     }

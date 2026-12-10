@@ -8,8 +8,9 @@ import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -18,7 +19,6 @@ import com.github.auties00.smalt.track.PacketFlag;
 
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Decodes MPEG-1, MPEG-2 and MPEG-2.5 Layer III audio (MP3) into planar float samples.
@@ -35,7 +35,7 @@ import java.util.function.Consumer;
  * in stream order. A frame whose reservoir bytes are missing (the first frames after starting mid-stream) and a
  * frame whose side information is inconsistent decode to silence of the full frame length, which keeps the output
  * aligned with the packet timestamps; an inconsistent frame also resets the decoder state. A frame whose reservoir
- * bytes were in frames lost through {@link #conceal(int, Consumer)} is concealed instead. A change of version or
+ * bytes were in frames lost through {@link #conceal(int)} is concealed instead. A change of version or
  * sample rate between frames resets the filterbank and reservoir, as does starting a new stream.
  *
  * <p>With {@link Mp3DecoderOptions#crcCheck()} on (the default), a frame whose CRC-16 word does not match its
@@ -46,9 +46,10 @@ import java.util.function.Consumer;
  * a concealed frame still joins the bit reservoir for the frames after it.
  *
  * <p>{@link #sampleRate()} and {@link #layout()} report the track's declared format until the first frame is
- * decoded, and the format of the first decoded frame afterwards. The decoder outputs every frame immediately, so
- * {@link #flush(Consumer)} has nothing to drain. Encoder delay and padding are not removed here: readers apply
- * {@link AudioTrack#skipSamples()} and {@link AudioTrack#duration()} as the demuxer documents.
+ * decoded, and the format of the first decoded frame afterwards. Every whole frame of a packet is
+ * one block; none is held back for {@link #finish()}, and packets may follow it. Encoder delay and padding are not
+ * removed here: readers apply {@link AudioTrack#skipSamples()} and {@link AudioTrack#duration()} as the demuxer
+ * documents.
  *
  * <p>Instances are not thread-safe.
  *
@@ -178,6 +179,28 @@ public final class Mp3Decoder implements AudioDecoder {
      */
     private ChannelLayout layout;
 
+    private final PendingOutput output = new PendingOutput();
+
+    /**
+     * The payload of the packet whose frames are due, or {@code null}.
+     */
+    private byte[] coded;
+
+    /**
+     * The index of the next frame in {@link #coded}.
+     */
+    private int codedOffset;
+
+    /**
+     * Whether the packet is flagged corrupt, so every frame of it is concealed.
+     */
+    private boolean codedCorrupt;
+
+    /**
+     * The number of lost frames still due.
+     */
+    private int concealing;
+
     /**
      * Whether a frame was decoded, which fixes {@link #sampleRate} and {@link #layout}.
      */
@@ -267,21 +290,43 @@ public final class Mp3Decoder implements AudioDecoder {
         return layout;
     }
 
+    @Override
+    public void decode(Packet packet) {
+        Objects.requireNonNull(packet, "packet");
+        output.requireDrained();
+        coded = packet.data();
+        codedOffset = 0;
+        codedCorrupt = packet.flags().contains(PacketFlag.CORRUPT);
+        output.open();
+    }
+
     /**
      * {@inheritDoc}
-     *
-     * <p>An exception thrown by {@code output} reaches the caller unchanged.
      *
      * @throws MediaException.Malformed if the packet does not start with a valid frame header, or is
      * otherwise corrupt
      * @throws MediaException.Unsupported if the packet starts with a Layer I or Layer II frame
+     * @throws MediaException.LimitExceeded if a frame has more channels than the limits allow
      */
     @Override
-    public void decode(Packet packet, Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(packet, "packet");
-        Objects.requireNonNull(output, "output");
-        var corrupt = packet.flags().contains(PacketFlag.CORRUPT);
-        ConsumerFailure.<AudioBuffer>run("MP3 packet", deemphasized(output), emit -> decodePacket(packet.data(), corrupt, emit));
+    public AudioBuffer poll() throws MediaException {
+        if (!output.take()) {
+            return null;
+        }
+        AudioBuffer block;
+        if (concealing > 0) {
+            concealing--;
+            block = concealFrame(previousHeader);
+        } else {
+            block = nextFrame();
+        }
+        if (block != null) {
+            if (deemphasis != null) {
+                deemphasis.apply(block, emphasis);
+            }
+            output.open();
+        }
+        return block;
     }
 
     /**
@@ -306,44 +351,40 @@ public final class Mp3Decoder implements AudioDecoder {
      * @throws IllegalArgumentException if {@code samples} is not positive
      */
     @Override
-    public int conceal(int samples, Consumer<AudioBuffer> output) {
+    public int conceal(int samples) {
         Checks.positive("samples", samples);
-        Objects.requireNonNull(output, "output");
+        output.requireDrained();
         var header = previousHeader;
         var unit = header == 0 ? MAX_FRAME_SAMPLES : MpegAudioHeader.samplesPerFrame(header);
         var frames = Math.min(Math.max(1, (samples + unit / 2) / unit), Integer.MAX_VALUE / unit);
-        ConsumerFailure.<AudioBuffer>run("MP3 concealment", deemphasized(output), emit -> {
-            layer3.dropReservoir();
-            afterLoss = true;
-            for (var frame = 0; frame < frames; frame++) {
-                concealFrame(header, emit);
-            }
-        });
+        layer3.dropReservoir();
+        afterLoss = true;
+        concealing = frames;
+        output.open();
         return frames * unit;
     }
 
     /**
-     * Conceals one lost frame and hands it to {@code output}.
+     * Conceals one lost frame.
      *
      * @param header the header of the last decoded frame, or {@code 0} before the first, which conceals with
      * silence in the track's format (44.1 kHz when the track declares no rate)
-     * @param output receives the frame's buffer
+     * @return the frame's samples, before de-emphasis
      */
-    private void concealFrame(int header, Consumer<AudioBuffer> output) {
+    private AudioBuffer concealFrame(int header) {
         if (header == 0) {
             var out = outputBuffer(layout, sampleRate > 0 ? sampleRate : 44100);
             for (var plane = 0; plane < out.channels(); plane++) {
                 Arrays.fill(out.plane(plane), 0, MAX_FRAME_SAMPLES, 0);
             }
             out.setFrames(MAX_FRAME_SAMPLES);
-            output.accept(out);
-            return;
+            return out;
         }
         var channels = MpegAudioHeader.channels(header);
         var out = outputBuffer(channels, MpegAudioHeader.sampleRate(header));
         conceal(header, channels, out.plane(0), out.plane(channels - 1));
         out.setFrames(MpegAudioHeader.samplesPerFrame(header));
-        output.accept(out);
+        return out;
     }
 
     /**
@@ -354,39 +395,45 @@ public final class Mp3Decoder implements AudioDecoder {
     }
 
     /**
-     * Decodes every whole frame of a packet.
+     * Decodes the next whole frame of the packet, whose payload is dropped once no frame follows or one fails.
      *
-     * @param data the packet payload
-     * @param corrupt whether the packet is flagged corrupt, so every frame is concealed
-     * @param output receives one buffer per frame
+     * @return the frame's samples, before de-emphasis, or {@code null} when no frame is left
      * @throws MediaException.Malformed if the payload does not start with a valid frame header
      * @throws MediaException.Unsupported if the payload starts with a Layer I or Layer II frame
      */
-    private void decodePacket(byte[] data, boolean corrupt, Consumer<AudioBuffer> output) {
-        var length = data.length;
-        if (length < MpegAudioHeader.SIZE) {
-            throw new MediaException.Malformed("MP3 packet of " + length + " bytes has no frame header");
+    private AudioBuffer nextFrame() {
+        var data = coded;
+        if (data == null) {
+            return null;
         }
-        var offset = 0;
-        while (length - offset >= MpegAudioHeader.SIZE) {
-            var header = MpegAudioHeader.read(data, offset);
-            if (!MpegAudioHeader.isValid(header)) {
-                if (offset == 0) {
-                    throw new MediaException.Malformed("packet does not start with an MPEG audio frame header");
-                }
-                return;
+        coded = null;
+        var offset = codedOffset;
+        var length = data.length;
+        if (length - offset < MpegAudioHeader.SIZE) {
+            if (offset == 0) {
+                throw new MediaException.Malformed("MP3 packet of " + length + " bytes has no frame header");
             }
-            if (MpegAudioHeader.layer(header) != 3) {
-                if (offset == 0) {
-                    var message = "MPEG audio Layer " + MpegAudioHeader.layer(header) + " frame in an MP3 track";
-                    if (MpegAudioHeader.layer(header) == 2) {
-                        throw new MediaException.Unsupported.MissingProvider(Codec.MP2, message, null);
-                    }
-                    throw new MediaException.Unsupported.Feature("mpeg audio layer "
-                            + MpegAudioHeader.layer(header), message);
-                }
-                return;
+            return null;
+        }
+        var header = MpegAudioHeader.read(data, offset);
+        if (!MpegAudioHeader.isValid(header)) {
+            if (offset == 0) {
+                throw new MediaException.Malformed("packet does not start with an MPEG audio frame header");
             }
+            return null;
+        }
+        if (MpegAudioHeader.layer(header) != 3) {
+            if (offset == 0) {
+                var message = "MPEG audio Layer " + MpegAudioHeader.layer(header) + " frame in an MP3 track";
+                if (MpegAudioHeader.layer(header) == 2) {
+                    throw new MediaException.Unsupported.MissingProvider(Codec.MP2, message, null);
+                }
+                throw new MediaException.Unsupported.Feature("mpeg audio layer "
+                        + MpegAudioHeader.layer(header), message);
+            }
+            return null;
+        }
+        try {
             var size = MpegAudioHeader.frameBytes(header, 0);
             if (size == 0) {
                 size = freeFormatSize(data, offset, header);
@@ -395,8 +442,12 @@ public final class Mp3Decoder implements AudioDecoder {
             }
             // the emphasis field, the last two bits of the header
             emphasis = header & 3;
-            decodeFrame(header, data, offset, Math.min(size, length - offset), corrupt, output);
-            offset += size;
+            var block = decodeFrame(header, data, offset, Math.min(size, length - offset), codedCorrupt);
+            coded = data;
+            codedOffset = offset + size;
+            return block;
+        } catch (RuntimeException exception) {
+            throw Guards.translate("MP3 packet", exception);
         }
     }
 
@@ -449,18 +500,17 @@ public final class Mp3Decoder implements AudioDecoder {
     }
 
     /**
-     * Decodes one frame and hands its samples to {@code output}.
+     * Decodes one frame.
      *
      * @param header the frame header
      * @param data the packet payload
      * @param offset the index of the frame header
      * @param length the number of frame bytes available
      * @param corrupt whether the frame is concealed whatever its CRC
-     * @param output receives the frame's buffer
+     * @return the frame's samples
      * @throws MediaException.LimitExceeded if the frame has more channels than the limits allow
      */
-    private void decodeFrame(int header, byte[] data, int offset, int length, boolean corrupt,
-                             Consumer<AudioBuffer> output) {
+    private AudioBuffer decodeFrame(int header, byte[] data, int offset, int length, boolean corrupt) {
         if (previousHeader != 0 && !MpegAudioHeader.isCompatible(previousHeader, header)) {
             reset();
         }
@@ -497,7 +547,7 @@ public final class Mp3Decoder implements AudioDecoder {
             layout = out.layout();
         }
         out.setFrames(samples);
-        output.accept(out);
+        return out;
     }
 
     /**
@@ -633,23 +683,6 @@ public final class Mp3Decoder implements AudioDecoder {
     }
 
     /**
-     * Returns a consumer that de-emphasizes each buffer before passing it on, when
-     * {@link Mp3DecoderOptions#deemphasis()} is on.
-     *
-     * @param output the consumer of the decoded buffers
-     * @return the consumer the frames are output to
-     */
-    private Consumer<AudioBuffer> deemphasized(Consumer<AudioBuffer> output) {
-        if (deemphasis == null) {
-            return output;
-        }
-        return buffer -> {
-            deemphasis.apply(buffer, emphasis);
-            output.accept(buffer);
-        };
-    }
-
-    /**
      * Returns whether the CRC-16 word of a frame matches the bits it protects.
      *
      * @param data the packet payload
@@ -680,10 +713,11 @@ public final class Mp3Decoder implements AudioDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Every frame is output as it is decoded, so nothing is held and nothing is output.
+     * <p>No frame is ever held back, so this makes none due.
      */
     @Override
-    public void flush(Consumer<AudioBuffer> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
+        output.requireDrained();
+        output.open();
     }
 }

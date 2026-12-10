@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.vorbis.internal.Ilog;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.LsbBitWriter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -106,7 +107,8 @@ class VorbisReferenceTest {
 
     private static float[][] decode(VorbisDecoder decoder, byte[] packet) {
         var result = new float[1][][];
-        decoder.decode(new Packet(0, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true), (AudioBuffer buffer) -> {
+        Codecs.decode(decoder, new Packet(0, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true),
+                (AudioBuffer buffer) -> {
             var copy = new float[buffer.channels()][buffer.frames()];
             for (var c = 0; c < copy.length; c++) {
                 System.arraycopy(buffer.plane(c), 0, copy[c], 0, buffer.frames());

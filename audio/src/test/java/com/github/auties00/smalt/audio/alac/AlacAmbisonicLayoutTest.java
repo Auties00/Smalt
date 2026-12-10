@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -96,8 +97,9 @@ class AlacAmbisonicLayoutTest {
         var channels = layout.channels();
         var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(RATE, layout).bitsPerSample(16).build());
         var packets = new ArrayList<Packet>();
-        encoder.encodeInterleaved(AlacSignals.interleave(AmbisonicFixtures.planes(channels)), 0, FRAMES, packets::add);
-        encoder.flush(packets::add);
+        encoder.encodeInterleaved(AlacSignals.interleave(AmbisonicFixtures.planes(channels)), 0, FRAMES);
+        Codecs.drain(encoder, packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioTrack.builder().id(1).codec(Codec.ALAC).timeBase(Rational.timeBaseOf(RATE)).sampleRate(RATE)
                 .layout(layout).bitsPerSample(16).codecConfig(encoder.codecConfig().orElseThrow()).build();
         var sink = MediaSink.memory();

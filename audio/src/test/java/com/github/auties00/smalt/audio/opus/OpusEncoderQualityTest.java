@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -115,9 +116,9 @@ class OpusEncoderQualityTest {
                     planes[c][i] = input[(position + i) * channels + c];
                 }
             }
-            encoder.encode(new AudioBuffer(encoder.layout(), config.sampleRate(), planes, count), packets::add);
+            Codecs.encode(encoder, new AudioBuffer(encoder.layout(), config.sampleRate(), planes, count), packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var data = new ArrayList<byte[]>();
         var durations = new int[packets.size()];
         long bytes = 0;

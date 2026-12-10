@@ -11,10 +11,10 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes audio into Opus packets (RFC 6716), either buffered into packets of one duration for a
@@ -31,12 +31,12 @@ import java.util.function.Consumer;
  *
  * <p>The encoder offers two ways to feed it, which share one coding state:
  * <ul>
- * <li>{@link #encode(AudioBuffer, Consumer)} buffers planar float input of any length, in the
+ * <li>{@link #encode(AudioBuffer)} buffers planar float input of any length, in the
  * {@linkplain #layout() input layout}, and codes one packet per {@link #frameSize()} samples (the
  * {@linkplain OpusEncoderOptions#frameDurationMicros() packet duration} of the options); each
- * packet is emitted with {@code keyframe} set, its timestamp in samples of the input rate and its
+ * packet {@link #poll()} then returns has {@code keyframe} set, its timestamp in samples of the input rate and its
  * duration. Samples are clipped to {@code [-1, 1]} and NaN is coded as silence.
- * {@link #flush(Consumer)} pads the stream with silence until every input sample has been coded
+ * {@link #finish()} pads the stream with silence until every input sample has been coded
  * past the encoder look-ahead, so the decoded stream is longer than the input: callers trim it
  * with the container's end position (the Ogg end granule position, pre-skip plus input length at
  * 48 kHz).</li>
@@ -185,14 +185,30 @@ public final class OpusEncoder implements AudioEncoder {
     private long inputSamples;
 
     /**
-     * The number of samples per channel coded into emitted packets.
+     * The number of samples per channel coded into packets.
      */
     private long codedSamples;
 
     /**
-     * Whether {@link #flush(Consumer)} was called.
+     * The complete packets not polled yet.
      */
-    private boolean flushed;
+    private final ArrayDeque<Complete> packets = new ArrayDeque<>();
+
+    /**
+     * The final range of the packet the caller received last.
+     */
+    private int finalRange;
+
+    /**
+     * A packet not polled yet with the final state of the range coder after it.
+     */
+    private record Complete(Packet packet, int finalRange) {
+    }
+
+    /**
+     * Whether {@link #finish()} was called.
+     */
+    private boolean finished;
 
     /**
      * The complexity last set, 0 to 10.
@@ -399,14 +415,13 @@ public final class OpusEncoder implements AudioEncoder {
     /**
      * {@inheritDoc}
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
-            throw new IllegalStateException("encoder already flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(layout)) {
             throw new IllegalArgumentException("input is " + input.sampleRate() + " Hz " + input.layout()
@@ -427,7 +442,7 @@ public final class OpusEncoder implements AudioEncoder {
             read += count;
             inputSamples += count;
             if (fifoFrames == frameSize) {
-                emit(output);
+                emit();
             }
         }
     }
@@ -449,11 +464,9 @@ public final class OpusEncoder implements AudioEncoder {
     }
 
     /**
-     * Encodes the full FIFO into one packet and hands it to {@code output}.
-     *
-     * @param output receives the packet
+     * Encodes the full FIFO into one packet, queued for {@link #poll()}.
      */
-    private void emit(Consumer<Packet> output) {
+    private void emit() {
         var length = encoder != null ? encoder.encodeFloat(fifo, 0, frameSize, packetBuffer, 0, packetBuffer.length)
                 : encodeMultistream(fifo, 0, frameSize, packetBuffer, 0, packetBuffer.length);
         if (length < 0) {
@@ -462,7 +475,7 @@ public final class OpusEncoder implements AudioEncoder {
         var packet = new Packet(0, Arrays.copyOf(packetBuffer, length), codedSamples, codedSamples, frameSize, true);
         codedSamples += frameSize;
         fifoFrames = 0;
-        output.accept(packet);
+        packets.add(new Complete(packet, coderRange()));
     }
 
     /**
@@ -484,27 +497,36 @@ public final class OpusEncoder implements AudioEncoder {
         }
     }
 
+    @Override
+    public Packet poll() {
+        var complete = packets.poll();
+        if (complete == null) {
+            return null;
+        }
+        finalRange = complete.finalRange();
+        return complete.packet();
+    }
+
     /**
      * {@inheritDoc}
      *
      * <p>Encodes silence-padded packets until every input sample lies before the end of the coded
      * stream minus the look-ahead, so a decoder reproduces the whole input once it drops the
-     * pre-skip. An encoder that received no input emits nothing. Later calls do nothing.
+     * pre-skip. An encoder that received no input completes no packet. Later calls do nothing.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        if (flushed) {
+    public void finish() {
+        if (finished) {
             return;
         }
-        flushed = true;
+        finished = true;
         if (inputSamples == 0) {
             return;
         }
         var target = inputSamples + delay;
         while (codedSamples < target) {
             Arrays.fill(fifo, fifoFrames * channels, fifo.length, 0);
-            emit(output);
+            emit();
         }
     }
 
@@ -514,7 +536,7 @@ public final class OpusEncoder implements AudioEncoder {
      * <p>The effective input depth is at most 16 bits whatever {@link #setLsbDepth(int)} says. A
      * frame the encoder judges silent while discontinuous transmission is on yields a packet of
      * one or two bytes per stream, which a decoder treats as a concealment request. The frame
-     * counts as coded input, so packets the buffering methods emit afterwards are timestamped after
+     * counts as coded input, so packets the buffering methods complete afterwards are timestamped after
      * it.
      *
      * @param pcm the input, interleaved in the order of {@link #layout()}
@@ -529,7 +551,7 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws IllegalArgumentException if {@code frameSize} is not a valid Opus duration (or is shorter than 10 ms for
      * {@link OpusApplication#RESTRICTED_SILK}) or {@code maxPacketBytes} is too small for the frame
      * @throws IllegalStateException if buffered input waits for a full packet, the encoder was
-     * flushed, or the encoder fails internally
+     * finished, or the encoder fails internally
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
      */
     public int encode(short[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
@@ -563,7 +585,7 @@ public final class OpusEncoder implements AudioEncoder {
      *
      * <p>Samples outside {@code [-1, 1]} are coded as they are, not clipped; a frame holding a
      * NaN, an infinity or an absurdly large value is coded as silence. The frame counts as coded
-     * input, so packets the buffering methods emit afterwards are timestamped after it.
+     * input, so packets the buffering methods complete afterwards are timestamped after it.
      *
      * @param pcm the input, interleaved in the order of {@link #layout()}
      * @param offset the index of the first sample of the frame
@@ -577,7 +599,7 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws IllegalArgumentException if {@code frameSize} is not a valid Opus duration (or is shorter than 10 ms for
      * {@link OpusApplication#RESTRICTED_SILK}) or {@code maxPacketBytes} is too small for the frame
      * @throws IllegalStateException if buffered input waits for a full packet, the encoder was
-     * flushed, or the encoder fails internally
+     * finished, or the encoder fails internally
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
      */
     public int encode(float[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
@@ -609,7 +631,7 @@ public final class OpusEncoder implements AudioEncoder {
      * <p>The samples are coded as {@code sample / 2^23} at the full 24-bit depth, so the packets equal those of
      * {@link #encode(float[], int, int, byte[], int, int)} on the scaled samples, as in libopus's float build;
      * samples outside the 24-bit range are coded as they are, not clipped. The frame counts as coded input, so
-     * packets the buffering methods emit afterwards are timestamped after it.
+     * packets the buffering methods complete afterwards are timestamped after it.
      *
      * @param pcm the input, interleaved in the order of {@link #layout()}
      * @param offset the index of the first sample of the frame
@@ -623,7 +645,7 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws IllegalArgumentException if {@code frameSize} is not a valid Opus duration (or is shorter than 10 ms for
      * {@link OpusApplication#RESTRICTED_SILK}) or {@code maxPacketBytes} is too small for the frame
      * @throws IllegalStateException if buffered input waits for a full packet, the encoder was
-     * flushed, or the encoder fails internally
+     * finished, or the encoder fails internally
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
      */
     public int encode(int[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
@@ -652,13 +674,13 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws NullPointerException if {@code packet} is {@code null}
      * @throws IllegalArgumentException if {@code frameSize} is not a valid Opus duration (or is shorter than 10 ms for
      * {@link OpusApplication#RESTRICTED_SILK}) or {@code maxPacketBytes} is not positive
-     * @throws IllegalStateException if buffered input is pending or the encoder was flushed
+     * @throws IllegalStateException if buffered input is pending or the encoder was finished
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
      */
     private void checkFrame(int pcmLength, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
         Objects.requireNonNull(packet, "packet");
-        if (flushed) {
-            throw new IllegalStateException("encoder already flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (fifoFrames != 0) {
             throw new IllegalStateException(fifoFrames + " buffered samples wait for a full packet");
@@ -711,6 +733,7 @@ public final class OpusEncoder implements AudioEncoder {
         if (result > 0) {
             inputSamples += frameSize;
             codedSamples += frameSize;
+            finalRange = coderRange();
             return result;
         }
         if (result == OpusDefines.OPUS_BAD_ARG) {
@@ -1052,12 +1075,20 @@ public final class OpusEncoder implements AudioEncoder {
     }
 
     /**
-     * Returns the final state of the range coder after the last packet, which a conformant decoder
-     * reproduces; for a multistream, the exclusive or of the final states of its streams.
+     * Returns the final state of the range coder after the packet the caller received last, from {@link #poll()} or an
+     * array method, which a conformant decoder reproduces; for a multistream, the exclusive or of the final states of
+     * its streams.
      *
      * @return the unsigned 32-bit final range
      */
     public int finalRange() {
+        return finalRange;
+    }
+
+    /**
+     * {@return the final state of the range coder after the packet coded last}
+     */
+    private int coderRange() {
         return encoder != null ? encoder.finalRange() : multistream.finalRange();
     }
 
@@ -1065,13 +1096,14 @@ public final class OpusEncoder implements AudioEncoder {
      * Resets the coding state to that of a new encoder, keeping every setting.
      *
      * <p>The next packet is coded without reference to earlier input. Buffered input that has
-     * not filled a packet yet is discarded; packet timestamps continue from the last packet.
+     * not filled a packet yet is discarded, but packets not polled yet are kept; packet timestamps
+     * continue from the last packet.
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     public void reset() {
-        if (flushed) {
-            throw new IllegalStateException("encoder already flushed");
+        if (finished) {
+            throw new IllegalStateException("the encoder was finished");
         }
         if (encoder != null) {
             encoder.reset();

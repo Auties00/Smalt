@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -252,7 +253,7 @@ class OpusHeadTest {
                 decoder.setGain(gain);
             }
             for (var data : stream.packets()) {
-                decoder.decode(new com.github.auties00.smalt.track.Packet(1, data,
+                Codecs.decode(decoder, new com.github.auties00.smalt.track.Packet(1, data,
                         com.github.auties00.smalt.track.Packet.NO_TIMESTAMP,
                         com.github.auties00.smalt.track.Packet.NO_TIMESTAMP, 0, true), buffer -> {
                     for (var c = 0; c < buffer.channels(); c++) {

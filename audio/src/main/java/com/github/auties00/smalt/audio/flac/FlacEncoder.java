@@ -9,26 +9,26 @@ import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes audio into FLAC frames (RFC 9639), losslessly.
  *
  * <p>The encoder takes integer samples of the configured {@link FlacEncoderOptions#bitsPerSample()
- * sample size} through {@link #encode(int[][], int, int, Consumer)} and
- * {@link #encodeInterleaved(int[], int, int, Consumer)}, integer blocks of any sample size through
- * {@link #encode(IntegerAudioBuffer, Consumer)}, or planar floats through
- * {@link #encode(AudioBuffer, Consumer)}, which it quantizes: a float sample is clipped to
+ * sample size} through {@link #encode(int[][], int, int)} and
+ * {@link #encodeInterleaved(int[], int, int)}, integer blocks of any sample size through
+ * {@link #encode(IntegerAudioBuffer)}, or planar floats through
+ * {@link #encode(AudioBuffer)}, which it quantizes: a float sample is clipped to
  * {@code [-1, 1]}, multiplied by {@code 2^(bitsPerSample - 1)}, rounded to the nearest integer
  * with ties toward positive infinity and clamped to the sample range, and NaN becomes zero. That
  * is the inverse of {@link FlacDecoder}'s scaling, so samples a FLAC decoder produced encode back
  * to the same integers. Input of any length is buffered into blocks of
  * {@link FlacEncoderOptions#blockSize()} samples; each block becomes one frame and one
  * {@link Packet}, timestamped in samples from zero, with its duration and the key-frame flag.
- * {@link #flush(Consumer)} encodes the remaining samples as a final, shorter frame without
+ * {@link #finish()} encodes the remaining samples as a final, shorter frame without
  * padding, so the decoded stream has exactly the input's length.
  *
  * <p>Each frame chooses among the stereo decorrelations of
@@ -42,7 +42,7 @@ import java.util.function.Consumer;
  * FLAC file: {@code STREAMINFO}, a {@code SEEKTABLE} when seek points are requested and the
  * expected length is known, and {@code PADDING}. Before the stream ends, {@code STREAMINFO}
  * declares the expected length (or an unknown one), unknown frame sizes and no MD5 signature, and
- * the seek table holds placeholder points. After {@link #flush(Consumer)} the configuration is
+ * the seek table holds placeholder points. After {@link #finish()} the configuration is
  * final and has the same length: {@code STREAMINFO} carries the real length, the frame size bounds
  * and the MD5 signature of the samples, and the seek table points at the frames; when the expected
  * length was unknown, the seek table is carved out of the padding. A muxer that can rewrite its
@@ -150,7 +150,12 @@ public final class FlacEncoder implements AudioEncoder {
     private final byte[] initialHeader;
 
     /**
-     * The final header, or {@code null} before {@link #flush(Consumer)}.
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+    /**
+     * The final header, or {@code null} before {@link #finish()}.
      */
     private byte[] finalHeader;
 
@@ -286,7 +291,7 @@ public final class FlacEncoder implements AudioEncoder {
     /**
      * Returns the {@code fLaC} marker and the metadata blocks of the stream.
      *
-     * <p>Before {@link #flush(Consumer)} this is the initial form, afterwards the final form with
+     * <p>Before {@link #finish()} this is the initial form, afterwards the final form with
      * the same length, as the class documentation describes.
      *
      * @return the configuration
@@ -306,18 +311,16 @@ public final class FlacEncoder implements AudioEncoder {
     }
 
     /**
-     * Quantizes planar float samples to the sample size and buffers them, emitting a packet for
+     * Quantizes planar float samples to the sample size and buffers them, completing a packet for
      * every block completed.
      *
      * @param input the samples, of any length
-     * @param output receives zero or more packets
      * @throws IllegalArgumentException if the input rate or layout differs from the encoder's
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(AudioBuffer input, Consumer<Packet> output) {
+    public void encode(AudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout()
@@ -336,27 +339,25 @@ public final class FlacEncoder implements AudioEncoder {
                     target[pending + i] = quantize(plane[consumed + i], scale);
                 }
             }
-            advance(count, output);
+            advance(count);
             consumed += count;
         }
     }
 
     /**
-     * Buffers planar integer samples, emitting a packet for every block completed.
+     * Buffers planar integer samples, completing a packet for every block completed.
      *
      * @param samples one array per channel
      * @param offset the index of the first sample in every array
      * @param count the number of samples per channel
-     * @param output receives zero or more packets
      * @throws NullPointerException if a channel array is {@code null}
      * @throws IllegalArgumentException if the channel count differs from the layout's or a sample
      * is outside the sample size's range
      * @throws IndexOutOfBoundsException if the range exceeds a channel array
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
-    public void encode(int[][] samples, int offset, int count, Consumer<Packet> output) {
+    public void encode(int[][] samples, int offset, int count) {
         Objects.requireNonNull(samples, "samples");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         if (samples.length != channels) {
             throw new IllegalArgumentException(samples.length + " channel arrays for " + channels + " channels");
@@ -371,7 +372,7 @@ public final class FlacEncoder implements AudioEncoder {
             for (var c = 0; c < channels; c++) {
                 System.arraycopy(samples[c], offset + consumed, frames.input(c), pending, chunk);
             }
-            advance(chunk, output);
+            advance(chunk);
             consumed += chunk;
         }
     }
@@ -387,22 +388,20 @@ public final class FlacEncoder implements AudioEncoder {
     }
 
     /**
-     * Buffers an integer block, emitting a packet for every block completed.
+     * Buffers an integer block, completing a packet for every block completed.
      *
      * <p>Samples of the configured sample size are coded unchanged; samples of a smaller size are
      * shifted left to it and samples of a larger size rounded to it (to nearest, ties toward
      * positive infinity) and clamped. A rejected block leaves the encoder unchanged.
      *
      * @param input the samples, of any length
-     * @param output receives zero or more packets
      * @throws IllegalArgumentException if the input rate or layout differs from the encoder's, or a
      * sample is outside the range of the input's sample size
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     @Override
-    public void encode(IntegerAudioBuffer input, Consumer<Packet> output) {
+    public void encode(IntegerAudioBuffer input) {
         Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout()
@@ -410,7 +409,7 @@ public final class FlacEncoder implements AudioEncoder {
         }
         var bits = input.bitsPerSample();
         if (bits == bitsPerSample) {
-            encode(input.planes(), 0, input.frames(), output);
+            encode(input.planes(), 0, input.frames());
             return;
         }
         var planes = input.planes();
@@ -437,25 +436,23 @@ public final class FlacEncoder implements AudioEncoder {
                     }
                 }
             }
-            advance(count, output);
+            advance(count);
             consumed += count;
         }
     }
 
     /**
-     * Buffers interleaved integer samples, emitting a packet for every block completed.
+     * Buffers interleaved integer samples, completing a packet for every block completed.
      *
      * @param samples the samples, channel by channel within each sample frame
      * @param offset the index of the first sample
      * @param count the number of sample frames
-     * @param output receives zero or more packets
      * @throws IllegalArgumentException if a sample is outside the sample size's range
      * @throws IndexOutOfBoundsException if the range exceeds the array
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
-    public void encodeInterleaved(int[] samples, int offset, int count, Consumer<Packet> output) {
+    public void encodeInterleaved(int[] samples, int offset, int count) {
         Objects.requireNonNull(samples, "samples");
-        Objects.requireNonNull(output, "output");
         checkOpen();
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, channels), samples.length);
         checkRange(samples, offset, count * channels);
@@ -469,37 +466,39 @@ public final class FlacEncoder implements AudioEncoder {
                     target[pending + i] = samples[source];
                 }
             }
-            advance(chunk, output);
+            advance(chunk);
             consumed += chunk;
         }
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
      * Encodes the buffered samples as a final frame without padding and completes the codec
      * configuration; later calls do nothing.
-     *
-     * @param output receives zero or one packet
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
         if (finalHeader != null) {
             return;
         }
         if (pending > 0) {
-            emit(pending, output);
+            emit(pending);
         }
         finalHeader = header(true);
     }
 
     /**
-     * Rejects input after {@link #flush(Consumer)}.
+     * Rejects input after {@link #finish()}.
      *
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
     private void checkOpen() {
         if (finalHeader != null) {
-            throw new IllegalStateException("the encoder was flushed");
+            throw new IllegalStateException("the encoder was finished");
         }
     }
 
@@ -569,12 +568,11 @@ public final class FlacEncoder implements AudioEncoder {
      * Accounts for samples copied into the frame encoder's input and encodes the block once full.
      *
      * @param count the number of samples per channel added
-     * @param output the packet consumer
      */
-    private void advance(int count, Consumer<Packet> output) {
+    private void advance(int count) {
         pending += count;
         if (pending == blockSize) {
-            emit(blockSize, output);
+            emit(blockSize);
         }
     }
 
@@ -582,9 +580,8 @@ public final class FlacEncoder implements AudioEncoder {
      * Encodes the buffered block and emits its packet.
      *
      * @param size the number of samples per channel
-     * @param output the packet consumer
      */
-    private void emit(int size, Consumer<Packet> output) {
+    private void emit(int size) {
         digest(size);
         var frame = frames.encode(size, frameCount);
         if (frameCount == frameOffsets.length) {
@@ -598,7 +595,7 @@ public final class FlacEncoder implements AudioEncoder {
         var pts = samplesWritten;
         samplesWritten += size;
         pending = 0;
-        output.accept(new Packet(0, frame, pts, pts, size, true));
+        packets.add(new Packet(0, frame, pts, pts, size, true));
     }
 
     /**

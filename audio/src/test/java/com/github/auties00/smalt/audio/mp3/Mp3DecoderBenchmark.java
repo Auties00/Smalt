@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -43,7 +44,7 @@ public class Mp3DecoderBenchmark {
         var sum = new double[1];
         try (var decoder = new Mp3Decoder(track)) {
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> sum[0] += buffer.plane(0)[100]);
+                Codecs.decode(decoder, packet, buffer -> sum[0] += buffer.plane(0)[100]);
             }
         }
         return sum[0];

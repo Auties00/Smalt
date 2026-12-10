@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -57,14 +58,16 @@ class OpusConcealmentTest {
             for (var i = 0; i < 40; i++) {
                 if (i >= 20 && i < 24) {
                     if (i == 20) {
-                        assertEquals(4 * 960, concealing.conceal(4 * 960, buffer -> viaConceal.add(left(buffer))));
+                        assertEquals(4 * 960, Codecs.conceal(concealing, 4 * 960,
+                                buffer -> viaConceal.add(left(buffer))));
                     }
-                    empty.decode(new Packet(1, new byte[0], Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 960, false),
+                    Codecs.decode(empty,
+                            new Packet(1, new byte[0], Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 960, false),
                             buffer -> viaPackets.add(left(buffer)));
                     continue;
                 }
-                concealing.decode(packets.get(i), buffer -> viaConceal.add(left(buffer)));
-                empty.decode(packets.get(i), buffer -> viaPackets.add(left(buffer)));
+                Codecs.decode(concealing, packets.get(i), buffer -> viaConceal.add(left(buffer)));
+                Codecs.decode(empty, packets.get(i), buffer -> viaPackets.add(left(buffer)));
             }
         }
         assertArrayEquals(flatten(viaPackets), flatten(viaConceal));
@@ -77,7 +80,7 @@ class OpusConcealmentTest {
         try (var decoder = new OpusDecoder(encoded.track())) {
             var skip = (int) (48000L * preSkip(encoded) / 48000);
             var handed = new int[1];
-            var first = decoder.conceal(960, buffer -> {
+            var first = Codecs.conceal(decoder, 960, buffer -> {
                 handed[0] += buffer.frames();
                 for (var i = 0; i < buffer.frames(); i++) {
                     assertEquals(0, buffer.plane(0)[i], "silence before the first packet");
@@ -85,11 +88,11 @@ class OpusConcealmentTest {
             });
             assertEquals(960 - skip, first);
             assertEquals(first, handed[0]);
-            decoder.decode(encoded.packets().get(1), buffer -> { });
-            assertEquals(120, decoder.conceal(100, buffer -> { }));
-            assertEquals(960, decoder.conceal(1000, buffer -> { }));
-            assertEquals(48000, decoder.conceal(48000, buffer -> { }));
-            assertThrows(IllegalArgumentException.class, () -> decoder.conceal(0, buffer -> { }));
+            Codecs.decode(decoder, encoded.packets().get(1), buffer -> { });
+            assertEquals(120, Codecs.conceal(decoder, 100, buffer -> { }));
+            assertEquals(960, Codecs.conceal(decoder, 1000, buffer -> { }));
+            assertEquals(48000, Codecs.conceal(decoder, 48000, buffer -> { }));
+            assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(decoder, 0, buffer -> { }));
             assertTrue(decoder.supportsConcealment());
         }
     }
@@ -100,7 +103,7 @@ class OpusConcealmentTest {
         var encoded = stream(16000, 1, OpusApplication.VOIP, 16000);
         var decoder = new OpusDecoder(encoded.track());
         decoder.close();
-        assertThrows(IllegalStateException.class, () -> decoder.conceal(320, buffer -> { }));
+        assertThrows(IllegalStateException.class, () -> Codecs.conceal(decoder, 320, buffer -> { }));
     }
 
     static int preSkip(PacketLoss.Encoded encoded) {

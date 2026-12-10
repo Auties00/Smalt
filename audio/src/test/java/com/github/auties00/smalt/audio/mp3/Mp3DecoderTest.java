@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -30,7 +31,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -178,8 +178,8 @@ class Mp3DecoderTest {
             var perFrame = decodeBytes(data);
             var output = new AudioPipeline.FloatList();
             try (var decoder = new Mp3Decoder(track(Codec.MP3))) {
-                decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> append(buffer, output));
-                decoder.flush(buffer -> append(buffer, output));
+                Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> append(buffer, output));
+                Codecs.finish(decoder, buffer -> append(buffer, output));
             }
             assertArrayEquals(perFrame, output.toArray());
         }
@@ -190,30 +190,17 @@ class Mp3DecoderTest {
             var data = Fixtures.read(Mp3Fixtures.lame(22050, 1, 0.2, "-b:a", "32k", "-write_xing", "0", "-id3v2_version", "0"));
             try (var decoder = new Mp3Decoder(track(Codec.MP3))) {
                 assertEquals(0, decoder.sampleRate());
-                decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, data, 0, 0, 0, true), buffer -> {
                 });
                 assertEquals(22050, decoder.sampleRate());
                 assertEquals(ChannelLayout.MONO, decoder.layout());
                 assertThrows(MediaException.Malformed.class,
-                        () -> decoder.decode(new Packet(0, new byte[]{1, 2, 3, 4, 5}, 0, 0, 0, true), buffer -> {
+                        () -> Codecs.decode(decoder, new Packet(0, new byte[]{1, 2, 3, 4, 5}, 0, 0, 0, true),
+                                buffer -> {
                         }));
                 assertThrows(MediaException.Malformed.class,
-                        () -> decoder.decode(new Packet(0, new byte[2], 0, 0, 0, true), buffer -> {
+                        () -> Codecs.decode(decoder, new Packet(0, new byte[2], 0, 0, 0, true), buffer -> {
                         }));
-            }
-        }
-
-        @Test
-        @DisplayName("an exception of the output consumer reaches the caller unchanged")
-        void consumerFailure() {
-            var data = Fixtures.read(Mp3Fixtures.lame(44100, 2, 0.2, "-b:a", "128k", "-write_xing", "0", "-id3v2_version", "0"));
-            var failure = new IllegalStateException("consumer");
-            try (var decoder = new Mp3Decoder(track(Codec.MP3))) {
-                var thrown = assertThrows(IllegalStateException.class,
-                        () -> decoder.decode(new Packet(0, data, 0, 0, 0, true), buffer -> {
-                            throw failure;
-                        }));
-                assertSame(failure, thrown);
             }
         }
 
@@ -227,7 +214,7 @@ class Mp3DecoderTest {
             frame[2] = (byte) 0xA4;
             try (var decoder = new Mp3Decoder(track(Codec.MP3))) {
                 assertThrows(MediaException.Unsupported.class,
-                        () -> decoder.decode(new Packet(0, frame, 0, 0, 0, true), buffer -> {
+                        () -> Codecs.decode(decoder, new Packet(0, frame, 0, 0, 0, true), buffer -> {
                         }));
             }
         }
@@ -256,7 +243,7 @@ class Mp3DecoderTest {
                 found = true;
                 var blocks = new ArrayList<float[]>();
                 try (var decoder = new Mp3Decoder(track(Codec.MP3))) {
-                    decoder.decode(packets.get(start), buffer -> blocks.add(buffer.plane(0).clone()));
+                    Codecs.decode(decoder, packets.get(start), buffer -> blocks.add(buffer.plane(0).clone()));
                     assertEquals(1, blocks.size());
                     for (var i = 0; i < 1152; i++) {
                         assertEquals(0.0f, blocks.getFirst()[i]);
@@ -296,14 +283,14 @@ class Mp3DecoderTest {
         void limits() {
             try (var decoder = new Mp3Decoder(track(), AudioDecoderOptions.builder().preferredSampleRate(8000).build())) {
                 var frames = new int[1];
-                decoder.decode(stereoFrame(), buffer -> frames[0] += buffer.frames());
+                Codecs.decode(decoder, stereoFrame(), buffer -> frames[0] += buffer.frames());
                 assertEquals(1152, frames[0]);
                 assertEquals(2, decoder.layout().channels());
                 assertEquals(44100, decoder.sampleRate());
             }
             var mono = AudioDecoderOptions.builder().limits(MediaLimits.builder().maxChannels(1).build()).build();
             try (var decoder = new Mp3Decoder(track(), mono)) {
-                assertThrows(MediaException.LimitExceeded.class, () -> decoder.decode(stereoFrame(), buffer -> {
+                assertThrows(MediaException.LimitExceeded.class, () -> Codecs.decode(decoder, stereoFrame(), buffer -> {
                 }));
             }
             assertThrows(NullPointerException.class, () -> new Mp3Decoder(track(), (AudioDecoderOptions) null));

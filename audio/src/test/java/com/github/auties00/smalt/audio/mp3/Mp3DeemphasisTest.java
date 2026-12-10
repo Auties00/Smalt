@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -89,8 +90,8 @@ class Mp3DeemphasisTest {
         var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 48000, 48000, 61);
         var encoder = new Mp3Encoder(options);
         var packets = new ArrayList<Packet>();
-        encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), packets::add);
-        encoder.flush(packets::add);
+        Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), packets::add);
+        Codecs.finish(encoder, packets::add);
         var out = new ArrayList<Packet>();
         for (var packet : packets) {
             var data = packet.data().clone();
@@ -105,7 +106,7 @@ class Mp3DeemphasisTest {
                 Mp3DecoderOptions.builder().deemphasis(deemphasis).build());
         var buffers = new ArrayList<float[][]>();
         for (var packet : packets) {
-            decoder.decode(packet, buffer -> {
+            Codecs.decode(decoder, packet, buffer -> {
                 var planes = new float[buffer.channels()][];
                 for (var c = 0; c < planes.length; c++) {
                     planes[c] = Arrays.copyOf(buffer.plane(c), buffer.frames());
@@ -113,7 +114,7 @@ class Mp3DeemphasisTest {
                 buffers.add(planes);
             });
         }
-        decoder.flush(buffer -> {
+        Codecs.finish(decoder, buffer -> {
         });
         return buffers;
     }

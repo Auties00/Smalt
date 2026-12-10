@@ -86,23 +86,28 @@ try (var source = MediaSource.of(Path.of("song.wav"));
              .vbr(2)
              .build())) {
     for (var block = reader.read(); block != null; block = reader.read()) {
-        encoder.encode(block, packets::add);
+        encoder.encode(block);
     }
-    encoder.flush(packets::add);
+    encoder.finish();
+    for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+        packets.add(packet);
+    }
 }
 ```
 
 ### Read FLAC samples as exact integers
 
-`decodeIntegers` hands you the stored samples, with no trip through floating point.
+`pollIntegers` returns the stored samples, with no trip through floating point.
 
 ```java
 try (var source = MediaSource.of(Path.of("song.flac"));
      var demuxer = Containers.openDemuxer(source);
      var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
     for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-        decoder.decodeIntegers(packet, block ->
-                System.out.println(block.frames() + " samples of " + decoder.bitsPerSample() + " bits"));
+        decoder.decode(packet);
+        for (var block = decoder.pollIntegers(); block != null; block = decoder.pollIntegers()) {
+            System.out.println(block.frames() + " samples of " + block.bitsPerSample() + " bits");
+        }
     }
 }
 ```
@@ -250,7 +255,7 @@ Usual files: `.flac`, `.m4a` and `.caf` (ALAC), plus Matroska and MP4 tracks ([c
   lowpass, impulse block bias and coupling, byte-identical to libvorbis 1.3.7.
 - **FLAC decode:** all of RFC 9639; MD5 check when `verifyIntegrity` is on (`md5Verified()`).
 - **FLAC encode:** levels 0-8 with libFLAC's choices; 3 stereo modes, LPC up to order 32, apodizations.
-- **FLAC file layout:** seek table and padding; write the final STREAMINFO with `updateCodecConfig` after `flush`.
+- **FLAC file layout:** seek table and padding; write the final STREAMINFO with `updateCodecConfig` after `finish`.
 - **ALAC decode:** 4-32 bit, 1-8 channels, from MP4 `alac` and Matroska `A_ALAC`.
 - **ALAC encode:** 16, 20, 24 or 32 bit, 1-8 channels, frames of 16 to 65536 samples (default 4096), fast mode.
 - **Exact output:** FLAC and ALAC give integers or doubles with `decodeIntegers` and `decodeDoubles`.

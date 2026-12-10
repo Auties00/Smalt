@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.container.raw.RawMuxer;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -77,11 +78,12 @@ final class FlacEncoding {
         var chunk = 1;
         while (position < length) {
             var count = Math.min(length - position, chunk);
-            encoder.encode(samples, position, count, packets::add);
+            encoder.encode(samples, position, count);
+            Codecs.drain(encoder, packets::add);
             position += count;
             chunk = chunk * 3 + 7;
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return new Encoded(packets, initial, encoder.codecConfig().orElseThrow());
     }
 
@@ -102,7 +104,7 @@ final class FlacEncoding {
         var out = new int[channels][total];
         var position = new int[1];
         for (var packet : encoded.packets()) {
-            decoder.decodeIntegers(packet, block -> {
+            Codecs.decodeIntegers(decoder, packet, block -> {
                 for (var c = 0; c < channels; c++) {
                     System.arraycopy(block.plane(c), 0, out[c], position[0], block.frames());
                 }

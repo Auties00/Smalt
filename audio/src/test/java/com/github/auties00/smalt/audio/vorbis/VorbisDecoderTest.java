@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.LsbBitWriter;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -58,7 +59,7 @@ class VorbisDecoderTest {
         var result = new ArrayList<float[][]>();
         for (var data : packets) {
             var holder = new float[1][][];
-            decoder.decode(packet(data), buffer -> {
+            Codecs.decode(decoder, packet(data), buffer -> {
                 var copy = new float[buffer.channels()][buffer.frames()];
                 for (var c = 0; c < copy.length; c++) {
                     System.arraycopy(buffer.plane(c), 0, copy[c], 0, buffer.frames());
@@ -159,7 +160,8 @@ class VorbisDecoderTest {
             var recovered = new ArrayList<float[][]>();
             for (var i = 0; i < packets.size(); i++) {
                 if (i == 3) {
-                    assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(bad), buffer -> fail()));
+                    assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(bad),
+                            buffer -> fail()));
                 }
                 recovered.addAll(decodeAll(decoder, List.of(packets.get(i))));
             }
@@ -175,7 +177,8 @@ class VorbisDecoderTest {
                 stream.modes.add(new VorbisStreamBuilder.ModeSpec(true, 0));
             }
             var decoder = new VorbisDecoder(stream.track());
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(new byte[]{0x02}), buffer -> fail()));
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet(new byte[]{0x02}),
+                    buffer -> fail()));
         }
 
         @Test
@@ -189,7 +192,7 @@ class VorbisDecoderTest {
             }
             var decoder = new VorbisDecoder(stream.track());
             var first = decodeAll(decoder, packets);
-            decoder.flush(buffer -> fail("flush must not emit"));
+            Codecs.finish(decoder, buffer -> fail("flush must not emit"));
             var second = decodeAll(decoder, packets);
             assertSamePackets(first, second);
             assertNull(second.getFirst());
@@ -202,10 +205,11 @@ class VorbisDecoderTest {
             var random = new Random(13);
             var full = audioPacket(random, 1, 1, true, 3, 200);
             var decoder = new VorbisDecoder(stream.track());
-            decoder.decode(packet(full), buffer -> fail("first packet primes"));
+            Codecs.decode(decoder, packet(full), buffer -> fail("first packet primes"));
             for (var length = 1; length <= full.length; length++) {
                 var counted = new int[1];
-                decoder.decode(packet(java.util.Arrays.copyOf(full, length)), buffer -> counted[0] = buffer.frames());
+                Codecs.decode(decoder, packet(java.util.Arrays.copyOf(full, length)),
+                        buffer -> counted[0] = buffer.frames());
                 assertEquals(1024, counted[0], "prefix " + length);
             }
         }

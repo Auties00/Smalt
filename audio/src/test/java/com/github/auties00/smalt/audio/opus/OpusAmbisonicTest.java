@@ -14,6 +14,7 @@ import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -359,8 +360,8 @@ class OpusAmbisonicTest {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, HEAD_LOCKED).build());
         var planes = planeWave(HEAD_LOCKED, 30);
         var packets = new ArrayList<Packet>();
-        encoder.encode(new AudioBuffer(HEAD_LOCKED, 48000, planes, 960), packets::add);
-        assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(
+        Codecs.encode(encoder, new AudioBuffer(HEAD_LOCKED, 48000, planes, 960), packets::add);
+        assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder, new AudioBuffer(
                 ChannelLayout.defaultFor(6), 48000, planes, 960), packets::add));
         assertEquals(HEAD_LOCKED, encoder.layout());
     }

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.vorbis;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -46,9 +47,9 @@ public class VorbisEncoderBenchmark {
         var bytes = new long[1];
         var encoder = new VorbisEncoder(VorbisEncoderOptions.ofQuality(quality));
         for (var block : blocks) {
-            encoder.encode(block, packet -> bytes[0] += packet.size());
+            Codecs.encode(encoder, block, packet -> bytes[0] += packet.size());
         }
-        encoder.flush(packet -> bytes[0] += packet.size());
+        Codecs.finish(encoder, packet -> bytes[0] += packet.size());
         return bytes[0];
     }
 }

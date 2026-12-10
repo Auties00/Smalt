@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.vorbis;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ class VorbisConcealmentTest {
         assertEquals(reference.length(), lossy.length());
         var decoder = new VorbisDecoder(encoded.track());
         var handed = new int[1];
-        var silent = decoder.conceal(10, buffer -> {
+        var silent = Codecs.conceal(decoder, 10, buffer -> {
             handed[0] += buffer.frames();
             for (var i = 0; i < buffer.frames(); i++) {
                 assertEquals(0, buffer.plane(0)[i]);
@@ -77,7 +78,7 @@ class VorbisConcealmentTest {
         });
         assertEquals(handed[0], silent);
         assertTrue(silent > 0, "a span before the first packet is concealed with silence");
-        assertThrows(IllegalArgumentException.class, () -> decoder.conceal(0, buffer -> { }));
+        assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(decoder, 0, buffer -> { }));
     }
 
     @Test
@@ -87,10 +88,10 @@ class VorbisConcealmentTest {
         var packets = encoded.packets();
         var decoder = new VorbisDecoder(encoded.track());
         for (var i = 0; i < 30; i++) {
-            decoder.decode(packets.get(i), buffer -> { });
+            Codecs.decode(decoder, packets.get(i), buffer -> { });
         }
         var energies = new java.util.ArrayList<Double>();
-        decoder.conceal(48000, buffer -> energies.add(PacketLoss.energy(new float[][]{buffer.plane(0)}, 0,
+        Codecs.conceal(decoder, 48000, buffer -> energies.add(PacketLoss.energy(new float[][]{buffer.plane(0)}, 0,
                 buffer.frames())));
         assertTrue(energies.size() > 8, "the span is concealed block by block");
         assertTrue(energies.get(1) > 0, "the second concealed block is heard");

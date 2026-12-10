@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.ogg.OggDemuxer;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -346,7 +347,7 @@ class VorbisEncoderTest {
         void tinyInputs() {
             var encoder = new VorbisEncoder();
             var packets = new ArrayList<Packet>();
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertTrue(packets.isEmpty());
             var one = new VorbisEncoder();
             var onePackets = VorbisEncoding.encode(one, new float[][]{{0.5f}, {-0.5f}}, 1);
@@ -358,13 +359,16 @@ class VorbisEncoderTest {
         @DisplayName("rejects a mismatched input and input after flush")
         void misuse() {
             var encoder = new VorbisEncoder();
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 44100, 16), packet -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.MONO, 44100, 16), packet -> {
             }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, 16), packet -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.STEREO, 48000, 16), packet -> {
             }));
-            encoder.flush(packet -> {
+            Codecs.finish(encoder, packet -> {
             });
-            assertThrows(IllegalStateException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 44100, 16), packet -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.STEREO, 44100, 16), packet -> {
             }));
         }
 

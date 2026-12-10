@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -57,7 +58,7 @@ public class FlacDecodeBenchmark {
              var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
-                decoder.decode(packet, buffer -> sum[0] += buffer.frames());
+                Codecs.decode(decoder, packet, buffer -> sum[0] += buffer.frames());
             }
         }
         return sum[0];
@@ -69,7 +70,7 @@ public class FlacDecodeBenchmark {
         var sum = new long[1];
         try (var decoder = new FlacDecoder(track)) {
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> sum[0] += buffer.frames());
+                Codecs.decode(decoder, packet, buffer -> sum[0] += buffer.frames());
             }
         }
         return sum[0];

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.mp3;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -38,12 +39,12 @@ class Mp3DecoderLimitsTest {
     void limits() {
         try (var decoder = new Mp3Decoder(track(), AudioDecoderOptions.defaults())) {
             var frames = new int[1];
-            decoder.decode(stereoFrame(), buffer -> frames[0] += buffer.frames());
+            Codecs.decode(decoder, stereoFrame(), buffer -> frames[0] += buffer.frames());
             assertEquals(1152, frames[0]);
             assertEquals(2, decoder.layout().channels());
         }
         try (var decoder = new Mp3Decoder(track(), AudioDecoderOptions.builder().limits(MONO).build())) {
-            assertThrows(MediaException.LimitExceeded.class, () -> decoder.decode(stereoFrame(), buffer -> {
+            assertThrows(MediaException.LimitExceeded.class, () -> Codecs.decode(decoder, stereoFrame(), buffer -> {
             }));
         }
     }

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -188,9 +189,9 @@ class AlacIntegerOutputTest {
                 var block = new IntegerAudioBuffer[1];
                 var doubleBlock = new DoubleAudioBuffer[1];
                 var floatBlock = new AudioBuffer[1];
-                integers.decodeIntegers(packet, buffer -> block[0] = buffer.copy());
-                doubles.decodeDoubles(packet, buffer -> doubleBlock[0] = buffer.copy());
-                floats.decode(packet, buffer -> floatBlock[0] = buffer.copy());
+                Codecs.decodeIntegers(integers, packet, buffer -> block[0] = buffer.copy());
+                Codecs.decodeDoubles(doubles, packet, buffer -> doubleBlock[0] = buffer.copy());
+                Codecs.decode(floats, packet, buffer -> floatBlock[0] = buffer.copy());
                 var frames = block[0].frames();
                 assertEquals(32, block[0].bitsPerSample());
                 assertEquals(frames, doubleBlock[0].frames());
@@ -286,14 +287,14 @@ class AlacIntegerOutputTest {
             var filled = new int[1];
             Packet packet;
             while ((packet = demuxer.read()) != null) {
-                decoder.decodeIntegers(packet, block -> {
+                Codecs.decodeIntegers(decoder, packet, block -> {
                     for (var c = 0; c < all.length; c++) {
                         System.arraycopy(block.plane(c), 0, all[c], filled[0], block.frames());
                     }
                     filled[0] += block.frames();
                 });
             }
-            decoder.flushIntegers(block -> {
+            Codecs.finishIntegers(decoder, block -> {
             });
             assertTrue(decoder.md5Verified());
             assertEquals(vector.frames(), filled[0]);

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.testkit.audio.TargetBitrate;
 import org.junit.jupiter.api.DisplayName;
@@ -54,11 +55,12 @@ class Mp3TargetBitrateTest {
             var second = new float[][]{java.util.Arrays.copyOfRange(signal[0], 24000, 48000)};
             var packets = new java.util.ArrayList<com.github.auties00.smalt.track.Packet>();
             var buffer = new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 24000, first, 24000);
-            encoder.encode(buffer, packets::add);
+            Codecs.encode(encoder, buffer, packets::add);
             encoder.setTargetBitrate(24000);
-            encoder.encode(new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 24000, second, 24000),
+            Codecs.encode(encoder,
+                    new com.github.auties00.smalt.audio.AudioBuffer(ChannelLayout.MONO, 24000, second, 24000),
                     packets::add);
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1)
                     .codec(com.github.auties00.smalt.track.Codec.MP3)
                     .timeBase(com.github.auties00.smalt.track.Rational.timeBaseOf(24000)).sampleRate(24000)

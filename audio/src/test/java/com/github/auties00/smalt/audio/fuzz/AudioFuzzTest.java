@@ -11,6 +11,7 @@ import com.github.auties00.smalt.audio.opus.OpusDecoder;
 import com.github.auties00.smalt.audio.opus.OpusDecoderOptions;
 import com.github.auties00.smalt.audio.opus.OpusDred;
 import com.github.auties00.smalt.audio.opus.OpusPackets;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
@@ -91,13 +92,14 @@ class AudioFuzzTest {
         var encoder = new AlacEncoder(options.toBuilder().layout(decoder.layout()).build());
         var packets = new ArrayList<Packet>();
         run.step("encode", () -> {
-            encoder.encode(samples, 0, frames, packets::add);
-            encoder.flush(packets::add);
+            encoder.encode(samples, 0, frames);
+            Codecs.drain(encoder, packets::add);
+            Codecs.finish(encoder, packets::add);
         });
         run.step("decode", () -> {
             var position = new int[1];
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                     var scale = Math.scalb(1f, 1 - bits);
                     for (var c = 0; c < channels; c++) {
                         for (var i = 0; i < buffer.frames(); i++) {

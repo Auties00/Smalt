@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -473,7 +474,7 @@ class Mp3EncoderTest {
         void tinyInputs() {
             var encoder = new Mp3Encoder();
             var packets = new ArrayList<Packet>();
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertTrue(packets.isEmpty());
             var one = Mp3Encoding.encode(Mp3EncoderOptions.defaults(), new float[][]{{0.5f}, {-0.5f}});
             assertEquals((1 + Mp3Encoder.DELAY + 1151) / 1152, one.size());
@@ -483,13 +484,16 @@ class Mp3EncoderTest {
         @DisplayName("rejects a mismatched input and input after flush")
         void misuse() {
             var encoder = new Mp3Encoder();
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 44100, 16), packet -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.MONO, 44100, 16), packet -> {
             }));
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, 16), packet -> {
+            assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.STEREO, 48000, 16), packet -> {
             }));
-            encoder.flush(packet -> {
+            Codecs.finish(encoder, packet -> {
             });
-            assertThrows(IllegalStateException.class, () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 44100, 16), packet -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.encode(encoder,
+                    new AudioBuffer(ChannelLayout.STEREO, 44100, 16), packet -> {
             }));
         }
 

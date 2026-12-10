@@ -34,7 +34,7 @@ public final class Codecs {
         drain(decoder, output);
     }
 
-    private static void drain(VideoDecoder decoder, Consumer<? super VideoFrame> output) throws MediaException {
+    public static void drain(VideoDecoder decoder, Consumer<? super VideoFrame> output) throws MediaException {
         for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
             output.accept(frame);
         }
@@ -59,7 +59,7 @@ public final class Codecs {
         return produced;
     }
 
-    private static void drain(AudioDecoder decoder, Consumer<? super AudioBuffer> output) throws MediaException {
+    public static void drain(AudioDecoder decoder, Consumer<? super AudioBuffer> output) throws MediaException {
         for (var block = decoder.poll(); block != null; block = decoder.poll()) {
             output.accept(block);
         }
@@ -113,7 +113,7 @@ public final class Codecs {
         drain(encoder, output);
     }
 
-    private static void drain(VideoEncoder encoder, Consumer<? super Packet> output) {
+    public static void drain(VideoEncoder encoder, Consumer<? super Packet> output) {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }
@@ -139,7 +139,7 @@ public final class Codecs {
         drain(encoder, output);
     }
 
-    private static void drain(AudioEncoder encoder, Consumer<? super Packet> output) {
+    public static void drain(AudioEncoder encoder, Consumer<? super Packet> output) {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }
