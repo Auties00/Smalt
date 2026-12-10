@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.VideoLayer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -112,12 +113,12 @@ class H264Avc3dConformanceTest {
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
                 try {
-                    decoder.decode(H264MvcConformanceTest.packet(nal), output);
+                    Codecs.decode(decoder, H264MvcConformanceTest.packet(nal), output);
                 } catch (MediaException.Unsupported failure) {
                     failures.add(failure);
                 }
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
         }
         return output;
     }

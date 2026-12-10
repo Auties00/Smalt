@@ -7,6 +7,7 @@ import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.sei.MetadataSeiCases;
 import com.github.auties00.smalt.internal.sei.SeiWriter;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -211,9 +212,9 @@ class HevcMetadataSeiTest {
         var options = HevcDecoderOptions.builder().dolbyVisionBaseLayer(true).build();
         try (var decoder = new HevcDecoder(stream.track(), options)) {
             for (var packet : stream.packets()) {
-                decoder.decode(packet, frames::add);
+                Codecs.decode(decoder, packet, frames::add);
             }
-            decoder.flush(frames::add);
+            Codecs.finish(decoder, frames::add);
         }
         return frames;
     }

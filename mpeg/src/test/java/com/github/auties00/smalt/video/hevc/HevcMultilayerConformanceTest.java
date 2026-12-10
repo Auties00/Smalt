@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.nal.NalUnits;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
@@ -281,16 +282,8 @@ class HevcMultilayerConformanceTest {
      */
     static List<Logged> decodeLogged(byte[] stream, int ols, int threads) {
         var result = new ArrayList<Logged>();
-        var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, ols, false,
+        HevcTestStreams.run(new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, ols, false), stream,
                 frame -> result.add(log(frame)));
-        try {
-            for (var nal : HevcTestStreams.nalUnits(stream)) {
-                engine.decodeNal(nal, 0, nal.length);
-            }
-            engine.flush();
-        } finally {
-            engine.close();
-        }
         return result;
     }
 
@@ -401,9 +394,9 @@ class HevcMultilayerConformanceTest {
                 }
             };
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return result;
     }
@@ -681,8 +674,7 @@ class HevcMultilayerConformanceTest {
                 log = new String(entry(zip, "HYBRID_A_QUALCOMM_1-OLS1.opl"), StandardCharsets.UTF_8);
             }
             var result = new ArrayList<Logged>();
-            var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, 1, false,
-                    frame -> result.add(log(frame)));
+            var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, 1, false);
             var supplied = new int[1];
             // the archive keeps the base layer pictures in output order, as the reference decoder reads them
             engine.externalBaseLayer((format, pocLsb) -> {
@@ -699,14 +691,7 @@ class HevcMultilayerConformanceTest {
                 var irap = supplied[0]++ == 0;
                 return new HevcDecoderEngine.ExternalBaseLayer.Picture(frame, irap, HevcNal.IDR_W_RADL);
             });
-            try {
-                for (var nal : HevcTestStreams.nalUnits(stream)) {
-                    engine.decodeNal(nal, 0, nal.length);
-                }
-                engine.flush();
-            } finally {
-                engine.close();
-            }
+            HevcTestStreams.run(engine, stream, frame -> result.add(log(frame)));
             assertLogged(HYBRID + " OLS 1", parseLog(log), result);
         }
     }
@@ -739,9 +724,9 @@ class HevcMultilayerConformanceTest {
                         }
                     };
                     for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                        decoder.decode(HevcTestStreams.packet(nal), sink);
+                        Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
                     }
-                    decoder.flush(sink);
+                    Codecs.finish(decoder, sink);
                 }
             }
             var attached = new ArrayList<byte[]>();
@@ -762,9 +747,9 @@ class HevcMultilayerConformanceTest {
                     colors.add(hex(planes(picture)[0]));
                 };
                 for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                    decoder.decode(HevcTestStreams.packet(nal), sink);
+                    Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(lumas.size(), attached.size(), "one alpha plane per frame");
             assertEquals(separate.size(), attached.size(), "one frame per color picture");

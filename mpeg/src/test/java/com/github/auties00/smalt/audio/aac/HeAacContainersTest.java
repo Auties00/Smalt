@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.caf.CafMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.mpeg.FfmpegPcm;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -44,7 +45,7 @@ class HeAacContainersTest {
             var chunks = new ArrayList<float[][]>();
             try (var decoder = AudioDecoders.create(track)) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, buffer -> {
+                    Codecs.decode(decoder, packet, buffer -> {
                         var copy = new float[buffer.channels()][];
                         for (var c = 0; c < copy.length; c++) {
                             copy[c] = Arrays.copyOf(buffer.plane(c), buffer.frames());
@@ -247,7 +248,7 @@ class HeAacContainersTest {
             var length = new long[1];
             try (var decoder = AudioDecoders.create(track)) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, buffer -> {
+                    Codecs.decode(decoder, packet, buffer -> {
                         assertEquals(track.sampleRate(), buffer.sampleRate(), "buffer rate");
                         if (planes[0] == null) {
                             planes[0] = new float[buffer.channels()][capacity];

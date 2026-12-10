@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -48,9 +49,9 @@ class HevcRealWorldTest {
                 }
             };
             for (var nal : HevcTestStreams.splitAnnexB(Fixtures.read(file))) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         var text = new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(10), List.of("-v", "error", "-i",
                 file.toString(), "-pix_fmt", "yuv420p10le", "-f", "framemd5", "-")), StandardCharsets.US_ASCII);

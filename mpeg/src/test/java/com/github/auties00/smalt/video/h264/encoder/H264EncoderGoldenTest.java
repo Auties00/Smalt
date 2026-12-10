@@ -4,6 +4,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
@@ -189,10 +190,10 @@ class H264EncoderGoldenTest {
                         }
                     }
                 }
-                encoder.encode(new VideoFrame(source.apply(i), pts, 0, false), packet -> update(sha, packet));
+                Codecs.encode(encoder, new VideoFrame(source.apply(i), pts, 0, false), packet -> update(sha, packet));
                 pts += step;
             }
-            encoder.flush(packet -> update(sha, packet));
+            Codecs.finish(encoder, packet -> update(sha, packet));
         }
         return HexFormat.of().formatHex(sha.digest());
     }

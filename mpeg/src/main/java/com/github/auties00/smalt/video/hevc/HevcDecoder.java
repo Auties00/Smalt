@@ -6,8 +6,9 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.internal.codec.ConsumerFailure;
+import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.heif.HeifPictures;
+import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.plane.Narrow;
@@ -35,9 +36,9 @@ import com.github.auties00.smalt.video.hevc.internal.HevcSei;
 import com.github.auties00.smalt.video.hevc.internal.HevcSps;
 import com.github.auties00.smalt.video.hevc.internal.HevcVps;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * A decoder of ITU-T H.265 / MPEG-H HEVC video tracks.
@@ -102,7 +103,7 @@ import java.util.function.Consumer;
  * {@code "dolby vision reconstruction"}, because the base layer of such a stream is coded in a Dolby Vision
  * specific color space; {@link HevcDecoderOptions#dolbyVisionBaseLayer()} decodes it anyway.
  *
- * <p>Frames reach the consumer in output order as {@link YuvPicture}s cropped by the sequence's
+ * <p>Frames come in output order as {@link YuvPicture}s cropped by the sequence's
  * conformance window (and by the VUI's default display window inside it when
  * {@link HevcDecoderOptions#defaultDisplayWindow()} is set), in the stream's chroma format:
  * {@link ChromaFormat#YUV420}, {@link ChromaFormat#YUV422}, {@link ChromaFormat#YUV444} or
@@ -182,8 +183,8 @@ import java.util.function.Consumer;
  * {@link MediaException.Malformed} once its picture is finished; the rest of the picture is still
  * decoded and decoding continues with the next picture. With several threads
  * ({@link HevcDecoderOptions#threads()}), a picture is decoded while later ones are parsed, so the
- * failure of a corrupt picture is raised by the call that outputs it or by {@link #flush(Consumer)}.
- * An exception thrown by the frame consumer reaches the caller unchanged.
+ * failure of a corrupt picture is raised by the polls after the packet that makes it due or after
+ * {@link #finish()}.
  *
  * <p>With several threads, pictures, the wavefront rows of a slice segment and the color planes of
  * a picture coded with separate color planes are decoded
@@ -218,10 +219,23 @@ public final class HevcDecoder implements VideoDecoder {
      */
     private final long trackFrameDuration;
 
+    private final PendingOutput output = new PendingOutput();
+
     /**
-     * The consumer of the call in progress, or {@code null} between calls.
+     * The frames converted from one picture of the engine and not polled yet, whose pictures are all distinct; a
+     * picture may be a view of the engine's. The engine's next picture is taken only once they are polled.
      */
-    private ConsumerFailure<VideoFrame> output;
+    private final ArrayDeque<VideoFrame> ready = new ArrayDeque<>();
+
+    /**
+     * The failure of the last call, raised once the frames it made due are polled, or {@code null}.
+     */
+    private MediaException failure;
+
+    /**
+     * Whether the stream ended and the fields waiting for their pair are due after the engine's pictures.
+     */
+    private boolean finishing;
 
     /**
      * The parity of a top field, whose rows are the even rows of its frame.
@@ -376,6 +390,16 @@ public final class HevcDecoder implements VideoDecoder {
         Yuv16Picture wovenWidePicture;
 
         /**
+         * The 8-bit woven frame released last without its second field, which may still be lent.
+         */
+        YuvPicture releasedPicture;
+
+        /**
+         * The high bit depth woven frame released last without its second field, which may still be lent.
+         */
+        Yuv16Picture releasedWidePicture;
+
+        /**
          * The 8-bit alpha plane of the last frame with alpha, its window size, or {@code null}.
          */
         byte[] alpha8;
@@ -469,7 +493,7 @@ public final class HevcDecoder implements VideoDecoder {
         // overlap when options.threads() allows it
         this.engine = new HevcDecoderEngine(options.limits(), options.hashVerification(),
                 options.threads() == 0 ? ParallelBands.THREADS : options.threads(),
-                options.outputLayerSet().orElse(-1), options.alpha(), this::emit);
+                options.outputLayerSet().orElse(-1), options.alpha());
         engine.rejectDolbyVisionProfile5(!options.dolbyVisionBaseLayer() && dolbyVision == null);
         this.timeBase = track.timeBase();
         this.trackFrameDuration = track.frameRate()
@@ -517,57 +541,116 @@ public final class HevcDecoder implements VideoDecoder {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Packets may follow {@link #finish()}.
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     */
     @Override
-    public void decode(Packet packet, Consumer<VideoFrame> output) {
+    public void decode(Packet packet) {
+        Objects.requireNonNull(packet, "packet");
+        ensureOpen();
+        output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(packet, "packet");
-            Objects.requireNonNull(output, "output");
-            ensureOpen();
-            var handoff = ConsumerFailure.wrap(output);
-            this.output = handoff;
-            try {
-                engine.beginPacket(packet.pts(), packet.duration());
-                var data = packet.data();
-                if (lengthSize > 0
-                        && !(NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
-                    feedLengthPrefixed(data);
-                    engine.endAccessUnit();
-                } else {
-                    NalUnits.forEachAnnexB(data, engine::decodeNal);
-                }
-            } catch (RuntimeException exception) {
-                throw handoff.translate("HEVC packet", exception);
-            } finally {
-                this.output = null;
+            engine.beginPacket(packet.pts(), packet.duration());
+            var data = packet.data();
+            if (lengthSize > 0
+                    && !(NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
+                feedLengthPrefixed(data);
+                engine.endAccessUnit();
+            } else {
+                NalUnits.forEachAnnexB(data, engine::decodeNal);
             }
+        } catch (RuntimeException exception) {
+            failure = Guards.translate("HEVC packet", exception);
         }
+        output.open();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the decoder is closed
+     * @throws MediaException.Malformed {@inheritDoc}
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.LimitExceeded {@inheritDoc}
+     */
     @Override
-    public void flush(Consumer<VideoFrame> output) {
+    public VideoFrame poll() throws MediaException {
+        ensureOpen();
+        if (!output.take()) {
+            return null;
+        }
         try (var _ = ParallelBands.operation(operation)) {
-            Objects.requireNonNull(output, "output");
-            ensureOpen();
-            var handoff = ConsumerFailure.wrap(output);
-            this.output = handoff;
-            try {
-                try {
-                    engine.flush();
-                } finally {
-                    for (var layer : layerOutputs) {
-                        if (layer != null) {
-                            releaseHeldField(layer);
-                            layer.resetPersistence();
-                            layer.alphaWidth = 0;
-                        }
-                    }
-                }
-            } catch (RuntimeException exception) {
-                throw handoff.translate("HEVC stream", exception);
-            } finally {
-                this.output = null;
+            while (ready.isEmpty() && convertNext()) {
+                // some pictures complete no frame, some several
+            }
+        } catch (RuntimeException exception) {
+            while (engine.next() != null) {
+                // returns the pictures still due to the engine
+            }
+            ready.clear();
+            finishing = false;
+            failure = null;
+            throw Guards.translate("HEVC packet", exception);
+        }
+        var frame = ready.poll();
+        if (frame != null) {
+            output.open();
+            return frame;
+        }
+        var raised = failure;
+        if (raised != null) {
+            failure = null;
+            throw raised;
+        }
+        return null;
+    }
+
+    /**
+     * Converts the next picture of the engine, then at the end of the stream the fields still waiting for their pair,
+     * into {@link #ready}.
+     *
+     * @return whether there was anything to convert
+     */
+    private boolean convertNext() {
+        var picture = engine.next();
+        if (picture != null) {
+            convert(picture);
+            return true;
+        }
+        if (!finishing) {
+            return false;
+        }
+        finishing = false;
+        for (var layer : layerOutputs) {
+            if (layer != null) {
+                releaseHeldField(layer);
+                layer.resetPersistence();
+                layer.alphaWidth = 0;
             }
         }
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     */
+    @Override
+    public void finish() {
+        ensureOpen();
+        output.requireDrained();
+        try (var _ = ParallelBands.operation(operation)) {
+            engine.flush();
+        } catch (RuntimeException exception) {
+            failure = Guards.translate("HEVC stream", exception);
+        }
+        finishing = true;
+        output.open();
     }
 
     @Override
@@ -576,6 +659,7 @@ public final class HevcDecoder implements VideoDecoder {
             return;
         }
         closed = true;
+        ready.clear();
         Arrays.fill(layerOutputs, null);
         try (var _ = ParallelBands.operation(operation)) {
             engine.close();
@@ -626,19 +710,19 @@ public final class HevcDecoder implements VideoDecoder {
     }
 
     /**
-     * Converts a decoded picture into a {@link VideoFrame} and hands it to the consumer, or, for a
+     * Converts a decoded picture into a {@link VideoFrame} and makes it ready, or, for a
      * field of a sequence of fields, weaves it into the frame of its pair.
      *
      * <p>When the conformance window crops nothing on the left or top, a frame picture whose
      * samples are already in the requested sample size and depth (8-bit planes, or 16-bit planes of
      * one bit depth with {@link HevcDecoderOptions#highBitDepth()}) is handed out as a view of the
      * engine's planes, with the coded width as its row stride; the engine writes those planes again
-     * only after the consumer returns. Other pictures are copied into a recycled picture, narrowed
+     * only once its next picture is taken. Other pictures are copied into a recycled picture, narrowed
      * when deeper than 8 bits or with the shallower component shifted up when the depths differ.
      *
      * @param frame the engine's picture
      */
-    private void emit(HevcFrame frame) {
+    private void convert(HevcFrame frame) {
         var layer = layerOutput(frame.layerId);
         var sps = frame.sps;
         window(sps);
@@ -653,7 +737,7 @@ public final class HevcDecoder implements VideoDecoder {
         var depthOut = options.highBitDepth() && sps.pictureBitDepth() > 8 ? sps.pictureBitDepth() : 8;
         var hasAlpha = prepareAlpha(layer, frame, windowWidth, windowHeight, depthOut);
         if (sps.fieldSeq || isField(frame.picStruct)) {
-            emitField(layer, frame, source, keyframe, packing, orientation, viewing, metadata, view, hasAlpha);
+            convertField(layer, frame, source, keyframe, packing, orientation, viewing, metadata, view, hasAlpha);
             return;
         }
         releaseHeldField(layer);
@@ -717,7 +801,7 @@ public final class HevcDecoder implements VideoDecoder {
         }
         var duration = frame.duration > 0 ? frame.duration : repeated(frameDuration(sps), frame.picStruct);
         var pts = resolvePts(layer, frame.pts, duration);
-        output.accept(new VideoFrame(result, pts, duration > 0 ? duration : Track.UNKNOWN_DURATION, keyframe,
+        ready.add(new VideoFrame(result, pts, duration > 0 ? duration : Track.UNKNOWN_DURATION, keyframe,
                 sideData));
     }
 
@@ -1086,9 +1170,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @param view the layer the frame names, or {@code null}
      * @param hasAlpha whether the field has an alpha plane in the layer's alpha planes
      */
-    private void emitField(LayerOutput layer, HevcFrame frame, Source source, boolean keyframe,
-                           DisplaySei.FramePackingMessage packing, DisplaySei.OrientationMessage orientation,
-                           FrameSideData viewing, FrameSideData metadata, VideoLayer view, boolean hasAlpha) {
+    private void convertField(LayerOutput layer, HevcFrame frame, Source source, boolean keyframe,
+                              DisplaySei.FramePackingMessage packing, DisplaySei.OrientationMessage orientation,
+                              FrameSideData viewing, FrameSideData metadata, VideoLayer view, boolean hasAlpha) {
         var sps = frame.sps;
         var picStruct = frame.picStruct;
         var parity = switch (picStruct) {
@@ -1113,7 +1197,7 @@ public final class HevcDecoder implements VideoDecoder {
                         : Track.UNKNOWN_DURATION;
                 var result = layer.held;
                 layer.held = null;
-                output.accept(new VideoFrame(finish(layer, result), layer.heldPts, frameDuration, layer.heldKeyframe,
+                ready.add(new VideoFrame(finish(layer, result), layer.heldPts, frameDuration, layer.heldKeyframe,
                         withCaptions(MetadataSei.merge(layer.heldSideData, metadata), frame.closedCaptions)));
                 return;
             }
@@ -1137,7 +1221,7 @@ public final class HevcDecoder implements VideoDecoder {
                 metadata), frame.closedCaptions);
         if (pairedWithPrevious) {
             fillField(target, 1 - parity);
-            output.accept(new VideoFrame(finish(layer, target), pts, duration > 0 ? duration : Track.UNKNOWN_DURATION,
+            ready.add(new VideoFrame(finish(layer, target), pts, duration > 0 ? duration : Track.UNKNOWN_DURATION,
                     keyframe, sideData));
             return;
         }
@@ -1178,7 +1262,7 @@ public final class HevcDecoder implements VideoDecoder {
 
     /**
      * Outputs the field of a layer waiting for its pair, if any, as a frame whose other field is
-     * mid-gray.
+     * mid-gray; the next woven frame takes another picture.
      *
      * @param layer the output state of the layer
      */
@@ -1188,8 +1272,15 @@ public final class HevcDecoder implements VideoDecoder {
             return;
         }
         layer.held = null;
+        if (frame == layer.wovenPicture) {
+            layer.wovenPicture = layer.releasedPicture;
+            layer.releasedPicture = (YuvPicture) frame;
+        } else if (frame == layer.wovenWidePicture) {
+            layer.wovenWidePicture = layer.releasedWidePicture;
+            layer.releasedWidePicture = (Yuv16Picture) frame;
+        }
         fillField(frame, 1 - layer.heldParity);
-        output.accept(new VideoFrame(finish(layer, frame), layer.heldPts,
+        ready.add(new VideoFrame(finish(layer, frame), layer.heldPts,
                 layer.heldDuration > 0 ? layer.heldDuration : Track.UNKNOWN_DURATION, layer.heldKeyframe,
                 layer.heldSideData));
     }

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.amr;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -62,7 +63,7 @@ public class AmrBenchmark {
     public void decode60s(Media media, Blackhole blackhole) {
         try (var decoder = new AmrDecoder(AmrTestSupport.track(media.mode.codec()))) {
             for (var packet : media.packets) {
-                decoder.decode(packet, blackhole::consume);
+                Codecs.decode(decoder, packet, blackhole::consume);
             }
         }
     }

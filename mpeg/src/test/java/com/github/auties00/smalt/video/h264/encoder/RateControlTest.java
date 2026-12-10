@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264.encoder;
 
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
@@ -75,7 +76,7 @@ class RateControlTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = config.encoder()) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
+                Codecs.encode(encoder, new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
                         false), packets::add);
             }
         }

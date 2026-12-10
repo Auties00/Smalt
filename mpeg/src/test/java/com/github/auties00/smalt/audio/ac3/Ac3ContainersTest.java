@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -129,7 +130,7 @@ class Ac3ContainersTest {
         var planes = new ArrayList<ByteArrayOutputStream>();
         try (var decoder = AudioDecoders.create(track)) {
             for (var packet : packets) {
-                decoder.decode(packet, buffer -> {
+                Codecs.decode(decoder, packet, buffer -> {
                     while (planes.size() < buffer.channels()) {
                         planes.add(new ByteArrayOutputStream());
                     }
@@ -292,7 +293,7 @@ class Ac3ContainersTest {
             assertSamePayloads(units(read(input)), packets);
             try (var decoder = AudioDecoders.create(track)) {
                 var channels = new int[1];
-                decoder.decode(packets.getFirst(), buffer -> channels[0] = buffer.channels());
+                Codecs.decode(decoder, packets.getFirst(), buffer -> channels[0] = buffer.channels());
                 assertEquals(8, channels[0]);
                 assertEquals(8, decoder.layout().channels());
             }

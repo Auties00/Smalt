@@ -241,10 +241,10 @@ final class MpegWorkloads {
         return TrainingWorkload.of("hevc-encode-still", () -> {
             for (var picture : pictures) {
                 try (var encoder = new HevcEncoder(WIDTH, HEIGHT, HevcEncoderOptions.forStillPicture())) {
-                    encoder.encode(new VideoFrame(picture, 0, 1, true),
+                    Codecs.encode(encoder, new VideoFrame(picture, 0, 1, true),
                             packet -> {
                             });
-                    encoder.flush(packet -> {
+                    Codecs.finish(encoder, packet -> {
                     });
                 }
             }
@@ -859,9 +859,9 @@ final class MpegWorkloads {
         var packets = new ArrayList<Packet>();
         for (var mode : Arrays.stream(AmrMode.values()).filter(mode -> mode.codec() == Codec.AMR_NB).toList()) {
             encoder.setMode(mode);
-            SyntheticAudio.feed(new float[][]{speech}, block, buffer -> encoder.encode(buffer, packets::add));
+            SyntheticAudio.feed(new float[][]{speech}, block, buffer -> Codecs.encode(encoder, buffer, packets::add));
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioTrack.builder().id(1).codec(Codec.AMR_NB).timeBase(new Rational(1, 8000)).sampleRate(8000)
                 .layout(ChannelLayout.MONO).build();
         return AudioStreams.decodeLossy("amr-nb-decode-loss", packets, new AmrDecoder(track));
@@ -1019,8 +1019,9 @@ final class MpegWorkloads {
         var decoder = new Ac3Decoder(AudioStreams.track(Codec.AC3, 48000, ChannelLayout.STEREO, null));
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        Consumer<Packet> output = packet -> decoder.decode(packet, decoded);
-        return TrainingWorkload.of("ac3", () -> SyntheticAudio.feed(music, block, buffer -> encoder.encode(buffer, output)));
+        Consumer<Packet> output = packet -> Codecs.decode(decoder, packet, decoded);
+        return TrainingWorkload.of("ac3", () -> SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder,
+                buffer, output)));
     }
 
     /**
@@ -1052,8 +1053,9 @@ final class MpegWorkloads {
         var decoder = new Ac3Decoder(AudioStreams.track(Codec.EAC3, 48000, ChannelLayout.STEREO, null));
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        Consumer<Packet> output = packet -> decoder.decode(packet, decoded);
-        return TrainingWorkload.of(name, () -> SyntheticAudio.feed(music, block, buffer -> encoder.encode(buffer, output)));
+        Consumer<Packet> output = packet -> Codecs.decode(decoder, packet, decoded);
+        return TrainingWorkload.of(name, () -> SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder,
+                buffer, output)));
     }
 
     /**
@@ -1072,10 +1074,10 @@ final class MpegWorkloads {
                 Ac3DecoderOptions.builder().preNoiseHoldback(true).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        Consumer<Packet> output = packet -> decoder.decode(packet, decoded);
+        Consumer<Packet> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of("eac3-tpnp-holdback", () -> {
-            SyntheticAudio.feed(music, block, buffer -> encoder.encode(buffer, output));
-            decoder.flush(decoded);
+            SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
+            Codecs.finish(decoder, decoded);
         });
     }
 
@@ -1092,13 +1094,13 @@ final class MpegWorkloads {
         var ac3Encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(192000)
                 .build());
         SyntheticAudio.feed(music, new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES),
-                buffer -> ac3Encoder.encode(buffer, ac3::add));
-        ac3Encoder.flush(ac3::add);
+                buffer -> Codecs.encode(ac3Encoder, buffer, ac3::add));
+        Codecs.finish(ac3Encoder, ac3::add);
         var eac3 = new ArrayList<Packet>();
         var eac3Encoder = new Eac3Encoder(Eac3EncoderOptions.defaults().toBuilder().bitrate(128000).build());
         SyntheticAudio.feed(music, new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES),
-                buffer -> eac3Encoder.encode(buffer, eac3::add));
-        eac3Encoder.flush(eac3::add);
+                buffer -> Codecs.encode(eac3Encoder, buffer, eac3::add));
+        Codecs.finish(eac3Encoder, eac3::add);
         var files = List.of(burstWave(ac3, 1, 6144, 48000), burstWave(eac3, 21, 24576, 192000));
         var middle = (long) (seconds * 500_000);
         return TrainingWorkload.of("iec61937-wav", () -> {
@@ -1224,7 +1226,7 @@ final class MpegWorkloads {
         Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of(name, () -> {
             encoder.setMode(modes.get(modes.size() - 1 - round[0]++ % modes.size()));
-            SyntheticAudio.feed(speech, block, buffer -> encoder.encode(buffer, output));
+            SyntheticAudio.feed(speech, block, buffer -> Codecs.encode(encoder, buffer, output));
         });
     }
 
@@ -1248,7 +1250,7 @@ final class MpegWorkloads {
         return TrainingWorkload.of("amr-nb-dtx-encode", () -> {
             var encoder = encoders[round[0] % encoders.length];
             encoder.setMode(modes.get(round[0]++ / encoders.length % modes.size()));
-            SyntheticAudio.feed(speech, block, buffer -> encoder.encode(buffer, output));
+            SyntheticAudio.feed(speech, block, buffer -> Codecs.encode(encoder, buffer, output));
         });
     }
 
@@ -1271,9 +1273,9 @@ final class MpegWorkloads {
         var packets = new ArrayList<Packet>();
         for (var mode : modes) {
             encoder.setMode(mode);
-            SyntheticAudio.feed(new float[][]{speech}, block, buffer -> encoder.encode(buffer, packets::add));
+            SyntheticAudio.feed(new float[][]{speech}, block, buffer -> Codecs.encode(encoder, buffer, packets::add));
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioTrack.builder().id(1).codec(codec).timeBase(new Rational(1, rate)).sampleRate(rate)
                 .layout(ChannelLayout.MONO).build();
         return AudioStreams.decode(name, packets, new AmrDecoder(track));

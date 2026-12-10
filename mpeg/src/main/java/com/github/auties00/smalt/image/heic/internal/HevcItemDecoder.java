@@ -9,7 +9,6 @@ import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Decodes the HEVC payloads of {@code hvc1} items, layered HEVC {@code lhv1} items and HEVC
@@ -89,23 +88,27 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void open(Consumer<CodedFrame> sink) {
+    void open() {
         close();
         if (outputLayerSet < 0) {
-            engine = new HevcDecoderEngine(limits, false, threads, frame -> sink.accept(new HevcTile(frame)));
-            engine.startAnywhere(decodingItem);
+            engine = new HevcDecoderEngine(limits, false, threads);
         } else {
-            var layer = selectedLayer;
-            engine = new HevcDecoderEngine(limits, false, threads, outputLayerSet, false, frame -> {
-                if (layer < 0 || frame.layerId == layer) {
-                    sink.accept(new HevcTile(frame));
-                }
-            });
+            engine = new HevcDecoderEngine(limits, false, threads, outputLayerSet, false);
             engine.externalBaseLayer(externalBase);
-            engine.startAnywhere(decodingItem);
         }
+        engine.startAnywhere(decodingItem);
         configuration = null;
         lengthSize = 4;
+    }
+
+    @Override
+    CodedFrame next() {
+        for (var frame = engine.next(); frame != null; frame = engine.next()) {
+            if (outputLayerSet < 0 || selectedLayer < 0 || frame.layerId == selectedLayer) {
+                return new HevcTile(frame);
+            }
+        }
+        return null;
     }
 
     @Override

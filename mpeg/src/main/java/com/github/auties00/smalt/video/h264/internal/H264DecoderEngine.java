@@ -39,8 +39,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * concealment, and the dispatch of slice data to {@link SliceDecoder} (ITU-T H.264 7.4.1.2.4,
  * 8.2 and Annex C).
  *
- * <p>The engine is not thread-safe. Frames reach the {@link FrameSink} in output order; a frame
- * handed to the sink is recycled once the sink returns.
+ * <p>The engine is not thread-safe. {@link #next()} returns the frames that became due, in output order; the buffers
+ * of a frame are recycled by the call after the one that returned it.
  *
  * <p>A picture is a frame, an MBAFF frame or a field. The two fields of a frame coded as field
  * pictures share one {@link DecoderFrame}: the first field is stored in the buffer as soon as it
@@ -91,34 +91,80 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class H264DecoderEngine {
     /**
-     * Receives decoded frames in output order.
+     * What an {@link Output} holds.
      */
-    @FunctionalInterface
-    public interface FrameSink {
+    public enum OutputKind {
         /**
-         * Handles one frame; the frame's buffers are reused after the call returns.
-         *
-         * @param frame the frame, with its presentation metadata
+         * A frame of the primary pictures.
          */
-        void output(OutputFrame frame);
+        PRIMARY,
+        /**
+         * A frame of the depth views {@link #decodeDepth} asked for.
+         */
+        DEPTH,
+        /**
+         * A frame of the auxiliary coded pictures {@link #decodeAuxiliary} asked for.
+         */
+        ALPHA,
+        /**
+         * No frame: the access unit of a primary picture carried no auxiliary coded picture, so no {@link #ALPHA}
+         * frame with its key will follow.
+         */
+        NO_ALPHA
     }
 
     /**
-     * Learns that the access unit of a primary picture carried no auxiliary coded picture, so no
-     * auxiliary frame with its key will follow.
+     * One entry of the output of an engine.
      */
-    @FunctionalInterface
-    public interface AuxiliaryListener {
+    public static final class Output {
+        private final OutputKind kind;
+
+        private final OutputFrame frame;
+
+        private final long key;
+
         /**
-         * Handles a primary picture without an auxiliary coded picture.
-         *
-         * @param key the {@link OutputFrame#pairKey()} of the primary picture
+         * The engine that decoded the frame, whose pool the buffers return to, or {@code null} without a frame.
          */
-        void noAuxiliary(long key);
+        private final H264DecoderEngine engine;
+
+        /**
+         * The buffers of the frame, kept from reuse while the entry waits and is lent, or {@code null}.
+         */
+        private final DecoderFrame buffers;
+
+        private Output(OutputKind kind, OutputFrame frame, long key, H264DecoderEngine engine, DecoderFrame buffers) {
+            this.kind = kind;
+            this.frame = frame;
+            this.key = key;
+            this.engine = engine;
+            this.buffers = buffers;
+        }
+
+        /**
+         * {@return what the entry holds}
+         */
+        public OutputKind kind() {
+            return kind;
+        }
+
+        /**
+         * {@return the frame, with its presentation metadata, or {@code null} for {@link OutputKind#NO_ALPHA}}
+         */
+        public OutputFrame frame() {
+            return frame;
+        }
+
+        /**
+         * {@return the {@link OutputFrame#pairKey()} of the frame, or of the primary picture without alpha}
+         */
+        public long key() {
+            return key;
+        }
     }
 
     /**
-     * Describes a decoded frame handed to a {@link FrameSink}: its samples are in the 16-bit
+     * Describes a decoded frame of an {@link Output}: its samples are in the 16-bit
      * planes when the luma bit depth or, with chroma, the chroma bit depth exceeds 8, and in the
      * 8-bit planes otherwise.
      *
@@ -215,9 +261,19 @@ public final class H264DecoderEngine {
     private final MediaLimits limits;
 
     /**
-     * The frame receiver.
+     * The output entries due, in output order, shared with the auxiliary and depth engines.
      */
-    private final FrameSink sink;
+    private final ArrayDeque<Output> outputs;
+
+    /**
+     * What the frames of this engine are output as, or {@code null} when they are not output.
+     */
+    private final OutputKind kind;
+
+    /**
+     * The entry {@link #next()} returned last, whose buffers the next call recycles, or {@code null}.
+     */
+    private Output lent;
 
     /**
      * The sequence parameter sets by id, shared with the {@linkplain #auxEngine auxiliary engine}.
@@ -327,11 +383,6 @@ public final class H264DecoderEngine {
      * The engine decoding the auxiliary coded pictures, or {@code null} when they are skipped.
      */
     private H264DecoderEngine auxEngine;
-
-    /**
-     * Learns of the primary pictures whose access unit carried no auxiliary coded picture.
-     */
-    private AuxiliaryListener auxListener;
 
     /**
      * The key of the primary picture whose access unit is the latest one started, the one the
@@ -760,12 +811,12 @@ public final class H264DecoderEngine {
     private long finishedJobs;
 
     /**
-     * Frames removed from the buffer whose memory may still be read by unfinished jobs.
+     * Frames removed from the buffer whose memory may still be read by unfinished jobs or through the output.
      */
     private final List<DecoderFrame> pendingRelease = new ArrayList<>();
 
     /**
-     * The frames due for output, in output order, whose decoding may still be running.
+     * The frames bumped out, in output order, whose decoding may still be running.
      */
     private final ArrayDeque<DecoderFrame> outputQueue = new ArrayDeque<>();
 
@@ -1037,11 +1088,10 @@ public final class H264DecoderEngine {
      *           pictures of this engine in flight; when the module runs every task on the calling
      *           thread, pictures are decoded on the calling thread as with a single thread.
      * @param limits the resource limits
-     * @param sink receives decoded frames in output order
      * @param threads the most pictures decoded concurrently; 1 decodes on the calling thread
      */
-    public H264DecoderEngine(MediaLimits limits, FrameSink sink, int threads) {
-        this(limits, sink, threads, null, false);
+    public H264DecoderEngine(MediaLimits limits, int threads) {
+        this(limits, OutputKind.PRIMARY, threads, null, false);
     }
 
     /**
@@ -1049,16 +1099,17 @@ public final class H264DecoderEngine {
      * parameter sets.
      *
      * @param limits the resource limits
-     * @param sink receives decoded frames in output order
+     * @param kind what the frames are output as, or {@code null} to output none
      * @param threads the most pictures decoded concurrently; 1 decodes on the calling thread
      * @param primary the engine whose auxiliary coded pictures or depth views this engine decodes, or
      * {@code null} for a primary engine
      * @param depth whether this engine decodes the depth views of {@code primary}
      */
-    private H264DecoderEngine(MediaLimits limits, FrameSink sink, int threads, H264DecoderEngine primary,
+    private H264DecoderEngine(MediaLimits limits, OutputKind kind, int threads, H264DecoderEngine primary,
                               boolean depth) {
         this.limits = limits;
-        this.sink = sink;
+        this.kind = kind;
+        this.outputs = primary != null ? primary.outputs : new ArrayDeque<>();
         this.parallel = threads > 1 && ParallelBands.enabled();
         this.threads = parallel ? threads : 1;
         this.queueDepth = parallel ? 2 * threads : 1;
@@ -1074,34 +1125,30 @@ public final class H264DecoderEngine {
 
     /**
      * Decodes the auxiliary coded pictures that carry alpha (ITU-T H.264 7.4.2.1.2) with an engine
-     * of their own, whose frames reach a sink of their own, each carrying the
-     * {@link OutputFrame#pairKey()} of its primary picture; the primary frames that wait for alpha
+     * of their own, whose frames are output as {@link OutputKind#ALPHA}, each carrying the
+     * {@link OutputFrame#pairKey()} of its primary picture; a primary picture whose access unit carried none
+     * is followed by {@link OutputKind#NO_ALPHA}. The primary frames that wait for alpha
      * name their extension in {@link OutputFrame#auxiliary()}. Without this call auxiliary coded
      * pictures are skipped.
-     *
-     * @param auxSink receives the auxiliary frames in output order
-     * @param listener learns of the primary pictures whose access unit carried no auxiliary picture
      */
-    public void decodeAuxiliary(FrameSink auxSink, AuxiliaryListener listener) {
-        var engine = new H264DecoderEngine(limits, auxSink, threads, this, false);
+    public void decodeAuxiliary() {
+        var engine = new H264DecoderEngine(limits, OutputKind.ALPHA, threads, this, false);
         engine.setLowDelay(lowDelay);
         this.auxEngine = engine;
-        this.auxListener = listener;
     }
 
     /**
      * Decodes the depth views of a multiview stream with depth (ITU-T H.264 Annex H) with an engine of
-     * their own, whose frames reach a sink of their own: the depth views of the views the arguments
+     * their own, whose frames are output as {@link OutputKind#DEPTH}: the depth views of the views the arguments
      * select, with the depth views they predict from. Each depth frame names its view in the
      * {@link VideoLayer#type() DEPTH} layer of its side data. Without this call depth views are skipped.
      *
-     * @param depthSink receives the depth frames in output order
      * @param all whether the depth views of every view are output
      * @param viewIds the {@code view_id}s of the views whose depth views are output when {@code all} is
      * clear; empty for the base view alone
      */
-    public void decodeDepth(FrameSink depthSink, boolean all, int[] viewIds) {
-        var engine = new H264DecoderEngine(limits, depthSink, threads, this, true);
+    public void decodeDepth(boolean all, int[] viewIds) {
+        var engine = new H264DecoderEngine(limits, OutputKind.DEPTH, threads, this, true);
         engine.setLowDelay(lowDelay);
         engine.setViews(all, viewIds);
         engine.viewsRequested = true;
@@ -1124,6 +1171,33 @@ public final class H264DecoderEngine {
         var extension = sps.extension(true);
         if (extension != null && viewExtension == null) {
             selectViews(extension);
+        }
+    }
+
+    /**
+     * Returns the next entry of the output: the frames of the packets so far that are due, also those of a packet whose
+     * decoding failed, then those {@link #flush()} made due.
+     *
+     * @return the entry, whose frame is valid until the next call of this method, or {@code null} when none is due
+     */
+    public Output next() {
+        var returned = lent;
+        if (returned != null && returned.buffers != null) {
+            returned.engine.recycle(returned.buffers);
+        }
+        lent = outputs.poll();
+        return lent;
+    }
+
+    /**
+     * Frees the buffers of a frame the output no longer reads.
+     *
+     * @param frame the buffers, in the decoded picture buffer or waiting for this call
+     */
+    private void recycle(DecoderFrame frame) {
+        frame.awaitingOutput = false;
+        if (!parallel && pendingRelease.remove(frame) && view.activeSps != null) {
+            pool(frame);
         }
     }
 
@@ -1238,6 +1312,8 @@ public final class H264DecoderEngine {
      */
     public void close() {
         pendingPartitions.clear();
+        outputs.clear();
+        lent = null;
         if (auxEngine != null) {
             auxEngine.close();
         }
@@ -1763,7 +1839,7 @@ public final class H264DecoderEngine {
             }
         }
         if (depthEngine == null) {
-            var engine = new H264DecoderEngine(limits, frame -> { }, threads, this, true);
+            var engine = new H264DecoderEngine(limits, null, threads, this, true);
             engine.setLowDelay(lowDelay);
             engine.setViews(false, new int[]{-1});
             engine.maxTemporalId = maxTemporalId;
@@ -3873,12 +3949,12 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Returns a frame buffer to the pool.
+     * Returns a frame buffer to the pool, once no job and no output reads it.
      *
      * @param frame the frame, no longer referenced by the buffer
      */
     private void release(DecoderFrame frame) {
-        if (parallel) {
+        if (parallel || frame.awaitingOutput) {
             frame.releaseAfter = submittedJobs;
             pendingRelease.add(frame);
             return;
@@ -4891,7 +4967,7 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Outputs one frame: hands it to the sink at once when pictures are decoded on the calling
+     * Outputs one frame: makes it due at once when pictures are decoded on the calling
      * thread, and otherwise queues it until its decoding finishes, so that output order never
      * holds back the submission of later pictures.
      *
@@ -4908,7 +4984,7 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Hands the queued frames to the sink in order, stopping at the first one still being
+     * Makes the queued frames due in order, stopping at the first one still being
      * decoded unless asked to wait for it.
      *
      * @param wait whether to wait for every queued frame
@@ -4920,18 +4996,19 @@ public final class H264DecoderEngine {
                 return;
             }
             outputQueue.pollFirst();
-            deliver(frame);
             frame.awaitingOutput = false;
+            deliver(frame);
         }
     }
 
     /**
-     * Hands one decoded frame to the sink, reporting the failures of the jobs that decoded it.
+     * Makes one decoded frame due, reporting the failures of the jobs that decoded it; its buffers are kept until
+     * {@link #next()} moved past it.
      *
      * <p>A frame holding a single field, whose other field was never decoded, is output with the
      * missing field filled with mid-gray samples.
      *
-     * @param frame the picture to hand to the sink
+     * @param frame the picture to output
      */
     private void deliver(DecoderFrame frame) {
         awaitFrame(frame);
@@ -4978,13 +5055,18 @@ public final class H264DecoderEngine {
             sideData = sideData.toBuilder().layer(new VideoLayer(frame.scalableLayer, 0,
                     VideoLayer.Type.PRIMARY)).build();
         }
-        sink.output(new OutputFrame(frame.luma, frame.cb, frame.cr, frame.luma16, frame.cb16, frame.cr16,
+        if (kind == null) {
+            return;
+        }
+        var output = new OutputFrame(frame.luma, frame.cb, frame.cr, frame.luma16, frame.cb16, frame.cr16,
                 frame.bitDepthLuma, frame.bitDepthChroma, frame.lumaStride, frame.chromaStride,
                 frame.lumaOrigin, frame.chromaOrigin, frame.sps, frame.color, frame.pts, frame.duration, frame.keyframe,
                 frame.poc, frame.damaged, grain, frame.poc + (frame.grainPocOffset << 5), sideData, frame.picStruct,
                 frame.pairKey, frame.auxiliary, frame.voIdx,
                 multiview && viewExtension != null && viewExtension.mfcFormatIdc >= 0 ? viewExtension : null,
-                frame.depthLut));
+                frame.depthLut);
+        frame.awaitingOutput = true;
+        outputs.add(new Output(kind, output, frame.pairKey, this, frame));
     }
 
     /**
@@ -5054,12 +5136,12 @@ public final class H264DecoderEngine {
 
     /**
      * Ends the access unit of the latest primary picture for the auxiliary pictures: when it
-     * carried no auxiliary coded slice, the {@link #auxListener} learns that its frame comes
+     * carried no auxiliary coded slice, the output says that its frame comes
      * without alpha.
      */
     private void closeAuxiliaryUnit() {
         if (auxOpenKey >= 0 && !auxOpenSeen) {
-            auxListener.noAuxiliary(auxOpenKey);
+            outputs.add(new Output(OutputKind.NO_ALPHA, null, auxOpenKey, null, null));
         }
         auxOpenKey = -1;
     }

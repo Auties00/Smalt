@@ -28,6 +28,7 @@ import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -187,9 +188,9 @@ public final class ThreadDigest {
             java.util.function.Consumer<com.github.auties00.smalt.video.VideoFrame> sink =
                     frame -> digest.update(ImageOps.toRgba(frame.picture()).pixels());
             for (Packet packet : stream.packets()) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return HexFormat.of().formatHex(digest.digest());
     }

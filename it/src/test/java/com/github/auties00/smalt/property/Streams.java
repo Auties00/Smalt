@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -98,9 +99,9 @@ public final class Streams {
             var duration = encoder.timeBase().denominator() / (encoder.timeBase().numerator() * 25L);
             for (var frame = 0; frame < frames; frame++) {
                 var picture = picture(width, height, frame, 7);
-                encoder.encode(new VideoFrame(picture, frame * duration, duration, frame == 0), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, frame * duration, duration, frame == 0), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var track = VideoTrack.builder()
                     .id(1)
                     .codec(codec)
@@ -166,9 +167,10 @@ public final class Streams {
                 for (var channel = 0; channel < planes.length; channel++) {
                     System.arraycopy(planes[channel], start, chunk[channel], 0, count);
                 }
-                encoder.encode(new AudioBuffer(encoder.layout(), encoder.sampleRate(), chunk, count), packets::add);
+                Codecs.encode(encoder, new AudioBuffer(encoder.layout(), encoder.sampleRate(), chunk, count),
+                        packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var track = AudioTrack.builder()
                     .id(2)
                     .codec(codec)

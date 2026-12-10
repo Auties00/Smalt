@@ -92,7 +92,7 @@ public final class HevcFirstPass {
      */
     public HevcFirstPassStats finish() {
         if (stats == null) {
-            engine.flush(_ -> {
+            engine.finish(_ -> {
                 // the packets of a first pass are discarded
             });
             engine.close();

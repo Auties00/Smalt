@@ -12,6 +12,7 @@ import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReader;
 import com.github.auties00.smalt.subtitle.SubtitleReaderOptions;
 import com.github.auties00.smalt.subtitle.Subtitles;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.subtitle.CaptionScript;
@@ -125,9 +126,9 @@ class H264CaptionTest {
             var video = (VideoTrack) demuxer.tracks().getFirst();
             try (VideoDecoder decoder = video.codec() == Codec.HEVC ? new HevcDecoder(video) : new H264Decoder(video)) {
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                    decoder.decode(packet, frames::add);
+                    Codecs.decode(decoder, packet, frames::add);
                 }
-                decoder.flush(frames::add);
+                Codecs.finish(decoder, frames::add);
             }
         }
         return frames;
@@ -170,9 +171,9 @@ class H264CaptionTest {
             for (var frame : frames) {
                 var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 var side = FrameSideData.builder().closedCaptions(frame).build();
-                encoder.encode(new VideoFrame(picture, Packet.NO_TIMESTAMP, 1, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, Packet.NO_TIMESTAMP, 1, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(frames.length, packets.size());
             for (var packet : packets) {
                 assertArrayEquals(frames[(int) packet.pts()], ClosedCaptions.ccData(track, packet),
@@ -203,9 +204,9 @@ class H264CaptionTest {
             for (var index = 0; index < frames.length; index++) {
                 var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 var side = FrameSideData.builder().closedCaptions(frames[index]).build();
-                encoder.encode(new VideoFrame(picture, index, 1, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, index, 1, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             assertEquals(frames.length, packets.size());
             for (var packet : packets) {
                 assertArrayEquals(frames[(int) packet.pts()], ClosedCaptions.ccData(track, packet),
@@ -228,9 +229,9 @@ class H264CaptionTest {
             for (var index = 0; index < frames.length; index++) {
                 var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 var side = FrameSideData.builder().closedCaptions(frames[index]).build();
-                encoder.encode(new VideoFrame(picture, index, 1, false, side), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, index, 1, false, side), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             for (var packet : packets) {
                 var expected = frames[(int) packet.pts()];
                 assertArrayEquals(expected, ClosedCaptions.ccData(track, packet), "packet " + packet.pts());

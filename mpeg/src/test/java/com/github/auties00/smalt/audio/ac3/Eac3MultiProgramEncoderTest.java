@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.ac3;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,10 +59,17 @@ class Eac3MultiProgramEncoderTest {
     private static List<Packet> encode(List<Eac3EncoderOptions> programs, List<AudioBuffer> inputs) {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Eac3MultiProgramEncoder(programs)) {
-            encoder.encode(inputs, packets::add);
-            encoder.flush(packets::add);
+            encoder.encode(inputs);
+            encoder.finish();
+            drain(encoder, packets);
         }
         return packets;
+    }
+
+    private static void drain(Eac3MultiProgramEncoder encoder, List<Packet> packets) {
+        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+            packets.add(packet);
+        }
     }
 
     private static byte[] alone(Eac3EncoderOptions options, AudioBuffer input) {
@@ -160,7 +168,7 @@ class Eac3MultiProgramEncoderTest {
         var units = Ac3TestSupport.units(stream);
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(com.github.auties00.smalt.track.Codec.EAC3),
                 Ac3DecoderOptions.builder().program(1).build())) {
-            decoder.decode(new Packet(0, units.getFirst(), 0, 0, 1536, true), buffer -> {
+            Codecs.decode(decoder, new Packet(0, units.getFirst(), 0, 0, 1536, true), buffer -> {
             });
             var metadata = decoder.metadata().orElseThrow();
             assertEquals(Ac3ServiceType.COMMENTARY, metadata.serviceType());
@@ -208,17 +216,15 @@ class Eac3MultiProgramEncoderTest {
             assertEquals(256, encoder.delay());
             assertEquals(ChannelLayout.STEREO, encoder.layout(1));
             var input = Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 0.1);
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(List.of(input), packet -> {
-            }));
+            assertThrows(IllegalArgumentException.class, () -> encoder.encode(List.of(input)));
             var shorter = Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 0.05);
-            assertThrows(IllegalArgumentException.class, () -> encoder.encode(List.of(input, shorter), packet -> {
-            }));
+            assertThrows(IllegalArgumentException.class, () -> encoder.encode(List.of(input, shorter)));
             var packets = new ArrayList<Packet>();
-            encoder.encode(List.of(input, input), packets::add);
-            encoder.flush(packets::add);
+            encoder.encode(List.of(input, input));
+            encoder.finish();
+            drain(encoder, packets);
             assertEquals((4800 + 256 + 1535) / 1536, packets.size());
-            assertThrows(IllegalStateException.class, () -> encoder.encode(List.of(input, input), packet -> {
-            }));
+            assertThrows(IllegalStateException.class, () -> encoder.encode(List.of(input, input)));
         }
     }
 }

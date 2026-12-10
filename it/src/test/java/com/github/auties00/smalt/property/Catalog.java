@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleEncoder;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -80,10 +81,10 @@ public final class Catalog {
         var duration = encoder.timeBase().denominator() / (encoder.timeBase().numerator() * 25L);
         var packets = new ArrayList<Packet>();
         for (var frame = 0; frame < 12; frame++) {
-            encoder.encode(new VideoFrame(Streams.picture(64, 64, frame, 7), frame * duration, duration, true),
+            Codecs.encode(encoder, new VideoFrame(Streams.picture(64, 64, frame, 7), frame * duration, duration, true),
                     packet -> packets.add(packet.withTrackId(1)));
         }
-        encoder.flush(packet -> packets.add(packet.withTrackId(1)));
+        Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(1)));
         var track = VideoTrack.builder().id(1).codec(Codec.RAW_VIDEO).timeBase(encoder.timeBase()).width(64)
                 .height(64).frameRate(Streams.FRAME_RATE).codecConfig(encoder.codecConfig().orElseThrow()).build();
         return new Streams.Encoded(track, packets);

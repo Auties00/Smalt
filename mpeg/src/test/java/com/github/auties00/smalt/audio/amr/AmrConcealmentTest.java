@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio.amr;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.audio.PacketLoss;
 import com.github.auties00.smalt.testkit.audio.TargetBitrate;
 import com.github.auties00.smalt.track.Codec;
@@ -56,17 +57,17 @@ class AmrConcealmentTest {
             for (var i = 0; i < 30; i++) {
                 if (i >= 10 && i < 13) {
                     if (i == 10) {
-                        assertEquals(480, concealing.conceal(470, buffer -> add(viaConceal, buffer.plane(0),
+                        assertEquals(480, Codecs.conceal(concealing, 470, buffer -> add(viaConceal, buffer.plane(0),
                                 buffer.frames())));
                     }
-                    empty.decode(new Packet(1, new byte[0], 0, 0, 160, true), buffer -> add(viaPackets,
+                    Codecs.decode(empty, new Packet(1, new byte[0], 0, 0, 160, true), buffer -> add(viaPackets,
                             buffer.plane(0), buffer.frames()));
                     continue;
                 }
-                concealing.decode(packets.get(i), buffer -> add(viaConceal, buffer.plane(0), buffer.frames()));
-                empty.decode(packets.get(i), buffer -> add(viaPackets, buffer.plane(0), buffer.frames()));
+                Codecs.decode(concealing, packets.get(i), buffer -> add(viaConceal, buffer.plane(0), buffer.frames()));
+                Codecs.decode(empty, packets.get(i), buffer -> add(viaPackets, buffer.plane(0), buffer.frames()));
             }
-            assertThrows(IllegalArgumentException.class, () -> concealing.conceal(0, buffer -> { }));
+            assertThrows(IllegalArgumentException.class, () -> Codecs.conceal(concealing, 0, buffer -> { }));
         }
         assertArrayEquals(viaPackets.toArray(), viaConceal.toArray());
     }

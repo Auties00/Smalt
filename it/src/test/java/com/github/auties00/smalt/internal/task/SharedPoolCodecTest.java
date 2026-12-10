@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.webp.WebpAnimationEncoder;
 import com.github.auties00.smalt.image.webp.WebpAnimationEncoderOptions;
 import com.github.auties00.smalt.image.webp.WebpDecoder;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -101,7 +102,7 @@ class SharedPoolCodecTest {
         try (var decoder = new Vp8Decoder(track)) {
             var pts = 0L;
             for (var packet : packets) {
-                decoder.decode(new Packet(1, packet, pts, pts, 1, true), frame -> {
+                Codecs.decode(decoder, new Packet(1, packet, pts, pts, 1, true), frame -> {
                     var picture = (YuvPicture) frame.picture();
                     for (var y = 0; y < HEIGHT; y++) {
                         crc.update(picture.y(), y * picture.yStride(), WIDTH);

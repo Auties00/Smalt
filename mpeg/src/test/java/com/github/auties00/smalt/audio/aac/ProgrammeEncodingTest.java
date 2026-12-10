@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ac3.Ac3Encoder;
 import com.github.auties00.smalt.audio.ac3.Ac3EncoderOptions;
 import com.github.auties00.smalt.audio.ac3.Eac3Encoder;
 import com.github.auties00.smalt.audio.ac3.Eac3EncoderOptions;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -138,8 +139,8 @@ class ProgrammeEncodingTest {
     private static Path aac(String name, AacEncoderOptions options, AudioBuffer input) {
         var encoder = new AacEncoder(options);
         var packets = new ArrayList<Packet>();
-        encoder.encode(input, packets::add);
-        encoder.flush(packets::add);
+        Codecs.encode(encoder, input, packets::add);
+        Codecs.finish(encoder, packets::add);
         return write(name + ".aac", AacTestSupport.writeAdts(encoder.codecConfig().orElseThrow(),
                 packets.stream().map(Packet::data).toList()));
     }
@@ -167,8 +168,8 @@ class ProgrammeEncodingTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, input.layout()).toBuilder().bitrate(bitrate)
                 .build())) {
-            encoder.encode(input, packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, input, packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var mine = quality(input, write(name + ".ac3", concatenate(packets)));
         var theirs = quality(input, ffmpegEncode(name, input, "ac3", bitrate, "ac3"));
@@ -186,8 +187,8 @@ class ProgrammeEncodingTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Eac3Encoder(Eac3EncoderOptions.of(48000, input.layout()).toBuilder().bitrate(bitrate)
                 .build())) {
-            encoder.encode(input, packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, input, packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         var mine = quality(input, write(name + ".eac3", concatenate(packets)));
         var theirs = quality(input, ffmpegEncode(name, input, "eac3", bitrate, "eac3"));

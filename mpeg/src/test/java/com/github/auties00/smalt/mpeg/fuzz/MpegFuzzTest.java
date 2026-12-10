@@ -24,6 +24,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.heic.HeicDecoder;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzGainMaps;
 import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
@@ -110,9 +111,9 @@ class MpegFuzzTest {
                 var part = input.packets().get(index);
                 var pts = index * 3000L;
                 var packet = new Packet(1, part.data(), pts, pts, 3000, part.keyframe() || index == 0);
-                run.step("packet " + index, () -> opened.decode(packet, sink));
+                run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
             }
-            run.step("flush", () -> opened.flush(sink));
+            run.step("flush", () -> Codecs.finish(opened, sink));
         }
     }
 
@@ -190,9 +191,9 @@ class MpegFuzzTest {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = new Packet(1, input.packets().get(index).data(), index * 1024L, index * 1024L, 1024,
                         true);
-                run.step("packet " + index, () -> opened.decode(packet, sink));
+                run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
             }
-            run.step("flush", () -> opened.flush(sink));
+            run.step("flush", () -> Codecs.finish(opened, sink));
         }
     }
 
@@ -246,19 +247,19 @@ class MpegFuzzTest {
                 boolean plainAccepted;
                 if (index % 5 == 4) {
                     var span = 1 + Math.floorMod(part.data().length * 37 + index, 4096);
-                    accepted = run.step("conceal " + index, () -> held.conceal(span, heldSink));
-                    plainAccepted = run.step("plain conceal " + index, () -> plain.conceal(span, plainSink));
+                    accepted = run.step("conceal " + index, () -> Codecs.conceal(held, span, heldSink));
+                    plainAccepted = run.step("plain conceal " + index, () -> Codecs.conceal(plain, span, plainSink));
                 } else {
-                    accepted = run.step("packet " + index, () -> held.decode(packet, heldSink));
-                    plainAccepted = run.step("plain packet " + index, () -> plain.decode(packet, plainSink));
+                    accepted = run.step("packet " + index, () -> Codecs.decode(held, packet, heldSink));
+                    plainAccepted = run.step("plain packet " + index, () -> Codecs.decode(plain, packet, plainSink));
                 }
                 if (accepted != plainAccepted) {
                     throw new IllegalStateException("packet " + index + " accepted " + accepted + " held back and "
                             + plainAccepted + " plain");
                 }
             }
-            run.step("flush", () -> held.flush(heldSink));
-            run.step("plain flush", () -> plain.flush(plainSink));
+            run.step("flush", () -> Codecs.finish(held, heldSink));
+            run.step("plain flush", () -> Codecs.finish(plain, plainSink));
             if (counts[0] != counts[1]) {
                 throw new IllegalStateException("held back decode emitted " + counts[0] + " samples, plain " + counts[1]);
             }
@@ -299,11 +300,11 @@ class MpegFuzzTest {
                 boolean bedAccepted;
                 if (index % 5 == 4) {
                     var span = 1 + Math.floorMod(part.data().length * 37 + index, 4096);
-                    accepted = run.step("conceal " + index, () -> objects.conceal(span, objectSink));
-                    bedAccepted = run.step("bed conceal " + index, () -> bed.conceal(span, bedSink));
+                    accepted = run.step("conceal " + index, () -> Codecs.conceal(objects, span, objectSink));
+                    bedAccepted = run.step("bed conceal " + index, () -> Codecs.conceal(bed, span, bedSink));
                 } else {
-                    accepted = run.step("packet " + index, () -> objects.decode(packet, objectSink));
-                    bedAccepted = run.step("bed packet " + index, () -> bed.decode(packet, bedSink));
+                    accepted = run.step("packet " + index, () -> Codecs.decode(objects, packet, objectSink));
+                    bedAccepted = run.step("bed packet " + index, () -> Codecs.decode(bed, packet, bedSink));
                 }
                 if (accepted != bedAccepted) {
                     if (!accepted) {
@@ -313,8 +314,8 @@ class MpegFuzzTest {
                     throw new IllegalStateException("packet " + index + " accepted with objects only");
                 }
             }
-            run.step("flush", () -> objects.flush(objectSink));
-            run.step("bed flush", () -> bed.flush(bedSink));
+            run.step("flush", () -> Codecs.finish(objects, objectSink));
+            run.step("bed flush", () -> Codecs.finish(bed, bedSink));
             if (counts[0] != counts[1]) {
                 throw new IllegalStateException("object decode emitted " + counts[0] + " samples, bed " + counts[1]);
             }
@@ -431,9 +432,9 @@ class MpegFuzzTest {
                 var frames = Math.min(DECODED_PACKETS, stats.frameCount() + 2);
                 for (var i = 0; i < frames; i++) {
                     picture.y()[i % picture.y().length] = (byte) (40 * i);
-                    encoder.encode(new VideoFrame(picture, i, 0, false), packet -> run.output());
+                    Codecs.encode(encoder, new VideoFrame(picture, i, 0, false), packet -> run.output());
                 }
-                encoder.flush(packet -> run.output());
+                Codecs.finish(encoder, packet -> run.output());
             }
         });
     }

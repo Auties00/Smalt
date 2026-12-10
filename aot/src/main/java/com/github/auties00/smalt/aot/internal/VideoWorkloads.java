@@ -281,7 +281,8 @@ final class VideoWorkloads {
         return TrainingWorkload.of("av1-encode-intra", () -> {
             for (var encoder : encoders) {
                 for (var picture : pictures) {
-                    encoder.encode(new VideoFrame(picture, pts[0]++, 1, true), packet -> Blackhole.consume(packet.size()));
+                    Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, true),
+                            packet -> Blackhole.consume(packet.size()));
                 }
             }
         });

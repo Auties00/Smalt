@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.heic.HeicDecoder;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
@@ -153,9 +154,9 @@ class HevcSeparatePlanesTest {
                 }
             };
             for (var nal : HevcTestStreams.splitAnnexB(vector.stream())) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(vector.frames(), formats.size());
         assertTrue(formats.stream().allMatch(ChromaFormat.YUV444::equals), formats.toString());
@@ -353,9 +354,9 @@ class HevcSeparatePlanesTest {
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
             Consumer<VideoFrame> sink = frame -> frames.add(HevcTestStreams.raw(frame.picture()));
             for (var nal : nals) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }

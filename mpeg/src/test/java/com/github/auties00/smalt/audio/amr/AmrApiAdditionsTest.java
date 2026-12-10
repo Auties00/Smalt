@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -33,7 +34,7 @@ class AmrApiAdditionsTest {
     private static List<float[]> decode(AmrDecoder decoder, List<Packet> packets) {
         var output = new ArrayList<float[]>();
         for (var packet : packets) {
-            decoder.decode(packet, buffer -> {
+            Codecs.decode(decoder, packet, buffer -> {
                 var samples = new float[buffer.frames()];
                 System.arraycopy(buffer.plane(0), 0, samples, 0, samples.length);
                 output.add(samples);
@@ -80,9 +81,9 @@ class AmrApiAdditionsTest {
                     buffer.plane(0)[i] = pcm[offset + i] / 32768f;
                 }
                 buffer.setFrames(count);
-                encoder.encode(buffer, actual::add);
+                Codecs.encode(encoder, buffer, actual::add);
             }
-            encoder.flush(actual::add);
+            Codecs.finish(encoder, actual::add);
         }
         assertEquals(expected.size(), actual.size());
         for (var i = 0; i < expected.size(); i++) {

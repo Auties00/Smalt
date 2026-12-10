@@ -3,11 +3,14 @@ package com.github.auties00.smalt.video.hevc;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
+import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
+import com.github.auties00.smalt.video.hevc.internal.HevcFrame;
 
 import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;
@@ -185,9 +188,9 @@ final class HevcTestStreams {
                 hash(digest, unshift(frame.picture(), lumaShift, chromaShift));
             };
             for (var nal : splitAnnexB(stream)) {
-                decoder.decode(packet(nal), sink);
+                Codecs.decode(decoder, packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return new Result(HexFormat.of().formatHex(digest.digest()), count[0]);
     }
@@ -314,6 +317,26 @@ final class HevcTestStreams {
                 out.write(value);
                 out.write(value >> 8);
             }
+        }
+    }
+
+    /** Decodes a whole Annex B stream with an engine, which it closes; a picture is valid while the consumer runs. */
+    static void run(HevcDecoderEngine engine, byte[] stream, Consumer<HevcFrame> output) {
+        try {
+            for (var nal : nalUnits(stream)) {
+                engine.decodeNal(nal, 0, nal.length);
+                drain(engine, output);
+            }
+            engine.flush();
+            drain(engine, output);
+        } finally {
+            engine.close();
+        }
+    }
+
+    private static void drain(HevcDecoderEngine engine, Consumer<HevcFrame> output) {
+        for (var frame = engine.next(); frame != null; frame = engine.next()) {
+            output.accept(frame);
         }
     }
 }

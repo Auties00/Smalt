@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -277,15 +278,15 @@ class HevcFieldTest {
         Consumer<VideoFrame> sink = frame -> frames.add(md5((Yuv16Picture) frame.picture()));
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), WIDE)) {
             for (var index = 0; index < 3; index++) {
-                decoder.decode(HevcTestStreams.packet(HevcRandomVectors.annexB(units.get(index))), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(HevcRandomVectors.annexB(units.get(index))), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
             assertEquals(List.of(vector.frameMd5s().getFirst(), md5(weave(null, fields.get(2)))), frames);
             frames.clear();
             for (var unit : units) {
-                decoder.decode(HevcTestStreams.packet(HevcRandomVectors.annexB(unit)), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(HevcRandomVectors.annexB(unit)), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(vector.frameMd5s(), frames);
     }

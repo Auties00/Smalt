@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -88,7 +89,8 @@ class AvEffectsTranscodeTest {
                 ColorInfo.BT709_LIMITED);
         var packets = new ArrayList<Packet>();
         for (var index = 0; index < frames; index++) {
-            encoder.encode(new VideoFrame(picture(first + index), index, 1, true), packet -> packets.add(packet.withTrackId(id)));
+            Codecs.encode(encoder, new VideoFrame(picture(first + index), index, 1, true),
+                    packet -> packets.add(packet.withTrackId(id)));
         }
         var track = VideoTrack.builder().id(id).codec(Codec.RAW_VIDEO).timeBase(encoder.timeBase())
                 .codecConfig(encoder.codecConfig().orElse(null)).width(WIDTH).height(HEIGHT).frameRate(FPS)
@@ -100,9 +102,9 @@ class AvEffectsTranscodeTest {
         var layout = ChannelLayout.MONO;
         var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, layout).toBuilder().framesPerPacket(1024).build());
         var packets = new ArrayList<Packet>();
-        encoder.encode(new AudioBuffer(layout, RATE, new float[][]{samples}, samples.length),
+        Codecs.encode(encoder, new AudioBuffer(layout, RATE, new float[][]{samples}, samples.length),
                 packet -> packets.add(packet.withTrackId(id)));
-        encoder.flush(packet -> packets.add(packet.withTrackId(id)));
+        Codecs.finish(encoder, packet -> packets.add(packet.withTrackId(id)));
         var track = AudioTrack.builder().id(id).codec(codec).timeBase(Rational.timeBaseOf(RATE)).duration(samples.length)
                 .sampleRate(RATE).layout(layout).bitsPerSample(encoder.bitsPerSample()).skipSamples(0).build();
         return new Stream(track, packets);

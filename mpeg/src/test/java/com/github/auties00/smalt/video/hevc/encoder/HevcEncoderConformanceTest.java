@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
 import com.github.auties00.smalt.internal.nal.NalUnits;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -72,9 +73,9 @@ class HevcEncoderConformanceTest {
                 if (i == 9) {
                     encoder.requestKeyframe();
                 }
-                encoder.encode(new VideoFrame(pictures.get(i), i * 6000L, 6000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 6000L, 6000, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         assertEquals(frames, packets.size());
         var stream = new Checker();

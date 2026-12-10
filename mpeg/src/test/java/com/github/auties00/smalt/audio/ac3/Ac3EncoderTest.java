@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.internal.StreamInspector;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -85,8 +86,8 @@ class Ac3EncoderTest {
     static List<Packet> encode(Ac3EncoderOptions options, AudioBuffer input) {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Ac3Encoder(options)) {
-            encoder.encode(input, packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, input, packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         return packets;
     }
@@ -379,7 +380,8 @@ class Ac3EncoderTest {
             var options = Ac3EncoderOptions.defaults().toBuilder().dialogueLevel(-27).build();
             var stream = concatenate(encode(options, signal(options.layout(), options.sampleRate(), 0.2)));
             try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.AC3))) {
-                decoder.decode(new Packet(0, Ac3TestSupport.units(stream).getFirst(), 0, 0, 1536, true), buffer -> {
+                Codecs.decode(decoder, new Packet(0, Ac3TestSupport.units(stream).getFirst(), 0, 0, 1536, true),
+                        buffer -> {
                 });
                 assertEquals(-27, decoder.dialogueLevel().orElseThrow());
             }
@@ -390,7 +392,7 @@ class Ac3EncoderTest {
         void rejectsOtherFormats() {
             try (var encoder = new Ac3Encoder(Ac3EncoderOptions.defaults())) {
                 var mono = new AudioBuffer(ChannelLayout.MONO, 48000, 1536);
-                assertThrows(IllegalArgumentException.class, () -> encoder.encode(mono, packet -> {
+                assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder, mono, packet -> {
                 }));
             }
         }

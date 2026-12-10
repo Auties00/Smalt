@@ -29,7 +29,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
     @FunctionalInterface
     interface Output {
         /**
-         * Handles one decoded picture; its buffers may be reused after the call returns.
+         * Handles one decoded picture; its buffers may be reused once {@link DecoderFrame#awaitingOutput} is clear.
          *
          * @param frame the picture
          */
@@ -839,8 +839,12 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      */
     private DecoderFrame obtainFrame(int widthMbs, int heightMbs) {
         DecoderFrame frame = null;
-        while (!framePool.isEmpty() && frame == null) {
-            var candidate = framePool.pollFirst();
+        for (var iterator = framePool.iterator(); frame == null && iterator.hasNext(); ) {
+            var candidate = iterator.next();
+            if (candidate.awaitingOutput) {
+                continue;
+            }
+            iterator.remove();
             if (candidate.mbWidth == widthMbs && candidate.mbHeight == heightMbs) {
                 frame = candidate;
             }

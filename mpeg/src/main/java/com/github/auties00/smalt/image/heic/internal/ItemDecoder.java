@@ -7,7 +7,6 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Decodes the NAL unit payloads of coded image items and sequence samples with a video decoding
@@ -41,11 +40,6 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * an item may be an intra picture that is not a random access point.
      */
     boolean decodingItem;
-
-    /**
-     * The last picture the item decode produced.
-     */
-    private CodedFrame last;
 
     /**
      * Constructs a decoder.
@@ -88,15 +82,17 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     CodedFrame decodeItem(List<byte[]> configurations, List<byte[]> payloads) {
-        last = null;
+        CodedFrame last = null;
         decodingItem = true;
-        open(frame -> last = frame);
+        open();
         try {
             for (var i = 0; i < payloads.size(); i++) {
                 configure(configurations.get(i));
                 feed(payloads.get(i), Packet.NO_TIMESTAMP, 0);
+                last = latest(last);
             }
             flush();
+            last = latest(last);
         } finally {
             close();
             decodingItem = false;
@@ -111,12 +107,31 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
     }
 
     /**
-     * Starts a new decoding state.
+     * Takes the pictures that are due and returns the last one.
      *
-     * @param sink receives the pictures in output order; their samples may be reused once it
-     * returns
+     * @param previous the result when none is due
+     * @return the last picture due, or {@code previous}
      */
-    abstract void open(Consumer<CodedFrame> sink);
+    private CodedFrame latest(CodedFrame previous) {
+        var last = previous;
+        for (var frame = next(); frame != null; frame = next()) {
+            last = frame;
+        }
+        return last;
+    }
+
+    /**
+     * Starts a new decoding state.
+     */
+    abstract void open();
+
+    /**
+     * Returns the next picture that is due, in output order, also after a call that failed.
+     *
+     * @return the picture, whose samples may be reused once this method is called again and another payload is fed,
+     * or {@code null} when none is due
+     */
+    abstract CodedFrame next();
 
     /**
      * Feeds the parameter sets of a configuration record, unless they were fed last.
@@ -139,7 +154,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
     abstract void feed(byte[] data, long pts, long duration);
 
     /**
-     * Outputs every picture still waiting in the engine.
+     * Makes every picture still waiting in the engine due.
      */
     abstract void flush();
 

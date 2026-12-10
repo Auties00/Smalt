@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -146,20 +147,20 @@ class H264RobustnessTest {
         try (decoder) {
             for (var packet : packets) {
                 try {
-                    decoder.decode(packet, DISCARD);
+                    Codecs.decode(decoder, packet, DISCARD);
                 } catch (MediaException expected) {
                     // Corrupt packets may be rejected; decoding continues with the next one.
                 }
             }
             for (var packet : clean) {
                 try {
-                    decoder.decode(packet, collect);
+                    Codecs.decode(decoder, packet, collect);
                 } catch (MediaException expected) {
                     // Leftover corrupt state may fail a packet before the IDR resets it.
                 }
             }
             try {
-                decoder.flush(collect);
+                Codecs.finish(decoder, collect);
             } catch (MediaException expected) {
                 // A picture still in progress may be reported corrupt.
             }
@@ -481,9 +482,10 @@ class H264RobustnessTest {
         var slices = units.stream().flatMap(List::stream).filter(nal -> (nal[0] & 0x1F) == 5 || (nal[0] & 0x1F) == 1).toList();
         var track = H264TestStreams.track(Optional.empty(), Optional.empty());
         try (var decoder = new H264Decoder(track)) {
-            assertThrows(MediaException.Malformed.class, () -> decoder.decode(new Packet(1, H264TestStreams.annexB(List.of(slices.getFirst())),
+            assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder,
+                    new Packet(1, H264TestStreams.annexB(List.of(slices.getFirst())),
                     0, Packet.NO_TIMESTAMP, 0, true), DISCARD));
-            assertDoesNotThrow(() -> decoder.flush(DISCARD));
+            assertDoesNotThrow(() -> Codecs.finish(decoder, DISCARD));
         }
     }
 }

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.track.Codec;
@@ -56,9 +57,9 @@ final class DolbyVisionJitWorkload {
                         picture.v()[row * picture.uvStride() + x] = (short) (700 - row);
                     }
                 }
-                encoder.encode(new VideoFrame(picture, frame, 1, frame == 0), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, frame, 1, frame == 0), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             config = encoder.codecConfig().orElseThrow();
         }
         var regression = new long[22];
@@ -87,9 +88,9 @@ final class DolbyVisionJitWorkload {
         return JitWorkload.named("dvrec-t" + threads, () -> {
             count[0] = 0;
             for (var packet : withRpus) {
-                decoder.decode(packet, output);
+                Codecs.decode(decoder, packet, output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
             return count[0];
         });
     }

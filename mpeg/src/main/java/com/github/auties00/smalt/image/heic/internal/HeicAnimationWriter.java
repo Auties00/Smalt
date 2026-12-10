@@ -183,22 +183,36 @@ public final class HeicAnimationWriter implements AnimationWriter {
         if (frameColor == null) {
             frameColor = image.color();
         }
-        color.encode(new VideoFrame(HeicStillEncoder.picture(image, false), pts, durationMicros, false),
-                colorPackets::add);
+        color.encode(new VideoFrame(HeicStillEncoder.picture(image, false), pts, durationMicros, false));
+        takePackets(color, colorPackets);
         if (image.alpha() != null && alpha == null) {
             alpha = HeicCoding.sequence(width, height, depth, format, options.alphaQuality(),
                     HeicStillEncoder.alphaColor(), options);
             for (var i = 0; i < times.size(); i++) {
-                alpha.encode(new VideoFrame(opaque(), times.get(i), durations.get(i), false), alphaPackets::add);
+                alpha.encode(new VideoFrame(opaque(), times.get(i), durations.get(i), false));
+                takePackets(alpha, alphaPackets);
             }
         }
         if (alpha != null) {
             var plane = image.alpha() != null ? HeicStillEncoder.picture(image, true) : opaque();
-            alpha.encode(new VideoFrame(plane, pts, durationMicros, false), alphaPackets::add);
+            alpha.encode(new VideoFrame(plane, pts, durationMicros, false));
+            takePackets(alpha, alphaPackets);
         }
         times.add(pts);
         durations.add(durationMicros);
         pts += durationMicros;
+    }
+
+    /**
+     * Moves the complete packets of an encoder to a list.
+     *
+     * @param encoder the encoder of a track
+     * @param packets the packets of the track
+     */
+    private static void takePackets(VideoEncoder encoder, List<Packet> packets) {
+        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+            packets.add(packet);
+        }
     }
 
     /**
@@ -224,13 +238,15 @@ public final class HeicAnimationWriter implements AnimationWriter {
             throw new IllegalStateException("an animation needs at least one frame");
         }
         done = true;
-        color.flush(colorPackets::add);
+        color.finish();
+        takePackets(color, colorPackets);
         var colorConfig = color.codecConfig().orElseThrow();
         color.close();
         color = null;
         byte[] alphaConfig = null;
         if (alpha != null) {
-            alpha.flush(alphaPackets::add);
+            alpha.finish();
+            takePackets(alpha, alphaPackets);
             alphaConfig = alpha.codecConfig().orElseThrow();
             alpha.close();
             alpha = null;

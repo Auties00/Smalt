@@ -558,7 +558,7 @@ final class TranscodeWorkloads {
             frames = normalizer.process(resampled, 0, frames, normalized, 0);
             frames = limiter.process(normalized, 0, frames, limited.planes(), 0);
             limited.setFrames(frames);
-            encoder.encode(limited, packet -> Blackhole.consume(packet.data().length));
+            Codecs.encode(encoder, limited, packet -> Blackhole.consume(packet.data().length));
         }));
     }
 }

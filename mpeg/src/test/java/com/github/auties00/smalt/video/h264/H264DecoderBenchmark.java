@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -71,9 +72,9 @@ public class H264DecoderBenchmark {
         var count = new int[1];
         try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().threads(threads).build())) {
             for (var packet : packets) {
-                decoder.decode(packet, frame -> count[0]++);
+                Codecs.decode(decoder, packet, frame -> count[0]++);
             }
-            decoder.flush(frame -> count[0]++);
+            Codecs.finish(decoder, frame -> count[0]++);
         }
         return count[0];
     }

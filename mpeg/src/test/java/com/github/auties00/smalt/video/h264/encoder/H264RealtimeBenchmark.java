@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -89,7 +90,7 @@ public class H264RealtimeBenchmark {
         var picture = pictures[(int) (cycle < FRAMES ? cycle : 2 * FRAMES - 2 - cycle)];
         var frame = new VideoFrame(picture, index * 3000, 3000, false);
         index++;
-        encoder.encode(frame, packet -> bytes += packet.size());
+        Codecs.encode(encoder, frame, packet -> bytes += packet.size());
         return bytes;
     }
 }

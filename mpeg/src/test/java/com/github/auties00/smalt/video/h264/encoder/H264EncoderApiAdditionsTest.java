@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
@@ -80,11 +81,11 @@ class H264EncoderApiAdditionsTest {
             var second = new ArrayList<Packet>();
             for (var i = 0; i < 3; i++) {
                 var picture = EncoderHarness.synthetic(32, 32, i, 3, 1.0);
-                plain.encode(new VideoFrame(picture, i * 3000L, 3000, false), first::add);
-                explicit.encode(new VideoFrame(picture, i * 3000L, 3000, false), second::add);
+                Codecs.encode(plain, new VideoFrame(picture, i * 3000L, 3000, false), first::add);
+                Codecs.encode(explicit, new VideoFrame(picture, i * 3000L, 3000, false), second::add);
             }
-            plain.flush(first::add);
-            explicit.flush(second::add);
+            Codecs.finish(plain, first::add);
+            Codecs.finish(explicit, second::add);
             assertEquals(second.size(), first.size());
             for (var i = 0; i < first.size(); i++) {
                 assertArrayEquals(second.get(i).data(), first.get(i).data());
@@ -108,11 +109,11 @@ class H264EncoderApiAdditionsTest {
                 assertEquals(com.github.auties00.smalt.image.ChromaFormat.YUV440, picture.chromaFormat());
                 var halved = com.github.auties00.smalt.image.ops.ImageOps.toYuv(picture,
                         com.github.auties00.smalt.image.ChromaFormat.YUV420, source.color());
-                direct.encode(new VideoFrame(picture, i * 3000L, 3000, false), first::add);
-                reduced.encode(new VideoFrame(halved, i * 3000L, 3000, false), second::add);
+                Codecs.encode(direct, new VideoFrame(picture, i * 3000L, 3000, false), first::add);
+                Codecs.encode(reduced, new VideoFrame(halved, i * 3000L, 3000, false), second::add);
             }
-            direct.flush(first::add);
-            reduced.flush(second::add);
+            Codecs.finish(direct, first::add);
+            Codecs.finish(reduced, second::add);
             assertEquals(second.size(), first.size());
             for (var i = 0; i < first.size(); i++) {
                 assertArrayEquals(second.get(i).data(), first.get(i).data(), "packet " + i);

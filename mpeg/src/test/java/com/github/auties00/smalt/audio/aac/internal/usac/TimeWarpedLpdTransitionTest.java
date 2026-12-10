@@ -151,9 +151,9 @@ class TimeWarpedLpdTransitionTest {
         };
         for (var f = 0; f < units.size(); f++) {
             if (f >= lost && f < lost + count) {
-                decoder.conceal(sink);
+                sink.accept(decoder.conceal());
             } else {
-                decoder.decode(units.get(f), 0, units.get(f).length, sink);
+                sink.accept(decoder.decode(units.get(f), 0, units.get(f).length));
             }
         }
         assertEquals(decoded.length, position[0]);
@@ -175,10 +175,10 @@ class TimeWarpedLpdTransitionTest {
         };
         var units = UsacTestStream.accessUnits(plan);
         for (var f = 0; f < lost; f++) {
-            decoder.decode(units.get(f), 0, units.get(f).length, sink);
+            sink.accept(decoder.decode(units.get(f), 0, units.get(f).length));
         }
         for (var f = 0; f < CONCEALED_FRAMES; f++) {
-            decoder.conceal(sink);
+            sink.accept(decoder.conceal());
         }
         assertEquals(decoded.length, position[0]);
         return decoded;
@@ -257,10 +257,9 @@ class TimeWarpedLpdTransitionTest {
         var decoded = new float[core.length];
         var position = new int[1];
         for (var unit : UsacTestStream.accessUnits(plan)) {
-            decoder.decode(unit, 0, unit.length, buffer -> {
-                System.arraycopy(buffer.plane(0), 0, decoded, position[0], buffer.frames());
-                position[0] += buffer.frames();
-            });
+            var buffer = decoder.decode(unit, 0, unit.length);
+            System.arraycopy(buffer.plane(0), 0, decoded, position[0], buffer.frames());
+            position[0] += buffer.frames();
         }
         assertEquals(core.length, position[0]);
         var expected = new float[core.length];
@@ -327,11 +326,10 @@ class TimeWarpedLpdTransitionTest {
         var decoded = new float[2][core[0].length];
         var position = new int[1];
         for (var unit : UsacTestStream.accessUnits(plan, UsacTestStream.PAIR_TRANSITIONS)) {
-            decoder.decode(unit, 0, unit.length, buffer -> {
-                System.arraycopy(buffer.plane(0), 0, decoded[0], position[0], buffer.frames());
-                System.arraycopy(buffer.plane(1), 0, decoded[1], position[0], buffer.frames());
-                position[0] += buffer.frames();
-            });
+            var buffer = decoder.decode(unit, 0, unit.length);
+            System.arraycopy(buffer.plane(0), 0, decoded[0], position[0], buffer.frames());
+            System.arraycopy(buffer.plane(1), 0, decoded[1], position[0], buffer.frames());
+            position[0] += buffer.frames();
         }
         assertEquals(core[0].length, position[0]);
         for (var c = 0; c < 2; c++) {
@@ -433,7 +431,7 @@ class TimeWarpedLpdTransitionTest {
                     }
                 }
                 try {
-                    decoder.decode(data, 0, data.length, buffer -> assertEquals(length, buffer.frames()));
+                    assertEquals(length, decoder.decode(data, 0, data.length).frames());
                 } catch (MediaException expected) {
                     // the only failure a corrupt access unit may raise
                 }

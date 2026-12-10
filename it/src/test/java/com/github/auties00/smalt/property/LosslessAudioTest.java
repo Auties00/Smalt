@@ -14,6 +14,7 @@ import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -283,9 +284,10 @@ class LosslessAudioTest {
                 for (var channel = 0; channel < planes.length; channel++) {
                     System.arraycopy(planes[channel], start, chunk[channel], 0, count);
                 }
-                encoder.encode(new AudioBuffer(encoder.layout(), encoder.sampleRate(), chunk, count), packets::add);
+                Codecs.encode(encoder, new AudioBuffer(encoder.layout(), encoder.sampleRate(), chunk, count),
+                        packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var track = AudioTrack.builder().id(2).codec(encoder.codec()).timeBase(new Rational(1, encoder.sampleRate()))
                     .sampleRate(encoder.sampleRate()).layout(encoder.layout());
             encoder.codecConfig().ifPresent(track::codecConfig);
@@ -300,8 +302,8 @@ class LosslessAudioTest {
         var encoder = AudioEncoders.create(codec, AudioEncoderOptions.builder().format(sampleRate, layout).build());
         var packets = new ArrayList<Packet>();
         try (encoder) {
-            encoder.encode(new AudioBuffer(layout, sampleRate, planes, planes[0].length), packets::add);
-            encoder.flush(packets::add);
+            Codecs.encode(encoder, new AudioBuffer(layout, sampleRate, planes, planes[0].length), packets::add);
+            Codecs.finish(encoder, packets::add);
             var track = AudioTrack.builder().id(2).codec(codec).timeBase(new Rational(1, sampleRate))
                     .sampleRate(sampleRate).layout(layout);
             encoder.codecConfig().ifPresent(track::codecConfig);
@@ -326,8 +328,8 @@ class LosslessAudioTest {
         var collected = new ArrayList<float[][]>();
         try (var decoder = AudioDecoders.create((AudioTrack) stream.track())) {
             java.util.function.Consumer<AudioBuffer> sink = buffer -> collected.add(copy(buffer));
-            stream.packets().forEach(packet -> decoder.decode(packet, sink));
-            decoder.flush(sink);
+            stream.packets().forEach(packet -> Codecs.decode(decoder, packet, sink));
+            Codecs.finish(decoder, sink);
         }
         return join(collected);
     }

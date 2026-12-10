@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -88,9 +89,9 @@ class HevcDisplayWindowTest {
         var pictures = new ArrayList<YuvPicture>();
         try (var decoder = new HevcDecoder(demuxed.track(), options)) {
             for (var packet : demuxed.packets()) {
-                decoder.decode(packet, frame -> pictures.add(copy((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, packet, frame -> pictures.add(copy((YuvPicture) frame.picture())));
             }
-            decoder.flush(frame -> pictures.add(copy((YuvPicture) frame.picture())));
+            Codecs.finish(decoder, frame -> pictures.add(copy((YuvPicture) frame.picture())));
         }
         return pictures;
     }

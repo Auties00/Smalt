@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Packet;
@@ -88,10 +89,10 @@ final class EncoderHarness {
             encoder.core().setMacroblockBitLimit(macroblockBits);
             long pts = 0;
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts++, 0, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts++, 0, false), packets::add);
                 reconstructions.add(encoder.core().lastReconstructionI420());
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return new Encoded(config, packets, reconstructions, encoder.core().sequenceParameterSet(),
                     encoder.core().pictureParameterSet(), encoder.codecConfig().orElseThrow(),
                     encoder.core().typeCounts());

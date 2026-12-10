@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -163,9 +164,9 @@ class H264HighBitDepthTest {
         Consumer<VideoFrame> sink = frame -> hashes.add(md5(frame.picture()));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
-                decoder.decode(new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
+                Codecs.decode(decoder, new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return hashes;
     }
@@ -196,12 +197,13 @@ class H264HighBitDepthTest {
      */
     static List<Map.Entry<Picture, Boolean>> decodeChecked(List<byte[]> nals, H264DecoderOptions options) {
         var frames = new ArrayList<Map.Entry<Picture, Boolean>>();
-        H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(Map.entry(copy(frame.picture()), damaged));
+        TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(Map.entry(copy(frame.picture()), damaged));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : nals) {
-                decoder.decode(new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
+                TolerantDecoding.decode(decoder,
+                        new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
             }
-            decoder.flush(sink);
+            TolerantDecoding.finish(decoder, sink);
         }
         return frames;
     }
@@ -497,13 +499,14 @@ class H264HighBitDepthTest {
                     }
                     for (var packet : packets) {
                         try {
-                            decoder.decode(new Packet(1, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
+                            Codecs.decode(decoder,
+                                    new Packet(1, packet, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
                                     frame -> frames.add(copy(frame.picture())));
                         } catch (MediaException.Malformed expectedFailure) {
                             // the 11-bit reading of the 12-bit I_PCM samples is corrupt
                         }
                     }
-                    decoder.flush(frame -> frames.add(copy(frame.picture())));
+                    Codecs.finish(decoder, frame -> frames.add(copy(frame.picture())));
                 }
                 assertEquals(expected.size() + 1, frames.size(), "frames with " + threads + " threads");
                 assertEquals(11, ((Yuv16Picture) frames.getFirst()).bitDepth(),
@@ -524,10 +527,10 @@ class H264HighBitDepthTest {
                 var types = new ArrayList<Class<?>>();
                 try (var decoder = VideoDecoders.create(H264ConformanceTest.track(), options)) {
                     for (var nal : H264TestStreams.splitAnnexB(stream)) {
-                        decoder.decode(new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
+                        Codecs.decode(decoder, new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
                                 frame -> types.add(frame.picture().getClass()));
                     }
-                    decoder.flush(frame -> types.add(frame.picture().getClass()));
+                    Codecs.finish(decoder, frame -> types.add(frame.picture().getClass()));
                 }
                 assertEquals(8, types.size());
                 var expected = wide ? Yuv16Picture.class : YuvPicture.class;
@@ -711,10 +714,11 @@ class H264HighBitDepthTest {
         Consumer<VideoFrame> sink = frame -> pictures.add(copy(frame.picture()));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var unit : H264TestStreams.accessUnits(H264TestStreams.nalUnits(stream))) {
-                decoder.decode(new Packet(1, H264TestStreams.annexB(unit), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP,
+                Codecs.decode(decoder,
+                        new Packet(1, H264TestStreams.annexB(unit), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP,
                         0, false), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return pictures;
     }

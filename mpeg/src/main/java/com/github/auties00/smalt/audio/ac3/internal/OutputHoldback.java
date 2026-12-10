@@ -6,7 +6,6 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /**
  * Holds the decoded output of an AC-3 or E-AC-3 program back by {@link #SAMPLES} samples, so that
@@ -16,8 +15,8 @@ import java.util.function.Consumer;
  * from: the output channels, or the coded channels and the coefficients that downmix them, mixed
  * only when the samples are released. A frame records which of its planes each coded channel of
  * each substream feeds, so that the corrected value of a held sample replaces the value that
- * channel decoded. Released samples keep the layout of the frame they belong to: one buffer is
- * emitted per run of samples of one layout and rate. Instances are not thread-safe.
+ * channel decoded. Released samples keep the layout of the frame they belong to: {@link #next()}
+ * returns one buffer per run of samples of one layout and rate. Instances are not thread-safe.
  */
 public final class OutputHoldback {
     /**
@@ -72,6 +71,11 @@ public final class OutputHoldback {
      * released samples of the head frame.
      */
     private int held;
+
+    /**
+     * The number of held samples {@link #next()} still returns.
+     */
+    private int due;
 
     /**
      * The buffers samples are released in, by layout.
@@ -186,7 +190,7 @@ public final class OutputHoldback {
      * @param map the output channel each coded channel of each substream slot feeds, or {@code -1}
      */
     public void push(AudioBuffer frame, int[][] map) {
-        var slot = next();
+        var slot = newSlot();
         var channels = frame.layout().channels();
         slot.prepare(channels);
         slot.layout = frame.layout();
@@ -215,7 +219,7 @@ public final class OutputHoldback {
      */
     public void pushMixed(float[][] coded, int channels, float[][] mix, int outputs, ChannelLayout layout, int rate,
                           int samples) {
-        var slot = next();
+        var slot = newSlot();
         slot.prepare(channels);
         slot.layout = layout;
         slot.rate = rate;
@@ -237,7 +241,7 @@ public final class OutputHoldback {
      *
      * @return the slot
      */
-    private Frame next() {
+    private Frame newSlot() {
         if (count == SLOTS) {
             throw new IllegalStateException("the holdback holds " + SLOTS + " frames");
         }
@@ -276,24 +280,27 @@ public final class OutputHoldback {
     }
 
     /**
-     * Releases every sample but the last {@link #SAMPLES}.
-     *
-     * @param output receives the released samples, one buffer per run of one layout and rate, each
-     * valid only during the call
+     * Makes every sample but the last {@link #SAMPLES} due from {@link #next()}, which must return them all before the
+     * next frame is corrected or pushed.
      */
-    public void release(Consumer<AudioBuffer> output) {
-        emit(Math.max(0, held - SAMPLES), output);
+    public void release() {
+        due = Math.max(0, held - SAMPLES);
     }
 
     /**
-     * Releases every held sample and empties the holdback.
-     *
-     * @param output receives the released samples, one buffer per run of one layout and rate, each
-     * valid only during the call
+     * Makes every held sample due from {@link #next()}, at the end of the stream.
      */
-    public void flush(Consumer<AudioBuffer> output) {
-        emit(held, output);
-        clear();
+    public void finish() {
+        due = held;
+    }
+
+    /**
+     * {@return the number of samples per channel that pushing and releasing frames makes due in all}
+     *
+     * @param samples the number of samples per channel of the frames
+     */
+    public int releasedBy(int samples) {
+        return Math.max(0, held + samples - SAMPLES);
     }
 
     /**
@@ -303,43 +310,30 @@ public final class OutputHoldback {
         head = 0;
         count = 0;
         held = 0;
+        due = 0;
     }
 
     /**
-     * Returns the number of samples per channel held.
+     * Releases the oldest samples due, up to a change of layout or rate.
      *
-     * @return the count, at most {@link #SAMPLES} between pushes
+     * @return the samples, valid until the next call, or {@code null} when none is due
      */
-    public int held() {
-        return held;
-    }
-
-    /**
-     * Releases the oldest held samples.
-     *
-     * @param samples the number of samples per channel to release
-     * @param output receives the released samples
-     */
-    private void emit(int samples, Consumer<AudioBuffer> output) {
+    public AudioBuffer next() {
         AudioBuffer run = null;
         var filled = 0;
-        while (samples > 0) {
+        while (due > 0) {
             var frame = frames[head];
-            if (run != null && (run.layout() != frame.layout && !run.layout().equals(frame.layout)
-                    || run.sampleRate() != frame.rate)) {
-                run.setFrames(filled);
-                output.accept(run);
-                run = null;
-            }
             if (run == null) {
-                run = buffer(frame.layout, frame.rate, samples);
-                filled = 0;
+                run = buffer(frame.layout, frame.rate, due);
+            } else if (run.layout() != frame.layout && !run.layout().equals(frame.layout)
+                    || run.sampleRate() != frame.rate) {
+                break;
             }
-            var n = Math.min(samples, frame.length - frame.released);
+            var n = Math.min(due, frame.length - frame.released);
             write(frame, run, filled, n);
             frame.released += n;
             filled += n;
-            samples -= n;
+            due -= n;
             held -= n;
             if (frame.released == frame.length) {
                 head = (head + 1) % SLOTS;
@@ -348,8 +342,8 @@ public final class OutputHoldback {
         }
         if (run != null) {
             run.setFrames(filled);
-            output.accept(run);
         }
+        return run;
     }
 
     /**

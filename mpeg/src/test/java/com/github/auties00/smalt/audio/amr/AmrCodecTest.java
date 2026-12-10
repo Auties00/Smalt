@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -284,7 +285,7 @@ class AmrCodecTest {
                                 }
                             }
                             try {
-                                decoder.decode(new Packet(0, data, index, index, 1, true), buffer -> {
+                                Codecs.decode(decoder, new Packet(0, data, index, index, 1, true), buffer -> {
                                     for (var i = 0; i < buffer.frames(); i++) {
                                         var sample = buffer.plane(0)[i];
                                         if (!(sample >= -1f && sample <= 1f)) {
@@ -383,13 +384,13 @@ class AmrCodecTest {
         void rejections() {
             try (var encoder = new AmrEncoder(AmrEncoderOptions.narrowband())) {
                 assertThrows(IllegalArgumentException.class,
-                        () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 16000, 10), packet -> { }));
+                        () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, 16000, 10), packet -> { }));
                 assertThrows(IllegalArgumentException.class,
-                        () -> encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 8000, 10), packet -> { }));
+                        () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 8000, 10), packet -> { }));
                 assertThrows(IllegalArgumentException.class, () -> encoder.setMode(AmrMode.WB_6_60));
-                encoder.flush(packet -> { });
+                Codecs.finish(encoder, packet -> { });
                 assertThrows(IllegalStateException.class,
-                        () -> encoder.encode(new AudioBuffer(ChannelLayout.MONO, 8000, 10), packet -> { }));
+                        () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, 8000, 10), packet -> { }));
             }
             assertThrows(IllegalArgumentException.class, () -> new AmrDecoder(AmrTestSupport.track(Codec.AAC)));
         }

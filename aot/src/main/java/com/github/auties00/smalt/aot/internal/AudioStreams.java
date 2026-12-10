@@ -47,7 +47,8 @@ final class AudioStreams {
                                    AudioEncoder encoder) {
         var block = new AudioBuffer(layout, rate, BLOCK_FRAMES);
         Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
-        return TrainingWorkload.of(name, () -> SyntheticAudio.feed(planes, block, buffer -> encoder.encode(buffer, output)));
+        return TrainingWorkload.of(name, () -> SyntheticAudio.feed(planes, block, buffer -> Codecs.encode(encoder,
+                buffer, output)));
     }
 
     /**
@@ -63,8 +64,8 @@ final class AudioStreams {
     static List<Packet> encodeAll(AudioEncoder encoder, float[][] planes, ChannelLayout layout, int rate) {
         var packets = new ArrayList<Packet>();
         var block = new AudioBuffer(layout, rate, BLOCK_FRAMES);
-        SyntheticAudio.feed(planes, block, buffer -> encoder.encode(buffer, packets::add));
-        encoder.flush(packets::add);
+        SyntheticAudio.feed(planes, block, buffer -> Codecs.encode(encoder, buffer, packets::add));
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -94,7 +95,7 @@ final class AudioStreams {
         Consumer<AudioBuffer> output = AudioStreams::consume;
         return TrainingWorkload.of(name, () -> {
             for (var packet : packets) {
-                decoder.decode(packet, output);
+                Codecs.decode(decoder, packet, output);
             }
         });
     }
@@ -114,9 +115,9 @@ final class AudioStreams {
             for (var i = 0; i < packets.size(); i++) {
                 var packet = packets.get(i);
                 if (i % 7 == 3 && packet.duration() > 0) {
-                    Blackhole.consume(decoder.conceal((int) packet.duration(), output));
+                    Blackhole.consume(Codecs.conceal(decoder, (int) packet.duration(), output));
                 } else {
-                    decoder.decode(packet, output);
+                    Codecs.decode(decoder, packet, output);
                 }
             }
         });
@@ -149,7 +150,7 @@ final class AudioStreams {
                     System.arraycopy(planes[c], offset, block.plane(c), 0, block.capacity());
                 }
                 block.setFrames(block.capacity());
-                encoder.encode(block, output);
+                Codecs.encode(encoder, block, output);
             }
         });
     }

@@ -63,9 +63,9 @@ final class SyntheticFiles {
         var video = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : SyntheticVideo.natural(width, height, Math.max(1, (int) Math.round(seconds * FRAME_RATE)))) {
-            encoder.encode(new VideoFrame(picture, pts++, 1, false), video::add);
+            Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), video::add);
         }
-        encoder.flush(video::add);
+        Codecs.finish(encoder, video::add);
         var videoTrack = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(encoder.timeBase())
                 .codecConfig(encoder.codecConfig().orElseThrow()).width(width).height(height)
                 .frameRate(new Rational(FRAME_RATE, 1)).build();
@@ -115,8 +115,9 @@ final class SyntheticFiles {
     private static List<Packet> aac(AacEncoder aac, double seconds) {
         var audio = new ArrayList<Packet>();
         var block = new AudioBuffer(ChannelLayout.STEREO, RATE, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
-        SyntheticAudio.feed(SyntheticAudio.music(RATE, seconds), block, buffer -> aac.encode(buffer, audio::add));
-        aac.flush(audio::add);
+        SyntheticAudio.feed(SyntheticAudio.music(RATE, seconds), block, buffer -> Codecs.encode(aac, buffer,
+                audio::add));
+        Codecs.finish(aac, audio::add);
         return audio;
     }
 

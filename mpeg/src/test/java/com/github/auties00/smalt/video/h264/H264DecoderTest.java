@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
@@ -36,7 +37,6 @@ import java.util.concurrent.Future;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -96,9 +96,10 @@ class H264DecoderTest {
             var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().threads(2).build());
             decoder.close();
             decoder.close();
-            assertThrows(IllegalStateException.class, () -> decoder.decode(new Packet(1, new byte[0], 0, 0, 0, false), frame -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.decode(decoder,
+                    new Packet(1, new byte[0], 0, 0, 0, false), frame -> {
             }));
-            assertThrows(IllegalStateException.class, () -> decoder.flush(frame -> {
+            assertThrows(IllegalStateException.class, () -> Codecs.finish(decoder, frame -> {
             }));
         }
 
@@ -116,7 +117,7 @@ class H264DecoderTest {
             for (var cut : new int[]{1, 5, packets.size() / 2, packets.size()}) {
                 try (var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().threads(4).build())) {
                     for (var packet : packets.subList(0, cut)) {
-                        decoder.decode(packet, frame -> {
+                        Codecs.decode(decoder, packet, frame -> {
                         });
                     }
                 }
@@ -253,22 +254,6 @@ class H264DecoderTest {
             for (var i = 0; i < whole.size(); i++) {
                 assertArrayEquals(whole.get(i).samples(), split.get(i).samples());
             }
-        }
-    }
-
-    @Test
-    @DisplayName("the consumer's exception propagates unchanged from flush")
-    void flushConsumerFailure() {
-        var failure = new IllegalStateException("consumer");
-        try (var decoder = new H264Decoder(ANNEX_B)) {
-            for (var packet : accessUnits(standard())) {
-                decoder.decode(packet, frame -> {
-                });
-            }
-            var thrown = assertThrows(RuntimeException.class, () -> decoder.flush(frame -> {
-                throw failure;
-            }));
-            assertSame(failure, thrown);
         }
     }
 
@@ -460,7 +445,7 @@ class H264DecoderTest {
                     .maxBytes(1L << 30).build();
             assertThrows(MediaException.LimitExceeded.class, () -> {
                 try (var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().limits(small).build())) {
-                    decoder.decode(packets.getFirst(), frame -> {
+                    Codecs.decode(decoder, packets.getFirst(), frame -> {
                     });
                 }
             });
@@ -468,7 +453,7 @@ class H264DecoderTest {
                     .maxBytes(64 * 1024).build();
             assertThrows(MediaException.LimitExceeded.class, () -> {
                 try (var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().limits(tight).build())) {
-                    decoder.decode(packets.getFirst(), frame -> {
+                    Codecs.decode(decoder, packets.getFirst(), frame -> {
                     });
                 }
             });

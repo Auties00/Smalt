@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -91,9 +92,9 @@ class CodingToolsTest {
         var decoded = new ArrayList<byte[]>();
         try (var decoder = new H264Decoder(track)) {
             for (var packet : encoded.packets()) {
-                decoder.decode(packet, frame -> decoded.add(i420((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, packet, frame -> decoded.add(i420((YuvPicture) frame.picture())));
             }
-            decoder.flush(frame -> decoded.add(i420((YuvPicture) frame.picture())));
+            Codecs.finish(decoder, frame -> decoded.add(i420((YuvPicture) frame.picture())));
         }
         assertEquals(encoded.reconstructions().size(), decoded.size(), name + ": Smalt frame count");
         for (var i = 0; i < decoded.size(); i++) {
@@ -489,11 +490,12 @@ class CodingToolsTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new H264Encoder(width, height, options)) {
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
+                    Codecs.encode(encoder,
+                            new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
                             false), packets::add);
                     assertEquals(Math.max(0, i - 5), packets.size(), "packets after frame " + i);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(pictures.size(), packets.size());
         }
@@ -526,7 +528,8 @@ class CodingToolsTest {
             try (var encoder = new H264Encoder(width, height, options)) {
                 var offsets = new ArrayList<int[]>();
                 for (var i = 0; i < pictures.size(); i++) {
-                    encoder.encode(new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
+                    Codecs.encode(encoder,
+                            new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
                             false), packet -> offsets.add(encoder.wide().adaptiveOffsets()));
                 }
                 var first = offsets.getFirst();
@@ -547,7 +550,8 @@ class CodingToolsTest {
                 try (var plain = new H264Encoder(width, height, none)) {
                     var flat = new ArrayList<int[]>();
                     for (var i = 0; i < pictures.size(); i++) {
-                        plain.encode(new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
+                        Codecs.encode(plain,
+                                new com.github.auties00.smalt.video.VideoFrame(pictures.get(i), i * 3000L, 3000,
                                 false), packet -> flat.add(plain.wide().adaptiveOffsets()));
                     }
                     assertEquals(0, flat.getFirst().length, "no offsets without the tree and adaptive quantization");

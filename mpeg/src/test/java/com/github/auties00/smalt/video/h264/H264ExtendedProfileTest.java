@@ -10,6 +10,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.container.ReaderAsserts;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -126,27 +127,27 @@ class H264ExtendedProfileTest {
         Consumer<VideoFrame> sink = frame -> result.add(md5(H264TestStreams.serialize((YuvPicture) frame.picture())));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var packet : packets) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return result;
     }
 
-    /** A frame's hash and integrity as a {@link H264Decoder.FrameConsumer} reports them. */
+    /** A frame's hash and integrity as a {@link TolerantDecoding.Sink} reports them. */
     record Reported(String hash, boolean damaged) {
     }
 
     /** Decodes packets reporting integrity and returns every frame. */
     static List<Reported> reported(List<Packet> packets, boolean[] keyframeNeeded) {
         var result = new ArrayList<Reported>();
-        H264Decoder.FrameConsumer sink = (frame, damaged) -> result.add(
+        TolerantDecoding.Sink sink = (frame, damaged) -> result.add(
                 new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
             for (var packet : packets) {
-                decoder.decode(packet, sink);
+                TolerantDecoding.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            TolerantDecoding.finish(decoder, sink);
             if (keyframeNeeded != null) {
                 keyframeNeeded[0] = decoder.keyframeNeeded();
             }
@@ -223,9 +224,9 @@ class H264ExtendedProfileTest {
             try (var decoder = new H264Decoder(H264TestStreams.track(Optional.of(config), Optional.empty()),
                     H264DecoderOptions.builder().threads(2).build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, sink);
+                    Codecs.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertGolden(name, result);
         }
@@ -238,13 +239,13 @@ class H264ExtendedProfileTest {
             // reordering limit, while every picture is still finished before its decode call returns
             var expected = GOLDEN.get(name);
             var frames = new ArrayList<Reported>();
-            H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(
+            TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                     new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.forRealtime())) {
                 for (var unit : units(name)) {
-                    decoder.decode(packet(H264TestStreams.annexB(unit)), sink);
+                    TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
                 }
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             }
             assertEquals(expected, frames.stream().map(Reported::hash).toList(), name);
             assertTrue(frames.stream().noneMatch(Reported::damaged), name + ": every frame intact");
@@ -323,14 +324,14 @@ class H264ExtendedProfileTest {
             assertTrue(copies > 10, "repeated slices: " + copies);
             var frames = new ArrayList<Reported>();
             var keyframeNeeded = new boolean[1];
-            H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(
+            TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                     new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
             try (var decoder = new H264Decoder(H264ConformanceTest.track(),
                     H264DecoderOptions.builder().threads(threads).build())) {
                 for (var packet : annexBUnits(repeated)) {
-                    decoder.decode(packet, sink);
+                    TolerantDecoding.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
                 keyframeNeeded[0] = decoder.keyframeNeeded();
             }
             assertEquals(GOLDEN.get("dp-slices"), frames.stream().map(Reported::hash).toList());
@@ -445,9 +446,9 @@ class H264ExtendedProfileTest {
                 for (var i = 0; i < packets.size(); i++) {
                     if (i == lost) {
                         var packet = packets.get(i);
-                        assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet, NONE));
+                        assertThrows(MediaException.Malformed.class, () -> Codecs.decode(decoder, packet, NONE));
                     } else {
-                        decoder.decode(packets.get(i), NONE);
+                        Codecs.decode(decoder, packets.get(i), NONE);
                     }
                 }
             }
@@ -592,21 +593,21 @@ class H264ExtendedProfileTest {
         /** Decodes the IDR access unit then the given P access unit, reporting integrity. */
         private static List<byte[]> decode(List<byte[]> pUnit, List<Boolean> damage, boolean[] failed) {
             var frames = new ArrayList<byte[]>();
-            H264Decoder.FrameConsumer sink = (frame, damaged) -> {
+            TolerantDecoding.Sink sink = (frame, damaged) -> {
                 frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                 damage.add(damaged);
             };
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
-                decoder.decode(packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
-                decoder.decode(packet(H264TestStreams.annexB(pUnit)), sink);
-                decoder.flush(sink);
+                TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
+                TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(pUnit)), sink);
+                TolerantDecoding.finish(decoder, sink);
             }
             if (failed != null) {
                 failed[0] = false;
                 try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
-                    decoder.decode(packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), NONE);
-                    decoder.decode(packet(H264TestStreams.annexB(pUnit)), NONE);
-                    decoder.flush(NONE);
+                    Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), NONE);
+                    Codecs.decode(decoder, packet(H264TestStreams.annexB(pUnit)), NONE);
+                    Codecs.finish(decoder, NONE);
                 } catch (MediaException.Malformed expected) {
                     failed[0] = true;
                 }
@@ -633,9 +634,9 @@ class H264ExtendedProfileTest {
             var frames = new ArrayList<byte[]>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(threads).build())) {
                 Consumer<VideoFrame> sink = frame -> frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
-                decoder.decode(packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
-                decoder.decode(packet(H264TestStreams.annexB(unit)), sink);
-                decoder.flush(sink);
+                Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
+                Codecs.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(2, frames.size());
             assertArrayEquals(expectedP(samples(10), samples(11)), frames.get(1));
@@ -652,13 +653,13 @@ class H264ExtendedProfileTest {
             var damage = new ArrayList<Boolean>();
             boolean keyframeNeeded;
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(threads).build())) {
-                H264Decoder.FrameConsumer sink = (frame, damaged) -> {
+                TolerantDecoding.Sink sink = (frame, damaged) -> {
                     frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                     damage.add(damaged);
                 };
-                decoder.decode(packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
-                decoder.decode(packet(H264TestStreams.annexB(unit)), sink);
-                decoder.flush(sink);
+                TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
+                TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
+                TolerantDecoding.finish(decoder, sink);
                 keyframeNeeded = decoder.keyframeNeeded();
             }
             assertEquals(2, frames.size());
@@ -686,13 +687,13 @@ class H264ExtendedProfileTest {
             var damage = new ArrayList<Boolean>();
             boolean keyframeNeeded;
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
-                H264Decoder.FrameConsumer sink = (frame, damaged) -> {
+                TolerantDecoding.Sink sink = (frame, damaged) -> {
                     frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                     damage.add(damaged);
                 };
-                decoder.decode(packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
-                decoder.decode(packet(H264TestStreams.annexB(unit)), sink);
-                decoder.flush(sink);
+                TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
+                TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
+                TolerantDecoding.finish(decoder, sink);
                 keyframeNeeded = decoder.keyframeNeeded();
             }
             assertEquals(2, frames.size());
@@ -738,10 +739,10 @@ class H264ExtendedProfileTest {
             var frames = new ArrayList<byte[]>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
                 Consumer<VideoFrame> sink = frame -> frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
-                decoder.decode(packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
-                decoder.decode(packet(H264TestStreams.annexB(List.of(partitionA(0)))), sink);
-                decoder.decode(packet(H264TestStreams.annexB(List.of(partitionB(0, 10, 768)))), sink);
-                decoder.flush(sink);
+                Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
+                Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(partitionA(0)))), sink);
+                Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(partitionB(0, 10, 768)))), sink);
+                Codecs.finish(decoder, sink);
             }
             assertArrayEquals(expectedP(samples(10), samples(11)), frames.get(1));
             assertNotEquals(md5(expectedIdr()), md5(frames.get(1)));

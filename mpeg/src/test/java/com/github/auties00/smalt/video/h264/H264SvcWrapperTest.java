@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import org.junit.jupiter.api.DisplayName;
@@ -124,9 +125,9 @@ class H264SvcWrapperTest {
         var options = H264DecoderOptions.builder().highestLayer().build();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(H264SvcWrapper.wrap(stream, true))) {
-                decoder.decode(H264SvcStreamsTest.packet(nal), sink);
+                Codecs.decode(decoder, H264SvcStreamsTest.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(vector.frames(), count[0], "frame count of " + vector);
     }

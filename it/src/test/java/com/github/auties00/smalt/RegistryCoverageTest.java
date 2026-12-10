@@ -23,6 +23,7 @@ import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -176,9 +177,9 @@ class RegistryCoverageTest {
                 }
                 block.setFrames(4800);
                 for (var n = 0; n < 5; n++) {
-                    encoder.encode(block, packets::add);
+                    Codecs.encode(encoder, block, packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertFalse(packets.isEmpty());
         }
@@ -305,10 +306,10 @@ class RegistryCoverageTest {
                     for (var p = 0; p < pixels.length; p += 4) {
                         pixels[p] = (byte) (pixels[p] + i * 3);
                     }
-                    encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
                 }
                 duringEncode = packets.size();
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertTrue(duringEncode < frames, "the lookahead holds frames back: " + duringEncode);
             assertEquals(frames, packets.size(), "one packet per frame");
@@ -321,9 +322,9 @@ class RegistryCoverageTest {
             try (var decoder = new Av1Decoder(com.github.auties00.smalt.track.VideoTrack.builder().id(1).codec(Codec.AV1)
                     .timeBase(new Rational(1, 90_000)).width(48).height(32).build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, decoded::add);
+                    Codecs.decode(decoder, packet, decoded::add);
                 }
-                decoder.flush(decoded::add);
+                Codecs.finish(decoder, decoded::add);
             }
             assertEquals(frames, decoded.size(), "every frame decodes");
         }
@@ -341,10 +342,10 @@ class RegistryCoverageTest {
                     for (var p = 0; p < pixels.length; p += 4) {
                         pixels[p] = (byte) (pixels[p] + i * 3);
                     }
-                    encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
                 }
                 duringEncode = packets.size();
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertTrue(duringEncode < frames, "the lookahead holds frames back: " + duringEncode);
             var shown = packets.stream().filter(p -> !p.flags().contains(com.github.auties00.smalt.track.PacketFlag.DISCARD))
@@ -358,9 +359,9 @@ class RegistryCoverageTest {
             try (var decoder = new com.github.auties00.smalt.video.vp8.Vp8Decoder(com.github.auties00.smalt.track.VideoTrack
                     .builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 90_000)).width(48).height(32).build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, decoded::add);
+                    Codecs.decode(decoder, packet, decoded::add);
                 }
-                decoder.flush(decoded::add);
+                Codecs.finish(decoder, decoded::add);
             }
             assertEquals(frames, decoded.size(), "every shown frame decodes");
         }
@@ -378,10 +379,10 @@ class RegistryCoverageTest {
                     for (var p = 0; p < pixels.length; p += 4) {
                         pixels[p] = (byte) (pixels[p] + i * 3);
                     }
-                    encoder.encode(new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(picture, i * 3000L, 3000, false), packets::add);
                 }
                 duringEncode = packets.size();
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertTrue(duringEncode < frames, "the lookahead holds frames back: " + duringEncode);
             assertEquals(frames, packets.size(), "one packet per frame");
@@ -393,9 +394,9 @@ class RegistryCoverageTest {
             try (var decoder = new com.github.auties00.smalt.video.vp9.Vp9Decoder(com.github.auties00.smalt.track.VideoTrack
                     .builder().id(1).codec(Codec.VP9).timeBase(new Rational(1, 90_000)).width(48).height(32).build())) {
                 for (var packet : packets) {
-                    decoder.decode(packet, decoded::add);
+                    Codecs.decode(decoder, packet, decoded::add);
                 }
-                decoder.flush(decoded::add);
+                Codecs.finish(decoder, decoded::add);
             }
             assertEquals(frames, decoded.size(), "every frame decodes");
         }
@@ -406,8 +407,8 @@ class RegistryCoverageTest {
         void encodes(Codec codec) {
             var packets = new ArrayList<Packet>();
             try (var encoder = VideoEncoders.create(codec, VideoEncoderOptions.forRealtime(48, 32, new Rational(30, 1), 200_000))) {
-                encoder.encode(new VideoFrame(picture(), 0, 3000, false), packets::add);
-                encoder.flush(packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture(), 0, 3000, false), packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             assertFalse(packets.isEmpty());
             assertTrue(packets.getFirst().keyframe());

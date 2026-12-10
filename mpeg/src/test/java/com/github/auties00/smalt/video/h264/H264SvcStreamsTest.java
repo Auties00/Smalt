@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
@@ -177,9 +178,9 @@ class H264SvcStreamsTest {
         var output = new Output();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
-                decoder.decode(packet(nal), output);
+                Codecs.decode(decoder, packet(nal), output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
         }
         return output;
     }
@@ -299,9 +300,9 @@ class H264SvcStreamsTest {
         var options = H264DecoderOptions.builder().realtime(true).highestLayer().build();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var unit : accessUnits(H264TestStreams.nalUnits(stream.bytes()))) {
-                decoder.decode(packet(H264TestStreams.annexB(unit)), output);
+                Codecs.decode(decoder, packet(H264TestStreams.annexB(unit)), output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
         }
         assertLayer(stream, stream.top(), output);
     }
@@ -313,8 +314,8 @@ class H264SvcStreamsTest {
         var output = new Output();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().highestLayer()
                 .build())) {
-            decoder.decode(packet(stream.bytes()), output);
-            decoder.flush(output);
+            Codecs.decode(decoder, packet(stream.bytes()), output);
+            Codecs.finish(decoder, output);
         }
         assertLayer(stream, stream.top(), output);
     }
@@ -359,12 +360,12 @@ class H264SvcStreamsTest {
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
                 for (var nal : nals) {
                     try {
-                        decoder.decode(packet(H264TestStreams.annexB(List.of(nal))), output);
+                        Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(nal))), output);
                     } catch (MediaException expected) {
                         // a reference picture of the lost layer is missing
                     }
                 }
-                decoder.flush(output);
+                Codecs.finish(decoder, output);
             }
             assertEquals(stream.top().frames, output.count(), "one frame per access unit");
             var base = Optional.of(new VideoLayer(stream.base().dqId, 0, VideoLayer.Type.PRIMARY));
@@ -412,7 +413,7 @@ class H264SvcStreamsTest {
             var frames = new java.util.HashMap<Long, String>();
             var damaged = new java.util.HashSet<Long>();
             var keyframeNeeded = false;
-            H264Decoder.FrameConsumer sink = (frame, isDamaged) -> {
+            TolerantDecoding.Sink sink = (frame, isDamaged) -> {
                 frames.put(frame.pts(), HexFormat.of().formatHex(md5(H264TestStreams.serialize((YuvPicture) frame.picture()))));
                 if (isDamaged) {
                     damaged.add(frame.pts());
@@ -436,12 +437,13 @@ class H264SvcStreamsTest {
                         continue;
                     }
                     try {
-                        decoder.decode(new Packet(1, H264TestStreams.annexB(kept), i, i, 1, false), sink);
+                        TolerantDecoding.decode(decoder, new Packet(1, H264TestStreams.annexB(kept), i, i, 1, false),
+                                sink);
                     } catch (MediaException expected) {
                         // a reference of the lost access unit is missing
                     }
                 }
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             }
             return new Flagged(frames, damaged, keyframeNeeded);
         }
@@ -464,8 +466,8 @@ class H264SvcStreamsTest {
                 var output = new Output();
                 try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
                     try {
-                        decoder.decode(packet(Arrays.copyOf(data, length)), output);
-                        decoder.flush(output);
+                        Codecs.decode(decoder, packet(Arrays.copyOf(data, length)), output);
+                        Codecs.finish(decoder, output);
                     } catch (MediaException expected) {
                         // a cut slice is reported as corrupt
                     }
@@ -498,13 +500,13 @@ class H264SvcStreamsTest {
                 try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
                     for (var nal : damaged) {
                         try {
-                            decoder.decode(packet(H264TestStreams.annexB(List.of(nal))), output);
+                            Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(nal))), output);
                         } catch (MediaException expected) {
                             // the corrupt slice is reported, decoding continues
                         }
                     }
                     try {
-                        decoder.flush(output);
+                        Codecs.finish(decoder, output);
                     } catch (MediaException expected) {
                         // as above
                     }

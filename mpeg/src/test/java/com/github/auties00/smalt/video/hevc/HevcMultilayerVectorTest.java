@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -111,9 +112,9 @@ class HevcMultilayerVectorTest {
             Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(snapshot(frame.picture()), frame.pts(),
                     frame.duration(), frame.keyframe(), frame.sideData()));
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }
@@ -242,9 +243,9 @@ class HevcMultilayerVectorTest {
             try (var decoder = new H264Decoder(track)) {
                 Consumer<VideoFrame> sink = frame -> pictures.add(HevcTestStreams.raw(frame.picture()));
                 for (var nal : HevcTestStreams.splitAnnexB(avc)) {
-                    decoder.decode(HevcTestStreams.packet(nal), sink);
+                    Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(base.frames(), pictures.size(), "AVC pictures");
             for (var i = 0; i < pictures.size(); i++) {
@@ -262,11 +263,7 @@ class HevcMultilayerVectorTest {
             var stream = stream(NAME);
             assertEquals(expected.streamSha256(), sha256(stream), "HEVC stream");
             var outputs = new ArrayList<byte[]>();
-            var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, 1, false, frame -> {
-                if (frame.layerId == 1) {
-                    outputs.add(planes(frame));
-                }
-            });
+            var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, 1, false);
             var next = new int[1];
             engine.externalBaseLayer((format, pocLsb) -> {
                 if (next[0] >= pictures.size()) {
@@ -282,14 +279,11 @@ class HevcMultilayerVectorTest {
                 System.arraycopy(picture, luma + chroma, frame.cr8, 0, chroma);
                 return new HevcDecoderEngine.ExternalBaseLayer.Picture(frame, index == 0, HevcNal.IDR_W_RADL);
             });
-            try {
-                for (var nal : HevcTestStreams.nalUnits(stream)) {
-                    engine.decodeNal(nal, 0, nal.length);
+            HevcTestStreams.run(engine, stream, frame -> {
+                if (frame.layerId == 1) {
+                    outputs.add(planes(frame));
                 }
-                engine.flush();
-            } finally {
-                engine.close();
-            }
+            });
             assertEquals(expected.frames(), outputs.size(), "enhancement pictures");
             for (var i = 0; i < outputs.size(); i++) {
                 assertEquals(expected.md5s().get(i), md5(outputs.get(i)), "enhancement picture " + i);
@@ -370,9 +364,9 @@ class HevcMultilayerVectorTest {
                             .add(md5(HevcTestStreams.raw(frame.picture())));
                     Packet packet;
                     while ((packet = demuxer.read()) != null) {
-                        decoder.decode(packet, sink);
+                        Codecs.decode(decoder, packet, sink);
                     }
-                    decoder.flush(sink);
+                    Codecs.finish(decoder, sink);
                 }
             }
             for (var layer = 0; layer < 2; layer++) {
@@ -409,9 +403,9 @@ class HevcMultilayerVectorTest {
                     };
                     Packet packet;
                     while ((packet = demuxer.read()) != null) {
-                        decoder.decode(packet, sink);
+                        Codecs.decode(decoder, packet, sink);
                     }
-                    decoder.flush(sink);
+                    Codecs.finish(decoder, sink);
                 }
             }
             assertEquals(List.of(true, true, true, true, true, true), frames);
@@ -802,13 +796,13 @@ class HevcMultilayerVectorTest {
                 Consumer<VideoFrame> sink = frames::add;
                 for (var nal : HevcTestStreams.splitAnnexB(data)) {
                     try {
-                        decoder.decode(HevcTestStreams.packet(nal), sink);
+                        Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
                     } catch (MediaException exception) {
                         // a player skips the packet and goes on
                     }
                 }
                 try {
-                    decoder.flush(sink);
+                    Codecs.finish(decoder, sink);
                 } catch (MediaException exception) {
                     // the pictures in flight are lost
                 }

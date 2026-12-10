@@ -265,7 +265,7 @@ public final class H264EncoderOptions {
      * fitting level, {@link H264PacketFormat#LENGTH_PREFIXED} packets and the 90 kHz time base
      * {@code 1/90000}. The encoder looks 20 pictures ahead ({@link #lookahead()}) and codes seven
      * B pictures between anchors ({@link #bFrames()}), so it holds the first 20 frames until
-     * {@link H264Encoder#flush} or enough later frames arrive, and its packets leave in decoding
+     * {@link H264Encoder#finish()} or enough later frames arrive, and its packets leave in decoding
      * order with decoding timestamps before their presentation timestamps.
      *
      * @apiNote Set the frame rate and bitrate of the stream with {@link Builder#frameRate(Rational)}
@@ -529,7 +529,7 @@ public final class H264EncoderOptions {
      * <p>With a look-ahead, a half-resolution analysis of the coming pictures estimates how much of
      * each macroblock later pictures reuse, and macroblocks that are reused longer get a finer
      * quantizer ({@link #macroblockTreeStrength()}). This costs as many pictures of delay: the encoder
-     * emits nothing for the first {@code lookahead} frames, and {@link H264Encoder#flush} emits the
+     * completes no packet for the first {@code lookahead} frames, and {@link H264Encoder#finish()} completes the
      * rest. It is ignored, and
      * treated as 0, in {@link #realtime()} mode and with more than one {@linkplain #temporalLayers() temporal
      * layer}. Streams that are not 8-bit, 4:2:0 and progressive analyze an 8-bit copy of the luma of each frame,

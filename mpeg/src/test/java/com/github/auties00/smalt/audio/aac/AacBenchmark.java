@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.internal.AacKernel;
 import com.github.auties00.smalt.audio.aac.internal.AacKernels;
 import com.github.auties00.smalt.audio.aac.internal.Synthesis;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -64,7 +65,7 @@ public class AacBenchmark {
     public void decode60s(Media media, Blackhole blackhole) {
         var decoder = new AacDecoder(media.stream.track());
         for (var packet : media.packets) {
-            decoder.decode(packet, blackhole::consume);
+            Codecs.decode(decoder, packet, blackhole::consume);
         }
     }
 
@@ -80,8 +81,9 @@ public class AacBenchmark {
 
     private static void encode(float[][] input, int bitrate, Blackhole blackhole) {
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, bitrate));
-        encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length), blackhole::consume);
-        encoder.flush(blackhole::consume);
+        Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 48000, input, input[0].length),
+                blackhole::consume);
+        Codecs.finish(encoder, blackhole::consume);
     }
 
     /** An HE-AAC conformance stream, repeated to about 60 seconds. */
@@ -115,7 +117,7 @@ public class AacBenchmark {
     public void decodeHighEfficiency60s(HighEfficiency media, Blackhole blackhole) {
         var decoder = new AacDecoder(HeAacConformanceTest.detectingTrack(media.stream));
         for (var packet : media.packets) {
-            decoder.decode(packet, blackhole::consume);
+            Codecs.decode(decoder, packet, blackhole::consume);
         }
     }
 

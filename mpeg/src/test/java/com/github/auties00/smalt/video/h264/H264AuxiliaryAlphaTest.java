@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -100,19 +101,19 @@ class H264AuxiliaryAlphaTest {
     static List<Decoded> decode(List<byte[]> packets, H264DecoderOptions options, boolean checked) {
         var frames = new ArrayList<Decoded>();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
-            H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(copy(frame, damaged));
+            TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(copy(frame, damaged));
             for (var payload : packets) {
                 var packet = new Packet(1, payload, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false);
                 if (checked) {
-                    decoder.decode(packet, sink);
+                    TolerantDecoding.decode(decoder, packet, sink);
                 } else {
-                    decoder.decode(packet, (VideoFrame frame) -> frames.add(copy(frame, false)));
+                    Codecs.decode(decoder, packet, (VideoFrame frame) -> frames.add(copy(frame, false)));
                 }
             }
             if (checked) {
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             } else {
-                decoder.flush((VideoFrame frame) -> frames.add(copy(frame, false)));
+                Codecs.finish(decoder, (VideoFrame frame) -> frames.add(copy(frame, false)));
             }
         }
         return frames;
@@ -360,17 +361,18 @@ class H264AuxiliaryAlphaTest {
             var frames = new ArrayList<Decoded>();
             var beforeFlush = 0;
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.defaults())) {
-                H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(copy(frame, damaged));
+                TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(copy(frame, damaged));
                 for (var payload : packets) {
                     try {
-                        decoder.decode(new Packet(1, payload, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
+                        TolerantDecoding.decode(decoder,
+                                new Packet(1, payload, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
                                 sink);
                     } catch (MediaException.Malformed expected) {
                         // the cut auxiliary slice
                     }
                 }
                 beforeFlush = frames.size();
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             }
             assertEquals(40, frames.size());
             assertTrue(beforeFlush >= 20, "only " + beforeFlush + " frames before the flush");

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.nal.NalRecords;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -310,10 +311,10 @@ class HevcEncoderTest {
             var pictures = HevcEncoderHarness.sequence(100, 60, 1, 31);
             var packets = new ArrayList<Packet>();
             try (var encoder = new HevcEncoder(100, 60, options)) {
-                encoder.encode(new VideoFrame(pictures.getFirst(), 0, 0, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.getFirst(), 0, 0, false), packets::add);
                 assertThrows(IllegalStateException.class,
-                        () -> encoder.encode(new VideoFrame(pictures.getFirst(), 1, 0, false), packets::add));
-                encoder.flush(packets::add);
+                        () -> Codecs.encode(encoder, new VideoFrame(pictures.getFirst(), 1, 0, false), packets::add));
+                Codecs.finish(encoder, packets::add);
             }
             assertEquals(1, packets.size());
             assertTrue(packets.getFirst().keyframe());
@@ -403,7 +404,7 @@ class HevcEncoderTest {
                         encoder.requestKeyframe();
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
                 assertEquals(2, encoder.stats().keyframesEncoded());
                 assertEquals(2, encoder.stats().keyframeRequests());
@@ -462,14 +463,14 @@ class HevcEncoderTest {
             var encoder = new HevcEncoder(64, 64, quality(30).build());
             var picture = HevcEncoderHarness.picture(32, 32, 0, 1, 8);
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(picture, 0, 0, false), packet -> { }));
+                    () -> Codecs.encode(encoder, new VideoFrame(picture, 0, 0, false), packet -> { }));
             var good = HevcEncoderHarness.picture(64, 64, 0, 1, 8);
-            encoder.encode(new VideoFrame(good, 10, 0, false), packet -> { });
+            Codecs.encode(encoder, new VideoFrame(good, 10, 0, false), packet -> { });
             assertThrows(IllegalArgumentException.class,
-                    () -> encoder.encode(new VideoFrame(good, 10, 0, false), packet -> { }));
+                    () -> Codecs.encode(encoder, new VideoFrame(good, 10, 0, false), packet -> { }));
             encoder.close();
             assertThrows(IllegalStateException.class,
-                    () -> encoder.encode(new VideoFrame(good, 20, 0, false), packet -> { }));
+                    () -> Codecs.encode(encoder, new VideoFrame(good, 20, 0, false), packet -> { }));
         }
     }
 
@@ -497,9 +498,9 @@ class HevcEncoderTest {
                     .rateControl(H264RateControl.CONSTANT_QUALITY).quality(qp).speed(H264EncoderSpeed.BALANCED)
                     .bFrames(3).timeBase(new Rational(1, 90_000)).build())) {
                 for (var i = 0; i < frames; i++) {
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 config = encoder.codecConfig().orElse(null);
             }
             var avcBytes = packets.stream().mapToLong(Packet::size).sum();
@@ -514,9 +515,9 @@ class HevcEncoderTest {
                     avcFrames[0]++;
                 };
                 for (var packet : packets) {
-                    decoder.decode(packet, sink);
+                    Codecs.decode(decoder, packet, sink);
                 }
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             }
             assertEquals(frames, avcFrames[0]);
             var h264Psnr = avcPsnr[0] / frames;
@@ -580,7 +581,7 @@ class HevcEncoderTest {
                         assertEquals(400_000, encoder.stats().targetBitrate());
                     }
                     var sizes = new long[1];
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false),
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false),
                             packet -> sizes[0] += packet.size());
                     if (i >= 10 && i < 30) {
                         first += sizes[0];
@@ -599,7 +600,8 @@ class HevcEncoderTest {
             try (var encoder = new HevcEncoder(64, 64, quality(30).build())) {
                 assertThrows(IllegalStateException.class, () -> encoder.setTargetBitrate(1000));
                 assertThrows(IllegalArgumentException.class, () -> encoder.setTargetBitrate(0));
-                encoder.encode(new VideoFrame(HevcEncoderHarness.picture(64, 64, 0, 1, 8), 0, 0, false), p -> { });
+                Codecs.encode(encoder, new VideoFrame(HevcEncoderHarness.picture(64, 64, 0, 1, 8), 0, 0, false),
+                        p -> { });
                 assertEquals(28, encoder.stats().lastQuantizer());
                 assertEquals(0, encoder.stats().targetBitrate());
             }

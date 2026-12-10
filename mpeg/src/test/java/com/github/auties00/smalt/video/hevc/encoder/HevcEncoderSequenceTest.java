@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -50,9 +51,9 @@ class HevcEncoderSequenceTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), pts[i], 0, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), pts[i], 0, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return new HevcEncoderHarness.Encoded(packets, encoder.codecConfig().orElse(null), options);
         }
     }
@@ -133,9 +134,9 @@ class HevcEncoderSequenceTest {
                     if (i == 6) {
                         encoder.requestKeyframe();
                     }
-                    encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                    Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
                 assertEquals(2, encoder.stats().keyframesEncoded());
             }
             assertEquals(List.of(0L, 18_000L), keyframes(packets));
@@ -205,10 +206,10 @@ class HevcEncoderSequenceTest {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(64, 48, options)) {
             for (var i = 0; i < 7; i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
             assertEquals(packets.size(), encoder.stats().framesEncoded(), "frames held for B pictures are not counted");
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             var stats = encoder.stats();
             assertEquals(7, stats.framesEncoded());
             assertEquals(packets.stream().mapToLong(Packet::size).sum(), stats.bytesEncoded());
@@ -227,14 +228,14 @@ class HevcEncoderSequenceTest {
         try (var encoder = new HevcEncoder(64, 48, options)) {
             config = encoder.codecConfig().orElseThrow();
             for (var i = 0; i < 10; i++) {
-                encoder.encode(new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
                 if (i == 5) {
-                    encoder.flush(packets::add);
+                    Codecs.finish(encoder, packets::add);
                     assertEquals(6, packets.size(), "the flush codes every held frame");
                 }
             }
-            encoder.flush(packets::add);
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
+            Codecs.finish(encoder, packets::add);
         }
         assertEquals(10, packets.size());
         assertDecodingOrder(packets);

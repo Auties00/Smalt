@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -645,7 +646,8 @@ class H264Chroma444Test {
                 try (var decoder = new H264Decoder(H264ConformanceTest.track(), wide(threads))) {
                     for (var nal : withStartCodes(corrupted)) {
                         try {
-                            decoder.decode(new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
+                            Codecs.decode(decoder,
+                                    new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
                                     _ -> { });
                         } catch (MediaException.Malformed failure) {
                             assertTrue(failure.getMessage().contains("colour_plane_id"), failure.getMessage());
@@ -656,13 +658,14 @@ class H264Chroma444Test {
                 assertEquals(1, failures, "malformed packets with " + threads + " threads");
                 // the checked decode turns it into damage and conceals the plane
                 var frames = new ArrayList<Map.Entry<String, Boolean>>();
-                H264Decoder.FrameConsumer sink = (frame, damaged) -> frames.add(
+                TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                         Map.entry(H264HighBitDepthTest.md5(frame.picture()), damaged));
                 try (var decoder = new H264Decoder(H264ConformanceTest.track(), wide(threads))) {
                     for (var nal : withStartCodes(corrupted)) {
-                        decoder.decode(new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
+                        TolerantDecoding.decode(decoder,
+                                new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
                     }
-                    decoder.flush(sink);
+                    TolerantDecoding.finish(decoder, sink);
                 }
                 assertEquals(expected.size(), frames.size());
                 for (var i = 0; i < frames.size(); i++) {

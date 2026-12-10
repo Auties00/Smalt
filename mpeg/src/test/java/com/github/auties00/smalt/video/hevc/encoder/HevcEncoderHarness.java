@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Codec;
@@ -200,10 +201,10 @@ final class HevcEncoderHarness {
         try (var encoder = new HevcEncoder(width, height, options)) {
             var pts = 0L;
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts, 3000, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 3000, false), packets::add);
                 pts += 3000;
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             return new Encoded(packets, encoder.codecConfig().orElse(null), options);
         }
     }
@@ -230,9 +231,9 @@ final class HevcEncoderHarness {
                 frame.duration(), frame.keyframe(), frame.sideData()));
         try (var decoder = new HevcDecoder(track.build(), options)) {
             for (var packet : encoded.packets()) {
-                decoder.decode(packet, sink);
+                Codecs.decode(decoder, packet, sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return frames;
     }

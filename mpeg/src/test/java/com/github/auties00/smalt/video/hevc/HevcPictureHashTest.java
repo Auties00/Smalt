@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -156,9 +157,9 @@ class HevcPictureHashTest {
                 raw.writeBytes(HevcTestStreams.raw(frame.picture()));
             };
             for (var nal : nals) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         return raw.toByteArray();
     }

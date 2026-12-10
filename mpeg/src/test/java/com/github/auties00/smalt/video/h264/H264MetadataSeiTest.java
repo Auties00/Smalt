@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.sei.MetadataSeiCases;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -109,9 +110,9 @@ class H264MetadataSeiTest {
             var packets = new ArrayList<Packet>();
             for (var index = 0; index < sides.size(); index++) {
                 var picture = YuvPicture.allocate(64, 48, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
-                encoder.encode(new VideoFrame(picture, index, 1, false, sides.get(index)), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, index, 1, false, sides.get(index)), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             packets.forEach(packet -> stream.writeBytes(packet.data()));
         }
         var bytes = stream.toByteArray();

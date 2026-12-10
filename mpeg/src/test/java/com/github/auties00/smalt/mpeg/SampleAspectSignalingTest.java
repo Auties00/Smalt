@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Codec;
@@ -98,9 +99,9 @@ class SampleAspectSignalingTest {
     static byte[] mux(Target target, VideoEncoder encoder) {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < FRAMES; i++) {
-            encoder.encode(new VideoFrame(picture(i), i, 1, false), packets::add);
+            Codecs.encode(encoder, new VideoFrame(picture(i), i, 1, false), packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = VideoTrack.builder().id(1).codec(target.codec).timeBase(encoder.timeBase())
                 .codecConfig(encoder.codecConfig().orElse(null)).width(WIDTH).height(HEIGHT)
                 .frameRate(new Rational(25, 1)).build();
@@ -145,9 +146,9 @@ class SampleAspectSignalingTest {
              var decoder = VideoDecoders.create((VideoTrack) demuxer.tracks().getFirst())) {
             var frames = new int[1];
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                decoder.decode(packet, frame -> frames[0]++);
+                Codecs.decode(decoder, packet, frame -> frames[0]++);
             }
-            decoder.flush(frame -> frames[0]++);
+            Codecs.finish(decoder, frame -> frames[0]++);
             return frames[0];
         }
     }

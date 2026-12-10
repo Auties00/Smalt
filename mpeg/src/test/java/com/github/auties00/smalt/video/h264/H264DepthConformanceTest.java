@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
@@ -237,9 +238,9 @@ class H264DepthConformanceTest {
         var output = new Output(prefix);
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
-                decoder.decode(H264MvcConformanceTest.packet(nal), output);
+                Codecs.decode(decoder, H264MvcConformanceTest.packet(nal), output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
         }
         return output;
     }

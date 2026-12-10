@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
 import com.github.auties00.smalt.image.ColorInfo;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -73,10 +74,10 @@ class PresetStabilityTest {
                     encoder.requestKeyframe();
                 }
                 var picture = EncoderHarness.synthetic(config.width(), config.height(), i, 17, 2.0);
-                encoder.encode(new VideoFrame(picture, pts, 0, false), packet -> update(sha, packet));
+                Codecs.encode(encoder, new VideoFrame(picture, pts, 0, false), packet -> update(sha, packet));
                 pts += step;
             }
-            encoder.flush(packet -> update(sha, packet));
+            Codecs.finish(encoder, packet -> update(sha, packet));
         }
         return HexFormat.of().formatHex(sha.digest());
     }

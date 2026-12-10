@@ -305,8 +305,8 @@ final class AudioWorkloads {
         return TrainingWorkload.of("opus-decode-projection", () -> {
             for (var i = 0; i < packets.size(); i++) {
                 var packet = packets.get(i);
-                full.decode(packet, output);
-                stereo.decode(packet, output);
+                Codecs.decode(full, packet, output);
+                Codecs.decode(stereo, packet, output);
                 var data = packet.data();
                 int samples;
                 if (i % 5 == 3 && i + 1 < packets.size()) {
@@ -460,7 +460,7 @@ final class AudioWorkloads {
         Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of("vorbis-encode", () -> {
             for (var encoder : encoders) {
-                SyntheticAudio.feed(music, block, buffer -> encoder.encode(buffer, output));
+                SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             }
         });
     }
@@ -484,7 +484,7 @@ final class AudioWorkloads {
         Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of("vorbis-encode-managed", () -> {
             for (var encoder : encoders) {
-                SyntheticAudio.feed(music, block, buffer -> encoder.encode(buffer, output));
+                SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             }
         });
     }
@@ -595,8 +595,9 @@ final class AudioWorkloads {
         }
         var packets = new ArrayList<Packet>();
         var encoder = new FlacEncoder(options);
-        encoder.encode(new IntegerAudioBuffer(ChannelLayout.STEREO, 48000, 32, planes, planes[0].length), packets::add);
-        encoder.flush(packets::add);
+        Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, 48000, 32, planes, planes[0].length),
+                packets::add);
+        Codecs.finish(encoder, packets::add);
         var track = AudioStreams.track(Codec.FLAC, 48000, ChannelLayout.STEREO, encoder.codecConfig().orElseThrow());
         encoder.close();
         var verify = AudioDecoderOptions.builder().verifyIntegrity(true).build();
@@ -604,9 +605,9 @@ final class AudioWorkloads {
         return TrainingWorkload.of("flac-decode-32", () -> {
             try (var decoder = new FlacDecoder(track, verify)) {
                 for (var packet : packets) {
-                    decoder.decodeIntegers(packet, output);
+                    Codecs.decodeIntegers(decoder, packet, output);
                 }
-                decoder.flushIntegers(output);
+                Codecs.finishIntegers(decoder, output);
             }
         });
     }

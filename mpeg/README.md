@@ -97,10 +97,12 @@ var picture = Images.decode(Path.of("webcam.png")).picture();
 var options = H264EncoderOptions.forRealtime().toBuilder().bitrate(1_200_000).build();
 try (var encoder = new H264Encoder(picture.width(), picture.height(), options)) {
     // 90 kHz clock: 3000 ticks is one frame at 30 fps
-    encoder.encode(new VideoFrame(picture, 0, 3000, true), p -> System.out.println(p.size()));
+    encoder.encode(new VideoFrame(picture, 0, 3000, true));
+    System.out.println(encoder.poll().size());
     encoder.setTargetBitrate(800_000);
     encoder.requestKeyframe();
-    encoder.encode(new VideoFrame(picture, 3000, 3000, false), p -> System.out.println(p.size()));
+    encoder.encode(new VideoFrame(picture, 3000, 3000, false));
+    System.out.println(encoder.poll().size());
 }
 ```
 
@@ -184,7 +186,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - Frame side data from SEI: frame packing, display orientation, captions, ambient viewing environment, content colour
   volume, sample aspect ratio and 360-degree (omnidirectional) video messages, HDR10+ (SMPTE ST 2094-40), active
   format description and bar data, pan-scan rectangles, and the time codes of picture timing messages.
-- `decode(Packet, FrameConsumer)` reports damaged frames, and `keyframeNeeded()` tells you when to ask for a key frame.
+- `VideoFrame.damaged()` marks damaged frames, `decodeTolerant` reports corrupt data in no other way, and `keyframeNeeded()` tells you when to ask for a key frame.
 - `forRealtime()` outputs each frame before the decode call returns.
 - `H264StreamInfo.probe` reads profile, level, size, depth and color from `avcC` or Annex B bytes.
 

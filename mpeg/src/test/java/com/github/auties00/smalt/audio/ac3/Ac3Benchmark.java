@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.ac3;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -141,7 +142,7 @@ public class Ac3Benchmark {
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(codec))) {
             var timestamp = 0L;
             for (var unit : units) {
-                decoder.decode(new Packet(0, unit, timestamp, timestamp, 1536, true), blackhole::consume);
+                Codecs.decode(decoder, new Packet(0, unit, timestamp, timestamp, 1536, true), blackhole::consume);
                 timestamp += 1536;
             }
         }
@@ -165,16 +166,16 @@ public class Ac3Benchmark {
     @Benchmark
     public void encodeAc3Surround448k(Media media, Blackhole blackhole) {
         try (var encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.SURROUND_5_1).toBuilder().bitrate(448000).build())) {
-            encoder.encode(media.input, blackhole::consume);
-            encoder.flush(blackhole::consume);
+            Codecs.encode(encoder, media.input, blackhole::consume);
+            Codecs.finish(encoder, blackhole::consume);
         }
     }
 
     @Benchmark
     public void encodeEac3Surround448k(Media media, Blackhole blackhole) {
         try (var encoder = new Eac3Encoder(Eac3EncoderOptions.of(48000, ChannelLayout.SURROUND_5_1).toBuilder().bitrate(448000).build())) {
-            encoder.encode(media.input, blackhole::consume);
-            encoder.flush(blackhole::consume);
+            Codecs.encode(encoder, media.input, blackhole::consume);
+            Codecs.finish(encoder, blackhole::consume);
         }
     }
 
@@ -182,15 +183,15 @@ public class Ac3Benchmark {
     public void encodeEac3Surround448kRealtime(Media media, Blackhole blackhole) {
         var options = Eac3EncoderOptions.forRealtime().toBuilder().format(48000, ChannelLayout.SURROUND_5_1).bitrate(448000).build();
         try (var encoder = new Eac3Encoder(options)) {
-            encoder.encode(media.input, blackhole::consume);
-            encoder.flush(blackhole::consume);
+            Codecs.encode(encoder, media.input, blackhole::consume);
+            Codecs.finish(encoder, blackhole::consume);
         }
     }
 
     private static void encode(Eac3EncoderOptions options, AudioBuffer input, Blackhole blackhole) {
         try (var encoder = new Eac3Encoder(options)) {
-            encoder.encode(input, blackhole::consume);
-            encoder.flush(blackhole::consume);
+            Codecs.encode(encoder, input, blackhole::consume);
+            Codecs.finish(encoder, blackhole::consume);
         }
     }
 

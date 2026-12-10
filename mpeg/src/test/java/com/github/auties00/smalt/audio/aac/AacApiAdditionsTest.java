@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.aac;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Covers the AAC default-options encoder constructor, the decoder's signaling accessors, and the
@@ -36,9 +35,9 @@ class AacApiAdditionsTest {
                 }
             }
             buffer.setFrames(1500);
-            encoder.encode(buffer, packets::add);
+            Codecs.encode(encoder, buffer, packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -84,20 +83,5 @@ class AacApiAdditionsTest {
         assertEquals(true, on.decodesSpectralBandReplication());
         assertEquals(false, off.decodesSpectralBandReplication());
         assertEquals(true, off.spectralBandReplicationSignaled());
-    }
-
-    @Test
-    @DisplayName("an exception thrown by the consumer reaches the caller unchanged")
-    void consumerFailure() {
-        try (var encoder = new AacEncoder()) {
-            var packets = encode(encoder);
-            var decoder = new AacDecoder(HeAacSignalingTest.track(encoder.codecConfig().orElseThrow(), 48_000));
-            var failure = new IllegalStateException("consumer");
-            var thrown = assertThrows(IllegalStateException.class,
-                    () -> decoder.decode(packets.get(2), buffer -> {
-                        throw failure;
-                    }));
-            assertSame(failure, thrown);
-        }
     }
 }

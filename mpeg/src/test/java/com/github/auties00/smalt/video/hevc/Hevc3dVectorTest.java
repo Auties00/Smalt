@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -119,14 +120,14 @@ class Hevc3dVectorTest {
                 try (var decoder = new HevcDecoder(HevcTestStreams.track(), options.threads(threads).build())) {
                     for (var nal : mutate(mutation, random, nals)) {
                         try {
-                            decoder.decode(HevcTestStreams.packet(nal), frame -> {
+                            Codecs.decode(decoder, HevcTestStreams.packet(nal), frame -> {
                             });
                         } catch (MediaException expected) {
                             // a damaged NAL unit may be rejected; decoding continues with the next one
                         }
                     }
                     try {
-                        decoder.flush(frame -> {
+                        Codecs.finish(decoder, frame -> {
                         });
                     } catch (MediaException expected) {
                         // a picture still in progress may be reported damaged

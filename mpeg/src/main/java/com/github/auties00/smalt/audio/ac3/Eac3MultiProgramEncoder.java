@@ -7,11 +7,8 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.io.ByteArrayOutputStream;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Encodes several programs into one Dolby Digital Plus (E-AC-3) stream, each program an independent substream, as
@@ -45,14 +42,9 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
     private final EncoderSession[] sessions;
 
     /**
-     * The access units each program has coded and the stream has not emitted, by program.
+     * The number of samples in the packets polled.
      */
-    private final List<ArrayDeque<Packet>> queues;
-
-    /**
-     * The number of samples emitted in packets.
-     */
-    private long emitted;
+    private long polled;
 
     /**
      * Constructs an encoder of programs.
@@ -75,10 +67,8 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
             }
         }
         this.sessions = new EncoderSession[this.programs.size()];
-        this.queues = new ArrayList<>(sessions.length);
         for (var index = 0; index < sessions.length; index++) {
             sessions[index] = Eac3Encoder.session(this.programs.get(index), index);
-            queues.add(new ArrayDeque<>());
         }
     }
 
@@ -128,18 +118,16 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
     }
 
     /**
-     * Encodes the samples of every program and emits the access units they complete.
+     * Encodes the samples of every program; {@link #poll()} then returns the access units they complete.
      *
      * @param inputs the samples of each program, in its sampling rate and {@link #layout(int)}, all with the same
      * number of samples
-     * @param output receives the packets
      * @throws IllegalArgumentException if the number of inputs is not the number of programs, an input's rate or
      * layout differs from its program's, or the inputs differ in length
-     * @throws IllegalStateException if the encoder was flushed
+     * @throws IllegalStateException if the encoder was finished
      */
-    public void encode(List<AudioBuffer> inputs, Consumer<Packet> output) {
+    public void encode(List<AudioBuffer> inputs) {
         Objects.requireNonNull(inputs, "inputs");
-        Objects.requireNonNull(output, "output");
         if (inputs.size() != sessions.length) {
             throw new IllegalArgumentException("expected " + sessions.length + " inputs, got " + inputs.size());
         }
@@ -150,44 +138,38 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
             }
         }
         for (var index = 0; index < sessions.length; index++) {
-            sessions[index].encode(inputs.get(index), queues.get(index)::add);
+            sessions[index].encode(inputs.get(index));
         }
-        emit(output);
     }
 
     /**
-     * Pads every program with silence until its frames cover every input sample plus the {@link #delay()}, and
-     * emits every access unit still held; a second call emits nothing.
+     * Returns the next access unit every program has coded.
      *
-     * @param output receives the packets
+     * @return the packet, which the caller owns, or {@code null} when the encoder needs more input
      */
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
-        for (var index = 0; index < sessions.length; index++) {
-            sessions[index].flush(queues.get(index)::add);
+    public Packet poll() {
+        for (var session : sessions) {
+            if (!session.ready()) {
+                return null;
+            }
         }
-        emit(output);
+        var unit = new ByteArrayOutputStream();
+        for (var session : sessions) {
+            unit.writeBytes(session.poll().data());
+        }
+        var pts = polled;
+        polled += frameSize();
+        return new Packet(0, unit.toByteArray(), pts, pts, frameSize(), true);
     }
 
     /**
-     * Emits every access unit all programs have coded.
-     *
-     * @param output receives the packets
+     * Ends the stream: pads every program with silence until its frames cover every input sample plus the
+     * {@link #delay()}, and completes every access unit still held, which {@link #poll()} then returns; a second call
+     * does nothing.
      */
-    private void emit(Consumer<Packet> output) {
-        var frameSize = frameSize();
-        while (true) {
-            for (var queue : queues) {
-                if (queue.isEmpty()) {
-                    return;
-                }
-            }
-            var unit = new ByteArrayOutputStream();
-            for (var queue : queues) {
-                unit.writeBytes(queue.poll().data());
-            }
-            output.accept(new Packet(0, unit.toByteArray(), emitted, emitted, frameSize, true));
-            emitted += frameSize;
+    public void finish() {
+        for (var session : sessions) {
+            session.finish();
         }
     }
 

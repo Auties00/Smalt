@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
@@ -76,14 +77,14 @@ class H264LayersRobustnessTest {
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : nals) {
                 try {
-                    decoder.decode(new Packet(1, H264TestStreams.annexB(List.of(nal)), Packet.NO_TIMESTAMP,
+                    Codecs.decode(decoder, new Packet(1, H264TestStreams.annexB(List.of(nal)), Packet.NO_TIMESTAMP,
                             Packet.NO_TIMESTAMP, 0, false), sink);
                 } catch (MediaException expected) {
                     // a damaged unit is reported, decoding continues
                 }
             }
             try {
-                decoder.flush(sink);
+                Codecs.finish(decoder, sink);
             } catch (MediaException expected) {
                 // as above
             }
@@ -173,10 +174,10 @@ class H264LayersRobustnessTest {
                         H264TestStreams.lengthPrefixed(List.of(aggregator(unit)), 4))
                         : H264TestStreams.lengthPrefixed(List.of(aggregator(unit)), 4);
                 first = false;
-                decoder.decode(new Packet(1, payload, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
+                Codecs.decode(decoder, new Packet(1, payload, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false),
                         frame -> frames[0]++);
             }
-            decoder.flush(frame -> frames[0]++);
+            Codecs.finish(decoder, frame -> frames[0]++);
         }
         assertEquals(plain, frames[0], "the units of the outer aggregators decode as the plain stream does");
     }
@@ -195,7 +196,7 @@ class H264LayersRobustnessTest {
             var packet = new Packet(1, H264TestStreams.lengthPrefixed(List.of(aggregator), 4), Packet.NO_TIMESTAMP,
                     Packet.NO_TIMESTAMP, 0, false);
             try {
-                decoder.decode(packet, frame -> {
+                Codecs.decode(decoder, packet, frame -> {
                 });
             } catch (MediaException.Malformed expected) {
                 return;

@@ -8,7 +8,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Decodes AAC Low Complexity {@code raw_data_block}s, with their spectral band replication and parametric stereo
@@ -39,6 +38,26 @@ public final class FrameDecoder {
      * The largest number of raw data blocks a packet may hold; ADTS frames carry at most four.
      */
     public static final int MAX_BLOCKS = 8;
+
+    /**
+     * The reader of the packet being decoded.
+     */
+    private final AacBitReader packet = new AacBitReader(new byte[0]);
+
+    /**
+     * The array of the packet while raw data blocks are left in it, or {@code null}.
+     */
+    private byte[] packetData;
+
+    /**
+     * The index after the packet's last byte.
+     */
+    private int packetEnd;
+
+    /**
+     * The number of raw data blocks decoded from the packet.
+     */
+    private int packetBlocks;
 
     /**
      * The seed of the noise generator.
@@ -480,37 +499,52 @@ public final class FrameDecoder {
     }
 
     /**
-     * Decodes every raw data block of a packet and hands each decoded block to {@code output}.
+     * Takes a packet, whose raw data blocks {@link #next()} then decodes one by one.
      *
      * <p>A packet normally holds one {@code raw_data_block}; a CRC-less ADTS frame with several
      * blocks arrives as one packet holding them back to back, each ending with its end marker
      * and byte alignment. Blocks are decoded until the packet is exhausted; trailing zero bytes
-     * after a block are taken as padding. Blocks decoded before a corrupt one have already been
-     * handed over when the exception is raised.
+     * after a block are taken as padding.
      *
-     * @param data the array holding the packet
+     * @param data the array holding the packet, read until {@link #next()} returns {@code null} or throws
      * @param offset the index of the first byte
      * @param length the number of bytes
-     * @param output receives each block's samples, valid only during the call
-     * @throws MediaException.Malformed if a block is corrupt, the packet is empty, or it
-     * holds more than {@link #MAX_BLOCKS} blocks
-     * @throws MediaException.LimitExceeded if a block declares too many channels
+     * @throws MediaException.Malformed if the packet is empty
      */
-    public void decode(byte[] data, int offset, int length, Consumer<AudioBuffer> output) {
+    public void submit(byte[] data, int offset, int length) {
         if (length == 0) {
             throw new MediaException.Malformed("empty AAC packet");
         }
-        var reader = new AacBitReader(data, offset, length);
-        for (var block = 0; ; block++) {
-            if (block == MAX_BLOCKS) {
-                throw new MediaException.Malformed("AAC packet holds more than " + MAX_BLOCKS + " raw data blocks");
-            }
-            output.accept(decodeBlock(reader));
-            reader.alignToByte();
-            if (onlyPadding(data, offset + length, reader)) {
-                return;
-            }
+        packet.reset(data, offset, length);
+        packetData = data;
+        packetEnd = offset + length;
+        packetBlocks = 0;
+    }
+
+    /**
+     * Decodes the next raw data block of the packet; a block that fails ends the packet.
+     *
+     * @return the block's samples, valid until the next block, or {@code null} when the packet is exhausted
+     * @throws MediaException.Malformed if the block is corrupt, or the packet holds more than {@link #MAX_BLOCKS}
+     * blocks
+     * @throws MediaException.LimitExceeded if the block declares too many channels
+     */
+    public AudioBuffer next() {
+        var data = packetData;
+        if (data == null) {
+            return null;
         }
+        packetData = null;
+        if (packetBlocks == MAX_BLOCKS) {
+            throw new MediaException.Malformed("AAC packet holds more than " + MAX_BLOCKS + " raw data blocks");
+        }
+        var block = decodeBlock(packet);
+        packetBlocks++;
+        packet.alignToByte();
+        if (!onlyPadding(data, packetEnd, packet)) {
+            packetData = data;
+        }
+        return block;
     }
 
     /**

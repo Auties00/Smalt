@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc;
 
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -144,9 +145,9 @@ class HevcDifferentialTest {
                 raw.writeBytes(HevcTestStreams.raw(frame.picture()));
             };
             for (var nal : HevcTestStreams.splitAnnexB(Fixtures.read(file))) {
-                decoder.decode(HevcTestStreams.packet(nal), sink);
+                Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
             }
-            decoder.flush(sink);
+            Codecs.finish(decoder, sink);
         }
         assertEquals(expected.length, raw.size(), "decoded size of " + c.name() + " after " + count[0] + " frames");
         if (c.ffmpegExact()) {

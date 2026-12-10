@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -164,9 +165,9 @@ class H264MvcConformanceTest {
         var output = new Output();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
-                decoder.decode(packet(nal), output);
+                Codecs.decode(decoder, packet(nal), output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
         }
         return output;
     }
@@ -341,12 +342,12 @@ class H264MvcConformanceTest {
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
                 for (var unit : mvcAccessUnits(H264TestStreams.nalUnits(stream))) {
                     var before = output.frames.size();
-                    decoder.decode(packet(H264TestStreams.annexB(unit)), output);
+                    Codecs.decode(decoder, packet(H264TestStreams.annexB(unit)), output);
                     var produced = output.frames.size() - before;
                     assertEquals(0, produced % vector.views().size(),
                             vector + ": a packet produced " + produced + " frames, not whole access units");
                 }
-                decoder.flush(output);
+                Codecs.finish(decoder, output);
             }
             assertViews(vector, output);
         }
@@ -419,8 +420,8 @@ class H264MvcConformanceTest {
                 var output = new Output();
                 try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
                     try {
-                        decoder.decode(packet(cut), output);
-                        decoder.flush(output);
+                        Codecs.decode(decoder, packet(cut), output);
+                        Codecs.finish(decoder, output);
                     } catch (com.github.auties00.smalt.exception.MediaException.Malformed expected) {
                         // a cut slice is reported as corrupt
                     }
@@ -439,7 +440,7 @@ class H264MvcConformanceTest {
             var views = new ArrayList<Integer>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(),
                     H264DecoderOptions.builder().allViews().build())) {
-                H264Decoder.FrameConsumer sink = (frame, broken) -> {
+                TolerantDecoding.Sink sink = (frame, broken) -> {
                     damaged.add(broken);
                     views.add(frame.sideData().layer().orElseThrow().viewId());
                 };
@@ -457,9 +458,9 @@ class H264MvcConformanceTest {
                         unit = kept;
                         decoder.reportLoss();
                     }
-                    decoder.decode(packet(H264TestStreams.annexB(unit)), sink);
+                    TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
                 }
-                decoder.flush(sink);
+                TolerantDecoding.finish(decoder, sink);
             }
             assertTrue(damaged.contains(true), "the loss damages frames");
             assertFalse(damaged.get(0) || damaged.get(1), "the frames before the loss are intact");

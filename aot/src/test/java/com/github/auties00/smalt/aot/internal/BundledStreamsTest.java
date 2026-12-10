@@ -102,9 +102,9 @@ class BundledStreamsTest {
             try (var decoder = new H264Decoder((VideoTrack) stream.track(), H264DecoderOptions.defaults())) {
                 java.util.function.Consumer<VideoFrame> output = frame -> hashes.add(planarMd5(frame));
                 for (var packet : stream.packets()) {
-                    decoder.decode(packet, output);
+                    Codecs.decode(decoder, packet, output);
                 }
-                decoder.flush(output);
+                Codecs.finish(decoder, output);
             }
             assertEquals(SEPARATE_PLANE_FRAMES.get(name), hashes, name);
         }
@@ -140,7 +140,7 @@ class BundledStreamsTest {
             var channels = stream.track().layout().orElseThrow().channels();
             try (var decoder = new AacDecoder(stream.track())) {
                 for (var packet : stream.packets()) {
-                    decoder.decode(packet, buffer -> {
+                    Codecs.decode(decoder, packet, buffer -> {
                         samples[0] += buffer.frames();
                         assertEquals(channels, buffer.channels(), name);
                         for (var channel = 0; channel < buffer.channels(); channel++) {

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.webp.WebpDecoder;
 import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -567,7 +568,7 @@ public final class JitWorkload {
         var name = realtime ? "h264enc-rt-t" + threads : "h264enc-" + speed + "-" + profile + "-t" + threads;
         return named(name, () -> {
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts[0]++, 1, false), output);
+                Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
             }
             return pictures.size();
         });
@@ -591,7 +592,7 @@ public final class JitWorkload {
         Consumer<Packet> output = packet -> sink += packet.size();
         return named("vp8enc-s" + speed + (errorResilient ? "-er" : "") + "-t" + threads, () -> {
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts[0]++, 1, false), output);
+                Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
             }
             return pictures.size();
         });
@@ -619,7 +620,7 @@ public final class JitWorkload {
         Consumer<Packet> output = packet -> sink += packet.size();
         return named("vp9enc-s" + speed + (errorResilient ? "-er" : "") + "-l" + layers + "-t" + threads, () -> {
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts[0]++, 1, false), output);
+                Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
             }
             return pictures.size();
         });
@@ -634,7 +635,7 @@ public final class JitWorkload {
         Consumer<Packet> output = packet -> sink += packet.size();
         return named("av1enc-" + speed.name().toLowerCase(Locale.ROOT) + "-t" + threads, () -> {
             for (var picture : pictures) {
-                encoder.encode(new VideoFrame(picture, pts[0]++, 1, false), output);
+                Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
             }
             return pictures.size();
         });
@@ -654,9 +655,9 @@ public final class JitWorkload {
             var encoder = new H264Encoder(640, 360, options(H264Profile.HIGH, H264EncoderSpeed.FAST, 2));
             long[] pts = {0};
             for (var picture : synthesize(640, 360, 30)) {
-                encoder.encode(new VideoFrame(picture, pts[0]++, 1, false), packets::add);
+                Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), packets::add);
             }
-            encoder.flush(packets::add);
+            Codecs.finish(encoder, packets::add);
             codecConfig = encoder.codecConfig();
             encoder.close();
             name = "h264dec-t" + threads;
@@ -673,9 +674,9 @@ public final class JitWorkload {
         return named(name, () -> {
             count[0] = 0;
             for (var packet : packets) {
-                decoder.decode(packet, output);
+                Codecs.decode(decoder, packet, output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
             return count[0];
         });
     }
@@ -695,9 +696,9 @@ public final class JitWorkload {
         return named("hevcdec-t" + threads, () -> {
             count[0] = 0;
             for (var packet : packets) {
-                decoder.decode(packet, output);
+                Codecs.decode(decoder, packet, output);
             }
-            decoder.flush(output);
+            Codecs.finish(decoder, output);
             return count[0];
         });
     }
@@ -747,7 +748,7 @@ public final class JitWorkload {
         return named("vp8dec", () -> {
             count[0] = 0;
             for (var frame : frames) {
-                decoder.decode(new Packet(1, frame, pts[0], pts[0], 1, false), output);
+                Codecs.decode(decoder, new Packet(1, frame, pts[0], pts[0], 1, false), output);
                 pts[0]++;
             }
             return count[0];
@@ -773,7 +774,7 @@ public final class JitWorkload {
         return named(name, () -> {
             count[0] = 0;
             for (var frame : frames) {
-                decoder.decode(new Packet(1, frame, pts[0], pts[0], 1, false), output);
+                Codecs.decode(decoder, new Packet(1, frame, pts[0], pts[0], 1, false), output);
                 pts[0]++;
             }
             return count[0];

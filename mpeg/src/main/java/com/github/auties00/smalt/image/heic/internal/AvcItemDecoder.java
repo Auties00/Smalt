@@ -7,7 +7,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.h264.internal.H264DecoderEngine;
 
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Decodes the AVC payloads of {@code avc1} items (ISO/IEC 23008-12 Annex E) and AVC sequence
@@ -38,11 +37,17 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void open(Consumer<CodedFrame> sink) {
+    void open() {
         close();
-        engine = new H264DecoderEngine(limits, frame -> sink.accept(new AvcTile(frame)), threads);
+        engine = new H264DecoderEngine(limits, threads);
         configuration = null;
         lengthSize = 4;
+    }
+
+    @Override
+    CodedFrame next() {
+        var output = engine.next();
+        return output == null ? null : new AvcTile(output.frame());
     }
 
     @Override

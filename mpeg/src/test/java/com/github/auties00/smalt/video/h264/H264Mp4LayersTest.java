@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -94,10 +95,11 @@ class H264Mp4LayersTest {
                         continue;
                     }
                     var data = aggregate ? aggregated(packet.data(), index++) : packet.data();
-                    decoder.decode(new Packet(packet.trackId(), data, packet.pts(), packet.dts(), packet.duration(),
+                    Codecs.decode(decoder,
+                            new Packet(packet.trackId(), data, packet.pts(), packet.dts(), packet.duration(),
                             packet.keyframe()), output);
                 }
-                decoder.flush(output);
+                Codecs.finish(decoder, output);
             }
         }
         return output.result();

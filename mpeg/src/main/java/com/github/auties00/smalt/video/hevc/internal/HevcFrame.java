@@ -408,8 +408,8 @@ public final class HevcFrame {
     long releaseAfter;
 
     /**
-     * Whether the picture was bumped out of the decoded picture buffer but not yet handed to the
-     * consumer; it returns to the pool only afterwards.
+     * Whether the output still reads the picture, or will, after it was bumped out of the decoded picture
+     * buffer; it returns to the pool only afterwards.
      */
     boolean awaitingOutput;
 

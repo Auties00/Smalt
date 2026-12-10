@@ -22,6 +22,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -131,9 +132,9 @@ public class ColdStartBenchmark {
                     packet.dts(), packet.duration(), packet.keyframe()));
             AudioBuffer block;
             while ((block = reader.read()) != null) {
-                encoder.encode(block, writer);
+                Codecs.encode(encoder, block, writer);
             }
-            encoder.flush(writer);
+            Codecs.finish(encoder, writer);
             muxer.finish();
         }
         return output.size();
@@ -185,9 +186,9 @@ public class ColdStartBenchmark {
                 var count = Math.min(4096, frames - position);
                 System.arraycopy(planes[0], position, block[0], 0, count);
                 System.arraycopy(planes[1], position, block[1], 0, count);
-                encoder.encode(new AudioBuffer(ChannelLayout.STEREO, 44100, block, count), writer);
+                Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, 44100, block, count), writer);
             }
-            encoder.flush(writer);
+            Codecs.finish(encoder, writer);
         }
         return size[0];
     }
