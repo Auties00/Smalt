@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.io.FourCc;
@@ -137,7 +137,7 @@ final class ItemProperties {
                 iccAssociations.removeFirst();
             } else {
                 if (properties.size() >= MAX_INDEX) {
-                    throw new MediaException.LimitExceeded("a HEIF ipco box with " + properties.size() + " properties");
+                    throw new MediaException.CapacityExceeded("a HEIF ipco box with " + properties.size() + " properties");
                 }
                 properties.add(box);
                 index = properties.size();
@@ -193,7 +193,7 @@ final class ItemProperties {
             return null;
         }
         if (maps.isEmpty()) {
-            throw new MediaException.Unsupported("heif", "a HEIF file without property associations cannot gain an ICC "
+            throw new MediaException.Unsupported.Feature("heif", "a HEIF file without property associations cannot gain an ICC "
                     + "profile");
         }
         var map = maps.getFirst();
@@ -404,7 +404,7 @@ final class ItemProperties {
                     newVersion = Math.max(newVersion, 1);
                 }
                 if (entry.associations().size() > 0xFF) {
-                    throw new MediaException.LimitExceeded("a HEIF item with more than 255 property associations");
+                    throw new MediaException.CapacityExceeded("a HEIF item with more than 255 property associations");
                 }
                 for (var association : entry.associations()) {
                     if (association[0] > 0x7F) {

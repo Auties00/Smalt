@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.internal.SegmentSource;
 import com.github.auties00.smalt.container.ts.SampleAesKey;
@@ -384,7 +384,7 @@ final class PackedAudioSource implements MediaSource {
         } else if (data.length >= 6 && data[0] == 0x0B && data[1] == 0x77) {
             found = (data[5] & 0xFF) >> 3 <= 10 ? Framing.AC3 : Framing.EAC3;
         } else if (data.length >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xE0) == 0xE0) {
-            throw new MediaException.Unsupported("hls sample-aes", "the packed audio segment " + uris[index]
+            throw new MediaException.Unsupported.Feature("hls sample-aes", "the packed audio segment " + uris[index]
                     + " is MPEG audio, which SAMPLE-AES does not define");
         }
         var start = joined.start(index);
@@ -406,7 +406,7 @@ final class PackedAudioSource implements MediaSource {
             case "zaac", "zach", "zacp" -> Framing.ADTS;
             case "zac3" -> Framing.AC3;
             case "zec3" -> Framing.EAC3;
-            default -> throw new MediaException.Unsupported("hls sample-aes", "the packed audio segment "
+            default -> throw new MediaException.Unsupported.Feature("hls sample-aes", "the packed audio segment "
                     + uris[index] + " declares the audio type " + type + ", which SAMPLE-AES does not define");
         };
         if (found != null && found != declared) {

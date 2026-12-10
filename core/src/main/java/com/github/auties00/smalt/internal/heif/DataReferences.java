@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -125,7 +125,7 @@ public final class DataReferences implements AutoCloseable {
         }
         var reference = entry.reference();
         if (reference == null) {
-            throw new MediaException.Unsupported(format, what + " is stored in another file, named by a '"
+            throw new MediaException.Unsupported.Feature(format, what + " is stored in another file, named by a '"
                     + FourCc.printable(entry.type()) + "' data reference, which Smalt does not read");
         }
         if (opened.containsKey(reference)) {
@@ -175,7 +175,7 @@ public final class DataReferences implements AutoCloseable {
 
     private static MediaException.Unsupported unresolved(DataReference reference, String format, String what) {
         var named = reference.location().isEmpty() ? reference.name() : reference.location();
-        return new MediaException.Unsupported(format,
+        return new MediaException.Unsupported.Feature(format,
                 what + " is stored in another file (" + reference.kind().name().toLowerCase(java.util.Locale.ROOT)
                         + " '" + named + "'), which the data reference resolver does not resolve");
     }

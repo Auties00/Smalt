@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.av1;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;

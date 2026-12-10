@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -305,7 +305,7 @@ final class DuplicationGrabber implements ScreenGrabber {
             this.bounds = found;
             var hr = duplicate();
             if (hr < 0 && !recoverable(hr)) {
-                throw new MediaException.Unsupported("desktop duplication",
+                throw new MediaException.Unsupported.Feature("desktop duplication",
                         "the system refused to duplicate " + deviceName + String.format(" (0x%08X)", hr));
             }
             if (hr < 0) {

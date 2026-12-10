@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -463,7 +463,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "a LOAS stream of unknown size cannot seek");
+            throw new UnsupportedOperationException("a LOAS stream of unknown size cannot seek");
         }
         if (index == null) {
             walk(dataStart);

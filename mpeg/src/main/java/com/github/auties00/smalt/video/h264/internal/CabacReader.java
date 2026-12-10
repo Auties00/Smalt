@@ -374,7 +374,7 @@ public final class CabacReader {
      * @param indices receives the coefficient positions
      * @param levels receives the signed levels
      * @return the number of non-zero coefficients, at least 1
-     * @throws com.github.auties00.smalt.MediaException.Malformed if a level is out of
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a level is out of
      * range
      */
     public int residualBlock(int category, int maxCoeff, boolean field, int[] indices, int[] levels) {
@@ -400,7 +400,7 @@ public final class CabacReader {
      * @param indices receives the coefficient positions
      * @param levels receives the signed levels
      * @return the number of non-zero coefficients, at least 1
-     * @throws com.github.auties00.smalt.MediaException.Malformed if a level is out of
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a level is out of
      * range
      */
     public int residualBlock(int category, int startIdx, int endIdx, boolean field, int[] indices, int[] levels) {
@@ -499,7 +499,7 @@ public final class CabacReader {
      * @param contexts the level contexts of the block category
      * @param count the number of significant coefficients
      * @param levels receives the signed levels, the first coefficient at index 0
-     * @throws com.github.auties00.smalt.MediaException.Malformed if a level is out of
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a level is out of
      * range
      */
     private void decodeLevels(int[] contexts, int count, int[] levels) {
@@ -601,7 +601,7 @@ public final class CabacReader {
      * unary prefix reached 14 (ITU-T H.264 9.3.2.3).
      *
      * @return the suffix value to add to the level
-     * @throws com.github.auties00.smalt.MediaException.Malformed if the suffix is out of
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the suffix is out of
      * range
      */
     private int levelSuffix() {
@@ -622,7 +622,7 @@ public final class CabacReader {
             nwin += bypassScaled;
             value += 1 << exponent;
             if (++exponent > 24) {
-                throw new com.github.auties00.smalt.MediaException.Malformed(
+                throw new com.github.auties00.smalt.exception.MediaException.Malformed(
                         "coeff_abs_level_minus1 out of range");
             }
         }

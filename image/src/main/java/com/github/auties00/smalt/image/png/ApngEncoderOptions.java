@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.internal.check.Checks;
@@ -292,7 +292,7 @@ public final class ApngEncoderOptions {
             Checks.inRange("compression level", compressionLevel, 0, 9);
             Checks.nonNegative("loop count", loopCount);
             if (colorProfile != null && colorProfile.colorSpace() != ProfileColorSpace.RGB) {
-                throw new MediaException.Unsupported("apng " + colorProfile.colorSpace(),
+                throw new MediaException.Unsupported.Feature("apng " + colorProfile.colorSpace(),
                         "APNG frames take only RGB ICC profiles, not " + colorProfile.colorSpace());
             }
             return new ApngEncoderOptions(this);

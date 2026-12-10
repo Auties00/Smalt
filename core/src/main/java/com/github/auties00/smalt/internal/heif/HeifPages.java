@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -313,7 +313,7 @@ public final class HeifPages implements PageReader {
         var item = items.get(index - 1);
         var format = HeifImageCodec.formatOf(file, item);
         if (format == null) {
-            throw new MediaException.Unsupported("heif", "item " + item.id() + " is coded as '" + item.type() + "'");
+            throw new MediaException.Unsupported.Feature("heif", "item " + item.id() + " is coded as '" + item.type() + "'");
         }
         return HeifImageCodec.require(format);
     }

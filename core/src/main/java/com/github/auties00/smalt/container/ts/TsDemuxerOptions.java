@@ -145,9 +145,9 @@ public final class TsDemuxerOptions {
      * {@link com.github.auties00.smalt.track.AudioTrack#skipSamples() skipped samples}, and the
      * {@code AudioSpecificConfig} of HE-AAC streams, which ADTS headers cannot signal. With
      * {@link SampleAesKeys#none()}, or when no key is known for a unit, an encrypted stream raises
-     * {@link com.github.auties00.smalt.MediaException.Unsupported} when its first unit is read, which for most
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported} when its first unit is read, which for most
      * streams is when the demuxer is created; the first syncframe an AC-3 or E-AC-3 key decrypts is checked
-     * against its CRC, so a wrong key raises {@link com.github.auties00.smalt.MediaException.Malformed}. A wrong
+     * against its CRC, so a wrong key raises {@link com.github.auties00.smalt.exception.MediaException.Malformed}. A wrong
      * key for other streams yields packets that do not decode.
      */
     public SampleAesKeys sampleAesKeys() {

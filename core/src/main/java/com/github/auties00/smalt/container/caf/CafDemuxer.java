@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.caf;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -279,7 +279,7 @@ public final class CafDemuxer implements Demuxer {
             } else {
                 if (header.table == null) {
                     if (header.tableAfterData) {
-                        throw new MediaException.Unsupported("caf packet table after data",
+                        throw new MediaException.Unsupported.Feature("caf packet table after data",
                                 "a CAF stream whose packet table follows its data cannot be read front to back");
                     }
                     throw new MediaException.Malformed("CAF packets of variable size without a packet table");
@@ -431,7 +431,7 @@ public final class CafDemuxer implements Demuxer {
         var version = reader.u16be();
         reader.skip(2);
         if (version != 1) {
-            throw new MediaException.Unsupported("caf version " + version, "CAF version " + version
+            throw new MediaException.Unsupported.Feature("caf version " + version, "CAF version " + version
                     + " is not supported");
         }
         var header = new Header();
@@ -693,7 +693,7 @@ public final class CafDemuxer implements Demuxer {
                     case 64 -> little ? Codec.PCM_S64LE : Codec.PCM_S64BE;
                     case 132 -> little ? Codec.PCM_F32LE : Codec.PCM_F32BE;
                     case 164 -> little ? Codec.PCM_F64LE : Codec.PCM_F64BE;
-                    default -> throw new MediaException.Unsupported("caf lpcm " + bits + (floating ? "-bit float"
+                    default -> throw new MediaException.Unsupported.Feature("caf lpcm " + bits + (floating ? "-bit float"
                             : "-bit integer"), "CAF linear PCM of " + bits + "-bit " + (floating ? "floats"
                             : "integers") + " is not supported");
                 };
@@ -720,7 +720,7 @@ public final class CafDemuxer implements Demuxer {
                 var name = new String(new byte[]{(byte) (description.formatId >>> 24),
                         (byte) (description.formatId >>> 16), (byte) (description.formatId >>> 8),
                         (byte) description.formatId}, StandardCharsets.ISO_8859_1);
-                throw new MediaException.Unsupported("caf format '" + name + "'", "CAF format '" + name
+                throw new MediaException.Unsupported.Feature("caf format '" + name + "'", "CAF format '" + name
                         + "' is not supported");
             }
         };
@@ -769,7 +769,7 @@ public final class CafDemuxer implements Demuxer {
                     yield cookie;
                 }
                 if (description.channels > 8) {
-                    throw new MediaException.Unsupported("caf opus of " + description.channels + " channels",
+                    throw new MediaException.Unsupported.Feature("caf opus of " + description.channels + " channels",
                             "CAF Opus of more than 8 channels without a magic cookie is not supported");
                 }
                 yield AudioConfigs.opusHead(description.channels, Math.min(priming, 0xFFFF), description.rate,

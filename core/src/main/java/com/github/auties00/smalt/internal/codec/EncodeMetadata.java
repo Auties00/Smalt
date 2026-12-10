@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ColorModel;
@@ -152,7 +152,7 @@ public final class EncodeMetadata {
     public static void requireUpright(ImageEncoderOptions options, String format) {
         var orientation = displayOrientation(options);
         if (orientation != Orientation.NORMAL) {
-            throw new MediaException.Unsupported(format, "an animation cannot record the orientation " + orientation);
+            throw new MediaException.Unsupported.Feature(format, "an animation cannot record the orientation " + orientation);
         }
     }
 

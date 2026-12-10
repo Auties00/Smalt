@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -628,7 +628,7 @@ final class PngReader {
      */
     void skipUnknown() {
         if (PngChunks.isCritical(chunkType)) {
-            throw new MediaException.Unsupported("png " + PngChunks.name(chunkType),
+            throw new MediaException.Unsupported.Feature("png " + PngChunks.name(chunkType),
                     "unknown critical PNG chunk " + PngChunks.name(chunkType));
         }
         skipChunk();

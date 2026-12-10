@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -137,14 +137,14 @@ final class V4l2FrameLayout {
     V4l2FrameLayout(V4l2PixelFormat format, int width, int bufferRows, int field, int... strides) {
         this.format = Objects.requireNonNull(format, "format");
         if (strides.length != format.memoryPlanes()) {
-            throw new MediaException.Unsupported("v4l2 planes", format + " has " + format.memoryPlanes()
+            throw new MediaException.Unsupported.Feature("v4l2 planes", format + " has " + format.memoryPlanes()
                     + " memory planes, the driver described " + strides.length);
         }
         var fieldRows = switch (field) {
             case V4l2.FIELD_TOP, V4l2.FIELD_BOTTOM, V4l2.FIELD_ALTERNATE -> true;
             case V4l2.FIELD_ANY, V4l2.FIELD_NONE, V4l2.FIELD_INTERLACED, V4l2.FIELD_INTERLACED_TB,
                  V4l2.FIELD_INTERLACED_BT, V4l2.FIELD_SEQ_TB, V4l2.FIELD_SEQ_BT -> false;
-            default -> throw new MediaException.Unsupported("v4l2 field order", "the camera delivers field order " + field);
+            default -> throw new MediaException.Unsupported.Feature("v4l2 field order", "the camera delivers field order " + field);
         };
         this.order = switch (field) {
             case V4l2.FIELD_SEQ_TB, V4l2.FIELD_ALTERNATE -> RowOrder.TOP_FIRST;
@@ -155,11 +155,11 @@ final class V4l2FrameLayout {
         this.alternate = field == V4l2.FIELD_ALTERNATE;
         var frameRows = fieldRows ? 2L * bufferRows : bufferRows;
         if (frameRows > Integer.MAX_VALUE) {
-            throw new MediaException.LimitExceeded("v4l2 frame of " + width + "x" + frameRows);
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.DIMENSION, frameRows, MediaLimits.DEFAULT.maxDimension(), "v4l2 frame of " + width + "x" + frameRows);
         }
         LimitChecks.checkPicture(MediaLimits.DEFAULT, width, (int) frameRows);
         if (width < 2 || frameRows < 2 || bufferRows < 1) {
-            throw new MediaException.Unsupported("v4l2 frame size", "frames of " + width + "x" + frameRows + " are too small");
+            throw new MediaException.Unsupported.Feature("v4l2 frame size", "frames of " + width + "x" + frameRows + " are too small");
         }
         this.width = width;
         this.height = (int) frameRows;
@@ -201,7 +201,7 @@ final class V4l2FrameLayout {
         var offset = 0L;
         for (var plane = 0; plane < planes; plane++) {
             if (stride[plane] < rowBytes[plane]) {
-                throw new MediaException.Unsupported("v4l2 stride", "a stride of " + stride[plane] + " bytes cannot hold "
+                throw new MediaException.Unsupported.Feature("v4l2 stride", "a stride of " + stride[plane] + " bytes cannot hold "
                         + width + " pixels of " + format + " in plane " + plane);
             }
             frameOffset[plane] = (int) Math.min(Integer.MAX_VALUE, offset);

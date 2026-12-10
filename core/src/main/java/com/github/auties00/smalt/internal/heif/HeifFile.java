@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.FourCc;
@@ -276,7 +276,7 @@ public final class HeifFile {
                 headerSize = 16;
             } else if (boxSize == 0) {
                 if (size < 0) {
-                    throw new MediaException.Unsupported("heif", "a box that extends to the end of a source of unknown size");
+                    throw new MediaException.Unsupported.Feature("heif", "a box that extends to the end of a source of unknown size");
                 }
                 boxSize = size - position;
             }
@@ -1256,7 +1256,7 @@ public final class HeifFile {
                 yield inflate(data, 0, data.length, !zlib, limits);
             }
             case "gzip", "x-gzip" -> inflate(data, gzipHeaderLength(data), data.length, true, limits);
-            default -> throw new MediaException.Unsupported("heif", "content encoding '" + encoding + "'");
+            default -> throw new MediaException.Unsupported.Feature("heif", "content encoding '" + encoding + "'");
         };
     }
 
@@ -1321,8 +1321,8 @@ public final class HeifFile {
                         if (inflater.inflate(new byte[1]) == 0 && inflater.finished()) {
                             break;
                         }
-                        throw new MediaException.LimitExceeded("heif: the inflated item exceeds " + limits.maxBytes()
-                                + " bytes");
+                        throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, bound + 1,
+                                bound, "heif: the inflated item exceeds " + bound + " bytes");
                     }
                     output = Arrays.copyOf(output, (int) grown);
                 }

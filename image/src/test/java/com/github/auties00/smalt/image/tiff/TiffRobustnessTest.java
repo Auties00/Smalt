@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Images;
@@ -151,16 +151,16 @@ class TiffRobustnessTest {
     void unsupported() {
         var base = TiffFiles.of(4, 4, 3, 8).data(new byte[48]);
         var pixarFilm = base.tag(259, 32908).bytes();
-        var failure = assertThrows(MediaException.Unsupported.class, () -> TiffDecoder.decode(MediaSource.of(pixarFilm)));
-        assertEquals("tiff pixar compression", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> TiffDecoder.decode(MediaSource.of(pixarFilm)));
+        assertEquals("tiff pixar compression", failure.feature());
         var cfa = TiffFiles.of(4, 4, 1, 8).photometric(32803).data(new byte[16]).bytes();
-        assertEquals("tiff raw", assertThrows(MediaException.Unsupported.class,
-                () -> TiffDecoder.decode(MediaSource.of(cfa))).format());
+        assertEquals("tiff raw", assertThrows(MediaException.Unsupported.Feature.class,
+                () -> TiffDecoder.decode(MediaSource.of(cfa))).feature());
         // the page description is still available
         try (var pages = TiffDecoder.openPages(MediaSource.of(cfa))) {
             assertEquals(32803, pages.page(0).photometric().code());
         }
-        assertEquals("tiff", assertThrows(MediaException.Unsupported.class,
-                () -> Images.decode(MediaSource.of(TiffFiles.of(2, 2, 70, 8).data(new byte[280]).bytes()))).format());
+        assertEquals("tiff", assertThrows(MediaException.Unsupported.Feature.class,
+                () -> Images.decode(MediaSource.of(TiffFiles.of(2, 2, 70, 8).data(new byte[280]).bytes()))).feature());
     }
 }

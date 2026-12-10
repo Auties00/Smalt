@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.nal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;

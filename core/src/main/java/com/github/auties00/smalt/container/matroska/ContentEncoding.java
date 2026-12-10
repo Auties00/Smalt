@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 
 import com.github.auties00.smalt.internal.compress.Bzip2Decoder;
@@ -133,11 +133,11 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
         }
         if (type == 1) {
             if (encryption != AES || cipherMode != AES_CTR) {
-                throw new MediaException.Unsupported("matroska encryption", "the track is encrypted with ContentEncAlgo "
+                throw new MediaException.Unsupported.Feature("matroska encryption", "the track is encrypted with ContentEncAlgo "
                         + encryption + " and AESSettingsCipherMode " + cipherMode + ", not WebM's AES-CTR");
             }
             if ((scope & SCOPE_PRIVATE) != 0) {
-                throw new MediaException.Unsupported("matroska encryption", "the codec private data is encrypted");
+                throw new MediaException.Unsupported.Feature("matroska encryption", "the codec private data is encrypted");
             }
             if (keyId == null || keyId.length == 0) {
                 throw new MediaException.Malformed("an encrypted track names no ContentEncKeyID");
@@ -145,13 +145,13 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
             return new ContentEncoding(order, scope, encryption, new byte[0], keyId);
         }
         if (type != 0) {
-            throw new MediaException.Unsupported("matroska encoding", "ContentEncodingType " + type);
+            throw new MediaException.Unsupported.Feature("matroska encoding", "ContentEncodingType " + type);
         }
         if (!compression) {
             algorithm = ZLIB;
         }
         if (algorithm < ZLIB || algorithm > HEADER_STRIPPING) {
-            throw new MediaException.Unsupported("matroska compression " + algorithm,
+            throw new MediaException.Unsupported.Feature("matroska compression " + algorithm,
                     "ContentCompAlgo " + algorithm + " is not a compression algorithm Matroska defines");
         }
         return new ContentEncoding(order, scope, algorithm, settings, null);
@@ -228,9 +228,11 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
             var size = 0;
             while (!inflater.finished()) {
                 if (size == output.length) {
-                    var grown = Math.min((long) output.length * 2, Math.min(limits.maxBytes(), Integer.MAX_VALUE - 16L));
+                    var bound = Math.min(limits.maxBytes(), Integer.MAX_VALUE - 16L);
+                    var grown = Math.min((long) output.length * 2, bound);
                     if (grown <= output.length) {
-                        throw new MediaException.LimitExceeded("inflated frame exceeds the " + limits.maxBytes() + " byte limit");
+                        throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES,
+                                output.length + 1L, bound, "inflated frame exceeds the " + bound + " byte limit");
                     }
                     output = Arrays.copyOf(output, (int) grown);
                 }

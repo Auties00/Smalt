@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSource;
@@ -87,9 +87,9 @@ class AudioReaderTest {
     void rejectsNonAudio() {
         var video = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=1"),
                 List.of("-c:v", "libx264"));
-        var noAudio = assertThrows(MediaException.Unsupported.class,
+        var noAudio = assertThrows(MediaException.Unsupported.Feature.class,
                 () -> AudioReader.open(MediaSource.of(Fixtures.read(video))));
-        assertEquals("no audio", noAudio.format());
+        assertEquals("no audio", noAudio.feature());
         var text = MediaSource.of("plain text, not media".getBytes());
         assertEquals(Optional.empty(), Containers.detect(text));
         assertThrows(MediaException.Unsupported.class, () -> AudioReader.open(text, AudioReaderOptions.defaults()));

@@ -13,7 +13,7 @@ import java.util.Objects;
  *
  * <p>{@link #source(boolean)} wraps it in {@link MediaSource#of(InputStream, long, StreamSourceOptions)}, the
  * source that reads its input once; a parser over that source must surface the fault as a
- * {@link com.github.auties00.smalt.MediaException.Io} caused by it. The chunk sizes depend only on the order of
+ * {@link com.github.auties00.smalt.exception.MediaException.Io} caused by it. The chunk sizes depend only on the order of
  * the reads, so two streams over the same array deliver the same chunks. Reads of zero bytes are answered
  * without being counted.
  *

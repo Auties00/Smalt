@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.DemuxAssertions;
@@ -704,12 +704,12 @@ class MatroskaDemuxerTest {
             var encrypted = file("webm", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 1_000_000)),
                     pcmTrack(1, 0, master(EbmlIds.CONTENT_ENCODINGS, master(EbmlIds.CONTENT_ENCODING,
                             uint(EbmlIds.CONTENT_ENCODING_TYPE, 1), master(EbmlIds.CONTENT_ENCRYPTION)))));
-            var failure = assertThrows(MediaException.Unsupported.class, () -> demux(encrypted));
-            assertEquals("matroska encryption", failure.format());
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> demux(encrypted));
+            assertEquals("matroska encryption", failure.feature());
             var undefined = file("webm", false, pcmTrack(1, 0, master(EbmlIds.CONTENT_ENCODINGS, master(EbmlIds.CONTENT_ENCODING,
                     master(EbmlIds.CONTENT_COMPRESSION, uint(EbmlIds.CONTENT_COMP_ALGO, 4))))));
-            var compression = assertThrows(MediaException.Unsupported.class, () -> demux(undefined));
-            assertEquals("matroska compression 4", compression.format());
+            var compression = assertThrows(MediaException.Unsupported.Feature.class, () -> demux(undefined));
+            assertEquals("matroska compression 4", compression.feature());
         }
     }
 

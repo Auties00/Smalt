@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.lang.foreign.FunctionDescriptor;
@@ -346,7 +346,7 @@ final class MediaFoundation {
      */
     private static Functions functions() {
         if (FUNCTIONS == null) {
-            throw new MediaException.Unsupported("media foundation", "Media Foundation is not installed on this system");
+            throw new MediaException.Unsupported.Feature("media foundation", "Media Foundation is not installed on this system");
         }
         return FUNCTIONS;
     }

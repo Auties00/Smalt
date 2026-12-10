@@ -135,7 +135,7 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      * @param options the encoder settings, with a {@linkplain Av1EncoderOptions#quality() quality}
      * @throws IllegalArgumentException if a dimension is not positive, the options have no quality,
      * or the tiles of the layout would differ in size
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the picture exceeds the
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * options' limits
      */
     public Av1LargeScaleTileEncoder(int width, int height, Av1EncoderOptions options) {

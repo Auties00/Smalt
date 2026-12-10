@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.io.InputStream;

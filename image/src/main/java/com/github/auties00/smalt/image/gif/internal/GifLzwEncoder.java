@@ -2,7 +2,7 @@
    Eric S. Raymond; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.gif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 
@@ -173,7 +173,7 @@ public final class GifLzwEncoder {
     private void put(int value) {
         if (packedSize == packed.length) {
             if (packed.length >= Integer.MAX_VALUE / 2) {
-                throw new MediaException.LimitExceeded("compressed GIF image exceeds the largest Java array");
+                throw new MediaException.CapacityExceeded("compressed GIF image exceeds the largest Java array");
             }
             packed = Arrays.copyOf(packed, packed.length * 2);
         }

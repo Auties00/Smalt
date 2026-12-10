@@ -2,7 +2,7 @@ package com.github.auties00.smalt.container.hls;
 
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -280,7 +280,7 @@ public final class HlsDemuxer implements Demuxer {
                 var plan = planned.get(index);
                 var live = hlsOptions.followsLive() && !plan.playlist().ended();
                 if (live && plan.uri().isEmpty()) {
-                    throw new MediaException.Unsupported("hls", "following a live media playlist read from a source:"
+                    throw new MediaException.Unsupported.Feature("hls", "following a live media playlist read from a source:"
                             + " open it by its URI to reload it");
                 }
                 if (live) {
@@ -1086,7 +1086,7 @@ public final class HlsDemuxer implements Demuxer {
             } else {
                 var format = Containers.detect(source).orElse(null);
                 if (format == null && !isAc3(source)) {
-                    throw new MediaException.Unsupported("hls", "the segments of " + plan.uri()
+                    throw new MediaException.Unsupported.Feature("hls", "the segments of " + plan.uri()
                             + " are not a recognized container");
                 }
                 if (format == ContainerFormat.MPEG_TS) {
@@ -1243,13 +1243,13 @@ public final class HlsDemuxer implements Demuxer {
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
                                              DemuxerOptions options, Map<String, byte[]> fetched) {
         if (!key.method().equals("SAMPLE-AES")) {
-            throw new MediaException.Unsupported("hls", "the key method " + key.method() + " for transport stream "
+            throw new MediaException.Unsupported.Feature("hls", "the key method " + key.method() + " for transport stream "
                     + "and packed audio segments");
         }
         var given = options.decryptionKeys().find(new byte[16]).orElse(null);
         if (given == null) {
             if (key.uri() == null || !key.format().equals("identity")) {
-                throw new MediaException.Unsupported("hls", "the SAMPLE-AES key format " + key.format()
+                throw new MediaException.Unsupported.Feature("hls", "the SAMPLE-AES key format " + key.format()
                         + (key.uri() == null ? " without a URI" : "") + " and no key in the options");
             }
             given = fetched.computeIfAbsent(key.uri(), uri -> keyBytes(uri, resolver, options));

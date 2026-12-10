@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -66,7 +66,7 @@ final class OpChecks {
      */
     static void checkArray(long length) {
         if (length > MAX_ARRAY_LENGTH) {
-            throw new MediaException.LimitExceeded("an array of " + length + " elements exceeds the largest Java array");
+            throw new MediaException.CapacityExceeded("an array of " + length + " elements exceeds the largest Java array");
         }
     }
 

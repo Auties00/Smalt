@@ -344,7 +344,7 @@ class CencPassthroughTest {
                 EncryptedFixtures.ffmpegPacketHashes(output, KEY, List.of()), "ffmpeg's decryption");
         var systems = read(output).systems();
         assertEquals(read(input).systems(), systems, "the pssh boxes of the input");
-        assertThrows(com.github.auties00.smalt.MediaException.Unsupported.class, () -> {
+        assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class, () -> {
             try (var source = MediaSource.of(input); var sink = MediaSink.memory()) {
                 Mp4Remuxer.remux(source, sink);
             }
@@ -374,8 +374,8 @@ class CencPassthroughTest {
         try (var source = MediaSource.of(Conformance.vector("chromium-bear-640x360-v_frag-cbcs.mp4"));
              var demuxer = new Mp4Demuxer(source)) {
             throw new AssertionError("demuxed " + demuxer.tracks() + " without keys");
-        } catch (com.github.auties00.smalt.MediaException.Unsupported expected) {
-            assertEquals("mp4 encryption", expected.format());
+        } catch (com.github.auties00.smalt.exception.MediaException.MissingKey expected) {
+            assertEquals(16, expected.keyId().length);
         }
     }
 

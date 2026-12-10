@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Orientation;
@@ -512,8 +512,8 @@ class PngDecoderTest {
         void unknownChunks() {
             var idat = PngFiles.zlib(new byte[]{0, 1, 2, 3, 4});
             var critical = PngFiles.create().ihdr(1, 1, 8, 6, 0).chunk("CgBI", new byte[4]).idat(idat).iend().bytes();
-            var exception = assertThrows(MediaException.Unsupported.class, () -> decode(critical));
-            assertEquals("png CgBI", exception.format());
+            var exception = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(critical));
+            assertEquals("png CgBI", exception.feature());
             var ancillary = PngFiles.create().ihdr(1, 1, 8, 6, 0).chunk("prVt", new byte[100]).idat(idat).iend().bytes();
             assertArrayEquals(new byte[]{1, 2, 3, 4}, decode(ancillary).pixels());
         }

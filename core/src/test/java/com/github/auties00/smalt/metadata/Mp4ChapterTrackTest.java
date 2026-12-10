@@ -396,7 +396,7 @@ class Mp4ChapterTrackTest {
                     TagEditor.write(input, tags.toBuilder().chapters(List.of(Chapter.of(0, 10, "x"))).build(),
                             TagWriteOptions.defaults());
                     TagEditor.write(input, MediaTags.empty(), TagWriteOptions.defaults());
-                } catch (com.github.auties00.smalt.MediaException expected) {
+                } catch (com.github.auties00.smalt.exception.MediaException expected) {
                     // a damaged file may be rejected, but only this way
                 }
             }

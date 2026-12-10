@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -453,7 +453,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "an AC-3 stream of unknown size cannot seek");
+            throw new UnsupportedOperationException("an AC-3 stream of unknown size cannot seek");
         }
         var position = reader.position();
         var current = timestamp;

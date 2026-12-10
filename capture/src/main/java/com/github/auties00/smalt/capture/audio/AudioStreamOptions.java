@@ -242,7 +242,7 @@ public final class AudioStreamOptions {
      * </ul>
      * Only capture sessions in the {@linkplain AudioShareMode#SHARED shared mode} process voice: opening
      * a playback, a loopback, an exclusive capture or, on Linux, a bare ALSA device with it throws
-     * {@link com.github.auties00.smalt.MediaException.Unsupported}.
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported}.
      *
      * @apiNote The operating system's processing replaces an echo canceller of the application, such as
      * Smalt's {@code VoiceProcessor}: running both degrades the voice.

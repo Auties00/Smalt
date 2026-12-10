@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.LocalSource;
 
@@ -346,7 +346,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @return the failure
      */
     private MediaException released(long position) {
-        return new MediaException.Unsupported(RELEASED, "offset " + position + " of a stream source was read after"
+        return new MediaException.Unsupported.Feature(RELEASED, "offset " + position + " of a stream source was read after"
                 + " its parser released every byte below " + watermark + "; a stream is read once, so it cannot"
                 + " seek back to released bytes");
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ColorModel;

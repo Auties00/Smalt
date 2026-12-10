@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.check;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 
@@ -41,7 +41,7 @@ public final class LosslessDepth {
         for (var y = 0; y < deep.height(); y++) {
             if (!Arrays.equals(deep.pixels(), y * deep.stride(), y * deep.stride() + row,
                     widened.pixels(), y * widened.stride(), y * widened.stride() + row)) {
-                throw new MediaException.Unsupported(format, picture.bitDepth()
+                throw new MediaException.Unsupported.Feature(format, picture.bitDepth()
                         + "-bit samples cannot be coded losslessly: " + format + " holds at most " + maxBits
                         + " bits per sample");
             }

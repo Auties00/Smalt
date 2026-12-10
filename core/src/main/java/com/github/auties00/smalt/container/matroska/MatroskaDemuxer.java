@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -693,7 +693,7 @@ public final class MatroskaDemuxer implements Demuxer {
             for (var entry : entries) {
                 if (entry.encrypted()) {
                     if (keys.equals(DecryptionKeys.none())) {
-                        throw new MediaException.Unsupported("matroska encryption", "track " + entry.number
+                        throw new MediaException.MissingKey(entry.encryptionKeyId(), "track " + entry.number
                                 + " is encrypted and no decryption key was given");
                     }
                     entry.keys = keys;
@@ -1007,17 +1007,17 @@ public final class MatroskaDemuxer implements Demuxer {
                 case EbmlIds.DOC_TYPE -> type = body.string();
                 case EbmlIds.EBML_READ_VERSION -> {
                     if (body.unsigned() > 1) {
-                        throw new MediaException.Unsupported("ebml", "EBMLReadVersion above 1");
+                        throw new MediaException.Unsupported.Feature("ebml", "EBMLReadVersion above 1");
                     }
                 }
                 case EbmlIds.EBML_MAX_ID_LENGTH -> {
                     if (body.unsigned() > 4) {
-                        throw new MediaException.Unsupported("ebml", "EBMLMaxIDLength above 4");
+                        throw new MediaException.Unsupported.Feature("ebml", "EBMLMaxIDLength above 4");
                     }
                 }
                 case EbmlIds.EBML_MAX_SIZE_LENGTH -> {
                     if (body.unsigned() > 8) {
-                        throw new MediaException.Unsupported("ebml", "EBMLMaxSizeLength above 8");
+                        throw new MediaException.Unsupported.Feature("ebml", "EBMLMaxSizeLength above 8");
                     }
                 }
                 default -> {
@@ -1025,7 +1025,7 @@ public final class MatroskaDemuxer implements Demuxer {
             }
         }
         if (!type.equals("matroska") && !type.equals("webm")) {
-            throw new MediaException.Unsupported("ebml doctype " + type, "EBML DocType '" + type + "' is not Matroska or WebM");
+            throw new MediaException.Unsupported.Feature("ebml doctype " + type, "EBML DocType '" + type + "' is not Matroska or WebM");
         }
         return type.equals("webm") ? MatroskaDocType.WEBM : MatroskaDocType.MATROSKA;
     }

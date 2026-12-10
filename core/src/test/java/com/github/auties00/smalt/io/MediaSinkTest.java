@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.MemoryChannel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -122,8 +122,7 @@ class MediaSinkTest {
             sink.write(ByteBuffer.allocateDirect(3).put(new byte[]{'a', 'b', 'c'}).flip());
             assertEquals(8, sink.position());
             sink.position(8);
-            var failure = assertThrows(MediaException.Unsupported.class, () -> sink.position(0));
-            assertEquals("non-seekable output", failure.format());
+            assertThrows(UnsupportedOperationException.class, () -> sink.position(0));
             assertArrayEquals(new byte[]{'h', 'e', 'l', 'l', 'o', 'a', 'b', 'c'}, bytes.toByteArray());
         }
 

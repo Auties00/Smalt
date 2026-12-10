@@ -434,7 +434,7 @@ class WavMuxerIec61937Test {
                 ByteBuffer.wrap(copy).order(ByteOrder.LITTLE_ENDIAN).putShort(at + 2, (short) channels)
                         .putShort(at + 12, (short) (2 * channels));
                 assertArrayEquals(fmt, Arrays.copyOfRange(wav, at, at + fmt.length));
-                assertThrows(com.github.auties00.smalt.MediaException.Malformed.class,
+                assertThrows(com.github.auties00.smalt.exception.MediaException.Malformed.class,
                         () -> new WavDemuxer(MediaSource.of(copy)), channels + " channels");
             }
         }

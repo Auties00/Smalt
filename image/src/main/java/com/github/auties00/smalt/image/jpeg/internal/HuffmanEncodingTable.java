@@ -25,7 +25,7 @@ public final class HuffmanEncodingTable {
      * Derives the codes of a table (T.81 Annex C).
      *
      * @param spec the table
-     * @throws com.github.auties00.smalt.MediaException.Malformed if the table is not a valid
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the table is not a valid
      *                                                                  prefix code
      */
     public HuffmanEncodingTable(HuffmanSpec spec) {

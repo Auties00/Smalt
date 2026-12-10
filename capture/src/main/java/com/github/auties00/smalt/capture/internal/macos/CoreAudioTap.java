@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
@@ -254,7 +254,7 @@ final class CoreAudioTap implements DeviceEngine {
      */
     static AudioCaptureSession open(AudioDevice.Output device, AudioStreamOptions options) {
         if (options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
+            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
         var object = CoreAudioDevices.resolve(device.id());
         if (object == 0) {
@@ -324,7 +324,7 @@ final class CoreAudioTap implements DeviceEngine {
         if (format.get(JAVA_INT, ASBD_FORMAT_ID) != CoreAudio.FORMAT_LINEAR_PCM
             || (format.get(JAVA_INT, ASBD_FORMAT_FLAGS) & FLAG_FLOAT) == 0
             || format.get(JAVA_INT, ASBD_BITS) != 32) {
-            throw new MediaException.Unsupported("loopback capture", "the tap of the audio device " + device.name() + " does not deliver 32-bit floats");
+            throw new MediaException.Unsupported.Feature("loopback capture", "the tap of the audio device " + device.name() + " does not deliver 32-bit floats");
         }
         var tapRate = (int) Math.round(format.get(JAVA_DOUBLE, 0));
         var rate = (int) Math.round(CoreAudio.doubleProperty(aggregate, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, tapRate));

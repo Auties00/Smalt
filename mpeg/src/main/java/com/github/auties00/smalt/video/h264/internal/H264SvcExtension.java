@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Holds a parsed sequence parameter set SVC extension (ITU-T H.264 F.7.3.2.1.4): the geometry of

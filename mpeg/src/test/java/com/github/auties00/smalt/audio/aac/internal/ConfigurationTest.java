@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.aac.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -141,8 +141,8 @@ class ConfigurationTest {
         @DisplayName("rejects other object types as unsupported, naming them")
         void unsupported(int objectType, String format) {
             var config = objectType < 31 ? bits(objectType, 5, 3, 4, 2, 4, 0, 3) : bits(31, 5, objectType - 32, 6, 3, 4, 2, 4, 0, 3);
-            var exception = assertThrows(MediaException.Unsupported.class, () -> AudioSpecificConfig.parse(config));
-            assertEquals(format, exception.format());
+            var exception = assertThrows(MediaException.Unsupported.Feature.class, () -> AudioSpecificConfig.parse(config));
+            assertEquals(format, exception.feature());
         }
 
         @Test

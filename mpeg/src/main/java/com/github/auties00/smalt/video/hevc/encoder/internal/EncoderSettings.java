@@ -446,7 +446,7 @@ public final class EncoderSettings {
      * @return the settings
      * @throws IllegalArgumentException if the size is not positive or exceeds every HEVC level, the level
      * of the options is too small for the stream, or the input is interlaced and the height is odd
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the picture exceeds the options'
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the options'
      * limits
      */
     public static EncoderSettings of(int width, int height, HevcEncoderOptions options) {
@@ -464,7 +464,7 @@ public final class EncoderSettings {
      * @return the settings
      * @throws IllegalArgumentException as {@link #of(int, int, HevcEncoderOptions)}, or if the tiles, slices or
      * hypothetical reference decoder of the options do not fit the picture or its level
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the picture exceeds the options'
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the options'
      * limits
      */
     public static EncoderSettings of(int width, int height, HevcEncoderOptions options, PassRecords passRecords,

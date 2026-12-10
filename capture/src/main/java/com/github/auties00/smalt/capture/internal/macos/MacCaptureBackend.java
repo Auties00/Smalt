@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -125,15 +125,15 @@ public final class MacCaptureBackend implements CaptureBackend {
             }
             if (CoreGraphics.canSnapshot()) {
                 if (!options.excludedWindows().isEmpty()) {
-                    throw new MediaException.Unsupported("excluded windows", "leaving windows out of a screen capture"
+                    throw new MediaException.Unsupported.Feature("excluded windows", "leaving windows out of a screen capture"
                             + " needs ScreenCaptureKit (macOS 12.3 or later)");
                 }
                 if (options.capturesAudio()) {
-                    throw new MediaException.Unsupported("screen sound", "ScreenCaptureKit captures sound from macOS 13");
+                    throw new MediaException.Unsupported.Feature("screen sound", "ScreenCaptureKit captures sound from macOS 13");
                 }
                 return PlatformThreads.call(() -> MacSnapshotSession.open(screen, options));
             }
-            throw new MediaException.Unsupported("screen capture",
+            throw new MediaException.Unsupported.Feature("screen capture",
                     "this macOS version offers neither ScreenCaptureKit nor CGDisplayCreateImage");
         });
     }
@@ -149,7 +149,7 @@ public final class MacCaptureBackend implements CaptureBackend {
     @Override
     public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
         if (!ScreenCaptureKit.AVAILABLE) {
-            throw new MediaException.Unsupported("HDR screen capture", "ScreenCaptureKit captures in high dynamic range"
+            throw new MediaException.Unsupported.Feature("HDR screen capture", "ScreenCaptureKit captures in high dynamic range"
                     + " from macOS 15");
         }
         return guard("cannot open the screen " + screen.name(), () -> {
@@ -181,7 +181,7 @@ public final class MacCaptureBackend implements CaptureBackend {
     @Override
     public VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
         if (!ScreenCaptureKit.AVAILABLE) {
-            throw new MediaException.Unsupported("window capture", "window capture needs ScreenCaptureKit (macOS 12.3 or later)");
+            throw new MediaException.Unsupported.Feature("window capture", "window capture needs ScreenCaptureKit (macOS 12.3 or later)");
         }
         return guard("cannot open the window " + window.name(), () -> {
             var objc = bridge();
@@ -258,7 +258,7 @@ public final class MacCaptureBackend implements CaptureBackend {
         try {
             return body.get();
         } catch (MediaException.LimitExceeded tooLarge) {
-            throw new MediaException.Unsupported("capture size", message + ": " + tooLarge.getMessage());
+            throw new MediaException.Unsupported.Feature("capture size", message + ": " + tooLarge.getMessage());
         } catch (LinkageError | IllegalCallerException | IllegalStateException failure) {
             var cause = failure.getCause() != null ? failure.getCause() : failure;
             throw new MediaException.Io(message + ": " + cause, new IOException(failure));

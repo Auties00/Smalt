@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CameraPosition;
 import com.github.auties00.smalt.capture.CaptureMode;

@@ -3,7 +3,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -247,7 +247,7 @@ final class JpegReader {
                         pos = processSegment(pos, app);
                     } else if (marker == 0xC3 || (marker >= 0xC5 && marker <= 0xCF && marker != 0xC8
                             && marker != 0xCC)) {
-                        throw new MediaException.Unsupported("JPEG XL", "JPEG coding process SOF"
+                        throw new MediaException.Unsupported.Feature("JPEG XL", "JPEG coding process SOF"
                                 + Integer.toHexString(marker - 0xC0) + " cannot be recompressed");
                     } else {
                         throw malformed("unsupported marker 0x" + Integer.toHexString(marker));
@@ -303,17 +303,17 @@ final class JpegReader {
         width = u16(pos + 5);
         var count = u8(pos + 7);
         if (precision != 8) {
-            throw new MediaException.Unsupported("JPEG XL", precision + "-bit JPEG samples cannot be recompressed");
+            throw new MediaException.Unsupported.Feature("JPEG XL", precision + "-bit JPEG samples cannot be recompressed");
         }
         if (width < 1) {
             throw malformed("zero image width");
         }
         if (height < 1) {
-            throw new MediaException.Unsupported("JPEG XL", "a JPEG file whose height a DNL marker defines cannot be "
+            throw new MediaException.Unsupported.Feature("JPEG XL", "a JPEG file whose height a DNL marker defines cannot be "
                     + "recompressed");
         }
         if (count != 1 && count != 3) {
-            throw new MediaException.Unsupported("JPEG XL", "JPEG files with " + count
+            throw new MediaException.Unsupported.Feature("JPEG XL", "JPEG files with " + count
                     + " components cannot be recompressed");
         }
         pos += 8;
@@ -331,7 +331,7 @@ final class JpegReader {
             c.h = factor >> 4;
             c.v = factor & 15;
             if (c.h < 1 || c.h > 2 || c.v < 1 || c.v > 2) {
-                throw new MediaException.Unsupported("JPEG XL", "JPEG sampling factor " + c.h + "x" + c.v
+                throw new MediaException.Unsupported.Feature("JPEG XL", "JPEG sampling factor " + c.h + "x" + c.v
                         + " cannot be recompressed");
             }
             c.quantIndex = u8(pos + 2);

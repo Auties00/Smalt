@@ -2,7 +2,7 @@
    2014; ISO/IEC reference software licence (use in products conforming to ISO/IEC 23003-4). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.drc;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Limits the peaks of the output of the MPEG-D DRC decoder with a look-ahead limiter (ISO/IEC 23003-4 Annex E.4).

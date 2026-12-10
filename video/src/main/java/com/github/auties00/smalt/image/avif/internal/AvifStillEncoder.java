@@ -4,7 +4,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.avif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -425,7 +425,7 @@ public final class AvifStillEncoder {
         }
         var first = coded.getFirst();
         if (gainMap != null && (first.recipe() != null || first.options().layers() > 1)) {
-            throw new MediaException.Unsupported("avif", "a gain map with a 16-bit or layered picture");
+            throw new MediaException.Unsupported.Feature("avif", "a gain map with a 16-bit or layered picture");
         }
         if (pages.size() == 1 && gainMap == null) {
             var minimized = minimized(first, pages.getFirst().auxiliary());
@@ -480,7 +480,7 @@ public final class AvifStillEncoder {
         var tileSize = options.gridTileSize().orElse(
                 image.width() > GRID_THRESHOLD || image.height() > GRID_THRESHOLD ? AUTO_GRID_TILE : 0);
         if (options.layers() > 1 && tileSize > 0) {
-            throw new MediaException.LimitExceeded("avif: a layered image is at most " + GRID_THRESHOLD
+            throw new MediaException.CapacityExceeded("avif: a layered image is at most " + GRID_THRESHOLD
                     + " samples wide and tall, not " + image.width() + "x" + image.height());
         }
         Image color;
@@ -560,7 +560,7 @@ public final class AvifStillEncoder {
         var columns = (width + tileSize - 1) / tileSize;
         var rows = (height + tileSize - 1) / tileSize;
         if (columns > 256 || rows > 256) {
-            throw new MediaException.LimitExceeded("avif: an image grid holds at most 256 images per side, "
+            throw new MediaException.CapacityExceeded("avif: an image grid holds at most 256 images per side, "
                     + "not " + columns + "x" + rows);
         }
         return new int[]{columns, rows};

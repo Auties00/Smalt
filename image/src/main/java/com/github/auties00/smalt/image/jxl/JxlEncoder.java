@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jxl;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ColorModel;
 import com.github.auties00.smalt.image.ColorPrimaries;
@@ -368,7 +368,7 @@ public final class JxlEncoder {
 
     private static void checkSize(int width, int height) {
         if (width > MAX_SIDE || height > MAX_SIDE) {
-            throw new MediaException.LimitExceeded("JPEG XL image of " + width + "x" + height
+            throw new MediaException.CapacityExceeded("JPEG XL image of " + width + "x" + height
                     + " exceeds 2^30 pixels per side");
         }
     }

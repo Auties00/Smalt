@@ -1,7 +1,8 @@
 package com.github.auties00.smalt.internal.limits;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException.LimitExceeded.Limit;
 
 /**
  * Checks the sizes an input declares against a {@link MediaLimits} before a decoder allocates.
@@ -10,6 +11,11 @@ import com.github.auties00.smalt.MediaLimits;
  * of the public API. Every method is a pure function of its arguments and is thread-safe.
  */
 public final class LimitChecks {
+    /**
+     * The largest byte array this code allocates, a few bytes below {@link Integer#MAX_VALUE} as the JVM requires.
+     */
+    public static final long MAX_ARRAY_BYTES = Integer.MAX_VALUE - 16;
+
     /**
      * Limits that accept every input, for header probes that allocate no pixel or sample memory
      * and must describe a file whatever its size.
@@ -41,12 +47,12 @@ public final class LimitChecks {
         }
         var maxDimension = limits.maxDimension();
         if (width > maxDimension || height > maxDimension) {
-            throw new MediaException.LimitExceeded("picture size " + width + "x" + height
-                    + " exceeds the " + maxDimension + " pixel side limit");
+            throw new MediaException.LimitExceeded(Limit.DIMENSION, Math.max(width, height), maxDimension,
+                    "picture size " + width + "x" + height + " exceeds the " + maxDimension + " pixel side limit");
         }
         if ((long) width * height > limits.maxPixels()) {
-            throw new MediaException.LimitExceeded("picture size " + width + "x" + height
-                    + " exceeds the " + limits.maxPixels() + " pixel area limit");
+            throw new MediaException.LimitExceeded(Limit.PIXELS, (long) width * height, limits.maxPixels(),
+                    "picture size " + width + "x" + height + " exceeds the " + limits.maxPixels() + " pixel area limit");
         }
     }
 
@@ -59,8 +65,8 @@ public final class LimitChecks {
      */
     public static void checkFrames(MediaLimits limits, long frames) {
         if (frames > limits.maxFrames()) {
-            throw new MediaException.LimitExceeded("frame count " + frames + " exceeds the " + limits.maxFrames()
-                    + " frame limit");
+            throw new MediaException.LimitExceeded(Limit.FRAMES, frames, limits.maxFrames(),
+                    "frame count " + frames + " exceeds the " + limits.maxFrames() + " frame limit");
         }
     }
 
@@ -77,8 +83,8 @@ public final class LimitChecks {
             throw new MediaException.Malformed("invalid channel count " + channels);
         }
         if (channels > limits.maxChannels()) {
-            throw new MediaException.LimitExceeded("channel count " + channels + " exceeds the "
-                    + limits.maxChannels() + " channel limit");
+            throw new MediaException.LimitExceeded(Limit.CHANNELS, channels, limits.maxChannels(),
+                    "channel count " + channels + " exceeds the " + limits.maxChannels() + " channel limit");
         }
     }
 
@@ -88,16 +94,28 @@ public final class LimitChecks {
      * @param limits the bounds
      * @param bytes the number of bytes about to be allocated
      * @throws MediaException.Malformed if {@code bytes} is negative
-     * @throws MediaException.LimitExceeded if {@code bytes} exceeds {@link MediaLimits#maxBytes()} or the largest Java
-     * array
+     * @throws MediaException.LimitExceeded if {@code bytes} exceeds {@link MediaLimits#maxBytes()} or
+     * {@link #MAX_ARRAY_BYTES}
      */
     public static void checkAllocation(MediaLimits limits, long bytes) {
         if (bytes < 0) {
             throw new MediaException.Malformed("negative allocation size " + bytes);
         }
-        if (bytes > limits.maxBytes() || bytes > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("allocation of " + bytes + " bytes exceeds the "
-                    + limits.maxBytes() + " byte limit");
+        var allowed = Math.min(limits.maxBytes(), MAX_ARRAY_BYTES);
+        if (bytes > allowed) {
+            throw new MediaException.LimitExceeded(Limit.BYTES, bytes, allowed,
+                    "allocation of " + bytes + " bytes exceeds the " + allowed + " byte limit");
         }
+    }
+
+    /**
+     * Returns the number of samples a decoder of a composed image (a grid, an overlay or a derivation) may produce
+     * in total: four times {@link MediaLimits#maxPixels()}, saturated at {@link Long#MAX_VALUE}.
+     *
+     * @param limits the bounds
+     * @return the budget, in samples
+     */
+    public static long pixelBudget(MediaLimits limits) {
+        return limits.maxPixels() > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : limits.maxPixels() * 4;
     }
 }

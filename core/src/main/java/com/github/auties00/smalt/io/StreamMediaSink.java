@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -60,8 +60,7 @@ final class StreamMediaSink implements MediaSink {
             throw new IllegalArgumentException("negative position " + position);
         }
         if (position != this.position) {
-            throw new MediaException.Unsupported("non-seekable output",
-                    "the output is a stream at offset " + this.position + " and cannot move to offset " + position);
+            throw new UnsupportedOperationException("the output is a stream at offset " + this.position + " and cannot move to offset " + position);
         }
     }
 

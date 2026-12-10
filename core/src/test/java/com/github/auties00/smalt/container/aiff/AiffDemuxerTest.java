@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.aiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.pcm.PcmDecoder;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -247,9 +247,9 @@ class AiffDemuxerTest {
         @DisplayName("rejects unsupported and malformed files with the right exception")
         void rejects() {
             var qdesign = aiff(true, "QDMC", 1, 1, 16, extended(8000), new byte[34], 42);
-            var unsupported = assertThrows(MediaException.Unsupported.class,
+            var unsupported = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> new AiffDemuxer(MediaSource.of(qdesign)));
-            assertEquals("aifc compression 'QDMC'", unsupported.format());
+            assertEquals("aifc compression 'QDMC'", unsupported.feature());
             var stereoGsm = aiff(true, "GSM ", 2, 1, 16, extended(8000), new byte[66], 74);
             assertThrows(MediaException.Unsupported.class, () -> new AiffDemuxer(MediaSource.of(stereoGsm)));
             var zeroRate = aiff(false, null, 1, 1, 16, new byte[10], new byte[2], 10);

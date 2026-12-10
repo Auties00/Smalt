@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.aac.internal.sbr;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import org.junit.jupiter.api.DisplayName;

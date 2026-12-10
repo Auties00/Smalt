@@ -381,7 +381,7 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      *
      * @param tiff the EXIF block, starting with its byte-order mark
      * @return the parsed directories
-     * @throws com.github.auties00.smalt.MediaException.Malformed if the block has no valid TIFF header
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the block has no valid TIFF header
      * or its IFD0 offset lies outside the block
      */
     public static ExifData parse(byte[] tiff) {
@@ -392,7 +392,7 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      * Writes these directories and thumbnail as a fresh big-endian EXIF block.
      *
      * @return the block, starting with its byte-order mark
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the block exceeds what TIFF offsets address
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the block exceeds what TIFF offsets address
      * @see ExifWriter#write(ExifData)
      */
     public byte[] toBytes() {
@@ -404,7 +404,7 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      *
      * @param order the byte order
      * @return the block, starting with its byte-order mark
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the block exceeds what TIFF offsets address
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the block exceeds what TIFF offsets address
      * @see ExifWriter#write(ExifData, ByteOrder)
      */
     public byte[] toBytes(ByteOrder order) {

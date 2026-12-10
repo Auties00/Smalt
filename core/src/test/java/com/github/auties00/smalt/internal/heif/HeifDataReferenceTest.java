@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -107,9 +107,9 @@ class HeifDataReferenceTest {
         var data = file(HeifBuilder.urlEntry("missing.bin"), 1, new HeifBuilder.Extent(0, 8, 0));
         try (var source = MediaSource.of(data)) {
             var plain = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var failure = assertThrows(MediaException.Unsupported.class,
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> plain.readItem(source, plain.primaryItem(), MediaLimits.DEFAULT));
-            assertEquals("heif", failure.format());
+            assertEquals("heif", failure.feature());
             assertTrue(failure.getMessage().contains("missing.bin"), failure.getMessage());
             var recorder = new Recorder();
             var resolving = HeifFile.parse(source, MediaLimits.DEFAULT, true, recorder);
@@ -202,7 +202,7 @@ class HeifDataReferenceTest {
         assertEquals(new DataReference(DataReference.Kind.ALIAS, "/Vol/z/y.mov", "y.mov"), entries.get(3).reference());
         assertEquals(null, entries.get(4).reference());
         try (var files = new DataReferences(DataReferenceResolver.none())) {
-            var failure = assertThrows(MediaException.Unsupported.class, () -> files.open(entries.get(4), "heif", "item 1"));
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> files.open(entries.get(4), "heif", "item 1"));
             assertTrue(failure.getMessage().contains("imdt"), failure.getMessage());
         }
     }

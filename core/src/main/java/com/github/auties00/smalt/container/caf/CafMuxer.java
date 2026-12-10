@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.caf;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Muxer;
@@ -276,7 +276,7 @@ public final class CafMuxer implements Muxer {
             }
         }
         if (!codec.isPcm() && !output.isSeekable()) {
-            throw new MediaException.Unsupported("non-seekable output", "a CAF file of " + codec.displayName()
+            throw new MediaException.Unsupported.Feature("non-seekable output", "a CAF file of " + codec.displayName()
                     + " needs a seekable output: its packet table follows the audio data");
         }
         this.rate = codec == Codec.OPUS ? 48_000 : audio.sampleRate();

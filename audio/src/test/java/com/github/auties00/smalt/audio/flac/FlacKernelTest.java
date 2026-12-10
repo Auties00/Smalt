@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.testkit.Skip;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.internal.simd.Simd;
 import org.junit.jupiter.api.DisplayName;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.desktop.sound;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;

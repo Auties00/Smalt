@@ -3,7 +3,7 @@
  * License. Modified for Smalt. */
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.internal.cenc.Av1Tiles;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
@@ -187,7 +187,7 @@ final class TrackEncryptor {
             var hevc = track.codec() == Codec.HEVC;
             var parsed = hevc ? NalConfigs.parseHevc(track.config) : NalConfigs.parseAvc(track.config);
             if (parsed == null) {
-                throw new MediaException.Unsupported("mp4 encryption", "a " + track.codec().displayName()
+                throw new MediaException.Unsupported.Feature("mp4 encryption", "a " + track.codec().displayName()
                         + " track without its decoder configuration");
             }
             this.lengthSize = parsed.lengthSize();
@@ -295,7 +295,7 @@ final class TrackEncryptor {
             map = finishMap();
         }
         if (map != null && ivSize + 2 + 3 * map.length > MAX_INFO) {
-            throw new MediaException.Unsupported("mp4 encryption", "a " + track.codec().displayName() + " sample of "
+            throw new MediaException.Unsupported.Feature("mp4 encryption", "a " + track.codec().displayName() + " sample of "
                     + map.length / 2 + " subsamples, whose auxiliary information exceeds the " + MAX_INFO
                     + " bytes of a saiz entry");
         }
@@ -362,7 +362,7 @@ final class TrackEncryptor {
             result.group = group.equals(new Group(defaultProtected, ivSize, defaultKeyId, constantIv, crypt, skip))
                     ? null : group(group);
             if (result.iv.length + (result.subsamples == null ? 0 : 2 + 3 * result.subsamples.length) > MAX_INFO) {
-                throw new MediaException.Unsupported("mp4 encryption", "a sample of " + subsamples.size()
+                throw new MediaException.Unsupported.Feature("mp4 encryption", "a sample of " + subsamples.size()
                         + " subsamples, whose auxiliary information exceeds the " + MAX_INFO
                         + " bytes of a saiz entry");
             }

@@ -4,7 +4,7 @@
    ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.mps;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Decorrelates one hybrid domain signal with the delay and all-pass filters of ISO/IEC 23003-1 subclause 6.6.2 and

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
@@ -395,7 +395,7 @@ final class AudioEncodeStage implements Stage {
      * @param demuxer the demuxer, left at an unspecified position
      * @return the timing, whose {@link AudioStreamDecoder.Timing#seekMicros(long)} at the start
      * is the latest seek target this stage accepts
-     * @throws MediaException.Unsupported if the demuxer cannot seek
+     * @throws UnsupportedOperationException if the demuxer cannot seek
      */
     AudioStreamDecoder.Timing measure(Demuxer demuxer) {
         return AudioStreamDecoder.measure(demuxer, source, decoderOptions);

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -109,7 +109,7 @@ public interface Muxer extends AutoCloseable {
      * @throws MediaException.LimitExceeded if a value outgrows what the container's form holds
      */
     default void setTags(MediaTags tags) {
-        throw new MediaException.Unsupported("container", getClass().getSimpleName() + " cannot store tags");
+        throw new MediaException.Unsupported.Feature("container", getClass().getSimpleName() + " cannot store tags");
     }
 
     /**

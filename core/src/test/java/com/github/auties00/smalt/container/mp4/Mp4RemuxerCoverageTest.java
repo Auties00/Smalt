@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
@@ -305,9 +305,9 @@ class Mp4RemuxerCoverageTest {
         @DisplayName("rejects subtitles it cannot copy and identifiers of the wrong kind")
         void rejects() {
             var input = subtitled("mkv", "srt");
-            var failure = assertThrows(MediaException.Unsupported.class,
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> remux(input, "mkv-subrip", RemuxOptions.video().toBuilder().allSubtitleTracks().build()));
-            assertEquals("subrip", failure.format());
+            assertEquals("subrip", failure.feature());
             var video = demux(input).tracks().stream().filter(track -> track.kind() == TrackKind.VIDEO).findFirst().orElseThrow();
             assertThrows(IllegalArgumentException.class, () -> remux(input, "mkv-wrong-kind",
                     RemuxOptions.video().toBuilder().subtitleTracks(video.id()).build()));

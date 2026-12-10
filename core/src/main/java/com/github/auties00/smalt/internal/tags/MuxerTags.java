@@ -53,7 +53,7 @@ public final class MuxerTags {
      * @param tags the tags and chapters to store
      * @param quickTime whether the movie is a QuickTime movie rather than an ISO file
      * @return the boxes, or an empty array for empty tags
-     * @throws com.github.auties00.smalt.MediaException.Unsupported if a value of an iTunes integer
+     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if a value of an iTunes integer
      * atom, such as {@code tmpo}, is not an integer the atom holds, or a value of the {@code loci} key is not ISO 6709
      * coordinates
      */
@@ -126,7 +126,7 @@ public final class MuxerTags {
      * @param header the {@code fLaC} marker and well-formed metadata blocks
      * @param tags the tags, pictures and chapters to store
      * @return the new header
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if a block exceeds its 24-bit length
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a block exceeds its 24-bit length
      */
     public static byte[] flacMetadata(byte[] header, MediaTags tags) {
         var blocks = new ArrayList<byte[]>();
@@ -182,11 +182,11 @@ public final class MuxerTags {
      * @param type the block type
      * @param body the block body
      * @return the block
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the body exceeds 16 MiB
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the body exceeds 16 MiB
      */
     private static byte[] withType(int type, byte[] body) {
         if (body.length >= 1 << 24) {
-            throw new com.github.auties00.smalt.MediaException.LimitExceeded("FLAC metadata block of " + body.length
+            throw new com.github.auties00.smalt.exception.MediaException.LimitExceeded("FLAC metadata block of " + body.length
                     + " bytes exceeds the 16 MiB a block can hold");
         }
         var block = new byte[4 + body.length];

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.probe;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
@@ -86,7 +86,7 @@ final class Prober {
             return new MediaInfo(null, null, image, size, header.durationMicros, bitRate, List.of(stream), header.tags,
                     List.of(), List.of());
         }
-        var format = Containers.detect(source).orElseThrow(() -> new MediaException.Unsupported("unknown format",
+        var format = Containers.detect(source).orElseThrow(() -> new MediaException.Unsupported.Feature("unknown format",
                 "the input is neither a recognized image nor a recognized container"));
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build())) {
             return describe(demuxer, size, options);

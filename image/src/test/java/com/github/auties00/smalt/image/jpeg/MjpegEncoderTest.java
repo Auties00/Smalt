@@ -310,7 +310,7 @@ class MjpegEncoderTest {
             assertThrows(IllegalArgumentException.class, () -> new MjpegEncoder(0, 16));
             assertThrows(IllegalArgumentException.class, () -> new MjpegEncoder(16, 65536));
             var limits = com.github.auties00.smalt.MediaLimits.builder().maxDimension(32).build();
-            assertThrows(com.github.auties00.smalt.MediaException.LimitExceeded.class,
+            assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class,
                     () -> new MjpegEncoder(64, 16, MjpegEncoderOptions.builder().limits(limits).build()));
         }
     }

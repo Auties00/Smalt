@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

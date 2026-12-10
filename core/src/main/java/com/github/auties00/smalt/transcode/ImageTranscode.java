@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ColorModel;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -115,7 +115,7 @@ final class ImageTranscode {
         var format = options.format().orElse(Images.isEncodable(info.format()) ? info.format() : ImageFormat.PNG);
         var animated = info.animated() && options.animation() == AnimationMode.KEEP && writers.supports(format);
         if (!animated && !Images.isEncodable(format)) {
-            throw Artifacts.unsupported(Artifacts.nameOf(format), "encodable", Artifacts.imageEncoderOf(format));
+            throw Artifacts.missingCodec(format, "encodable", Artifacts.imageEncoderOf(format));
         }
         var orientation = info.orientation();
         var swaps = orientation.swapsDimensions();

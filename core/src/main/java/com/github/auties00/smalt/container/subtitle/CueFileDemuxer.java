@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.internal.io.SourceBytes;
@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -196,8 +197,8 @@ abstract sealed class CueFileDemuxer implements Demuxer
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var size = source.size();
-        if (size > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("subtitle file of " + size + " bytes is too large");
+        if (size >= 0) {
+            LimitChecks.checkAllocation(options.limits(), size);
         }
         return SourceBytes.readAll(source, options.limits(), false);
     }

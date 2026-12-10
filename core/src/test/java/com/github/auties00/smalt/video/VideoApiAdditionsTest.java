@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -117,10 +117,10 @@ class VideoApiAdditionsTest {
         @DisplayName("requestKeyframe and setTargetBitrate throw Unsupported unless overridden")
         void unsupported() {
             try (var encoder = new MinimalEncoder()) {
-                var keyframe = assertThrows(MediaException.Unsupported.class, encoder::requestKeyframe);
-                assertEquals("keyframe request", keyframe.format());
-                var bitrate = assertThrows(MediaException.Unsupported.class, () -> encoder.setTargetBitrate(500_000));
-                assertEquals("bitrate change", bitrate.format());
+                var keyframe = assertThrows(MediaException.Unsupported.Feature.class, encoder::requestKeyframe);
+                assertEquals("keyframe request", keyframe.feature());
+                var bitrate = assertThrows(MediaException.Unsupported.Feature.class, () -> encoder.setTargetBitrate(500_000));
+                assertEquals("bitrate change", bitrate.feature());
             }
         }
 
@@ -191,12 +191,12 @@ class VideoApiAdditionsTest {
         @Test
         @DisplayName("reports a file without video as no video")
         void noVideo() {
-            var withDefaults = assertThrows(MediaException.Unsupported.class,
+            var withDefaults = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> VideoReader.open(MediaSource.of(silentWav())));
-            var withDecoderOptions = assertThrows(MediaException.Unsupported.class,
+            var withDecoderOptions = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> VideoReader.open(MediaSource.of(silentWav()), VideoDecoderOptions.defaults()));
-            assertEquals("no video", withDecoderOptions.format());
-            assertEquals(withDefaults.format(), withDecoderOptions.format());
+            assertEquals("no video", withDecoderOptions.feature());
+            assertEquals(withDefaults.feature(), withDecoderOptions.feature());
         }
 
         @Test

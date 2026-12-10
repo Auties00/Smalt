@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mpeg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -592,7 +592,7 @@ public final class MpegAudioDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "an MPEG audio stream of unknown size cannot seek");
+            throw new UnsupportedOperationException("an MPEG audio stream of unknown size cannot seek");
         }
         try {
             var target = micros <= 0 ? 0 : micros > Long.MAX_VALUE / trackRate ? Long.MAX_VALUE / 4

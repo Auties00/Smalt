@@ -2,7 +2,7 @@
    Copyright (C) 2017, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -72,7 +72,7 @@ public final class JpegIcc {
     public static List<byte[]> segments(byte[] profile) {
         var count = Math.max(1, Math.ceilDiv(profile.length, MAX_CHUNK));
         if (count > MAX_SEGMENTS) {
-            throw new MediaException.LimitExceeded("ICC profile of " + profile.length + " bytes exceeds "
+            throw new MediaException.CapacityExceeded("ICC profile of " + profile.length + " bytes exceeds "
                     + MAX_SEGMENTS + " JPEG segments");
         }
         var result = new ArrayList<byte[]>(count);

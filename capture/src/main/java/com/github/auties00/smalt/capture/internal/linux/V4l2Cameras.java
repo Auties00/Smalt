@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
 
@@ -205,11 +205,11 @@ final class V4l2Cameras {
         } catch (IOException exception) {
             throw new MediaException.Io("cannot resolve the camera " + id, exception);
         } catch (RuntimeException exception) {
-            throw new MediaException.Unsupported("v4l2 device", id + " is not a device path");
+            throw new MediaException.Unsupported.Feature("v4l2 device", id + " is not a device path");
         }
         var path = real.toString();
         if (!NODE_PATH.matcher(path).matches()) {
-            throw new MediaException.Unsupported("v4l2 device", id + " is not a Video4Linux2 node");
+            throw new MediaException.Unsupported.Feature("v4l2 device", id + " is not a Video4Linux2 node");
         }
         return path;
     }

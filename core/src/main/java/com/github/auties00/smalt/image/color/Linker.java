@@ -1,7 +1,7 @@
 /* Ports Little CMS 2.17 (cmscnvrt.c, cmssamp.c). Copyright Marti Maria Saguer; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.color;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.List;
 
@@ -240,7 +240,7 @@ final class Linker {
             var deviceLink = deviceClass == abstractClass || deviceClass == IccReader.signature("link");
             var alone = deviceClass == namedClass && nodes.length == 1;
             if (deviceClass == namedClass && i > 0) {
-                throw new MediaException.Unsupported("icc", "a named color profile can only start a chain");
+                throw new MediaException.Unsupported.Feature("icc", "a named color profile can only start a chain");
             }
             var input = i == 0 && !deviceLink || (current != xyz && current != lab);
             int spaceIn;
@@ -253,7 +253,7 @@ final class Linker {
                 spaceOut = node.colorSpace();
             }
             if (!compatible(spaceIn, current)) {
-                throw new MediaException.Unsupported("icc", "cannot link color space " + IccReader.name(current)
+                throw new MediaException.Unsupported.Feature("icc", "cannot link color space " + IccReader.name(current)
                         + " to " + IccReader.name(spaceIn));
             }
             if (deviceLink || alone) {
@@ -402,7 +402,7 @@ final class Linker {
                 }
                 result.append(new Stage.XyzToLab());
             } else {
-                throw new MediaException.Unsupported("icc", "cannot link XYZ to " + IccReader.name(to));
+                throw new MediaException.Unsupported.Feature("icc", "cannot link XYZ to " + IccReader.name(to));
             }
         } else if (from == lab) {
             if (to == xyz) {
@@ -417,10 +417,10 @@ final class Linker {
                     result.append(new Stage.XyzToLab());
                 }
             } else {
-                throw new MediaException.Unsupported("icc", "cannot link L*a*b* to " + IccReader.name(to));
+                throw new MediaException.Unsupported.Feature("icc", "cannot link L*a*b* to " + IccReader.name(to));
             }
         } else if (from != to) {
-            throw new MediaException.Unsupported("icc", "cannot link " + IccReader.name(from) + " to " + IccReader.name(to));
+            throw new MediaException.Unsupported.Feature("icc", "cannot link " + IccReader.name(from) + " to " + IccReader.name(to));
         }
     }
 

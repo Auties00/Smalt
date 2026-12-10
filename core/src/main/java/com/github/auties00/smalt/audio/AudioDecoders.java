@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.spi.AudioCodecProvider;
@@ -71,7 +71,7 @@ public final class AudioDecoders {
         var codec = track.codec();
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.unsupported(codec.displayName(), "decodable", Artifacts.decoderOf(codec));
+            throw Artifacts.missingCodec(codec, "decodable", Artifacts.decoderOf(codec));
         }
         return provider.createDecoder(track, options);
     }

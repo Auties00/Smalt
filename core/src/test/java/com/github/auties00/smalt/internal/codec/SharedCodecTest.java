@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
@@ -508,7 +508,7 @@ class SharedCodecTest {
                         throw new ArrayIndexOutOfBoundsException();
                     }));
             assertEquals("corrupt AAC packet", malformed.getMessage());
-            var media = new MediaException.Unsupported("aac", "SSR");
+            var media = new MediaException.Unsupported.Feature("aac", "SSR");
             assertSame(media, assertThrows(MediaException.Unsupported.class,
                     () -> ConsumerFailure.<String>run("AAC packet", value -> { }, emit -> {
                         throw media;

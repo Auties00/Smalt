@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
@@ -190,7 +190,7 @@ final class TsTagFile implements TagFile {
     @Override
     public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
         if (!newTags.pictures().isEmpty() || !newTags.chapters().isEmpty() || newTags.xmp().isPresent()) {
-            throw new MediaException.Unsupported("mpeg-ts", "transport streams store no pictures, chapters or XMP:"
+            throw new MediaException.Unsupported.Feature("mpeg-ts", "transport streams store no pictures, chapters or XMP:"
                     + " only the names and audio types of their tracks and the name and provider of their service");
         }
         var changed = new HashMap<Integer, TrackTags>();
@@ -227,7 +227,7 @@ final class TsTagFile implements TagFile {
                 rewrites.add(new Rewrite(occurrence, index));
             }
             if (!found) {
-                throw new MediaException.Unsupported("mpeg-ts", "the program map table of program " + program
+                throw new MediaException.Unsupported.Feature("mpeg-ts", "the program map table of program " + program
                         + " is not found in the stream");
             }
         }
@@ -247,7 +247,7 @@ final class TsTagFile implements TagFile {
                 capacity += (int) (range[1] - range[0]);
             }
             if (1 + payload.length > capacity) {
-                throw new MediaException.Unsupported("mpeg-ts", "the edited table section of " + payload.length
+                throw new MediaException.CapacityExceeded("the edited table section of " + payload.length
                         + " bytes outgrows the " + (capacity - 1) + " bytes its transport packets carry");
             }
             var written = 0;
@@ -290,7 +290,7 @@ final class TsTagFile implements TagFile {
      */
     private List<Rewrite> serviceRewrites(String name, String provider, List<byte[]> rebuilt) {
         if (usedPids.contains(TsDescriptors.SDT_PID)) {
-            throw new MediaException.Unsupported("mpeg-ts", "PID 0x11 carries a program's stream rather than the"
+            throw new MediaException.Unsupported.Feature("mpeg-ts", "PID 0x11 carries a program's stream rather than the"
                     + " service description table that names a service");
         }
         var sections = new ArrayList<Occurrence>();
@@ -302,7 +302,7 @@ final class TsTagFile implements TagFile {
             }
         }
         if (sections.isEmpty()) {
-            throw new MediaException.Unsupported("mpeg-ts", "the stream has no service description table, which"
+            throw new MediaException.Unsupported.Feature("mpeg-ts", "the stream has no service description table, which"
                     + " an in-place edit cannot add, so it stores no title or publisher");
         }
         var type = tracks.values().stream().anyMatch(track -> track.kind() == TrackKind.VIDEO)
@@ -402,7 +402,7 @@ final class TsTagFile implements TagFile {
             if (track != null) {
                 descriptors = descriptors(descriptors, track, tracks.get(pid));
                 if (descriptors.length > MAX_DESCRIPTORS) {
-                    throw new MediaException.LimitExceeded("the descriptors of stream " + pid + " exceed the "
+                    throw new MediaException.CapacityExceeded("the descriptors of stream " + pid + " exceed the "
                             + MAX_DESCRIPTORS + " bytes a program map entry holds");
                 }
             }
@@ -416,7 +416,7 @@ final class TsTagFile implements TagFile {
         var body = out.toByteArray();
         var sectionLength = body.length + 4 - 3;
         if (sectionLength > MAX_SECTION_LENGTH) {
-            throw new MediaException.LimitExceeded("the edited program map section of " + sectionLength
+            throw new MediaException.CapacityExceeded("the edited program map section of " + sectionLength
                     + " bytes exceeds the " + MAX_SECTION_LENGTH + " a section length allows");
         }
         body[1] = (byte) ((body[1] & 0xF0) | sectionLength >> 8);
@@ -582,7 +582,7 @@ final class TsTagFile implements TagFile {
         }
         for (var at = packet + PACKET + 1; at < packet + packetSize; at++) {
             if (buffer[at] != buffer[packet + PACKET]) {
-                throw new MediaException.Unsupported("mpeg-ts", "the table packets carry Reed-Solomon parity,"
+                throw new MediaException.Unsupported.Feature("mpeg-ts", "the table packets carry Reed-Solomon parity,"
                         + " which an edit would invalidate");
             }
         }
@@ -592,7 +592,7 @@ final class TsTagFile implements TagFile {
      * {@return the error of a program map section cut by a damaged packet or the end of the stream}
      */
     private static MediaException cut() {
-        return new MediaException.Unsupported("mpeg-ts", "a table section is cut by a damaged packet or the"
+        return new MediaException.Unsupported.Feature("mpeg-ts", "a table section is cut by a damaged packet or the"
                 + " end of the stream, so its copies cannot all be rewritten");
     }
 
@@ -600,7 +600,7 @@ final class TsTagFile implements TagFile {
      * {@return the error of a program map section that shares its packets with another section}
      */
     private static MediaException shared() {
-        return new MediaException.Unsupported("mpeg-ts", "a table section shares its transport packets with"
+        return new MediaException.Unsupported.Feature("mpeg-ts", "a table section shares its transport packets with"
                 + " another section, so it cannot be rewritten in place");
     }
 

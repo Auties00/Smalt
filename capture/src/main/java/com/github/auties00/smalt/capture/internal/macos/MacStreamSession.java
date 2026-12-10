@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.HdrCaptureSession;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
@@ -488,7 +488,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      */
     private void configureAudio(ScreenCaptureOptions options) {
         if (!ObjC.bool(configuration, ScreenCaptureKit.RESPONDS_TO_SELECTOR, ScreenCaptureKit.SET_CAPTURES_AUDIO)) {
-            throw new MediaException.Unsupported("screen sound", "ScreenCaptureKit captures sound from macOS 13");
+            throw new MediaException.Unsupported.Feature("screen sound", "ScreenCaptureKit captures sound from macOS 13");
         }
         var plan = StreamPlan.resolve(options.audioOptions(), DEFAULT_AUDIO_RATE, MAX_AUDIO_CHANNELS);
         var rate = AUDIO_RATES.contains(plan.sampleRate()) ? plan.sampleRate() : DEFAULT_AUDIO_RATE;
@@ -767,7 +767,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
         void configureFormat(MemorySegment configuration) {
             if (!ObjC.bool(configuration, ScreenCaptureKit.RESPONDS_TO_SELECTOR, ScreenCaptureKit.SET_CAPTURE_DYNAMIC_RANGE)
                 || ObjC.isNull(CoreGraphics.ITUR_2100_PQ)) {
-                throw new MediaException.Unsupported("HDR screen capture", "ScreenCaptureKit captures in high dynamic"
+                throw new MediaException.Unsupported.Feature("HDR screen capture", "ScreenCaptureKit captures in high dynamic"
                         + " range from macOS 15");
             }
             ObjC.callWithLong(configuration, ScreenCaptureKit.SET_CAPTURE_DYNAMIC_RANGE,

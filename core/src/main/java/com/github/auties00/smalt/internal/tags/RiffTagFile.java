@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -901,7 +901,7 @@ final class RiffTagFile implements TagFile {
             return;
         }
         if (riffSize > 0xFFFFFFFFL) {
-            throw new MediaException.LimitExceeded("the tagged file exceeds the 4 GiB a RIFF size can hold");
+            throw new MediaException.CapacityExceeded("the tagged file exceeds the 4 GiB a RIFF size can hold");
         }
         plan.copy(0, 4);
         var size = new byte[4];
@@ -953,7 +953,7 @@ final class RiffTagFile implements TagFile {
         var riffSize = length - 8;
         if (!rf64) {
             if (riffSize > 0xFFFFFFFFL) {
-                throw new MediaException.LimitExceeded("the tagged file exceeds the 4 GiB a "
+                throw new MediaException.CapacityExceeded("the tagged file exceeds the 4 GiB a "
                         + (aiff ? "FORM" : "RIFF") + " size can hold");
             }
             ByteArrays.put32(header, 4, riffSize, !bigEndian);

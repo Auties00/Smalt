@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraControl;
 import com.github.auties00.smalt.capture.CameraControls;
 
@@ -88,7 +88,7 @@ public abstract class NativeCameraControls implements CameraControls {
     public final void set(CameraControl control, long value) {
         synchronized (lock) {
             var capability = require(control);
-            var range = capability.range().orElseThrow(() -> new MediaException.Unsupported("camera control",
+            var range = capability.range().orElseThrow(() -> new MediaException.Unsupported.Feature("camera control",
                     "the camera offers no manual value for " + control));
             if (!range.accepts(value)) {
                 throw new IllegalArgumentException(control + " " + value + " is outside " + range);
@@ -102,7 +102,7 @@ public abstract class NativeCameraControls implements CameraControls {
         synchronized (lock) {
             var capability = require(control);
             if (!capability.automatic()) {
-                throw new MediaException.Unsupported("camera control", "the camera has no automatic mode for " + control);
+                throw new MediaException.Unsupported.Feature("camera control", "the camera has no automatic mode for " + control);
             }
             writeAutomatic(capability, automatic);
         }
@@ -134,7 +134,7 @@ public abstract class NativeCameraControls implements CameraControls {
         }
         var capability = byControl.get(control);
         if (capability == null) {
-            throw new MediaException.Unsupported("camera control", "the camera does not offer " + control);
+            throw new MediaException.Unsupported.Feature("camera control", "the camera does not offer " + control);
         }
         return capability;
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
@@ -309,7 +309,7 @@ public final class TiffPageDecoder {
         height = positive(directory.longValue(TiffTags.IMAGE_LENGTH, 0), "ImageLength");
         var spp = directory.longValue(TiffTags.SAMPLES_PER_PIXEL, 1);
         if (spp < 1 || spp > 64) {
-            throw new MediaException.Unsupported("tiff", "TIFF images with " + spp + " samples per pixel are not supported");
+            throw new MediaException.Unsupported.Feature("tiff", "TIFF images with " + spp + " samples per pixel are not supported");
         }
         var layout = TiffLayout.of(directory);
         samples = (int) spp;
@@ -318,11 +318,11 @@ public final class TiffPageDecoder {
         var sampleFormat = uniform(directory.longs(TiffTags.SAMPLE_FORMAT), 1, "SampleFormat");
         var formatCode = sampleFormat == 4 ? 1 : sampleFormat;
         if (formatCode < 1 || formatCode > 6) {
-            throw new MediaException.Unsupported("tiff sample format " + formatCode, "TIFF sample format " + formatCode + " is not supported");
+            throw new MediaException.Unsupported.Feature("tiff sample format " + formatCode, "TIFF sample format " + formatCode + " is not supported");
         }
         // no specification gives complex samples an L*a*b* meaning, and no reader renders them
         if (lab && formatCode >= 5) {
-            throw new MediaException.Unsupported("tiff cielab complex", "complex L*a*b* TIFF images are not supported");
+            throw new MediaException.Unsupported.Feature("tiff cielab complex", "complex L*a*b* TIFF images are not supported");
         }
         var declared = perSample(directory.longs(TiffTags.BITS_PER_SAMPLE), samples);
         compression = (int) directory.longValue(TiffTags.COMPRESSION, NONE);
@@ -346,8 +346,8 @@ public final class TiffPageDecoder {
         switch (photometric) {
             case WHITE_IS_ZERO, BLACK_IS_ZERO, PALETTE, MASK, RGB, YCBCR, CIELAB, ICCLAB, ITULAB, SEPARATED -> {
             }
-            case 32803, 34892 -> throw new MediaException.Unsupported("tiff raw", "CFA and linear raw TIFF images are not supported");
-            default -> throw new MediaException.Unsupported("tiff photometric " + photometric,
+            case 32803, 34892 -> throw new MediaException.Unsupported.Feature("tiff raw", "CFA and linear raw TIFF images are not supported");
+            default -> throw new MediaException.Unsupported.Feature("tiff photometric " + photometric,
                     "TIFF photometric interpretation " + photometric + " is not supported");
         }
         var colorChannels = layout.colorChannels();
@@ -356,7 +356,7 @@ public final class TiffPageDecoder {
         if (inks > 0) {
             colorChannels = inks;
         } else if (inkSet != 1) {
-            throw new MediaException.Unsupported("tiff ink set", "TIFF separated images with an ink set other than CMYK"
+            throw new MediaException.Unsupported.Feature("tiff ink set", "TIFF separated images with an ink set other than CMYK"
                     + " convert only through an embedded ICC profile with one channel per ink");
         }
         if (samples < colorChannels) {
@@ -383,7 +383,7 @@ public final class TiffPageDecoder {
         jpegYcbcr = (compression == JPEG || compression == OLD_JPEG) && photometric == YCBCR;
         if (photometric == YCBCR && !jpegYcbcr) {
             if (normalizer != null || format != 1 || bits > 16) {
-                throw new MediaException.Unsupported("tiff ycbcr " + storedBits[0] + "-bit",
+                throw new MediaException.Unsupported.Feature("tiff ycbcr " + storedBits[0] + "-bit",
                         "YCbCr TIFF images need unsigned integer samples of one size, up to 16 bits");
             }
             var factors = directory.longs(TiffTags.Y_CB_CR_SUBSAMPLING);
@@ -395,7 +395,7 @@ public final class TiffPageDecoder {
             // TIFF 6.0 defines data units of Y, Cb and Cr samples only, and libtiff rejects other sample counts
             // (tif_strip.c: "Invalid td_samplesperpixel value"), so no reader or writer defines these files
             if ((sx != 1 || sy != 1) && !planar && samples != 3) {
-                throw new MediaException.Unsupported("tiff ycbcr subsampling",
+                throw new MediaException.Unsupported.Feature("tiff ycbcr subsampling",
                         "interleaved subsampled YCbCr TIFF images with extra samples are not supported: TIFF 6.0 defines"
                                 + " data units of Y, Cb and Cr samples only");
             }
@@ -414,17 +414,17 @@ public final class TiffPageDecoder {
         interleavedSubsampled = !planar && (subsampleX != 1 || subsampleY != 1);
         planarSubsampled = planar && (subsampleX != 1 || subsampleY != 1);
         if (compression == JPEG && (bits < 2 || bits > 16 || format != 1)) {
-            throw new MediaException.Unsupported("tiff jpeg " + bits + "-bit",
+            throw new MediaException.Unsupported.Feature("tiff jpeg " + bits + "-bit",
                     "JPEG-compressed TIFF images of 2 to 16-bit unsigned samples are supported, not " + bits + "-bit");
         }
         if (compression == OLD_JPEG && (bits != 8 || format != 1)) {
-            throw new MediaException.Unsupported("tiff old-style jpeg " + bits + "-bit",
+            throw new MediaException.Unsupported.Feature("tiff old-style jpeg " + bits + "-bit",
                     "only 8-bit old-style JPEG TIFF images are supported");
         }
         long[] colorMap = null;
         if (photometric == PALETTE) {
             if (bits > 16 || format == 3 || normalizer != null) {
-                throw new MediaException.Unsupported("tiff palette " + storedBits[0] + "-bit",
+                throw new MediaException.Unsupported.Feature("tiff palette " + storedBits[0] + "-bit",
                         "TIFF palettes of " + storedBits[0] + "-bit " + (format == 3 ? "floating-point " : "")
                                 + "samples are not supported");
             }
@@ -458,7 +458,7 @@ public final class TiffPageDecoder {
             chunkWidth = positive(directory.longValue(TiffTags.TILE_WIDTH, 0), "TileWidth");
             chunkHeight = positive(directory.longValue(TiffTags.TILE_LENGTH, 0), "TileLength");
             if ((long) chunkWidth * chunkHeight > limits.maxPixels() * 4) {
-                throw new MediaException.LimitExceeded("TIFF tile of " + chunkWidth + "x" + chunkHeight + " pixels");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.PIXELS, (long) chunkWidth * chunkHeight, limits.maxPixels() * 4, "TIFF tile of " + chunkWidth + "x" + chunkHeight + " pixels");
             }
             offsets = directory.has(TiffTags.TILE_OFFSETS) ? directory.longs(TiffTags.TILE_OFFSETS)
                     : directory.longs(TiffTags.STRIP_OFFSETS);
@@ -533,7 +533,7 @@ public final class TiffPageDecoder {
                     case 6 -> "complex floating-point ";
                     default -> "";
                 };
-                throw new MediaException.Unsupported("tiff " + value + "-bit " + kind + "samples",
+                throw new MediaException.Unsupported.Feature("tiff " + value + "-bit " + kind + "samples",
                         "TIFF images with " + value + "-bit " + kind + "samples are not supported");
             }
         }
@@ -548,18 +548,18 @@ public final class TiffPageDecoder {
         if (predictor == 2) {
             for (var value : storedBits) {
                 if (value != 8 && value != 16 && value != 32 && value != 64) {
-                    throw new MediaException.Unsupported("tiff predictor",
+                    throw new MediaException.Unsupported.Feature("tiff predictor",
                             "the horizontal predictor is not supported with " + value + "-bit samples");
                 }
             }
         } else if (predictor == 3) {
             if (storedFormat != 3 || !uniformBits()
                     || (storedBits[0] != 16 && storedBits[0] != 24 && storedBits[0] != 32 && storedBits[0] != 64)) {
-                throw new MediaException.Unsupported("tiff predictor",
+                throw new MediaException.Unsupported.Feature("tiff predictor",
                         "the floating-point predictor needs 16-, 24-, 32- or 64-bit floating-point samples of one size");
             }
         } else if (predictor != 1) {
-            throw new MediaException.Unsupported("tiff predictor " + predictor, "TIFF predictor " + predictor + " is not supported");
+            throw new MediaException.Unsupported.Feature("tiff predictor " + predictor, "TIFF predictor " + predictor + " is not supported");
         }
     }
 
@@ -863,7 +863,7 @@ public final class TiffPageDecoder {
             return finish(picture, target);
         }
         if (compression == OLD_JPEG && (offsets == null || !directory.has(TiffTags.JPEG_Q_TABLES))) {
-            throw new MediaException.Unsupported("tiff old-style jpeg", "the old-style JPEG TIFF image has neither a decodable JPEG stream nor JPEG tables");
+            throw new MediaException.Unsupported.Feature("tiff old-style jpeg", "the old-style JPEG TIFF image has neither a decodable JPEG stream nor JPEG tables");
         }
         if (planar) {
             LimitChecks.checkAllocation(limits, pixels * samples * (converter.wide() ? 2 : 1));
@@ -974,7 +974,7 @@ public final class TiffPageDecoder {
         if (!(compression == OLD_JPEG && directory.has(TiffTags.JPEG_INTERCHANGE_FORMAT)
                 && decodeOldJpegStream(target))) {
             if (compression == OLD_JPEG && (offsets == null || !directory.has(TiffTags.JPEG_Q_TABLES))) {
-                throw new MediaException.Unsupported("tiff old-style jpeg", "the old-style JPEG TIFF image has neither a decodable JPEG stream nor JPEG tables");
+                throw new MediaException.Unsupported.Feature("tiff old-style jpeg", "the old-style JPEG TIFF image has neither a decodable JPEG stream nor JPEG tables");
             }
             decodeChunks(target, count);
         }
@@ -1465,7 +1465,7 @@ public final class TiffPageDecoder {
         }
         if (decoded.bits() != bits) {
             if (bits != 8 && bits != 12) {
-                throw new MediaException.Unsupported("tiff jpeg " + bits + "-bit",
+                throw new MediaException.Unsupported.Feature("tiff jpeg " + bits + "-bit",
                         "a " + bits + "-bit JPEG-compressed TIFF image needs lossless JPEG strips and tiles");
             }
             throw new MediaException.Malformed("a TIFF JPEG strip or tile has " + decoded.bits()
@@ -1520,7 +1520,7 @@ public final class TiffPageDecoder {
     private byte[][] tables(int tag, int components, int size) {
         var pointers = directory.longs(tag);
         if (pointers == null || pointers.length == 0) {
-            throw new MediaException.Unsupported("tiff old-style jpeg", "the old-style JPEG TIFF image lacks its tables");
+            throw new MediaException.Unsupported.Feature("tiff old-style jpeg", "the old-style JPEG TIFF image lacks its tables");
         }
         var result = new byte[components][];
         for (var c = 0; c < components; c++) {
@@ -1837,7 +1837,7 @@ public final class TiffPageDecoder {
     private void checkCompression() {
         if (normalizer != null && compression != NONE && compression != LZW && compression != PACKBITS
                 && compression != ADOBE_DEFLATE && compression != DEFLATE) {
-            throw new MediaException.Unsupported("tiff sample layout",
+            throw new MediaException.Unsupported.Feature("tiff sample layout",
                     "TIFF compression " + compressionName(compression) + " (" + compression + ") is not supported with"
                             + " samples of different sizes, complex samples or L*a*b* samples other than 8- and 16-bit"
                             + " integers");
@@ -1845,7 +1845,7 @@ public final class TiffPageDecoder {
         switch (compression) {
             case NONE, LZW, PACKBITS, ADOBE_DEFLATE, DEFLATE, JPEG, OLD_JPEG -> {
             }
-            default -> throw new MediaException.Unsupported("tiff " + compressionName(compression) + " compression",
+            default -> throw new MediaException.Unsupported.Feature("tiff " + compressionName(compression) + " compression",
                     "TIFF compression " + compressionName(compression) + " (" + compression + ") is not supported");
         }
     }
@@ -1893,7 +1893,7 @@ public final class TiffPageDecoder {
         }
         for (var value : values) {
             if (value != values[0]) {
-                throw new MediaException.Unsupported("tiff mixed " + name, "TIFF images whose " + name + " differs between samples are not supported");
+                throw new MediaException.Unsupported.Feature("tiff mixed " + name, "TIFF images whose " + name + " differs between samples are not supported");
             }
         }
         if (values[0] < 0 || values[0] > 0xFFFF) {

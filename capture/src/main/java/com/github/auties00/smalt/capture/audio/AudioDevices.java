@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.audio.AudioBackend;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEventHub;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
@@ -162,7 +162,7 @@ public final class AudioDevices {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing() && options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported("voice processing", "the operating system processes voice in the shared mode only");
+            throw new MediaException.Unsupported.Feature("voice processing", "the operating system processes voice in the shared mode only");
         }
         return AudioBackend.current().openCapture(device, options);
     }
@@ -196,7 +196,7 @@ public final class AudioDevices {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing()) {
-            throw new MediaException.Unsupported("voice processing", "voice processing applies to the capture of an input device, not to a playback");
+            throw new MediaException.Unsupported.Feature("voice processing", "voice processing applies to the capture of an input device, not to a playback");
         }
         return AudioBackend.current().openPlayback(device, options);
     }
@@ -248,7 +248,7 @@ public final class AudioDevices {
         Objects.requireNonNull(device, "device");
         Objects.requireNonNull(options, "options");
         if (options.voiceProcessing()) {
-            throw new MediaException.Unsupported("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
+            throw new MediaException.Unsupported.Feature("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
         }
         return AudioBackend.current().openLoopback(device, options);
     }
@@ -308,10 +308,10 @@ public final class AudioDevices {
         Objects.requireNonNull(mode, "mode");
         Objects.requireNonNull(options, "options");
         if (options.shareMode() != AudioShareMode.SHARED) {
-            throw new MediaException.Unsupported("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
+            throw new MediaException.Unsupported.Feature("exclusive loopback", "a loopback capture shares its device; use AudioShareMode.SHARED");
         }
         if (options.voiceProcessing()) {
-            throw new MediaException.Unsupported("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
+            throw new MediaException.Unsupported.Feature("voice processing", "voice processing applies to the capture of an input device, not to a loopback");
         }
         return AudioBackend.current().openProcessLoopback(process.pid(), mode, options);
     }

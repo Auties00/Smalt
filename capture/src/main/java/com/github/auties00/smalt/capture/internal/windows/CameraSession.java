@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
@@ -136,7 +136,7 @@ final class CameraSession implements CameraCaptureSession {
      */
     private static CameraSession start(CaptureDevice.Camera camera, CaptureMode mode, boolean compressed) {
         if (!MediaFoundation.available()) {
-            throw new MediaException.Unsupported("media foundation", "Media Foundation is not installed on this system");
+            throw new MediaException.Unsupported.Feature("media foundation", "Media Foundation is not installed on this system");
         }
         var pump = new PumpThread("smalt-camera-capture", Thread.NORM_PRIORITY);
         var worker = new Worker(camera, mode, compressed, pump);
@@ -438,14 +438,14 @@ final class CameraSession implements CameraCaptureSession {
             var types = CameraDevices.nativeTypes(reader, arena);
             var chosen = NativeType.choose(types, mode, CameraDevices.currentType(reader, arena));
             if (chosen == null) {
-                throw new MediaException.Unsupported("capture mode", mode == null
+                throw new MediaException.Unsupported.Feature("capture mode", mode == null
                         ? "the camera " + camera.name() + " offers no supported pixel format"
                         : "the camera " + camera.name() + " cannot capture " + mode.width() + "x" + mode.height()
                           + " at " + mode.frameRate() + " frames per second"
                           + (mode.format() == null ? "" : " in " + mode.format()));
             }
             if (chosen.width() < 2 || chosen.height() < 2) {
-                throw new MediaException.Unsupported("capture mode", "the camera " + camera.name() + " delivers "
+                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name() + " delivers "
                         + chosen.width() + "x" + chosen.height() + " frames");
             }
             var slot = arena.allocate(ADDRESS);

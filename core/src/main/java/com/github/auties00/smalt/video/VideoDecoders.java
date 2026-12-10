@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AlphaVideoDecoder;
 import com.github.auties00.smalt.internal.dolbyvision.DolbyVisionVideoDecoder;
 import com.github.auties00.smalt.internal.provider.Artifacts;
@@ -98,13 +98,13 @@ public final class VideoDecoders {
                 || track.hasAlpha())) {
             // TODO: compose an enhancement layer (ETSI GS CCM 001, clause 5.4.3) when a stream without a backward
             // compatible base layer has one; the single-track streams of the current profiles do not
-            throw new MediaException.Unsupported("dolby vision reconstruction", "Dolby Vision profile "
+            throw new MediaException.Unsupported.Feature("dolby vision reconstruction", "Dolby Vision profile "
                     + dolbyVision.profile() + " on " + codec.displayName() + " cannot be reconstructed; set"
                     + " VideoDecoderOptions.dolbyVisionBaseLayer to decode its base layer as plain video");
         }
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.unsupported(codec.displayName(), "decodable", Artifacts.decoderOf(codec));
+            throw Artifacts.missingCodec(codec, "decodable", Artifacts.decoderOf(codec));
         }
         if (refused || (dolbyVision == null && reconstructible && !track.hasAlpha()
                 && !options.dolbyVisionBaseLayer())) {

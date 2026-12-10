@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Mutation tests of {@link Mp4Demuxer} and {@link Mp4Remuxer}: several hundred corrupted variants
  * of valid files must each demux (and remux) successfully or fail with a
- * {@link com.github.auties00.smalt.MediaException}, within a time bound.
+ * {@link com.github.auties00.smalt.exception.MediaException}, within a time bound.
  */
 @DisplayName("ISO base media robustness")
 class Mp4RobustnessTest {

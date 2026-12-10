@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.internal.Uris;
 
 import java.io.ByteArrayOutputStream;
@@ -861,7 +861,7 @@ final class HlsPlaylist {
             return null;
         }
         if (!List.of("AES-128", "SAMPLE-AES", "SAMPLE-AES-CTR").contains(method)) {
-            throw new MediaException.Unsupported("hls", "the key method " + method);
+            throw new MediaException.Unsupported.Feature("hls", "the key method " + method);
         }
         byte[] iv = null;
         var ivText = attributes.get("IV");

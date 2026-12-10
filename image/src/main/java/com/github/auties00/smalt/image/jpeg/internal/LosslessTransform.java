@@ -2,7 +2,7 @@
    2010-2024, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.jpeg.JpegFill;
@@ -212,7 +212,7 @@ final class LosslessTransform {
         var blockY = components == 1 ? 8 : sourceMaxY * 8;
         this.perfectForSource = isPerfect(sourceWidth, sourceHeight, blockX, blockY, transform);
         if (perfect && !perfectForSource) {
-            throw new MediaException.Unsupported(IMPERFECT, "a " + sourceWidth + "x"
+            throw new MediaException.Unsupported.Feature(IMPERFECT, "a " + sourceWidth + "x"
                     + sourceHeight + " image with " + blockX + "x" + blockY
                     + " MCUs cannot be transformed perfectly by " + transform);
         }

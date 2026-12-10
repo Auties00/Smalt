@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -319,12 +319,12 @@ public final class Packager {
                     }
                 }
                 if (video == null && audio == null) {
-                    throw new MediaException.Unsupported("packaging", "rendition " + name
+                    throw new MediaException.Unsupported.Feature("packaging", "rendition " + name
                             + " has no video or audio track " + format + " carries");
                 }
                 if (alternateAudio) {
                     if (video == null) {
-                        throw new MediaException.Unsupported("packaging", "rendition " + name + " has no video track "
+                        throw new MediaException.Unsupported.Feature("packaging", "rendition " + name + " has no video track "
                                 + format + " carries; next to audio renditions, a variant carries video only");
                     }
                     audio = null;
@@ -334,7 +334,7 @@ public final class Packager {
             case AUDIO -> {
                 var track = select(rendition, tracks, name, "audio");
                 if (!(track instanceof AudioTrack audio) || !carries(segments, track)) {
-                    throw new MediaException.Unsupported("packaging", "rendition " + name + " has no audio track "
+                    throw new MediaException.Unsupported.Feature("packaging", "rendition " + name + " has no audio track "
                             + format + " carries");
                 }
                 return new Presentation.Member(index, name, rendition, null, audio, null, tags,
@@ -343,7 +343,7 @@ public final class Packager {
             case SUBTITLES -> {
                 var track = select(rendition, tracks, name, "text subtitle");
                 if (track == null || !isText(track.codec())) {
-                    throw new MediaException.Unsupported("packaging", "rendition " + name
+                    throw new MediaException.Unsupported.Feature("packaging", "rendition " + name
                             + " has no text subtitle track");
                 }
                 return new Presentation.Member(index, name, rendition, null, null, track, tags,
@@ -372,7 +372,7 @@ public final class Packager {
                     return track;
                 }
             }
-            throw new MediaException.Unsupported("packaging", "rendition " + name + " has no track " + id);
+            throw new MediaException.Unsupported.Feature("packaging", "rendition " + name + " has no track " + id);
         }
         for (var track : tracks) {
             if (rendition.kind() == Rendition.Kind.AUDIO ? track instanceof AudioTrack : isText(track.codec())) {

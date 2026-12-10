@@ -3,7 +3,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.video.vp8.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaRuntime;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;

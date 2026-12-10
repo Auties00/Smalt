@@ -2,7 +2,7 @@
    Xiph.Org Foundation; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.audio.flac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;

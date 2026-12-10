@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -55,7 +55,7 @@ public final class WriterSupport {
                 throw new IllegalArgumentException(container + " files cannot carry " + codec.displayName());
             }
             if (!encodable.test(codec)) {
-                throw Artifacts.unsupported(codec.displayName(), "encodable", Artifacts.encoderOf(codec));
+                throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
             }
             return codec;
         }
@@ -68,7 +68,7 @@ public final class WriterSupport {
             throw new IllegalArgumentException(container + " files cannot carry " + kind);
         }
         var first = defaults.getFirst();
-        throw Artifacts.unsupported(first.displayName(), "encodable", Artifacts.encoderOf(first));
+        throw Artifacts.missingCodec(first, "encodable", Artifacts.encoderOf(first));
     }
 
     /**
@@ -83,7 +83,7 @@ public final class WriterSupport {
     public static Codec codec(Optional<Codec> requested, Predicate<Codec> encodable) {
         var codec = requested.orElseThrow(() -> new IllegalArgumentException("a writer over a muxer needs a codec"));
         if (!encodable.test(codec)) {
-            throw Artifacts.unsupported(codec.displayName(), "encodable", Artifacts.encoderOf(codec));
+            throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
         }
         return codec;
     }
@@ -97,7 +97,7 @@ public final class WriterSupport {
      */
     public static void requireTags(Muxer muxer, MediaTags tags) {
         if (!tags.isEmpty() && !muxer.supportsTags()) {
-            throw new MediaException.Unsupported("tags", muxer.getClass().getSimpleName() + " cannot store tags");
+            throw new MediaException.Unsupported.Feature("tags", muxer.getClass().getSimpleName() + " cannot store tags");
         }
     }
 

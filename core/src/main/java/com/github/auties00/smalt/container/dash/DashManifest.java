@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.dash;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.ProtectionSystem;
@@ -1037,7 +1037,7 @@ final class DashManifest {
                 firstIndex = Math.min(count, Math.max(0, Math.ceilDiv(buffer, duration) - 1));
             }
         } else if (count == Long.MAX_VALUE) {
-            throw new MediaException.Unsupported("dash", "a live manifest that addresses segments by duration "
+            throw new MediaException.Unsupported.Feature("dash", "a live manifest that addresses segments by duration "
                     + "without an availability start time and a publish time");
         }
         if (count - firstIndex > MAX_SEGMENTS) {
@@ -1143,7 +1143,7 @@ final class DashManifest {
                 var stop = index + 1 < entries.size() && entries.get(index + 1).attribute("", "t") != null
                         ? number(entries.get(index + 1).attribute("", "t"), 0) : end;
                 if (stop == Long.MAX_VALUE) {
-                    throw new MediaException.Unsupported("dash", "a segment timeline repeated to the end of a "
+                    throw new MediaException.Unsupported.Feature("dash", "a segment timeline repeated to the end of a "
                             + "period of unknown length");
                 }
                 repeat = Math.max(0, (stop - time + duration - 1) / duration - 1);

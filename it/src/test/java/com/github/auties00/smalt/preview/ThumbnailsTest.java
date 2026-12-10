@@ -279,7 +279,7 @@ class ThumbnailsTest {
                 com.github.auties00.smalt.transcode.TranscodeOptions.of(
                         com.github.auties00.smalt.transcode.OutputContainer.MATROSKA));
         var stripped = withoutDuration(sink.toByteArray());
-        var failure = org.junit.jupiter.api.Assertions.assertThrows(com.github.auties00.smalt.MediaException.Unsupported.class,
+        var failure = org.junit.jupiter.api.Assertions.assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class,
                 () -> Thumbnails.evenly(MediaSource.of(new java.io.ByteArrayInputStream(stripped), stripped.length), 3));
         assertTrue(failure.getMessage().contains("declares no duration"), failure.getMessage());
         var declared = sink.toByteArray();

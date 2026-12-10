@@ -3,7 +3,7 @@
    Copyright (c) 2010-2016, ITU/ISO/IEC; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -668,7 +668,7 @@ public final class HevcDecoderEngine {
      */
     private void checkDolbyVision(int type, byte[] data, int offset, int length) {
         if (dolbyVisionProfile5) {
-            throw new MediaException.Unsupported("dolby vision reconstruction", PROFILE_5);
+            throw new MediaException.Unsupported.Feature("dolby vision reconstruction", PROFILE_5);
         }
         if (type != DolbyVisionRpu.HEVC_NAL_TYPE) {
             return;
@@ -681,7 +681,7 @@ public final class HevcDecoderEngine {
         if (rpu.profile() == 5 && !layered()) {
             dolbyVisionCheck = true;
             dolbyVisionProfile5 = true;
-            throw new MediaException.Unsupported("dolby vision reconstruction", PROFILE_5);
+            throw new MediaException.Unsupported.Feature("dolby vision reconstruction", PROFILE_5);
         }
     }
 
@@ -2077,7 +2077,7 @@ public final class HevcDecoderEngine {
      */
     private void provideExternalBase(HevcVps vps, HevcSliceHeader header) {
         if (externalBase == null) {
-            throw new MediaException.Unsupported("hevc external base layer",
+            throw new MediaException.Unsupported.Feature("hevc external base layer",
                     "the stream codes its base layer outside it, with another codec");
         }
         var format = vps.repFormatOf(0);

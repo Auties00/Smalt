@@ -2,7 +2,7 @@
  * The Android Open Source Project; Apache License 2.0. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.AuxiliaryImageType;
@@ -354,7 +354,7 @@ public final class UltraHdr {
     private static void segment(ByteArrayOutputStream out, int marker, byte[] id, byte[] payload) {
         var length = 2 + id.length + payload.length;
         if (length > 0xFFFF) {
-            throw new MediaException.LimitExceeded("the gain map metadata exceeds a JPEG segment");
+            throw new MediaException.CapacityExceeded("the gain map metadata exceeds a JPEG segment");
         }
         out.write(0xFF);
         out.write(marker);

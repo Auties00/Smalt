@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import org.junit.jupiter.api.DisplayName;
@@ -63,8 +63,8 @@ class ImagesTest {
     void unsupported() {
         var text = MediaSource.of("not an image at all".getBytes(StandardCharsets.US_ASCII));
         assertEquals(Optional.empty(), Images.detect(text));
-        var unknown = assertThrows(MediaException.Unsupported.class, () -> Images.decode(text, ImageDecoderOptions.defaults()));
-        assertEquals("unknown image", unknown.format());
+        var unknown = assertThrows(MediaException.Unsupported.Feature.class, () -> Images.decode(text, ImageDecoderOptions.defaults()));
+        assertEquals("unknown image", unknown.feature());
         assertThrows(MediaException.Unsupported.class, () -> Images.decode(MediaSource.of(new byte[0]), ImageDecoderOptions.defaults()));
     }
 }

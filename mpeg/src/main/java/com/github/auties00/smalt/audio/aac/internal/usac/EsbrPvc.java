@@ -3,7 +3,7 @@
    products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 
 import java.util.Arrays;
@@ -78,7 +78,7 @@ final class EsbrPvc {
     void read(AacBitReader reader, int pvcMode, boolean independent) {
         mode = pvcMode;
         if (pvcMode == 3) {
-            throw new MediaException.Unsupported("usac pvc mode 3", "USAC predictive vector coding mode 3 is reserved");
+            throw new MediaException.Unsupported.Feature("usac pvc mode 3", "USAC predictive vector coding mode 3 is reserved");
         }
         var idBits = 7;
         division = reader.read(3);

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -195,7 +195,7 @@ public final class CoreAudioBackend implements AudioBackend {
      */
     static void requireProcessTaps(boolean available) {
         if (!available) {
-            throw new MediaException.Unsupported("loopback capture", "loopback capture needs macOS 14.2 or later");
+            throw new MediaException.Unsupported.Feature("loopback capture", "loopback capture needs macOS 14.2 or later");
         }
     }
 
@@ -207,7 +207,7 @@ public final class CoreAudioBackend implements AudioBackend {
      */
     static void requireTapPermission(int permission) {
         if (permission == CoreAudio.TAP_PERMISSION_DENIED) {
-            throw new MediaException.Unsupported("loopback capture",
+            throw new MediaException.Unsupported.Feature("loopback capture",
                     "the user refused this application the System Audio Recording permission (System Settings, Privacy & Security)");
         }
     }

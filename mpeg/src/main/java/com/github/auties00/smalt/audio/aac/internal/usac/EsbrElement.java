@@ -3,7 +3,7 @@
    (use in products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 
 /**
@@ -134,7 +134,7 @@ final class EsbrElement {
             }
         } else {
             if (pvcFrame) {
-                throw new MediaException.Unsupported("usac pvc stereo",
+                throw new MediaException.Unsupported.Feature("usac pvc stereo",
                         "USAC predictive vector coding in a channel pair element is not supported");
             }
             EsbrFrame.readPair(first.frame, channels[1].frame, reader, config.harmonicSbr(), config.interTes());

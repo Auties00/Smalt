@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
@@ -343,9 +344,9 @@ class WebpEncoderOptionsTest {
         @DisplayName("rejects formats without an animation encoder, bad sizes and misuse")
         void rejects() {
             assertFalse(Images.isAnimationEncodable(ImageFormat.JPEG));
-            var unsupported = assertThrows(MediaException.Unsupported.class,
+            var unsupported = assertThrows(MediaException.Unsupported.MissingCodec.class,
                     () -> Images.openAnimationWriter(ImageFormat.JPEG, 24, 16, MediaSink.memory()));
-            assertEquals("jpeg", unsupported.format());
+            assertEquals(Optional.of(ImageFormat.JPEG), unsupported.format());
             assertThrows(IllegalArgumentException.class,
                     () -> Images.openAnimationWriter(ImageFormat.WEBP, 0, 16, MediaSink.memory()));
             assertThrows(IllegalArgumentException.class, () -> Images.openAnimationWriter(ImageFormat.WEBP, 24, 16,

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -358,7 +358,7 @@ public final class ColorTransform {
      */
     private static void requireDeviceProfile(ColorProfile profile) {
         switch (profile.deviceClass()) {
-            case DEVICE_LINK, ABSTRACT, NAMED_COLOR -> throw new MediaException.Unsupported("icc", "ICC profile class "
+            case DEVICE_LINK, ABSTRACT, NAMED_COLOR -> throw new MediaException.Unsupported.Feature("icc", "ICC profile class "
                     + IccReader.name(profile.icc().deviceClass) + " cannot convert between device values and the "
                     + "connection space; chain it with ColorTransform.create(List)");
             default -> {

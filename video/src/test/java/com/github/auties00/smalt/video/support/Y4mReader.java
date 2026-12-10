@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.support;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.image.ChromaSiting;
@@ -120,7 +120,7 @@ public final class Y4mReader implements Demuxer {
         }
         var format = format(colorspace);
         if (format == null) {
-            throw new MediaException.Unsupported("y4m", "unknown YUV4MPEG2 colorspace " + colorspace);
+            throw new MediaException.Unsupported.Feature("y4m", "unknown YUV4MPEG2 colorspace " + colorspace);
         }
         this.frameSize = format.frameSize(width, height);
         if (frameRate == null) {

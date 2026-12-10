@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Decodes the symbols of one Huffman table with lookahead tables.

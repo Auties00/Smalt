@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
@@ -272,7 +272,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      */
     private static AudioCaptureSession start(PulseRecorder recorder) {
         if (!Pulse.available() || !Pulse.streamsAvailable()) {
-            throw new MediaException.Unsupported("pulseaudio", "this capture needs libpulse.so.0 with its asynchronous stream API");
+            throw new MediaException.Unsupported.Feature("pulseaudio", "this capture needs libpulse.so.0 with its asynchronous stream API");
         }
         recorder.pump.start(recorder);
         recorder.pump.awaitOpen(OPEN_TIMEOUT, "the audio device " + recorder.device.name(), recorder::stop);
@@ -332,7 +332,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     private void open() {
         var connection = PulseServer.connect();
         if (connection == null) {
-            throw new MediaException.Unsupported("pulseaudio", "this capture needs a PulseAudio or PipeWire sound server, and none answers");
+            throw new MediaException.Unsupported.Feature("pulseaudio", "this capture needs a PulseAudio or PipeWire sound server, and none answers");
         }
         synchronized (serverLock) {
             server = connection;

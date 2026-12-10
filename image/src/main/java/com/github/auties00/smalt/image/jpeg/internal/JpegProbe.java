@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.Orientation;
@@ -71,10 +71,10 @@ public final class JpegProbe {
                 throw new MediaException.Malformed("unknown JPEG marker 0x" + Integer.toHexString(marker));
             }
             if (marker == 0xDE) {
-                throw new MediaException.Unsupported("jpeg hierarchical", "hierarchical JPEG images are not supported");
+                throw new MediaException.Unsupported.Feature("jpeg hierarchical", "hierarchical JPEG images are not supported");
             }
             if (marker == 0xF7 || marker == 0xF9) {
-                throw new MediaException.Unsupported("jpeg-ls", "JPEG-LS images are not supported");
+                throw new MediaException.Unsupported.Feature("jpeg-ls", "JPEG-LS images are not supported");
             }
             var length = reader.u16be();
             if (length < 2) {

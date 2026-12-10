@@ -32,7 +32,7 @@ public sealed interface VideoDeviceEvent permits VideoDeviceEvent.CameraAdded, V
     /**
      * A camera became unavailable: it was unplugged or disabled. A session open on it ends: its
      * {@link VideoCaptureSession#read()} returns {@code null} or fails with
-     * {@link com.github.auties00.smalt.MediaException.Io}.
+     * {@link com.github.auties00.smalt.exception.MediaException.Io}.
      *
      * @param cameraId the identifier of the camera
      */

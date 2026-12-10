@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Converts TIFF CIE L*a*b* samples to 8-bit RGB as libtiff's {@code TIFFReadRGBAImage} renders

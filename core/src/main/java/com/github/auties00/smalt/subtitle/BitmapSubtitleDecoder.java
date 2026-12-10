@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.limits.Guards;
@@ -115,8 +115,8 @@ public final class BitmapSubtitleDecoder {
             case TTML -> new TtmlImageStream(limits, options.images());
             default -> {
                 if (track.codec().isBitmapSubtitle()) {
-                    throw new MediaException.Unsupported(track.codec().displayName(), "the "
-                            + track.codec().displayName() + " bitmap subtitles are carried, not decoded");
+                    throw new MediaException.Unsupported.MissingCodec(track.codec(), "the "
+                            + track.codec().displayName() + " bitmap subtitles are carried, not decoded", null);
                 }
                 throw new IllegalArgumentException(track.codec().displayName() + " is not a bitmap subtitle codec");
             }

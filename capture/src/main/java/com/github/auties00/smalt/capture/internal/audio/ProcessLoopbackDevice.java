@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 
 import java.util.List;
@@ -41,7 +41,7 @@ public final class ProcessLoopbackDevice {
      */
     public static void requireEndpoint(AudioDevice device) {
         if (device.id().startsWith(PREFIX)) {
-            throw new MediaException.Unsupported("audio device volume", "the device of a process loopback ("
+            throw new MediaException.Unsupported.Feature("audio device volume", "the device of a process loopback ("
                     + device.name() + ") is not an endpoint and has no volume or mute control");
         }
     }

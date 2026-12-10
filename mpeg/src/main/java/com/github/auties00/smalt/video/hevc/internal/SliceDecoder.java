@@ -4,7 +4,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
 
 import java.util.function.IntConsumer;
@@ -791,11 +791,11 @@ public final class SliceDecoder implements NeighborAvailability {
     private static void check3dTools(Hevc3dSlice tools, HevcSps sps) {
         if (tools.depth && sps.chromaArrayType != 0 && (tools.intraContour || tools.intraDcOnlyWedge
                 || tools.interDcOnly || tools.skipIntra)) {
-            throw new MediaException.Unsupported("hevc 3D depth coding tools",
+            throw new MediaException.Unsupported.Feature("hevc 3D depth coding tools",
                     "depth intra modes or DC coding in a depth layer with chroma samples");
         }
         if (tools.dbbp && sps.chromaArrayType == 2) {
-            throw new MediaException.Unsupported("hevc 3D depth-based block partitioning",
+            throw new MediaException.Unsupported.Feature("hevc 3D depth-based block partitioning",
                     "depth-based block partitioning in a 4:2:2 texture layer");
         }
     }

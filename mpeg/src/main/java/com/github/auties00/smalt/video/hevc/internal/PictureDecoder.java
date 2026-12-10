@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.hevc.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;

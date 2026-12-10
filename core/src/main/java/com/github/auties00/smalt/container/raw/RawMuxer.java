@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.raw;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Muxer;
@@ -317,7 +317,7 @@ public final class RawMuxer implements Muxer {
             throw new IllegalStateException("tags must be set before the first packet");
         }
         if (!supportsTags()) {
-            throw new MediaException.Unsupported("raw", "no track is declared");
+            throw new MediaException.Unsupported.Feature("raw", "no track is declared");
         }
         if (track.codec() == Codec.FLAC) {
             MuxerTags.flacMetadata(flacHeader(flacConfig), tags);

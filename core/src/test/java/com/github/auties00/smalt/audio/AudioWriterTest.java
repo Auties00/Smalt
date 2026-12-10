@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.audio.process.Resampler;
 import com.github.auties00.smalt.container.Containers;

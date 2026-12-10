@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.pcm.PcmEncoder;
 import com.github.auties00.smalt.audio.pcm.PcmEncoderOptions;
 import com.github.auties00.smalt.track.Codec;
@@ -47,16 +47,16 @@ class RealtimeAudioApiTest {
     void decoderDefault() {
         var decoder = new PlainDecoder();
         assertFalse(decoder.supportsConcealment());
-        var failure = assertThrows(MediaException.Unsupported.class, () -> decoder.conceal(160, buffer -> { }));
-        assertEquals("packet loss concealment", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> decoder.conceal(160, buffer -> { }));
+        assertEquals("packet loss concealment", failure.feature());
     }
 
     @Test
     @DisplayName("an encoder without live retargeting rejects setTargetBitrate as unsupported")
     void encoderDefault() {
         try (var encoder = new PcmEncoder(PcmEncoderOptions.of(Codec.PCM_S16LE, 8000, ChannelLayout.MONO))) {
-            var failure = assertThrows(MediaException.Unsupported.class, () -> encoder.setTargetBitrate(64_000));
-            assertEquals("bitrate change", failure.format());
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> encoder.setTargetBitrate(64_000));
+            assertEquals("bitrate change", failure.feature());
         }
     }
 }

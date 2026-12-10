@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -252,7 +252,7 @@ public final class Mp4Remuxer {
             }
         }
         if (copies.isEmpty()) {
-            throw new MediaException.Unsupported("no audio or video", "the input has no track to remux");
+            throw new MediaException.Unsupported.Feature("no audio or video", "the input has no track to remux");
         }
         return copies;
     }
@@ -289,7 +289,7 @@ public final class Mp4Remuxer {
         return Containers.detect(input)
                 .filter(format -> format == ContainerFormat.MP4 || format == ContainerFormat.MATROSKA
                         || format == ContainerFormat.MPEG_TS || format == ContainerFormat.OGG)
-                .orElseThrow(() -> new MediaException.Unsupported("unknown container", "the input is not an ISO base"
+                .orElseThrow(() -> new MediaException.Unsupported.Feature("unknown container", "the input is not an ISO base"
                         + " media, Matroska, MPEG transport stream or Ogg file"));
     }
 
@@ -426,7 +426,7 @@ public final class Mp4Remuxer {
         if (video.codec() == Codec.H264 || video.codec() == Codec.HEVC) {
             var config = video.codecConfig().orElse(null);
             if (config == null || config.length < 7 || config[0] != 1) {
-                throw new MediaException.Unsupported(video.codec().displayName() + " without configuration record",
+                throw new MediaException.Unsupported.Feature(video.codec().displayName() + " without configuration record",
                         "the " + video.codec().displayName() + " track has no decoder configuration record (" + format + ")");
             }
         }
@@ -456,13 +456,13 @@ public final class Mp4Remuxer {
         switch (codec) {
             case AAC, OPUS, ALAC, FLAC -> {
                 if (audio.codecConfig().filter(config -> config.length > 0).isEmpty()) {
-                    throw new MediaException.Unsupported(codec.displayName() + " without configuration",
+                    throw new MediaException.Unsupported.Feature(codec.displayName() + " without configuration",
                             "the " + codec.displayName() + " track has no codec configuration");
                 }
             }
             default -> {
                 if (codec.isPcm() && (audio.sampleRate() <= 0 || audio.layout().isEmpty())) {
-                    throw new MediaException.Unsupported(codec.displayName() + " without sample format",
+                    throw new MediaException.Unsupported.Feature(codec.displayName() + " without sample format",
                             "the " + codec.displayName() + " track declares no sampling rate or channel layout");
                 }
             }
@@ -493,7 +493,7 @@ public final class Mp4Remuxer {
     private static Copy prepareText(Track track, int id, Mp4MuxerOptions.Brand brand) {
         checkCodec(track.codec(), brand);
         if (!(track instanceof DataTrack data)) {
-            throw new MediaException.Unsupported(track.codec().displayName(), "the subtitle track is not a data track");
+            throw new MediaException.Unsupported.Feature(track.codec().displayName(), "the subtitle track is not a data track");
         }
         return new Copy(track, data.toBuilder().id(id).build(), null);
     }
@@ -511,7 +511,7 @@ public final class Mp4Remuxer {
                     ? ", which the MP4 and QuickTime brands carry"
                     : Mp4Muxer.supports(Mp4MuxerOptions.Brand.QUICKTIME, codec)
                     ? ", which the QuickTime brand carries" : "";
-            throw new MediaException.Unsupported(codec.displayName(),
+            throw new MediaException.Unsupported.Feature(codec.displayName(),
                     "MP4 remuxing with the " + brand + " brand does not carry " + codec.displayName() + hint);
         }
     }

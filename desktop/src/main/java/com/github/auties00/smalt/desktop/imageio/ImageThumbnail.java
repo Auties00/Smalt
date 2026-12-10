@@ -40,7 +40,7 @@ sealed interface ImageThumbnail {
          * Decodes the thumbnail.
          *
          * @return the picture
-         * @throws com.github.auties00.smalt.MediaException if the thumbnail cannot be decoded
+         * @throws com.github.auties00.smalt.exception.MediaException if the thumbnail cannot be decoded
          */
         Picture decode();
     }

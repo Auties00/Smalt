@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.audio.AudioEncoders;
@@ -324,7 +324,7 @@ final class AvTranscode {
                         }
                         return List.of(outputs.getFirst().runAnimation());
                     }
-                    throw new MediaException.Unsupported("unknown container", (plain() ? "the input" : "file "
+                    throw new MediaException.Unsupported.Feature("unknown container", (plain() ? "the input" : "file "
                             + (file + 1) + " of input " + input) + " is not a recognized media container"
                             + (image != null ? " but a still " + image.name().toLowerCase(Locale.ROOT) + " image" : ""));
                 }
@@ -655,7 +655,7 @@ final class AvTranscode {
             }
         }
         if (forwardOnly()) {
-            throw new MediaException.Unsupported("silence trim", "trimming silence reads the input twice, which a "
+            throw new MediaException.Unsupported.Feature("silence trim", "trimming silence reads the input twice, which a "
                     + "source read once cannot do");
         }
         // the files of a concatenation are measured at the first file's rate and layout, as their encode converts them
@@ -815,7 +815,7 @@ final class AvTranscode {
                 }
             }
             demuxer.seek(target);
-        } catch (MediaException.Unsupported unsupported) {
+        } catch (MediaException.Unsupported | UnsupportedOperationException unsupported) {
             // the first seek failed before any packet was read: decode from the start and drop instead
             return;
         }
@@ -1327,13 +1327,13 @@ final class AvTranscode {
                         + " another, track " + track.id() + ", found while reading it");
             }
             if (!muxer.acceptsLate()) {
-                throw new MediaException.Unsupported("late track", container + " output takes no track after its"
+                throw new MediaException.Unsupported.Feature("late track", container + " output takes no track after its"
                         + " first packet, and the input has another audio track, " + track.id()
                         + ", found while reading it");
             }
             var plan = planAudio(audioTrack);
             if (!plan.copy() && settings.loudnessNormalization().isPresent() && !settings.singlePassNormalization()) {
-                throw new MediaException.Unsupported("late track", "two-pass loudness normalization measures a track"
+                throw new MediaException.Unsupported.Feature("late track", "two-pass loudness normalization measures a track"
                         + " before encoding it, and track " + track.id() + " was found while reading the input");
             }
             // TODO: carry the track tags of a track found while reading, which the tags resolved by setTags before the
@@ -1683,7 +1683,7 @@ final class AvTranscode {
                             break;
                         }
                     } else if (explicit) {
-                        throw new MediaException.Unsupported(codec.displayName(), "the " + codec.displayName()
+                        throw new MediaException.Unsupported.Feature(codec.displayName(), "the " + codec.displayName()
                                 + " subtitles are pictures, which cannot be converted, and " + (container.supports(codec)
                                 ? "the options ask for " + settings.codec().map(Codec::displayName).orElse("conversion")
                                 : container + " cannot carry them"));
@@ -1707,7 +1707,7 @@ final class AvTranscode {
                     continue;
                 }
                 if (settings.mode() == StreamMode.COPY && target != codec) {
-                    throw new MediaException.Unsupported(codec.displayName(), "cannot copy the " + codec.displayName()
+                    throw new MediaException.Unsupported.Feature(codec.displayName(), "cannot copy the " + codec.displayName()
                             + " subtitles into " + container + ": " + (container.supports(codec)
                             ? "the options ask for " + target.displayName() : container + " cannot carry " + codec.displayName()));
                 }
@@ -1775,7 +1775,7 @@ final class AvTranscode {
             var copy = switch (settings.mode()) {
                 case COPY -> {
                     if (reason != null) {
-                        throw new MediaException.Unsupported(track.codec().displayName(), "cannot copy the "
+                        throw new MediaException.Unsupported.Feature(track.codec().displayName(), "cannot copy the "
                                 + track.codec().displayName() + " video into " + container + ": " + reason);
                     }
                     yield true;
@@ -1788,7 +1788,7 @@ final class AvTranscode {
             }
             for (var file : fileTracks(track)) {
                 if (!VideoDecoders.isSupported(file.codec())) {
-                    throw Artifacts.unsupported(file.codec().displayName(), "decodable", Artifacts.decoderOf(file.codec()));
+                    throw Artifacts.missingCodec(file.codec(), "decodable", Artifacts.decoderOf(file.codec()));
                 }
             }
             var codec = pickEncoder(settings.codec(), container.videoCodecs(), VideoEncoders::isSupported, "video");
@@ -1867,7 +1867,7 @@ final class AvTranscode {
                     throw new IllegalArgumentException(container + " cannot carry " + codec.displayName());
                 }
                 if (!encodable.test(codec)) {
-                    throw Artifacts.unsupported(codec.displayName(), "encodable", Artifacts.encoderOf(codec));
+                    throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
                 }
                 return codec;
             }
@@ -1880,7 +1880,7 @@ final class AvTranscode {
                 throw new IllegalArgumentException(container + " files cannot carry " + kind);
             }
             var first = preferred.getFirst();
-            throw Artifacts.unsupported(first.displayName(), "encodable", Artifacts.encoderOf(first));
+            throw Artifacts.missingCodec(first, "encodable", Artifacts.encoderOf(first));
         }
 
         /**
@@ -1920,7 +1920,7 @@ final class AvTranscode {
             var copy = switch (settings.mode()) {
                 case COPY -> {
                     if (reason != null) {
-                        throw new MediaException.Unsupported(codec.displayName(), "cannot copy the " + codec.displayName()
+                        throw new MediaException.Unsupported.Feature(codec.displayName(), "cannot copy the " + codec.displayName()
                                 + " audio into " + container + ": " + reason);
                     }
                     yield true;
@@ -1933,7 +1933,7 @@ final class AvTranscode {
             }
             for (var file : fileTracks(track)) {
                 if (!AudioDecoders.isSupported(file.codec())) {
-                    throw Artifacts.unsupported(file.codec().displayName(), "decodable", Artifacts.decoderOf(file.codec()));
+                    throw Artifacts.missingCodec(file.codec(), "decodable", Artifacts.decoderOf(file.codec()));
                 }
             }
             return new AudioPlan(track, false, pickEncoder(settings.codec(), container.audioCodecs(),
@@ -2184,7 +2184,7 @@ final class AvTranscode {
                 throw new IllegalArgumentException("the input is an animated image and the options drop video");
             }
             if (settings.mode() == StreamMode.COPY) {
-                throw new MediaException.Unsupported("animated image", "an animated image cannot be copied into " + container
+                throw new MediaException.Unsupported.Feature("animated image", "an animated image cannot be copied into " + container
                         + ": encode it");
             }
             if (shared.silenceTrim().isPresent()) {

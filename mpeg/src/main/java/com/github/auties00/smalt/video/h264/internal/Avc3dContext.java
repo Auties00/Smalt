@@ -3,7 +3,7 @@
    Union; ITU disclaimer of warranty. Modified for Smalt. */
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * The state of a 3D-AVC stream (ITU-T H.264 Annex I) that its texture and depth engines share: the depth

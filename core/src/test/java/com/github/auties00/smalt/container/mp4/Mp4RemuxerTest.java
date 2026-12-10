@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.testkit.container.CountingSource;
@@ -222,13 +222,13 @@ class Mp4RemuxerTest {
         void unsupported() {
             var prores = Fixtures.ffmpeg("mov", Mp4Fixtures.both(96, 64, 1, 48000),
                     List.of("-c:v", "prores_ks", "-c:a", "aac"));
-            var failure = assertThrows(MediaException.Unsupported.class, () -> remux(prores, "prores", RemuxOptions.video()));
-            assertEquals("prores", failure.format());
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> remux(prores, "prores", RemuxOptions.video()));
+            assertEquals("prores", failure.feature());
             var audioOnly = remux(prores, "prores-audio", RemuxOptions.video().toBuilder().noVideo().build());
             assertEquals(Codec.AAC, audioOnly.result().tracks().getFirst().codec());
             Oracle.assertDecodesCleanly(audioOnly.file());
             var pcm = Fixtures.ffmpeg("mov", Mp4Fixtures.audio(22050, 0.5), List.of("-c:a", "pcm_u8"));
-            assertEquals("pcm_u8", assertThrows(MediaException.Unsupported.class, () -> remux(pcm, "pcm", RemuxOptions.audio())).format());
+            assertEquals("pcm_u8", assertThrows(MediaException.Unsupported.Feature.class, () -> remux(pcm, "pcm", RemuxOptions.audio())).feature());
         }
     }
 
@@ -339,16 +339,16 @@ class Mp4RemuxerTest {
         void rejects() {
             var webm = Fixtures.ffmpeg("webm", Mp4Fixtures.both(96, 64, 1, 48000),
                     List.of("-c:v", "libvpx-vp9", "-b:v", "200k", "-deadline", "realtime", "-c:a", "libvorbis"));
-            assertEquals("vorbis", assertThrows(MediaException.Unsupported.class, () -> remux(webm, "webm-vorbis", RemuxOptions.video())).format());
+            assertEquals("vorbis", assertThrows(MediaException.Unsupported.Feature.class, () -> remux(webm, "webm-vorbis", RemuxOptions.video())).feature());
             assertFalse(fastStart(webm));
             try (var source = MediaSource.of("this is not a media file".getBytes())) {
                 assertFalse(Mp4Remuxer.isFastStart(source));
-                var failure = assertThrows(MediaException.Unsupported.class, () -> Mp4Remuxer.remux(source,
+                var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> Mp4Remuxer.remux(source,
                         MediaSink.of(FileChannel.open(Mp4MuxerTest.OUTPUT.resolve("never.mp4"),
                                 StandardOpenOption.CREATE,
                                 StandardOpenOption.WRITE)),
                         RemuxOptions.video()));
-                assertEquals("unknown container", failure.format());
+                assertEquals("unknown container", failure.feature());
             }
         }
     }

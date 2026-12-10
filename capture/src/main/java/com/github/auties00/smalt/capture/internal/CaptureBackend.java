@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.CaptureMode;
@@ -167,7 +167,7 @@ public interface CaptureBackend {
      * @throws MediaException.Unsupported if HDR screen capture is unavailable
      */
     default HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) {
-        throw new MediaException.Unsupported("HDR screen capture", "HDR screen capture is not available on "
+        throw new MediaException.Unsupported.Feature("HDR screen capture", "HDR screen capture is not available on "
                 + Platform.osName());
     }
 
@@ -183,7 +183,7 @@ public interface CaptureBackend {
      * @throws MediaException.Unsupported if window capture is unavailable
      */
     default VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options) {
-        throw new MediaException.Unsupported("window capture", "window capture is not available on " + Platform.osName());
+        throw new MediaException.Unsupported.Feature("window capture", "window capture is not available on " + Platform.osName());
     }
 
     /**
@@ -197,7 +197,7 @@ public interface CaptureBackend {
      * @throws MediaException.Unsupported if the platform has no window picker
      */
     default VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) {
-        throw new MediaException.Unsupported("picked window capture", "no desktop window picker is available on "
+        throw new MediaException.Unsupported.Feature("picked window capture", "no desktop window picker is available on "
                 + Platform.osName());
     }
 
@@ -228,7 +228,7 @@ public interface CaptureBackend {
      * pictures of that size
      */
     default VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate) {
-        throw new MediaException.Unsupported("virtual camera", "virtual cameras are not available on "
+        throw new MediaException.Unsupported.Feature("virtual camera", "virtual cameras are not available on "
                 + Platform.osName());
     }
 

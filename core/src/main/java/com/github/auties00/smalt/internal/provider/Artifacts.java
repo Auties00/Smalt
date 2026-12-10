@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.provider;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.track.Codec;
@@ -146,32 +146,49 @@ public final class Artifacts {
     }
 
     /**
-     * Builds the failure raised when no provider handles a container format, naming the missing artifact when one
-     * implements it.
+     * Builds the failure raised when no provider handles a container format.
      *
      * @param format the short name of the container format
      * @param what what was attempted, completing the sentence "the format is not ..." (for example
      * {@code "demuxable"})
      * @param artifact the artifact id that implements the format, or {@code null}
-     * @return the exception to throw, of kind {@link MediaException.Unsupported.Kind#FORMAT}
+     * @return the exception to throw
      */
-    public static MediaException.Unsupported unsupportedContainer(String format, String what, String artifact) {
-        return new MediaException.Unsupported(MediaException.Unsupported.Kind.FORMAT, format,
-                message(format, what, artifact), artifact);
+    public static MediaException.Unsupported.Feature unsupportedContainer(String format, String what, String artifact) {
+        // TODO: a container that a missing artifact implements is reported as a feature until the exception model
+        //  settles how a missing container provider is typed; containerOf names no artifact today.
+        return new MediaException.Unsupported.Feature(format, message(format, what, artifact));
     }
 
     /**
-     * Builds the failure raised when no provider handles a format, naming the missing artifact
+     * Builds the failure raised when no provider decodes or encodes a track codec, naming the missing artifact
      * when one implements it.
      *
-     * @param format the short name of the format
+     * @param codec the codec
+     * @param what what was attempted, completing the sentence "the format is not ..." (for
+     * example {@code "decodable"})
+     * @param artifact the artifact id that implements the codec, or {@code null}
+     * @return the exception to throw
+     */
+    public static MediaException.Unsupported.MissingCodec missingCodec(Codec codec, String what, String artifact) {
+        return new MediaException.Unsupported.MissingCodec(codec, message(codec.displayName(), what, artifact),
+                artifact);
+    }
+
+    /**
+     * Builds the failure raised when no provider decodes or encodes an image format, naming the missing artifact
+     * when one implements it.
+     *
+     * @param format the image format
      * @param what what was attempted, completing the sentence "the format is not ..." (for
      * example {@code "decodable"})
      * @param artifact the artifact id that implements the format, or {@code null}
      * @return the exception to throw
      */
-    public static MediaException.Unsupported unsupported(String format, String what, String artifact) {
-        return new MediaException.Unsupported(format, message(format, what, artifact), artifact);
+    public static MediaException.Unsupported.MissingCodec missingCodec(ImageFormat format, String what,
+            String artifact) {
+        return new MediaException.Unsupported.MissingCodec(format, message(nameOf(format), what, artifact),
+                artifact);
     }
 
     /**

@@ -89,7 +89,7 @@ public final class DeviceEventHub {
     /**
      * Registers a listener, starting the backend's watch if it is the first.
      *
-     * @throws com.github.auties00.smalt.MediaException.Io if the watch cannot be started; the
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if the watch cannot be started; the
      * listener is then not registered
      */
     public void add(AudioDeviceListener listener) {

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.io.MediaSource;
@@ -105,9 +105,9 @@ class VideoReaderTest {
     @DisplayName("rejects inputs without a decodable video track")
     void rejects() {
         var audio = Fixtures.tone("ogg", 440, 48_000, 1, 0.5, List.of("-c:a", "libopus"));
-        var noVideo = assertThrows(MediaException.Unsupported.class,
+        var noVideo = assertThrows(MediaException.Unsupported.Feature.class,
                 () -> VideoReader.open(MediaSource.of(Fixtures.read(audio))));
-        assertEquals("no video", noVideo.format());
+        assertEquals("no video", noVideo.feature());
         var text = MediaSource.of("not media".getBytes());
         assertThrows(MediaException.Unsupported.class, () -> VideoReader.open(text));
     }

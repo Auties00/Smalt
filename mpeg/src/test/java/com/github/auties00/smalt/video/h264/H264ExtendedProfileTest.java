@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
@@ -461,10 +461,10 @@ class H264ExtendedProfileTest {
             var pps = H264BitWriter.nal(3, 8, new H264BitWriter().ue(0).ue(0).bit(1).bit(0).ue(0).ue(0).ue(0).bit(0)
                     .bits(0, 2).se(0).se(0).se(0).bit(1).bit(0).bit(0).trailing());
             var partition = H264BitWriter.nal(2, 2, new H264BitWriter().ue(0).ue(0).ue(0).trailing());
-            var failure = assertThrows(MediaException.Unsupported.class,
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> hashes(List.of(packet(H264TestStreams.annexB(List.of(sps, pps, partition)))),
                             H264DecoderOptions.builder().threads(1).build()));
-            assertEquals("h264 cabac data partitioning", failure.format());
+            assertEquals("h264 cabac data partitioning", failure.feature());
         }
     }
 

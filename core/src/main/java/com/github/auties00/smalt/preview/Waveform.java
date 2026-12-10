@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.preview;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;

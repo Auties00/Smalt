@@ -1,7 +1,7 @@
 /* Ports Little CMS 2.17 (cmsio1.c). Copyright Marti Maria Saguer; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.color;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Builds the pipelines that take a profile's device values to its connection space (input
@@ -378,7 +378,7 @@ final class ProfileLuts {
         var deviceClass = profile.deviceClass;
         if (deviceClass == IccReader.signature("link") || deviceClass == IccReader.signature("abst")
                 || (!input && deviceClass == IccReader.signature("nmcl"))) {
-            throw new MediaException.Unsupported("icc", "ICC profile class " + IccReader.name(deviceClass)
+            throw new MediaException.Unsupported.Feature("icc", "ICC profile class " + IccReader.name(deviceClass)
                     + " cannot be used in the " + (input ? "input" : "output") + " direction");
         }
     }

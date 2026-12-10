@@ -308,11 +308,11 @@ class TiffChannelsTest {
             var three = (ChannelPicture) decode(counted, KEEP_WIDE).picture();
             assertEquals(3, three.layout().colorChannels());
             assertEquals("", three.layout().channel(2).name());
-            assertThrows(com.github.auties00.smalt.MediaException.Unsupported.class,
+            assertThrows(com.github.auties00.smalt.exception.MediaException.Unsupported.class,
                     () -> decode(counted, ImageDecoderOptions.defaults()));
             var invalid = TiffFiles.of(9, 5, 3, 16).photometric(5).tag(332, 2).tag(334, 4)
                     .data(TiffFiles.pack(values, 9, 5, 3, 16, true)).bytes();
-            assertThrows(com.github.auties00.smalt.MediaException.Malformed.class, () -> decode(invalid, KEEP_WIDE));
+            assertThrows(com.github.auties00.smalt.exception.MediaException.Malformed.class, () -> decode(invalid, KEEP_WIDE));
         }
 
         @ParameterizedTest(name = "{0}-bit")
@@ -511,7 +511,7 @@ class TiffChannelsTest {
         for (var length = 0; length < file.length; length++) {
             try {
                 decode(Arrays.copyOf(file, length), KEEP_WIDE);
-            } catch (com.github.auties00.smalt.MediaException expected) {
+            } catch (com.github.auties00.smalt.exception.MediaException expected) {
                 // rejected
             }
         }

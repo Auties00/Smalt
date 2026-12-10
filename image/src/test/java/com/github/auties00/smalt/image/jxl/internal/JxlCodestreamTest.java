@@ -152,6 +152,6 @@ class JxlCodestreamTest {
         }
         assertArrayEquals(codestream.nextKeyframe().canvas().planes[0], fromFive.canvas().planes[0],
                 "a frame that replaces the canvas decodes alike from a restart");
-        assertThrows(com.github.auties00.smalt.MediaException.LimitExceeded.class, () -> codestream.scanFrames(3));
+        assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class, () -> codestream.scanFrames(3));
     }
 }

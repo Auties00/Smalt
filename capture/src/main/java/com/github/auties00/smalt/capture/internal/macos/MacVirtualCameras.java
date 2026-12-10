@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.VirtualCamera;
 import com.github.auties00.smalt.capture.VirtualCameraSession;
 import com.github.auties00.smalt.track.Rational;
@@ -80,7 +80,7 @@ final class MacVirtualCameras {
         }
         var stream = sinkStream(device);
         if (stream == 0) {
-            throw new MediaException.Unsupported("virtual camera", camera.name() + " has no sink stream");
+            throw new MediaException.Unsupported.Feature("virtual camera", camera.name() + " has no sink stream");
         }
         var pixelFormat = selectFormat(stream, camera, width, height);
         try (var arena = Arena.ofConfined()) {
@@ -137,7 +137,7 @@ final class MacVirtualCameras {
             var now = ObjC.isNull(current) ? null : SinkFormat.of(current);
             var chosen = SinkFormat.choose(offered, now, width, height);
             if (chosen == null) {
-                throw new MediaException.Unsupported("virtual camera", camera.name() + " takes no " + width + "x"
+                throw new MediaException.Unsupported.Feature("virtual camera", camera.name() + " takes no " + width + "x"
                         + height + " picture in y420, 420v, 420f, 2vuy or yuvs (it offers "
                         + describe(offered.isEmpty() && now != null ? List.of(now) : offered) + ")");
             }
@@ -146,7 +146,7 @@ final class MacVirtualCameras {
             }
             var index = offered.indexOf(chosen);
             if (!CoreMediaIo.setObject(stream, CoreMediaIo.STREAM_FORMAT, CoreFoundation.arrayValue(descriptions, index))) {
-                throw new MediaException.Unsupported("virtual camera", camera.name() + " offers " + chosen
+                throw new MediaException.Unsupported.Feature("virtual camera", camera.name() + " offers " + chosen
                         + " but does not let it be selected (its current format is " + now + ")");
             }
             return chosen.pixelFormat();

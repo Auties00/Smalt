@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.Muxer;
@@ -259,7 +259,7 @@ public final class WavMuxer implements Muxer {
         this.output = Objects.requireNonNull(output, "output");
         this.options = Objects.requireNonNull(options, "options");
         if (options.rf64Policy() == WavMuxerOptions.Rf64.ALWAYS && !output.isSeekable()) {
-            throw new MediaException.Unsupported("non-seekable output",
+            throw new MediaException.Unsupported.Feature("non-seekable output",
                     "an RF64 header is patched after the samples are written, so it needs a seekable output");
         }
         this.riffLimit = riffLimit;

@@ -4,7 +4,7 @@
    ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.mps;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 
 import java.util.Arrays;
@@ -217,7 +217,7 @@ public final class MpsLossless {
     private void decodePair(AacBitReader reader, int[][] out, int[] history, int type, int setIndex, int startBand,
                             int bands, boolean paired, boolean coarse, boolean independent) {
         if (pilotCoding) {
-            throw new MediaException.Unsupported("MPEG Surround pilot-based coding",
+            throw new MediaException.Unsupported.Feature("MPEG Surround pilot-based coding",
                     "neither ISO/IEC 23003-1 nor the ISO/IEC 23003-3 reference software defines the pilot-based "
                             + "coding of MPEG Surround parameters");
         }
@@ -549,7 +549,7 @@ public final class MpsLossless {
     private int huffman(AacBitReader reader, int[] out1, int[] out2, int type, int diff1, int diff2, int count,
                         boolean pilotCoded) {
         if (pilotCoded) {
-            throw new MediaException.Unsupported("MPEG Surround pilot-based coding",
+            throw new MediaException.Unsupported.Feature("MPEG Surround pilot-based coding",
                     "pilot-based Huffman coding of MPEG Surround parameters is not supported");
         }
         // bsCodingScheme (1D or 2D), then bsPairing, which is only coded when two sets are

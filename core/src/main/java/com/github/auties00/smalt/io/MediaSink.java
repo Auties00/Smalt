@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -50,10 +50,10 @@ public interface MediaSink extends AutoCloseable {
      * unspecified until it is written.
      *
      * @param position the new position, non-negative
-     * @throws IllegalArgumentException   if {@code position} is negative
-     * @throws MediaException.Unsupported if the sink is not {@linkplain #isSeekable() seekable}
-     *                                    and {@code position} differs from {@link #position()}
-     * @throws MediaException.Io          if the position cannot be changed
+     * @throws IllegalArgumentException if {@code position} is negative
+     * @throws UnsupportedOperationException if the sink is not {@linkplain #isSeekable() seekable} and
+     * {@code position} differs from {@link #position()}
+     * @throws MediaException.Io if the position cannot be changed
      */
     void position(long position);
 

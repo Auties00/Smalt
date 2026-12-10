@@ -3,7 +3,7 @@
    License. Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Computes the inter prediction samples of the prediction units of 3D-HEVC that use advanced

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.process.AudioFifo;
 import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.audio.process.ChannelMixerOptions;
@@ -678,7 +678,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      */
     private void requireIntegers(AudioDecoder codec) {
         if (format == SampleFormat.INTEGER && !codec.supportsIntegerOutput()) {
-            throw new MediaException.Unsupported(track.codec().toString(),
+            throw new MediaException.Unsupported.Feature(track.codec().toString(),
                     track.codec() + " has no integer samples to output");
         }
     }
@@ -752,12 +752,13 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param track   the track, one of {@code demuxer}'s tracks
      * @param options the output rate, layout and limits of the decoders that will use the timing
      * @return the timing
-     * @throws NullPointerException       if an argument is {@code null}
-     * @throws IllegalArgumentException   if the demuxer has no track with the track's identifier
-     * @throws MediaException.Unsupported if the demuxer cannot seek or the codec is not decodable
-     * @throws MediaException.Malformed   if the container or too many consecutive packets are
-     *                                    corrupt
-     * @throws MediaException.Io          if reading the source fails
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the demuxer has no track with the track's identifier
+     * @throws UnsupportedOperationException if the demuxer cannot seek ({@link Demuxer#isSeekable()} is
+     * {@code false})
+     * @throws MediaException.Malformed if the container or too many consecutive packets are corrupt
+     * @throws MediaException.Unsupported if the codec is not decodable
+     * @throws MediaException.Io if reading the source fails
      */
     public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options) {
         Objects.requireNonNull(demuxer, "demuxer");
@@ -1507,7 +1508,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         var bytes = outputFrames * outputLayout.channels() * (format == SampleFormat.DOUBLE ? Double.BYTES : Float.BYTES);
         var limit = decoderOptions.limits().maxBytes();
         if (bytes > limit) {
-            throw new MediaException.LimitExceeded("a gap of " + frames + " samples between audio packets needs "
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, (long) Math.ceil(bytes), limit, "a gap of " + frames + " samples between audio packets needs "
                     + (long) bytes + " bytes of silence, above the limit of " + limit);
         }
         // TODO: produce the silence as the output is read instead of queueing all of it at once, so that a

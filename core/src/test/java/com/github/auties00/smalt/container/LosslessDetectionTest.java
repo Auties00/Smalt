@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import org.junit.jupiter.api.DisplayName;
@@ -34,9 +34,9 @@ class LosslessDetectionTest {
     void tak() throws IOException {
         var data = Files.readAllBytes(Conformance.vector("fate-luckynight-partial.tak"));
         for (var input : new byte[][]{data, tagged(data)}) {
-            var failure = assertThrows(MediaException.Unsupported.class,
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> Containers.openDemuxer(MediaSource.of(input)));
-            assertEquals("tak", failure.format());
+            assertEquals("tak", failure.feature());
             assertTrue(failure.getMessage().contains("TAK"), failure.getMessage());
         }
     }

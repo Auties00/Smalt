@@ -2,7 +2,7 @@
    Apple Inc.; Apache License 2.0. Modified for Smalt. */
 package com.github.auties00.smalt.audio.alac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
@@ -322,13 +322,13 @@ public final class AlacDecoder implements AudioDecoder {
         this.channels = config[9] & 0xFF;
         var rate = (config[20] & 0xFF) << 24 | (config[21] & 0xFF) << 16 | (config[22] & 0xFF) << 8 | config[23] & 0xFF;
         if (version != 0) {
-            throw new MediaException.Unsupported("ALAC", "ALAC compatible version " + version);
+            throw new MediaException.Unsupported.Feature("ALAC", "ALAC compatible version " + version);
         }
         if (bitDepth < 4 || bitDepth > 32) {
-            throw new MediaException.Unsupported("ALAC", "ALAC sample size " + bitDepth);
+            throw new MediaException.Unsupported.Feature("ALAC", "ALAC sample size " + bitDepth);
         }
         if (channels < 1 || channels > MAX_CHANNELS) {
-            throw new MediaException.Unsupported("ALAC", "ALAC stream of " + channels + " channels");
+            throw new MediaException.Unsupported.Feature("ALAC", "ALAC stream of " + channels + " channels");
         }
         if (frameLength <= 0) {
             throw new MediaException.Malformed("ALAC frame length " + Integer.toUnsignedString(frameLength));
@@ -753,7 +753,7 @@ public final class AlacDecoder implements AudioDecoder {
         }
         var chanBits = bitDepth - bytesShifted * 8 + 1;
         if (chanBits > 32) {
-            throw new MediaException.Unsupported("ALAC", "ALAC channel pair of 33-bit samples");
+            throw new MediaException.Unsupported.Feature("ALAC", "ALAC channel pair of 33-bit samples");
         }
         if (chanBits < 2) {
             throw new MediaException.Malformed("ALAC element shifts off " + bytesShifted + " bytes of " + bitDepth + "-bit samples");

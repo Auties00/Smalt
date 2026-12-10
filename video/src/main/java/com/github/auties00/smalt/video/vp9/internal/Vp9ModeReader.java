@@ -2,7 +2,7 @@
    authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp9.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import static com.github.auties00.smalt.video.vp9.internal.Vp9Constants.BLOCK_4X4;
 import static com.github.auties00.smalt.video.vp9.internal.Vp9Constants.BLOCK_4X8;

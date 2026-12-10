@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.CaptureArea;
 import com.github.auties00.smalt.image.YuvPicture;
 
@@ -89,7 +89,7 @@ final class WgcGrabber implements ScreenGrabber {
      */
     WgcGrabber(MemorySegment window) {
         if (!GraphicsCapture.supported()) {
-            throw new MediaException.Unsupported("window capture", "Windows Graphics Capture is not supported on this system");
+            throw new MediaException.Unsupported.Feature("window capture", "Windows Graphics Capture is not supported on this system");
         }
         this.window = window;
         this.arena = Arena.ofConfined();

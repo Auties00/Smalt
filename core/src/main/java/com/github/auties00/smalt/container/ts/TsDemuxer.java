@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
@@ -830,7 +830,7 @@ public final class TsDemuxer implements Demuxer {
                 if (known == null && versions == null && !mapsDiscovered) {
                     for (var entry : entries) {
                         if (!parsers.containsKey(entry.trackId()) && parserFor(entry, limits, sampleAesKeys) != null) {
-                            throw new MediaException.Unsupported("mpeg-ts program map change", "the program map adds"
+                            throw new MediaException.Unsupported.Feature("mpeg-ts program map change", "the program map adds"
                                     + " a stream on PID " + entry.pid() + ", which a source read once without a known"
                                     + " size cannot describe in advance");
                         }
@@ -1085,7 +1085,7 @@ public final class TsDemuxer implements Demuxer {
             }
             if (selected.isEmpty()) {
                 if (options.program().isPresent() && patSeen) {
-                    throw new MediaException.Unsupported("mpeg-ts program",
+                    throw new MediaException.Unsupported.Feature("mpeg-ts program",
                             "the transport stream has no program " + options.program().getAsInt());
                 }
                 throw new MediaException.Malformed(patSeen ? "no program map table found in the transport stream"
@@ -2160,7 +2160,7 @@ public final class TsDemuxer implements Demuxer {
     @Override
     public void seek(long micros) {
         if (!isSeekable()) {
-            throw new MediaException.Unsupported("seek", "mpeg-ts demuxing cannot seek a source of unknown size");
+            throw new UnsupportedOperationException("mpeg-ts demuxing cannot seek a source of unknown size");
         }
         try {
             var target = Math.max(0, micros);

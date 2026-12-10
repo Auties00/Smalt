@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import org.junit.jupiter.api.DisplayName;

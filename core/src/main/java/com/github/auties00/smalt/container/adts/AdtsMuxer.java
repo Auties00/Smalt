@@ -140,7 +140,7 @@ public final class AdtsMuxer implements Muxer {
      * @throws IllegalArgumentException if the packet belongs to another track, is larger than an
      * ADTS frame can hold, or changes to a configuration ADTS cannot express
      * @throws IllegalStateException if no track was declared or the muxer is finished
-     * @throws com.github.auties00.smalt.MediaException.Io {@inheritDoc}
+     * @throws com.github.auties00.smalt.exception.MediaException.Io {@inheritDoc}
      */
     @Override
     public void writePacket(Packet packet) {

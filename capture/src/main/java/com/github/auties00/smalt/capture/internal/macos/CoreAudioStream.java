@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
@@ -352,7 +352,7 @@ final class CoreAudioStream implements DeviceEngine {
         var channels = options.channels().orElse(deviceChannels);
         var offered = CoreAudioDevices.formats(object, deviceChannels).stream().anyMatch(format -> format.sampleRate() == rate);
         if (channels != deviceChannels || !offered) {
-            throw new MediaException.Unsupported("exclusive mode", "the audio device " + device.name() + " cannot run exclusively at "
+            throw new MediaException.Unsupported.Feature("exclusive mode", "the audio device " + device.name() + " cannot run exclusively at "
                     + rate + " Hz with " + channels + " channels");
         }
         hold = CoreAudioHog.system().acquire(object, device.name(), playback, rate);

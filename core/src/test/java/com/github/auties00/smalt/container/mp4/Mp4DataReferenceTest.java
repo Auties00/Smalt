@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
@@ -143,8 +143,8 @@ class Mp4DataReferenceTest {
                 assertSamePackets(expected, demux(source, resolver));
             }
         }
-        var failure = assertThrows(MediaException.Unsupported.class, () -> demux(movie));
-        assertEquals("mp4 external data reference", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> demux(movie));
+        assertEquals("mp4 external data reference", failure.feature());
         assertTrue(failure.getMessage().contains("media.bin"), failure.getMessage());
     }
 
@@ -283,7 +283,7 @@ class Mp4DataReferenceTest {
                 ? MovieBoxes.dref(MovieBoxes.url("media.bin")) : MovieBoxes.dref(MovieBoxes.url("other.bin")));
         var failing = new Counting(original);
         var file = MovieBoxes.replace(original, "moov", broken);
-        var failure = assertThrows(MediaException.Unsupported.class, () -> new Mp4Demuxer(MediaSource.of(file),
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> new Mp4Demuxer(MediaSource.of(file),
                 DemuxerOptions.builder().dataReferences(failing).build()));
         assertTrue(failure.getMessage().contains("other.bin"), failure.getMessage());
         assertEquals(1, failing.opened);

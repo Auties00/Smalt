@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.gainmap;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.image.ColorPrimaries;
 import com.github.auties00.smalt.image.color.ColorProfile;
@@ -76,7 +76,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
             return of(ColorPrimaries.BT709);
         }
         if (profile.colorSpace() != ProfileColorSpace.RGB) {
-            throw new MediaException.Unsupported("gain map", "a " + profile.colorSpace() + " color profile");
+            throw new MediaException.Unsupported.Feature("gain map", "a " + profile.colorSpace() + " color profile");
         }
         if (profile.colorInfo().isPresent()) {
             return of(profile.colorInfo().get().primaries());
@@ -99,7 +99,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
             var z = colorants[6 + channel];
             var sum = x + y + z;
             if (!(sum > 0)) {
-                throw new MediaException.Unsupported("gain map", "a color profile whose primaries have no "
+                throw new MediaException.Unsupported.Feature("gain map", "a color profile whose primaries have no "
                         + "chromaticity");
             }
             xy[channel * 2] = x / sum;
@@ -295,7 +295,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
         var c02 = m[3] * m[7] - m[4] * m[6];
         var determinant = m[0] * c00 + m[1] * c01 + m[2] * c02;
         if (!(Math.abs(determinant) > 1e-12)) {
-            throw new MediaException.Unsupported("gain map", "primaries that span no color space");
+            throw new MediaException.Unsupported.Feature("gain map", "primaries that span no color space");
         }
         var inverse = 1 / determinant;
         return new double[]{

@@ -185,7 +185,7 @@ public final class ScreenCaptureOptions {
      * from every other capture of the desktop at that time too. Opening a screen capture that leaves out
      * another process's window on Windows, or any window on macOS before 12.3 or on Linux, where neither X11
      * nor the screen cast portal can leave a window out, throws
-     * {@link com.github.auties00.smalt.MediaException.Unsupported}.
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported}.
      */
     public List<CaptureDevice.Window> excludedWindows() {
         return excludedWindows;
@@ -214,7 +214,7 @@ public final class ScreenCaptureOptions {
      * </ul>
      * A capture whose sound the system cannot record as asked (an older system, a Linux window that names
      * no process or that the user picked in the portal's dialog, Linux without a sound server) throws
-     * {@link com.github.auties00.smalt.MediaException.Unsupported} when it opens.
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported} when it opens.
      */
     public boolean capturesAudio() {
         return capturesAudio;

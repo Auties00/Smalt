@@ -205,8 +205,8 @@ public final class SubtitleRenderer {
      * @param height the height of the picture the cues are placed on, in pixels, positive
      * @return the drawn cues in drawing order, with their positions on the picture
      * @throws IllegalArgumentException if the width or the height is not positive
-     * @throws com.github.auties00.smalt.MediaException.Malformed if a font is damaged
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the drawing runs out of memory
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a font is damaged
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the drawing runs out of memory
      */
     public List<SubtitleBitmap> render(List<SubtitleCue> cues, long timeMicros, int width, int height) {
         Objects.requireNonNull(cues, "cues");
@@ -306,8 +306,8 @@ public final class SubtitleRenderer {
      * @param height the height of the picture the cue is placed on, in pixels, positive
      * @return the drawn cue, or empty when its text shows nothing (no characters, or only spaces)
      * @throws IllegalArgumentException if the width or the height is not positive
-     * @throws com.github.auties00.smalt.MediaException.Malformed if a glyph of the font is damaged
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the drawing runs out of memory
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a glyph of the font is damaged
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the drawing runs out of memory
      */
     public static Optional<SubtitleBitmap> render(SubtitleCue cue, SubtitleMarkup markup, SubtitleStyle style,
                                                   int width, int height) {

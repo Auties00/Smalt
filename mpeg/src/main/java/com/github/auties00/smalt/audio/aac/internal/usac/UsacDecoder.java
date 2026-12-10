@@ -3,7 +3,7 @@
    reference software licence (use in products conforming to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -184,7 +184,7 @@ public final class UsacDecoder {
         this.outputLength = config.outputFrameLength();
         var channelsOut = config.outputChannels();
         if (channelsOut > limits.maxChannels()) {
-            throw new MediaException.LimitExceeded("USAC configuration declares " + channelsOut + " channels, over the "
+            throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.CHANNELS, channelsOut, limits.maxChannels(), "USAC configuration declares " + channelsOut + " channels, over the "
                     + limits.maxChannels() + " allowed");
         }
         var coreRate = config.coreSamplingFrequency();

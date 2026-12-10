@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.ops;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -52,7 +52,7 @@ final class ChannelOps {
         var layout = picture.layout();
         var model = layout.colorModel();
         if (model == ColorModel.INK) {
-            throw new MediaException.Unsupported("ink separations", "converting " + layout.colorChannels()
+            throw new MediaException.Unsupported.Feature("ink separations", "converting " + layout.colorChannels()
                     + " ink separations to RGB needs a color profile with the inks' colors");
         }
         var width = picture.width();
@@ -669,7 +669,7 @@ final class ChannelOps {
      * @return the exception to throw
      */
     static MediaException.Unsupported unsupported(ChannelPicture picture) {
-        return new MediaException.Unsupported("channel picture", "this operation needs RGBA or Y'CbCr pixels, not "
+        return new MediaException.Unsupported.Feature("channel picture", "this operation needs RGBA or Y'CbCr pixels, not "
                 + picture.layout().colorModel() + " channels; convert the picture with ImageOps.toRgba or toRgba16"
                 + " first");
     }

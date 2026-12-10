@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 
 import java.util.Arrays;

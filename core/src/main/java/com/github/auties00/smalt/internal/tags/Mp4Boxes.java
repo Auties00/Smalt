@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 
@@ -93,7 +93,7 @@ final class Mp4Boxes {
     static void box(ByteWriter out, String type, byte[] payload) {
         var size = 8L + payload.length;
         if (size > 0xFFFFFFFFL) {
-            throw new MediaException.LimitExceeded(type + " box of " + size + " bytes is too large");
+            throw new MediaException.CapacityExceeded(type + " box of " + size + " bytes is too large");
         }
         out.u32be(size);
         out.bytes(type.getBytes(StandardCharsets.ISO_8859_1));

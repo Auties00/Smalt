@@ -12,7 +12,7 @@ import java.util.Optional;
  * <p>Recognition by {@link #detect(byte[], int)} looks only at leading magic bytes, never at a
  * file name or a declared mimetype, so a mislabeled file is still routed to the right decoder.
  * Recognizing a format does not imply this module can decode it; decoders raise
- * {@link com.github.auties00.smalt.MediaException.Unsupported} for recognized formats they
+ * {@link com.github.auties00.smalt.exception.MediaException.Unsupported} for recognized formats they
  * do not implement.
  *
  * <p>This enum may gain constants in later releases; a {@code switch} over it needs a

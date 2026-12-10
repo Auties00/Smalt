@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.dolbyvision;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.internal.task.ParallelBands;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.aiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -281,7 +281,7 @@ public final class AiffDemuxer implements Demuxer {
                 throw new MediaException.Malformed("AIFF file of no channels");
             }
             if (codec == Codec.GSM && channels != 1) {
-                throw new MediaException.Unsupported("aifc GSM " + channels + " channels",
+                throw new MediaException.Unsupported.Feature("aifc GSM " + channels + " channels",
                         "AIFF-C GSM 06.10 of " + channels + " channels is not supported, only mono");
             }
             switch (codec) {
@@ -386,7 +386,7 @@ public final class AiffDemuxer implements Demuxer {
                 case 3 -> Codec.PCM_S24BE;
                 case 4 -> Codec.PCM_S32BE;
                 case 8 -> Codec.PCM_S64BE;
-                default -> throw new MediaException.Unsupported("pcm_s" + bits + "be", bits + "-bit AIFF samples are not supported");
+                default -> throw new MediaException.Unsupported.Feature("pcm_s" + bits + "be", bits + "-bit AIFF samples are not supported");
             };
             case 0x736F7774 -> switch ((bits + 7) / 8) {
                 case 1 -> Codec.PCM_S8;
@@ -394,7 +394,7 @@ public final class AiffDemuxer implements Demuxer {
                 case 3 -> Codec.PCM_S24LE;
                 case 4 -> Codec.PCM_S32LE;
                 case 8 -> Codec.PCM_S64LE;
-                default -> throw new MediaException.Unsupported("pcm_s" + bits + "le", bits + "-bit AIFF samples are not supported");
+                default -> throw new MediaException.Unsupported.Feature("pcm_s" + bits + "le", bits + "-bit AIFF samples are not supported");
             };
             case 0x696E3234 -> Codec.PCM_S24BE;
             case 0x696E3332 -> Codec.PCM_S32BE;
@@ -410,7 +410,7 @@ public final class AiffDemuxer implements Demuxer {
             default -> {
                 var name = new String(new byte[]{(byte) (compression >>> 24), (byte) (compression >>> 16),
                         (byte) (compression >>> 8), (byte) compression}, StandardCharsets.ISO_8859_1);
-                throw new MediaException.Unsupported("aifc compression '" + name + "'",
+                throw new MediaException.Unsupported.Feature("aifc compression '" + name + "'",
                         "AIFF-C compression type '" + name + "' is not supported");
             }
         };

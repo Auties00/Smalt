@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.vorbis;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.vorbis.internal.Ilog;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -166,7 +166,7 @@ final class VorbisSetup {
         var framing = reader.readBit();
         checkNotTruncated(reader);
         if (version != 0) {
-            throw new MediaException.Unsupported("vorbis version " + Integer.toUnsignedString(version),
+            throw new MediaException.Unsupported.Feature("vorbis version " + Integer.toUnsignedString(version),
                     "Vorbis version " + Integer.toUnsignedString(version) + " is not Vorbis I");
         }
         LimitChecks.checkChannels(budget.limits(), channels);
@@ -174,7 +174,7 @@ final class VorbisSetup {
             throw new MediaException.Malformed("Vorbis stream with a zero sample rate");
         }
         if (sampleRate > Integer.MAX_VALUE) {
-            throw new MediaException.Unsupported("vorbis sample rate " + sampleRate,
+            throw new MediaException.Unsupported.Feature("vorbis sample rate " + sampleRate,
                     "Vorbis sample rate " + sampleRate + " Hz is not representable");
         }
         var blocksize0 = 1 << exponent0;
@@ -196,7 +196,7 @@ final class VorbisSetup {
         for (var i = 0; i < times; i++) {
             var type = reader.read(16);
             if (type != 0) {
-                throw new MediaException.Unsupported("vorbis time type " + type, "Vorbis time type " + type + " is reserved");
+                throw new MediaException.Unsupported.Feature("vorbis time type " + type, "Vorbis time type " + type + " is reserved");
             }
         }
         var floors = new Floor[reader.read(6) + 1];
@@ -205,7 +205,7 @@ final class VorbisSetup {
             floors[i] = switch (type) {
                 case 0 -> Floor0.read(reader, codebooks, blocksizes, budget);
                 case 1 -> Floor1.read(reader, codebooks);
-                default -> throw new MediaException.Unsupported("vorbis floor type " + type,
+                default -> throw new MediaException.Unsupported.Feature("vorbis floor type " + type,
                         "Vorbis floor type " + type + " is reserved");
             };
         }
@@ -213,7 +213,7 @@ final class VorbisSetup {
         for (var i = 0; i < residues.length; i++) {
             var type = reader.read(16);
             if (type > 2) {
-                throw new MediaException.Unsupported("vorbis residue type " + type,
+                throw new MediaException.Unsupported.Feature("vorbis residue type " + type,
                         "Vorbis residue type " + type + " is reserved");
             }
             residues[i] = Residue.read(reader, type, codebooks);
@@ -230,7 +230,7 @@ final class VorbisSetup {
             var mapping = reader.read(8);
             checkNotTruncated(reader);
             if (windowType != 0 || transformType != 0) {
-                throw new MediaException.Unsupported("vorbis window/transform type " + windowType + "/" + transformType,
+                throw new MediaException.Unsupported.Feature("vorbis window/transform type " + windowType + "/" + transformType,
                         "Vorbis window type " + windowType + " or transform type " + transformType + " is reserved");
             }
             if (mapping >= mappings.length) {
@@ -259,7 +259,7 @@ final class VorbisSetup {
     private static Mapping readMapping(BitReader reader, int channels, int floors, int residues) {
         var type = reader.read(16);
         if (type != 0) {
-            throw new MediaException.Unsupported("vorbis mapping type " + type, "Vorbis mapping type " + type + " is reserved");
+            throw new MediaException.Unsupported.Feature("vorbis mapping type " + type, "Vorbis mapping type " + type + " is reserved");
         }
         var submaps = reader.readBit() == 1 ? reader.read(4) + 1 : 1;
         var steps = reader.readBit() == 1 ? reader.read(8) + 1 : 0;

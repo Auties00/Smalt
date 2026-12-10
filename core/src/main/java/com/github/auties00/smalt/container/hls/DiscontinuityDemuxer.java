@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -811,12 +811,12 @@ final class DiscontinuityDemuxer implements Demuxer {
      * the targets, at least {@value #SEEK_OVERLAP_MICROS} microseconds before the requested time; the sections after
      * it are read from their start.
      *
-     * @throws MediaException.Unsupported if the demuxer is live
+     * @throws UnsupportedOperationException if the demuxer is live
      */
     @Override
     public void seek(long micros) {
         if (live) {
-            throw new MediaException.Unsupported("hls", "a followed live playlist cannot seek");
+            throw new UnsupportedOperationException("a followed live playlist cannot seek");
         }
         var target = 0;
         for (var position = 1; position < sections.size(); position++) {

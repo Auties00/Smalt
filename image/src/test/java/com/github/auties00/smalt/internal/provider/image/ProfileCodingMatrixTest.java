@@ -128,7 +128,7 @@ class ProfileCodingMatrixTest {
         byte[] data;
         try {
             data = Images.encode(picture, format, builder.build());
-        } catch (com.github.auties00.smalt.MediaException.Unsupported | IllegalArgumentException refused) {
+        } catch (com.github.auties00.smalt.exception.MediaException.Unsupported | IllegalArgumentException refused) {
             return;
         }
         var decoded = Images.decode(MediaSource.of(data));

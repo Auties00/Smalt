@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChannelPicture;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -138,7 +138,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
         }
         var matrix = color.matrix();
         if (matrix == MatrixCoefficients.IDENTITY && format != ChromaFormat.YUV444) {
-            throw new MediaException.Unsupported(codec, "the identity matrix needs 4:4:4");
+            throw new MediaException.Unsupported.Feature(codec, "the identity matrix needs 4:4:4");
         }
         if (YcgcoR.applies(matrix)) {
             return reversible(width, height, rgba8, rgba16, stride, hasAlpha, format, depth, color, premultiplied);

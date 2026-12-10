@@ -293,7 +293,7 @@ public final class H264DecoderOptions {
      * sequence parameter set with an SVC extension; the pictures before it are decoded at the
      * base layer. Layers are decoded as frames, as macroblock-adaptive frames and as field
      * pictures, in any combination across the layers. Scalable streams with samples other than
-     * 4:2:0 at 8 bits raise {@link com.github.auties00.smalt.MediaException.Unsupported} once, as
+     * 4:2:0 at 8 bits raise {@link com.github.auties00.smalt.exception.MediaException.Unsupported} once, as
      * {@code "h264 svc format"}, and their base layer is decoded.
      */
     public OptionalInt targetLayer() {

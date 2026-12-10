@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.heic;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -68,8 +68,8 @@ class HeicDataReferenceTest {
         var throughRegistry = Images.decode(MediaSource.of(file), options);
         assertArrayEquals(want.y(), assertInstanceOf(YuvPicture.class, throughRegistry.picture()).y());
 
-        var failure = assertThrows(MediaException.Unsupported.class, () -> HeicDecoder.decode(MediaSource.of(file)));
-        assertEquals("heif", failure.format());
+        var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> HeicDecoder.decode(MediaSource.of(file)));
+        assertEquals("heif", failure.feature());
         Files.write(work.resolve("pixels.bin"), Arrays.copyOf(referenced, 120));
         assertThrows(MediaException.Malformed.class, () -> HeicDecoder.decode(MediaSource.of(file), options));
     }

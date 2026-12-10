@@ -420,7 +420,7 @@ final class Av1Parser extends ElementaryParser {
         var needed = (long) current.size + count;
         if (needed > current.data.length) {
             if (needed > CAPACITY || needed > limits.maxBytes()) {
-                throw new com.github.auties00.smalt.MediaException.Malformed("an AV1 temporal unit exceeds "
+                throw new com.github.auties00.smalt.exception.MediaException.Malformed("an AV1 temporal unit exceeds "
                         + Math.min(CAPACITY, limits.maxBytes()) + " bytes");
             }
             var grown = Math.min(Math.max(needed, current.data.length * 2L), CAPACITY);

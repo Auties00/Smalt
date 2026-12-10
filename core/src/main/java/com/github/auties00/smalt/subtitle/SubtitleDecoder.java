@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.caption.CaptionStream;
 import com.github.auties00.smalt.internal.caption.CaptionTimeline;
 import com.github.auties00.smalt.internal.caption.Cea608Decoder;

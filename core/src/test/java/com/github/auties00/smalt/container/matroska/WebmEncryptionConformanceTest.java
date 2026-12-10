@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
@@ -113,10 +113,8 @@ class WebmEncryptionConformanceTest {
     @DisplayName("rejects an encrypted file without keys, and a key it does not know")
     void keys() {
         var file = Conformance.vector("chromium-bear-320x240-av_enc-av.webm");
-        assertEquals("matroska encryption", assertThrows(MediaException.Unsupported.class,
-                () -> demux(file, DecryptionKeys.none())).format());
-        assertEquals("matroska encryption", assertThrows(MediaException.Unsupported.class,
-                () -> demux(file, DecryptionKeys.of(new byte[16], KEY))).format());
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.none()));
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.of(new byte[16], KEY)));
         var expected = demux(Conformance.vector("chromium-bear-320x240.webm"), DecryptionKeys.none());
         var any = demux(file, DecryptionKeys.single(KEY));
         var tracks = new ArrayList<>(expected.packets().keySet());

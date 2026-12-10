@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -403,7 +403,7 @@ public final class ApeTag {
         }
         var size = (long) out.size() + FOOTER_SIZE;
         if (size + FOOTER_SIZE > Integer.MAX_VALUE - 8) {
-            throw new MediaException.LimitExceeded("APE tag of " + size + " bytes exceeds the 2 GiB a tag can hold");
+            throw new MediaException.CapacityExceeded("APE tag of " + size + " bytes exceeds the 2 GiB a tag can hold");
         }
         var result = new ByteWriter((int) size + FOOTER_SIZE);
         writeFooter(result, size, count, HAS_HEADER | IS_HEADER);

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -258,7 +258,7 @@ public final class SegmentSource implements MediaSource {
         var file = open.get(uri);
         if (file == null) {
             file = resolver.resolve(new DataReference(DataReference.Kind.URL, uri, "")).orElseThrow(
-                    () -> new MediaException.Unsupported("segment", "the segment file " + uri + " cannot be"
+                    () -> new MediaException.Unsupported.Feature("segment", "the segment file " + uri + " cannot be"
                             + " resolved: give the demuxer a DataReferenceResolver (DemuxerOptions.dataReferences)"));
             if (file.size() < 0) {
                 try (var streamed = file) {

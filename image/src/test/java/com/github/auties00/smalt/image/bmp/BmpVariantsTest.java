@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.image.bmp;
 
 import com.github.auties00.smalt.Media;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.Chromaticity;
@@ -441,8 +441,8 @@ class BmpVariantsTest {
         @DisplayName("reject arrays without bitmaps, with chains that loop, or with more bitmaps than the limit")
         void invalid() {
             var icons = array(ICON, ICON);
-            var unsupported = assertThrows(MediaException.Unsupported.class, () -> decode(icons));
-            assertEquals("bmp os/2 icon", unsupported.format());
+            var unsupported = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(icons));
+            assertEquals("bmp os/2 icon", unsupported.feature());
             var cycle = array(BmpEncoder.encode(BmpEncoderTest.picture(2, 2, 0, 1, false)),
                     BmpEncoder.encode(BmpEncoderTest.picture(2, 2, 0, 2, false)));
             var second = ByteArrays.i32le(cycle, 6);

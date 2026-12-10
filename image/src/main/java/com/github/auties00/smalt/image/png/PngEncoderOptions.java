@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
@@ -259,7 +259,7 @@ public final class PngEncoderOptions {
     static void checkProfile(ColorProfile colorProfile) {
         if (colorProfile != null && colorProfile.colorSpace() != ProfileColorSpace.RGB
                 && colorProfile.colorSpace() != ProfileColorSpace.GRAY) {
-            throw new MediaException.Unsupported("png " + colorProfile.colorSpace(),
+            throw new MediaException.Unsupported.Feature("png " + colorProfile.colorSpace(),
                     "PNG holds only RGB and gray ICC profiles, not " + colorProfile.colorSpace());
         }
     }

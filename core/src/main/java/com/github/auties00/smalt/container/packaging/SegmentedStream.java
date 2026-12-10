@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -998,13 +998,13 @@ final class SegmentedStream {
         /**
          * {@inheritDoc}
          *
-         * @throws MediaException.Unsupported if {@code position} is not the current position: a
+         * @throws UnsupportedOperationException if {@code position} is not the current position: a
          * segment is written in order
          */
         @Override
         public void position(long position) {
             if (position != count) {
-                throw new MediaException.Unsupported("non-seekable output", "packaged segments are written in order");
+                throw new UnsupportedOperationException("packaged segments are written in order");
             }
         }
 
@@ -1123,13 +1123,13 @@ final class SegmentedStream {
         /**
          * {@inheritDoc}
          *
-         * @throws MediaException.Unsupported if {@code position} is not the current position: a part is written in
-         * order
+         * @throws UnsupportedOperationException if {@code position} is not the current position: a part is written
+         * in order
          */
         @Override
         public void position(long position) {
             if (position != received) {
-                throw new MediaException.Unsupported("non-seekable output", "packaged parts are written in order");
+                throw new UnsupportedOperationException("packaged parts are written in order");
             }
         }
 
@@ -1318,13 +1318,13 @@ final class SegmentedStream {
         /**
          * {@inheritDoc}
          *
-         * @throws MediaException.Unsupported if {@code position} is not the current position: an encrypted segment
-         * is written in order
+         * @throws UnsupportedOperationException if {@code position} is not the current position: an encrypted
+         * segment is written in order
          */
         @Override
         public void position(long position) {
             if (position != received) {
-                throw new MediaException.Unsupported("non-seekable output", "encrypted segments are written in order");
+                throw new UnsupportedOperationException("encrypted segments are written in order");
             }
         }
 

@@ -171,7 +171,7 @@ class RegionDecodeTest {
         var whole = WebpDecoder.decode(MediaSource.of(data));
         assertEquals(PictureDump.picture(ImageOps.crop(whole.picture(), region)),
                 PictureDump.picture(decoded.picture()));
-        assertThrows(com.github.auties00.smalt.MediaException.LimitExceeded.class,
+        assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class,
                 () -> WebpDecoder.decode(MediaSource.of(data), options));
     }
 

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.gainmap.GainMapComputeOptions;
@@ -255,9 +255,9 @@ class JpegTransformSecondaryTest {
             }
         } catch (JpegTransformsTest.ToolFailure failure) {
             // jpegtran -perfect refuses an image the transform is not perfect for, the primary or a secondary one
-            var thrown = assertThrows(MediaException.Unsupported.class,
+            var thrown = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> JpegTransforms.transform(MediaSource.of(source), options));
-            assertEquals("jpeg imperfect transform", thrown.format());
+            assertEquals("jpeg imperfect transform", thrown.feature());
             return;
         }
         var actual = JpegTransforms.transform(MediaSource.of(source), options);

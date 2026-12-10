@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -259,14 +259,14 @@ public final class LosslessJpeg implements LosslessSamples {
                         var valid = factors[component][0] >= 1 && factors[component][0] <= maxFactor
                                 && factors[component][1] >= 1 && factors[component][1] <= maxFactor;
                         if (!valid) {
-                            throw new MediaException.Unsupported("jpeg lossless",
+                            throw new MediaException.Unsupported.Feature("jpeg lossless",
                                     "lossless JPEG sampling factors of " + (sampling >> 4) + "x" + (sampling & 15)
                                             + " are not supported");
                         }
                     }
                 }
                 case 0xC0, 0xC1, 0xC2, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCD, 0xCE, 0xCF ->
-                        throw new MediaException.Unsupported("jpeg", "the stream is not a lossless JPEG (SOF"
+                        throw new MediaException.Unsupported.Feature("jpeg", "the stream is not a lossless JPEG (SOF"
                                 + (code - 0xC0) + ")");
                 case 0xDA -> {
                     if (frameIds == null) {
@@ -737,12 +737,12 @@ public final class LosslessJpeg implements LosslessSamples {
      */
     public void decodeUnits(RowSink sink) {
         if (arithmetic || first.components().length != components) {
-            throw new MediaException.Unsupported("jpeg lossless", "Canon's unit convention defines no "
+            throw new MediaException.Unsupported.Feature("jpeg lossless", "Canon's unit convention defines no "
                     + (arithmetic ? "arithmetic coding" : "multi-scan frame"));
         }
         var predictor = first.predictor();
         if (predictor != 1 || first.pointTransform() != 0 || first.restartInterval() != 0) {
-            throw new MediaException.Unsupported("jpeg lossless", "subsampled lossless JPEG with predictor " + predictor
+            throw new MediaException.Unsupported.Feature("jpeg lossless", "subsampled lossless JPEG with predictor " + predictor
                     + " is not supported");
         }
         var perUnit = 0;

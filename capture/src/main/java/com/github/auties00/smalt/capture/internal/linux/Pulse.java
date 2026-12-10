@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.io.IOException;
@@ -482,7 +482,7 @@ final class Pulse {
      */
     private static Streams streams() {
         if (STREAMS == null) {
-            throw new MediaException.Unsupported("pulseaudio", "libpulse.so.0 is missing or lacks the asynchronous stream API");
+            throw new MediaException.Unsupported.Feature("pulseaudio", "libpulse.so.0 is missing or lacks the asynchronous stream API");
         }
         return STREAMS;
     }
@@ -754,7 +754,7 @@ final class Pulse {
      */
     private static Functions functions() {
         if (FUNCTIONS == null) {
-            throw new MediaException.Unsupported("pulseaudio", "libpulse.so.0 or libpulse-simple.so.0 is not installed");
+            throw new MediaException.Unsupported.Feature("pulseaudio", "libpulse.so.0 or libpulse-simple.so.0 is not installed");
         }
         return FUNCTIONS;
     }

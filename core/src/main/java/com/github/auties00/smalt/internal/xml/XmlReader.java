@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.xml;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
 import java.util.HashMap;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.avif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -536,7 +536,7 @@ class AvifStructureTest {
             try {
                 var picture = AvifDecoder.decode(MediaSource.of(data)).picture();
                 org.junit.jupiter.api.Assertions.assertTrue(picture.width() > 0 && picture.height() > 0);
-            } catch (com.github.auties00.smalt.MediaException rejected) {
+            } catch (com.github.auties00.smalt.exception.MediaException rejected) {
                 // failing cleanly is the contract
             }
         });

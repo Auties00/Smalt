@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CameraPixelFormat;
 import com.github.auties00.smalt.capture.CaptureMode;
 import com.github.auties00.smalt.capture.internal.convert.ScalarConversionKernel;
@@ -272,7 +272,7 @@ class V4l2FormatsTest {
             assertEquals(V4l2PixelFormat.H264,
                     V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 30, CameraPixelFormat.H264)).format());
             assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 30)));
-            assertThrows(MediaException.Unsupported.class,
+            assertThrows(MediaException.Unsupported.Feature.class,
                     () -> V4l2Formats.select(camera, CaptureMode.of(640, 480, 30, CameraPixelFormat.HEVC)));
             assertEquals(V4l2PixelFormat.YUYV, V4l2Formats.select(camera, null).format());
         }
@@ -300,9 +300,9 @@ class V4l2FormatsTest {
         @DisplayName("a mode the camera does not offer raises Unsupported")
         void unsupportedMode() {
             var camera = webcam();
-            var failure = assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 60)));
-            assertEquals("v4l2 mode", failure.format());
-            assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.select(camera, CaptureMode.of(800, 600, 30)));
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> V4l2Formats.select(camera, CaptureMode.of(1920, 1080, 60)));
+            assertEquals("v4l2 mode", failure.feature());
+            assertThrows(MediaException.Unsupported.Feature.class, () -> V4l2Formats.select(camera, CaptureMode.of(800, 600, 30)));
         }
 
         @Test
@@ -380,7 +380,7 @@ class V4l2FormatsTest {
             var camera = webcam();
             camera.substitute = new int[]{640, 360, V4l2PixelFormat.YUYV.fourcc()};
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.YUYV, 640, 480, new Rational(30, 1));
-            var failure = assertThrows(MediaException.Unsupported.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> V4l2Formats.negotiate(camera, offer, new ScalarConversionKernel()));
             assertTrue(failure.getMessage().contains("640x360"), failure.getMessage());
         }
 

@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.desktop.fuzz;
 
 import com.code_intelligence.jazzer.junit.FuzzTest;
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.desktop.imageio.JpegImageReaderSpi;
 import com.github.auties00.smalt.desktop.imageio.SmaltImageMetadataFormat;
 import com.github.auties00.smalt.desktop.imageio.SmaltImageReaderSpi;

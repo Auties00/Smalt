@@ -1,12 +1,13 @@
 package com.github.auties00.smalt.image.heic.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.internal.heif.HeifComponentCodec;
+import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.internal.heif.HeifComponentPictures;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifItem;
@@ -65,7 +66,8 @@ final class PictureItems {
             case "j2k1" -> {
                 var codec = HeifComponentCodec.find("j2k1");
                 if (codec == null) {
-                    throw new MediaException.Unsupported(FORMAT, "JPEG 2000 items need the smalt-image artifact");
+                    throw new MediaException.Unsupported.MissingCodec(Codec.JPEG2000, FORMAT + ": JPEG 2000 items are not decodable",
+                            null);
                 }
                 var components = codec.decode(FORMAT, data, item, limits);
                 if (components.needsChannels()) {
@@ -90,7 +92,7 @@ final class PictureItems {
                 }
                 yield PictureTile.of(HeifComponentPictures.toPicture(FORMAT, components, color, limits), false);
             }
-            default -> throw new MediaException.Unsupported(FORMAT, "item " + item.id() + " is coded as '"
+            default -> throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id() + " is coded as '"
                     + item.type() + "'");
         };
     }
@@ -116,7 +118,8 @@ final class PictureItems {
             throw new MediaException.Malformed(FORMAT + ": JPEG item " + item.id() + " does not hold a JPEG stream");
         }
         if (!Images.isDecodable(ImageFormat.JPEG)) {
-            throw new MediaException.Unsupported(FORMAT, "JPEG items need the smalt-image artifact");
+            throw new MediaException.Unsupported.MissingCodec(ImageFormat.JPEG, FORMAT + ": JPEG items need the smalt-image"
+                    + " artifact", "smalt-image");
         }
         var image = Images.decode(MediaSource.of(data), ImageDecoderOptions.builder().limits(limits)
                 .highBitDepth(true).build());

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.GlyphOutline;
 import com.github.auties00.smalt.internal.font.Rasterizer;
 

@@ -3,7 +3,7 @@ package com.github.auties00.smalt.internal.tags;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.track.TrackDisposition;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 
 import java.nio.charset.Charset;
@@ -454,7 +454,7 @@ public final class TsDescriptors {
         var nameBytes = dvbText(name);
         var length = 3 + providerBytes.length + nameBytes.length;
         if (length > 255) {
-            throw new MediaException.LimitExceeded("a service provider and name of " + (length - 3)
+            throw new MediaException.CapacityExceeded("a service provider and name of " + (length - 3)
                     + " bytes exceed the 252 a DVB service descriptor holds");
         }
         var out = new ByteWriter(2 + length);
@@ -527,7 +527,7 @@ public final class TsDescriptors {
                 found = true;
                 descriptors = replaceService(descriptors, type, provider, name);
                 if (descriptors.length > 0xFFF) {
-                    throw new MediaException.LimitExceeded("the descriptors of service " + serviceId
+                    throw new MediaException.CapacityExceeded("the descriptors of service " + serviceId
                             + " exceed the 4095 bytes their length field holds");
                 }
             }
@@ -592,7 +592,7 @@ public final class TsDescriptors {
     private static byte[] section(int table, byte[] body) {
         var length = body.length + 4;
         if (length > MAX_SDT_SECTION_LENGTH) {
-            throw new MediaException.LimitExceeded("a service description section of " + length
+            throw new MediaException.CapacityExceeded("a service description section of " + length
                     + " bytes exceeds the " + MAX_SDT_SECTION_LENGTH + " a section length allows");
         }
         var section = new byte[3 + length];

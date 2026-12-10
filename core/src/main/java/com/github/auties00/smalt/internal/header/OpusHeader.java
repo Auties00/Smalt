@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.header;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.Ambisonics;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -114,7 +114,7 @@ public record OpusHeader(int version, int channels, int preSkip, long inputSampl
         }
         var version = data[8] & 0xFF;
         if (version >> 4 != 0) {
-            throw new MediaException.Unsupported("opus", "unsupported OpusHead version " + version);
+            throw new MediaException.Unsupported.Feature("opus", "unsupported OpusHead version " + version);
         }
         var channels = data[9] & 0xFF;
         var family = data[18] & 0xFF;

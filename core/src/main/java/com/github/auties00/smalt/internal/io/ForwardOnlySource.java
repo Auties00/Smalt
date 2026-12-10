@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.io;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.util.Objects;

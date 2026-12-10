@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.avif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;

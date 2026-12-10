@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
@@ -248,10 +248,10 @@ class WavMuxerAdpcmTest {
         @DisplayName("rejects variants it cannot read and malformed formats")
         void rejects() {
             var ima6 = wave(0x11, 1, 8000, 3000, 256, 6, new byte[]{2, 0}, -1, new byte[256], false);
-            assertEquals("adpcm_ima_wav 6-bit", assertThrows(MediaException.Unsupported.class, () -> demux(ima6))
-                    .format());
+            assertEquals("adpcm_ima_wav 6-bit", assertThrows(MediaException.Unsupported.Feature.class, () -> demux(ima6))
+                    .feature());
             var ms3 = wave(0x02, 1, 8000, 3000, 256, 3, new byte[0], -1, new byte[256], false);
-            assertEquals("adpcm_ms 3-bit", assertThrows(MediaException.Unsupported.class, () -> demux(ms3)).format());
+            assertEquals("adpcm_ms 3-bit", assertThrows(MediaException.Unsupported.Feature.class, () -> demux(ms3)).feature());
             var yamaha3 = wave(0x20, 3, 8000, 12000, 3, 4, new byte[0], -1, new byte[48], false);
             assertThrows(MediaException.Unsupported.class, () -> demux(yamaha3));
             var gsm33 = wave(0x31, 1, 8000, 1650, 33, 0, new byte[0], -1, new byte[66], false);

@@ -122,7 +122,7 @@ final class GifCanvas {
      *
      * @param frame the image
      * @return {@code true} when every pixel of the image was decoded
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the image's index
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the image's index
      *                                                                       buffer exceeds the
      *                                                                       limits
      */

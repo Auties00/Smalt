@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -94,6 +94,6 @@ class TiffLosslessJpegTest {
         var chunks = strips(16, 16, 16, TiffLosslessJpegTest::gray8, picture -> JpegEncoder.encode(picture, options));
         var tiff = CodedTiff.of(16, 16, 1, 16, 7).strips(16).chunks(chunks).bytes();
         assertEquals("tiff jpeg 16-bit",
-                assertThrows(MediaException.Unsupported.class, () -> decode(tiff)).format());
+                assertThrows(MediaException.Unsupported.Feature.class, () -> decode(tiff)).feature());
     }
 }

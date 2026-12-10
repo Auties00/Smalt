@@ -3,7 +3,7 @@
    BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Parses and reconstructs the coding units coded in palette mode (ITU-T H.265 7.3.8.13 and

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.gif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.PixelDensity;
 import com.github.auties00.smalt.image.gif.GifEncoderOptions;
 import com.github.auties00.smalt.image.ops.Dithering;
@@ -437,7 +437,7 @@ public final class GifEncoderCore {
                 var pixel = ByteArrays.i32le(pixels, source + x * 4);
                 var alpha = pixel >>> 24;
                 if (strict && alpha != 0 && alpha != 0xFF) {
-                    throw new MediaException.Unsupported("gif",
+                    throw new MediaException.Unsupported.Feature("gif",
                             "translucent pixels cannot be coded losslessly: GIF transparency is binary");
                 }
                 target[row + x] = alpha >= threshold ? pixel | 0xFF00_0000 : 0;
@@ -507,7 +507,7 @@ public final class GifEncoderCore {
             }
         } else {
             if (options.isLossless()) {
-                throw new MediaException.Unsupported("gif", "an image of more than " + limit
+                throw new MediaException.Unsupported.Feature("gif", "an image of more than " + limit
                         + " colors cannot be coded losslessly");
             }
             exactPalette = false;

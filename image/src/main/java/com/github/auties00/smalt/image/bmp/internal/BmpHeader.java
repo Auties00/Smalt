@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.bmp.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
@@ -358,7 +358,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
             case 11 -> CMYK;
             case 12 -> CMYK_RLE8;
             case 13 -> CMYK_RLE4;
-            default -> throw new MediaException.Unsupported("bmp compression " + compression,
+            default -> throw new MediaException.Unsupported.Feature("bmp compression " + compression,
                     "BMP compression " + compression + " is not supported (" + bitCount + " bits per pixel)");
         };
     }

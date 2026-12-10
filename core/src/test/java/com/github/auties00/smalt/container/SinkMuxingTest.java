@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
@@ -71,9 +71,9 @@ class SinkMuxingTest {
         com.github.auties00.smalt.testkit.validate.Validators.assertValid("sink-fast-start.mp4", stream.toByteArray());
         assertArrayEquals(memory.toByteArray(), stream.toByteArray());
         var progressive = Mp4MuxerOptions.mp4().toBuilder().fastStart(false).build();
-        var failure = assertThrows(MediaException.Unsupported.class,
+        var failure = assertThrows(MediaException.Unsupported.Feature.class,
                 () -> new Mp4Muxer(MediaSink.of(new ByteArrayOutputStream()), progressive));
-        assertEquals("non-seekable output", failure.format());
+        assertEquals("non-seekable output", failure.feature());
     }
 
     @Test

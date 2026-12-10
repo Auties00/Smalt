@@ -71,7 +71,7 @@ class JpegEncoderTest {
         @DisplayName("an ICC profile that needs more than 255 APP2 segments is LimitExceeded")
         void oversizedProfile() {
             var options = JpegEncoderOptions.builder().colorProfile(paddedProfile(255 * 65519 + 1)).build();
-            assertThrows(com.github.auties00.smalt.MediaException.LimitExceeded.class,
+            assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class,
                     () -> JpegEncoder.encode(RgbaPicture.allocate(8, 8, false), options));
         }
 

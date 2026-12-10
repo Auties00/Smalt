@@ -1,5 +1,6 @@
 package com.github.auties00.smalt;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.AudioDecoders;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.container.Containers;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,8 +38,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Registries without codec artifacts")
 class RegistryTest {
     private static void assertMissing(String format, String artifact, Executable action) {
-        var failure = assertThrows(MediaException.Unsupported.class, action);
-        assertEquals(format, failure.format());
+        var failure = assertThrows(MediaException.Unsupported.MissingCodec.class, action);
+        assertEquals(format, failure.codec().map(Codec::displayName)
+                .or(() -> failure.format().map(image -> image.name().toLowerCase(Locale.ROOT))).orElseThrow());
         assertEquals(Optional.ofNullable(artifact), failure.artifact());
         if (artifact != null) {
             assertTrue(failure.getMessage().contains(artifact), failure.getMessage());

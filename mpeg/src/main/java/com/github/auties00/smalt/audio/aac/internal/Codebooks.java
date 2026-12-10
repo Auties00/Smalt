@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.aac.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Describes the AAC Huffman codebooks and decodes their codewords with two-level lookup tables.

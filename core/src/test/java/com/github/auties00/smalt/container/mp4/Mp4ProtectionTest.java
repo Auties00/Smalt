@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
@@ -236,8 +236,7 @@ class Mp4ProtectionTest {
         var samples = encrypt(CencScheme.CENC, 8, null, 0, 0, true, true, 3);
         var file = progressive(CencScheme.CENC, 8, null, 0, 0, samples, "senc", true);
         var onlyFirst = DecryptionKeys.of(KID_1, KEY_1);
-        assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.class, () -> demux(file, onlyFirst))
-                .format());
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, onlyFirst));
         var broken = samples.stream().map(sample -> new Sample(sample.plain(), sample.stored(), sample.iv(),
                 new int[]{1, sample.plain().length}, sample.group())).toList();
         assertThrows(MediaException.Malformed.class,
@@ -390,8 +389,7 @@ class Mp4ProtectionTest {
         for (var index = 0; index < samples.size(); index++) {
             assertArrayEquals(samples.get(index).plain(), packets.get(index).data(), "sample " + index);
         }
-        assertEquals("mp4 encryption", assertThrows(MediaException.Unsupported.class,
-                () -> demux(file, DecryptionKeys.of(KID_1, KEY_1))).format());
+        assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.of(KID_1, KEY_1)));
     }
 
     @Test

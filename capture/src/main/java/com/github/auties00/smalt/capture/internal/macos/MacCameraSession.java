@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
@@ -190,19 +190,19 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
             var formatArray = ObjC.id(device, AvFoundation.FORMATS);
             var formats = MacCameras.formats(formatArray);
             var selection = mode == null ? activeSelection(camera, device, formatArray, formats)
-                    : CameraFormats.select(formats, mode).orElseThrow(() -> new MediaException.Unsupported("capture mode",
+                    : CameraFormats.select(formats, mode).orElseThrow(() -> new MediaException.Unsupported.Feature("capture mode",
                     "the camera " + camera.name() + " cannot capture at " + mode.width() + "x" + mode.height()
                             + " and " + mode.frameRate() + " frames per second"));
             var width = selection.mode().width() & ~1;
             var height = selection.mode().height() & ~1;
             if (width == 0 || height == 0) {
-                throw new MediaException.Unsupported("capture mode", "the camera " + camera.name()
+                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name()
                         + " reports a " + selection.mode().width() + "x" + selection.mode().height() + " format");
             }
             var family = selection.mode().format();
             var packets = compressed && family != null && family.compressed() ? new PacketQueue(family) : null;
             if (compressed && packets == null) {
-                throw new MediaException.Unsupported("capture mode", "the camera " + camera.name()
+                throw new MediaException.Unsupported.Feature("capture mode", "the camera " + camera.name()
                         + " offers no compressed format for " + mode);
             }
             session = new MacCameraSession(bridge, camera, device, width, height, selection.mode(), packets);

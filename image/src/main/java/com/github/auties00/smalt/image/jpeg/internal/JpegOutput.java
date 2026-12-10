@@ -2,7 +2,7 @@
    D. R. Commander and the libjpeg-turbo authors; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.Channel;
 import com.github.auties00.smalt.image.Channel16Picture;
@@ -184,7 +184,7 @@ public final class JpegOutput {
             return gray;
         }
         if (colorSpace != JpegColorSpace.YCBCR && colorSpace != JpegColorSpace.RGB) {
-            throw new MediaException.Unsupported("jpeg " + colorSpace.name().toLowerCase() + " color space",
+            throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a JPEG coded as " + colorSpace + " has no gray or RGB samples");
         }
         LimitChecks.checkAllocation(limits, (long) width * height * 3);
@@ -377,7 +377,7 @@ public final class JpegOutput {
                 }
                 return picture;
             }
-            default -> throw new MediaException.Unsupported("jpeg " + colorSpace.name().toLowerCase() + " color space",
+            default -> throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a 12-bit JPEG coded as " + colorSpace + " has no 16-bit form");
         }
     }
@@ -415,7 +415,7 @@ public final class JpegOutput {
                     .build();
         }
         if (colorSpace != JpegColorSpace.YCBCR) {
-            throw new MediaException.Unsupported("jpeg " + colorSpace.name().toLowerCase() + " color space",
+            throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a JPEG coded as " + colorSpace + " has no planar Y'CbCr form");
         }
         var frame = planes.frame();
@@ -632,7 +632,7 @@ public final class JpegOutput {
      */
     public static byte[] toCmyk(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits) {
         if (colorSpace != JpegColorSpace.CMYK && colorSpace != JpegColorSpace.YCCK) {
-            throw new MediaException.Unsupported("jpeg " + colorSpace.name().toLowerCase() + " color space",
+            throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a JPEG coded as " + colorSpace + " has no CMYK form");
         }
         var width = planes.width();

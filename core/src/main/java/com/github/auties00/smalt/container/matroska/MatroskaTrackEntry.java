@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.DecryptionKeys;
@@ -848,12 +848,20 @@ final class MatroskaTrackEntry {
      * @return {@code true} for a WebM encrypted track
      */
     boolean encrypted() {
+        return encryptionKeyId() != null;
+    }
+
+    /**
+     * {@return the {@code ContentEncKeyID} of the first encryption of the track, or {@code null} when the track is
+     * not encrypted}
+     */
+    byte[] encryptionKeyId() {
         for (var encoding : encodings) {
             if (encoding.encrypts()) {
-                return true;
+                return encoding.keyId();
             }
         }
-        return false;
+        return null;
     }
 
     /**
@@ -867,7 +875,7 @@ final class MatroskaTrackEntry {
      * @param encoding the encryption
      * @return the clear frame
      * @throws MediaException.Malformed if the frame is truncated or its partitions are out of order
-     * @throws MediaException.Unsupported if the keys do not know the frame's key
+     * @throws MediaException.MissingKey if the keys do not know the frame's key
      */
     private byte[] decrypt(byte[] frame, ContentEncoding encoding) {
         if (frame.length == 0) {
@@ -919,14 +927,15 @@ final class MatroskaTrackEntry {
      *
      * @param encoding the encryption
      * @return the cipher
-     * @throws MediaException.Unsupported if the keys do not know the key
+     * @throws MediaException.MissingKey if the keys do not know the key
+     * @throws MediaException.Unsupported if the key the keys return is not 16 bytes long
      */
     private CencCipher cipher(ContentEncoding encoding) {
         if (cipher == null) {
-            var key = keys.find(encoding.keyId().clone()).orElseThrow(() -> new MediaException.Unsupported(
-                    "matroska encryption", "no decryption key for key ID " + HexFormat.of().formatHex(encoding.keyId())));
+            var key = keys.find(encoding.keyId().clone()).orElseThrow(() -> new MediaException.MissingKey(
+                    encoding.keyId(), "no decryption key for key ID " + HexFormat.of().formatHex(encoding.keyId())));
             if (key.length != 16) {
-                throw new MediaException.Unsupported("matroska encryption", "the key of key ID "
+                throw new MediaException.Unsupported.Feature("matroska encryption", "the key of key ID "
                         + HexFormat.of().formatHex(encoding.keyId()) + " is " + key.length + " bytes, not 16");
             }
             cipher = new CencCipher(key);

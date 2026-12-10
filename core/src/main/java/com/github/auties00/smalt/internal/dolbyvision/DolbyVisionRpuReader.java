@@ -2,7 +2,7 @@
  * (av1/mod.rs, av1/emdf.rs). Copyright quietvoid; MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.dolbyvision;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.internal.nal.NalRecords;

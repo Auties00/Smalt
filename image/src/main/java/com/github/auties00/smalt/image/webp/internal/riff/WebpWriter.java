@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.webp.internal.riff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 
@@ -55,7 +55,7 @@ public final class WebpWriter {
     public static byte[] chunk(int fourCc, byte[] payload, int offset, int length) {
         var size = diskSize(length);
         if (size > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("chunk of " + length + " bytes is too large");
+            throw new MediaException.CapacityExceeded("chunk of " + length + " bytes is too large");
         }
         var out = new byte[(int) size];
         ByteArrays.put32be(out, 0, fourCc);
@@ -77,7 +77,7 @@ public final class WebpWriter {
             total += chunk.length;
         }
         if (total - 8 > WebpParser.MAX_CHUNK_PAYLOAD || total > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("WebP file of " + total + " bytes is too large");
+            throw new MediaException.CapacityExceeded("WebP file of " + total + " bytes is too large");
         }
         var out = new ByteWriter((int) total);
         out.u32be(FourCc.RIFF);

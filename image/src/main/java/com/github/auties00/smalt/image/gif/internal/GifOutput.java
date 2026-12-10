@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.gif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.Arrays;
 
@@ -102,7 +102,7 @@ public final class GifOutput {
     private void reserve(long extra) {
         var needed = size + extra;
         if (needed > MAX_SIZE) {
-            throw new MediaException.LimitExceeded("encoded GIF exceeds the largest Java array");
+            throw new MediaException.CapacityExceeded("encoded GIF exceeds the largest Java array");
         }
         if (needed > buffer.length) {
             buffer = Arrays.copyOf(buffer, (int) Math.min(MAX_SIZE, Math.max(needed, buffer.length * 2L)));

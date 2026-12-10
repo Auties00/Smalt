@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.caption.CcData;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.nal.NalRecords;

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.webp.internal.anim;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
@@ -77,7 +77,7 @@ public final class FrameEncoder {
      */
     public static void checkDimensions(int width, int height) {
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-            throw new MediaException.LimitExceeded("WebP images are at most " + MAX_DIMENSION
+            throw new MediaException.CapacityExceeded("WebP images are at most " + MAX_DIMENSION
                     + " pixels per side, got " + width + "x" + height);
         }
     }

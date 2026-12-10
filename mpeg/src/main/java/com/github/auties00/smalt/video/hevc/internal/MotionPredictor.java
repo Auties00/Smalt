@@ -366,7 +366,7 @@ public final class MotionPredictor {
             if (header.collocatedRefIdx < header.numRefIdx[list]) {
                 colPic = refList[list][header.collocatedRefIdx];
                 if (colPic == frame) {
-                    throw new com.github.auties00.smalt.MediaException.Malformed(
+                    throw new com.github.auties00.smalt.exception.MediaException.Malformed(
                             "the collocated picture is the current picture");
                 }
                 if (colPic.generated || colPic.width != frame.width || colPic.height != frame.height) {
@@ -403,7 +403,7 @@ public final class MotionPredictor {
                     continue;
                 }
                 if (m.refIdx[x] >= header.numRefIdx[x]) {
-                    throw new com.github.auties00.smalt.MediaException.Malformed("reference index out of range");
+                    throw new com.github.auties00.smalt.exception.MediaException.Malformed("reference index out of range");
                 }
                 var mvp = predictor(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, x, m.refIdx[x], m.mvpFlag[x],
                         m.partMode);
@@ -1283,7 +1283,7 @@ public final class MotionPredictor {
             cuRefViewIdx = views.defaultRefViewIdx;
             var table = views.tools.depthToDisparityB(cuRefViewIdx);
             if (table == null) {
-                throw new com.github.auties00.smalt.MediaException.Malformed(
+                throw new com.github.auties00.smalt.exception.MediaException.Malformed(
                         "depth layer disparity without the camera parameters of its reference view");
             }
             cuDispVec = table[1 << (header.sps.bitDepthLuma - 1)] & 0xFFFF;
@@ -1734,13 +1734,13 @@ public final class MotionPredictor {
      * @param yPb the luma y of the prediction block
      * @param nPbW the prediction block width
      * @param nPbH the prediction block height
-     * @throws com.github.auties00.smalt.MediaException.Malformed if the texture picture of the
+     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the texture picture of the
      * view is missing
      */
     private void textureCandidate(int xPb, int yPb, int nPbW, int nPbH) {
         var texture = header.texturePicture;
         if (texture == null) {
-            throw new com.github.auties00.smalt.MediaException.Malformed(
+            throw new com.github.auties00.smalt.exception.MediaException.Malformed(
                     "texture merging candidate without the texture picture of the view");
         }
         var size = 1 << views.tools.log2SubPbSize;

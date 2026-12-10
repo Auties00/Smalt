@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.video.VideoFrame;

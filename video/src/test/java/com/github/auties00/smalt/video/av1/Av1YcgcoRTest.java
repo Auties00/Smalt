@@ -287,13 +287,13 @@ class Av1YcgcoRTest {
                     }
                     try {
                         decoder.decode(packet.withData(data), frame -> assertOpaque(frame.picture()));
-                    } catch (com.github.auties00.smalt.MediaException expected) {
+                    } catch (com.github.auties00.smalt.exception.MediaException expected) {
                         // a damaged packet may be rejected
                     }
                 }
                 try {
                     decoder.flush(frame -> assertOpaque(frame.picture()));
-                } catch (com.github.auties00.smalt.MediaException expected) {
+                } catch (com.github.auties00.smalt.exception.MediaException expected) {
                     // a damaged stream may be rejected at the end
                 }
             }

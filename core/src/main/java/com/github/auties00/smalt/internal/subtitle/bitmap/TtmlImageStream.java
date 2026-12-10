@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle.bitmap;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -158,7 +158,7 @@ public final class TtmlImageStream implements BitmapStream {
             bytes = resources.get(subsample - 1);
         } else {
             var reference = new DataReference(DataReference.Kind.URL, image.reference(), "");
-            try (var source = resolver.resolve(reference).orElseThrow(() -> new MediaException.Unsupported(
+            try (var source = resolver.resolve(reference).orElseThrow(() -> new MediaException.Unsupported.Feature(
                     "subtitles", "the TTML image " + image.reference() + " is stored outside the document and the "
                     + "data reference resolver does not supply it"))) {
                 bytes = SourceBytes.readAll(source, limits, true);
@@ -178,7 +178,7 @@ public final class TtmlImageStream implements BitmapStream {
      */
     private RgbaPicture decodePicture(byte[] bytes) {
         if (!SubtitlePng.isPng(bytes)) {
-            throw new MediaException.Unsupported("subtitles", "a TTML subtitle image that is not a PNG datastream");
+            throw new MediaException.Unsupported.Feature("subtitles", "a TTML subtitle image that is not a PNG datastream");
         }
         return SubtitlePng.decode(bytes, limits);
     }

@@ -71,7 +71,7 @@ final class PrintWindowGrabber implements ScreenGrabber {
      * Opens a grabber for a window.
      *
      * @param window the window handle
-     * @throws com.github.auties00.smalt.MediaException.Io if GDI is unavailable, the window cannot be read
+     * @throws com.github.auties00.smalt.exception.MediaException.Io if GDI is unavailable, the window cannot be read
      * or the bitmap cannot be created
      */
     PrintWindowGrabber(MemorySegment window) {

@@ -652,7 +652,7 @@ class HevcEncoderRangeExtensionTest {
                     pps = HevcPps.parse(reader);
                     pps.activate(spsTable[pps.spsId]);
                 }
-            } catch (com.github.auties00.smalt.MediaException exception) {
+            } catch (com.github.auties00.smalt.exception.MediaException exception) {
                 fail("the parameter set does not parse", exception);
             }
         }

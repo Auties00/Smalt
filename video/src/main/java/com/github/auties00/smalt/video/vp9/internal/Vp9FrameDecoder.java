@@ -2,7 +2,7 @@
    Copyright (c) 2010, The WebM Project authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp9.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -771,7 +771,7 @@ public final class Vp9FrameDecoder {
             profile += rb.readBit();
         }
         if (profile > 3) {
-            throw new MediaException.Unsupported("vp9", "vp9 profile " + profile + " is not supported");
+            throw new MediaException.Unsupported.Feature("vp9", "vp9 profile " + profile + " is not supported");
         }
         if (rb.readBit() != 0) {
             var frame = refFrameMap[rb.readLiteral(3)];

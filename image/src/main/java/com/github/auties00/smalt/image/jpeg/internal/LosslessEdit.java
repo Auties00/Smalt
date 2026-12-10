@@ -2,7 +2,7 @@
    2010-2024, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jpeg.JpegFill;
 
 import java.util.Arrays;
@@ -160,7 +160,7 @@ final class LosslessEdit {
             var kept = sourceComponents[c];
             if (dropped.h * source.frame().hMax != kept.h * drop.frame().hMax
                     || dropped.v * source.frame().vMax != kept.v * drop.frame().vMax) {
-                throw new MediaException.Unsupported("jpeg drop sampling", "component " + c
+                throw new MediaException.Unsupported.Feature("jpeg drop sampling", "component " + c
                         + " of the drop image is sampled " + dropped.h + "x" + dropped.v + " of "
                         + drop.frame().hMax + "x" + drop.frame().vMax + ", that of the image " + kept.h + "x"
                         + kept.v + " of " + source.frame().hMax + "x" + source.frame().vMax);

@@ -3,7 +3,7 @@
    for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.util.ArrayList;
 import java.util.Arrays;

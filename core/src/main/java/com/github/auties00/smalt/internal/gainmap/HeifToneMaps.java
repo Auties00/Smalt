@@ -2,7 +2,7 @@
  * LLC; BSD 2-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.gainmap;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AuxiliaryImageType;
 import com.github.auties00.smalt.image.ChromaSiting;

@@ -4,7 +4,7 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.video.vp8.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -1011,7 +1011,7 @@ public final class Vp8FrameDecoder {
                 throw new MediaException.Malformed("invalid vp8 profile " + frameVersion);
             }
             if (!show) {
-                throw new MediaException.Unsupported("vp8 invisible frame", "a vp8 image frame must be displayable");
+                throw new MediaException.Unsupported.Feature("vp8 invisible frame", "a vp8 image frame must be displayable");
             }
         }
         if (firstPartitionSize == 0) {

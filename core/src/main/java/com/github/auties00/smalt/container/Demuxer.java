@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
@@ -202,16 +202,18 @@ public interface Demuxer extends AutoCloseable {
      * next {@link #read()} return {@code null}. Seeking resets nothing in the caller's decoders:
      * a caller that decodes resets or recreates them.
      *
-     * @implSpec The default implementation throws {@link MediaException.Unsupported}.
+     * @implSpec The default implementation throws {@link UnsupportedOperationException}.
      * Implementations must leave the demuxer usable after a failed seek, positioned where it was.
      *
      * @param micros the presentation time in microseconds
-     * @throws MediaException.Unsupported if the demuxer cannot seek
-     * @throws MediaException.Malformed   if the index needed to seek is corrupt
-     * @throws MediaException.Io          if reading the source fails
+     * @throws UnsupportedOperationException if the demuxer cannot seek ({@link #isSeekable()} is {@code false}),
+     * except for the targets an implementation documents that it reaches without being seekable
+     * @throws MediaException.Unsupported if seeking to this target needs data the demuxer can no longer read
+     * @throws MediaException.Malformed if the index needed to seek is corrupt
+     * @throws MediaException.Io if reading the source fails
      */
     default void seek(long micros) {
-        throw new MediaException.Unsupported("seek", format().name().toLowerCase(Locale.ROOT)
+        throw new UnsupportedOperationException(format().name().toLowerCase(Locale.ROOT)
                 + " demuxing cannot seek");
     }
 

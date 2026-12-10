@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.heif;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.FourCc;
 
 /**
@@ -28,7 +28,7 @@ public record HeifGrid(int rows, int columns, long outputWidth, long outputHeigh
         var box = BoxCursor.strict(payload, FourCc.of("grid"));
         var version = box.u8();
         if (version != 0) {
-            throw new MediaException.Unsupported("heif", "image grid version " + version);
+            throw new MediaException.Unsupported.Feature("heif", "image grid version " + version);
         }
         var flags = box.u8();
         var rows = box.u8() + 1;

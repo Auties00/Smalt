@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -780,7 +780,7 @@ final class OggTagFile implements TagFile {
      */
     private static byte[] flacBlock(int type, byte[] body) {
         if (body.length >= 1 << 24) {
-            throw new MediaException.LimitExceeded("FLAC metadata block of " + body.length + " bytes is too large");
+            throw new MediaException.CapacityExceeded("FLAC metadata block of " + body.length + " bytes is too large");
         }
         var packet = new byte[4 + body.length];
         packet[0] = (byte) type;

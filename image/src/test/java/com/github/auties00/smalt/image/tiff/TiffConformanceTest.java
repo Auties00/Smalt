@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
@@ -194,8 +194,8 @@ class TiffConformanceTest {
         RgbaPicture picture;
         try {
             picture = (RgbaPicture) TiffDecoder.decode(MediaSource.of(data)).picture();
-        } catch (MediaException.Unsupported unsupported) {
-            assertEquals(UNSUPPORTED.get(name), unsupported.format(), name + ": " + unsupported.getMessage());
+        } catch (MediaException.Unsupported.Feature unsupported) {
+            assertEquals(UNSUPPORTED.get(name), unsupported.feature(), name + ": " + unsupported.getMessage());
             return;
         }
         assertFalse(UNSUPPORTED.containsKey(name), name + " decoded but is listed as unsupported");

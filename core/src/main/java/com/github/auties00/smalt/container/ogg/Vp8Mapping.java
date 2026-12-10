@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.ogg;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.track.Codec;
@@ -92,7 +92,7 @@ final class Vp8Mapping extends OggMapping {
             throw new MediaException.Malformed("VP8 stream information header truncated");
         }
         if (packet[6] != 1) {
-            throw new MediaException.Unsupported("ogg vp8", "VP8 Ogg mapping version " + packet[6] + "." + packet[7]);
+            throw new MediaException.Unsupported.Feature("ogg vp8", "VP8 Ogg mapping version " + packet[6] + "." + packet[7]);
         }
         width = be16(packet, 8);
         height = be16(packet, 10);

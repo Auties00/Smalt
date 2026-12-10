@@ -46,7 +46,7 @@ public final class Av1PicturePool {
      * @param layout the pixel layout, a {@code SequenceHeader.LAYOUT_} constant
      * @param bpc the bits per sample
      * @return the picture, with one holder and unspecified samples
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the picture exceeds the
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the picture exceeds the
      * limits
      */
     public Av1Picture obtain(int w, int h, int layout, int bpc) {

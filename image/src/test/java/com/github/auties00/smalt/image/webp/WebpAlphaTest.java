@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.webp;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaDecoder;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaEncoder;

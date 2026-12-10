@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video.h264;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ChromaSiting;
@@ -447,9 +447,9 @@ class H264DecoderTest {
                     .bits(0, 2).se(0).se(0).se(0).bit(1).bit(0).bit(0).trailing());
             var partition = H264BitWriter.nal(2, 2, new H264BitWriter().ue(0).ue(2).ue(0).ue(0).bits(0, 7).trailing());
             var stream = H264TestStreams.annexB(List.of(extendedSps(), pps, partition));
-            var failure = assertThrows(MediaException.Unsupported.class, () -> H264TestStreams.decode(ANNEX_B,
+            var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> H264TestStreams.decode(ANNEX_B,
                     List.of(new Packet(1, stream, 0, Packet.NO_TIMESTAMP, 0, true)), 1));
-            assertEquals("h264 cabac data partitioning", failure.format());
+            assertEquals("h264 cabac data partitioning", failure.feature());
         }
 
         @Test

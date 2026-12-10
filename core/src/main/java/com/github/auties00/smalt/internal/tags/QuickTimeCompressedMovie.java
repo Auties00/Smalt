@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.io.FourCc;
@@ -70,7 +70,7 @@ public final class QuickTimeCompressedMovie {
             throw new MediaException.Malformed("cmov has no " + (algorithm == -1 ? "dcom" : "cmvd") + " atom");
         }
         if (algorithm != ZLIB) {
-            throw new MediaException.Unsupported("quicktime compressed movie",
+            throw new MediaException.Unsupported.Feature("quicktime compressed movie",
                     "the movie is compressed with '" + FourCc.printable(algorithm) + "'");
         }
         var size = data.u32();

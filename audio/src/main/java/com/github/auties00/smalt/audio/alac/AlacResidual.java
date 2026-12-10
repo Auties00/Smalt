@@ -2,7 +2,7 @@
    for Smalt. */
 package com.github.auties00.smalt.audio.alac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Decodes the adaptive Golomb residual of one ALAC channel.

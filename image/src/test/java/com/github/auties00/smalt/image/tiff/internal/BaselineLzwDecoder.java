@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * The first LZW decoder (byte-at-a-time bit refills and string copies), kept as the A/B baseline

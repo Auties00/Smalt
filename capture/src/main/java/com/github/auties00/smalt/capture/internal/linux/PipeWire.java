@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.lang.foreign.Arena;
@@ -539,7 +539,7 @@ final class PipeWire {
      */
     private static Functions functions() {
         if (FUNCTIONS == null) {
-            throw new MediaException.Unsupported("pipewire", "libpipewire-0.3.so.0 is not installed");
+            throw new MediaException.Unsupported.Feature("pipewire", "libpipewire-0.3.so.0 is not installed");
         }
         return FUNCTIONS;
     }
@@ -794,7 +794,7 @@ final class PipeWire {
      */
     private static GraphFunctions graph() {
         if (GRAPH == null) {
-            throw new MediaException.Unsupported("pipewire", "libpipewire-0.3.so.0 is not installed");
+            throw new MediaException.Unsupported.Feature("pipewire", "libpipewire-0.3.so.0 is not installed");
         }
         return GRAPH;
     }
@@ -851,7 +851,7 @@ final class PipeWire {
         var function = funcs.equals(MemorySegment.NULL) ? MemorySegment.NULL
                 : funcs.reinterpret(offset + ADDRESS.byteSize()).get(ADDRESS, offset);
         if (function.equals(MemorySegment.NULL)) {
-            throw new MediaException.Unsupported("pipewire", "the PipeWire interface has no method at offset " + offset);
+            throw new MediaException.Unsupported.Feature("pipewire", "the PipeWire interface has no method at offset " + offset);
         }
         return new MemorySegment[]{function, data};
     }

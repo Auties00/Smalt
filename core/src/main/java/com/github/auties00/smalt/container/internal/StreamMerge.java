@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
@@ -38,7 +38,7 @@ public final class StreamMerge implements AutoCloseable {
          * Loads more of the stream, waiting until there is more or the stream ends.
          *
          * @return {@code true} when the demuxer has more packets to read, {@code false} when the stream has ended
-         * @throws com.github.auties00.smalt.MediaException if loading fails
+         * @throws com.github.auties00.smalt.exception.MediaException if loading fails
          */
         boolean refill();
 
@@ -421,7 +421,7 @@ public final class StreamMerge implements AutoCloseable {
      * Seeks every stream.
      *
      * @param micros the presentation time
-     * @throws MediaException.Unsupported if a stream cannot seek
+     * @throws UnsupportedOperationException if a stream cannot seek
      */
     public void seek(long micros) {
         for (var index = 0; index < streams.size(); index++) {

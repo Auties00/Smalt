@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.audio.ac3.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -311,7 +311,7 @@ public final class ObjectAudioDecoder {
         var map = described ? jocChannels(bed.layout()) : null;
         var objects = map != null && (jocFresh && (metadataFresh || objectPath) || objectPath && !clean);
         if (objects && metadata.intermediateSpatialFormat()) {
-            throw new MediaException.Unsupported("E-AC-3 intermediate spatial format objects",
+            throw new MediaException.Unsupported.Feature("E-AC-3 intermediate spatial format objects",
                     "the object audio metadata of ETSI TS 103 420 gives no positions for intermediate spatial format"
                             + " objects");
         }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
@@ -308,7 +308,7 @@ public final class Mp4Muxer implements Muxer {
         this.output = Objects.requireNonNull(output, "output");
         this.options = Objects.requireNonNull(options, "options");
         if (!options.fastStart() && !output.isSeekable()) {
-            throw new MediaException.Unsupported("non-seekable output",
+            throw new MediaException.Unsupported.Feature("non-seekable output",
                     "an MP4 file without fast start patches its header after the media data, so it needs a seekable "
                             + "output: enable fast start or write to a seekable sink");
         }
@@ -586,7 +586,7 @@ public final class Mp4Muxer implements Muxer {
         var encryption = options.encryption().orElse(null);
         if (encryption != null && (codec.kind() == TrackKind.AUDIO || codec.kind() == TrackKind.VIDEO)) {
             if (state.pcmFrameBytes > 0) {
-                throw new MediaException.Unsupported("mp4 encryption", "a " + codec.displayName()
+                throw new MediaException.Unsupported.Feature("mp4 encryption", "a " + codec.displayName()
                         + " track of a progressive file, whose samples are single frames");
             }
             if (random == null) {
@@ -624,7 +624,7 @@ public final class Mp4Muxer implements Muxer {
                     throw new IllegalArgumentException("track " + trackId + " is encrypted by the options");
                 }
                 if (track.pcmFrameBytes > 0) {
-                    throw new MediaException.Unsupported("mp4 encryption", "a " + track.codec().displayName()
+                    throw new MediaException.Unsupported.Feature("mp4 encryption", "a " + track.codec().displayName()
                             + " track of a progressive file, whose samples are single frames");
                 }
                 encryptors.put(trackId, TrackEncryptor.storing(encryption, track, true));
@@ -975,7 +975,7 @@ public final class Mp4Muxer implements Muxer {
         var config = replacement.codecConfig().orElse(null);
         if (replacement.codec() == target.codec()) {
             if (config == null) {
-                throw new MediaException.Unsupported("MP4 sample description change", "track " + trackId
+                throw new MediaException.Unsupported.Feature("MP4 sample description change", "track " + trackId
                         + " changes the parameters of its " + replacement.codec().displayName()
                         + " description, which MP4 stores only for a codec configuration change");
             }
@@ -988,12 +988,12 @@ public final class Mp4Muxer implements Muxer {
             return;
         }
         if (!SWITCHABLE.contains(target.codec()) || !SWITCHABLE.contains(replacement.codec())) {
-            throw new MediaException.Unsupported("MP4 codec switch", "track " + trackId + " switches from "
+            throw new MediaException.Unsupported.Feature("MP4 codec switch", "track " + trackId + " switches from "
                     + target.codec().displayName() + " to " + replacement.codec().displayName()
                     + ", which the MP4 muxer stores only between " + SWITCHABLE);
         }
         if (!supports(options.brand(), replacement.codec())) {
-            throw new MediaException.Unsupported("MP4 codec switch", "the " + options.brand() + " brand cannot store "
+            throw new MediaException.Unsupported.Feature("MP4 codec switch", "the " + options.brand() + " brand cannot store "
                     + replacement.codec().displayName());
         }
         if (config == null) {

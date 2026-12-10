@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -154,7 +154,7 @@ public final class SubtitleReader implements AutoCloseable {
                     }
                 }
                 if (video == null) {
-                    throw new MediaException.Unsupported("closed captions", options.trackId().isPresent()
+                    throw new MediaException.Unsupported.Feature("closed captions", options.trackId().isPresent()
                             ? "the input has no video track " + options.trackId().getAsInt() + " that can carry captions"
                             : "the input has no video track that can carry captions");
                 }
@@ -172,7 +172,7 @@ public final class SubtitleReader implements AutoCloseable {
                 }
             }
             if (selected == null) {
-                throw new MediaException.Unsupported("subtitles", options.trackId().isPresent()
+                throw new MediaException.Unsupported.Feature("subtitles", options.trackId().isPresent()
                         ? "the input has no text subtitle or caption track " + options.trackId().getAsInt()
                         : "the input has no text subtitle or caption track");
             }
@@ -292,8 +292,8 @@ public final class SubtitleReader implements AutoCloseable {
      * the cues still shown at that time when the container indexes them.
      *
      * @param micros the target time in microseconds
-     * @throws MediaException.Unsupported if the container cannot seek
-     * @throws MediaException.Io         if reading the source fails
+     * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws MediaException.Io if reading the source fails
      */
     public void seek(long micros) {
         demuxer.seek(micros);

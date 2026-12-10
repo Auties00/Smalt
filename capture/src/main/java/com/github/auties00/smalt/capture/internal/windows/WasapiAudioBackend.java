@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
@@ -167,7 +167,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      */
     private static void checkAvailable() {
         if (!Wasapi.available()) {
-            throw new MediaException.Unsupported("wasapi", "WASAPI is not available on this system");
+            throw new MediaException.Unsupported.Feature("wasapi", "WASAPI is not available on this system");
         }
     }
 }

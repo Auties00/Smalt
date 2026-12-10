@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.internal.Native;
 
 import java.io.IOException;
@@ -212,7 +212,7 @@ final class ProcessLoopback {
      * @return the exception
      */
     private static MediaException.Unsupported unsupported(String reason) {
-        return new MediaException.Unsupported("process sound capture",
+        return new MediaException.Unsupported.Feature("process sound capture",
                 "capturing the sound of one process needs the process loopback of Windows 10 build 20348 or later: "
                 + reason);
     }

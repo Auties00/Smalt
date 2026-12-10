@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.Arrays;
@@ -43,7 +43,7 @@ public final class ConfigChanges {
     public static void rejectSwitch(Packet packet) {
         var track = packet.sideData().newTrack().orElse(null);
         if (track != null) {
-            throw new MediaException.Unsupported("codec switch", "track " + packet.trackId() + " switches to "
+            throw new MediaException.Unsupported.Feature("codec switch", "track " + packet.trackId() + " switches to "
                     + track.codec().displayName() + " in mid-stream, which this consumer cannot follow; split the "
                     + "stream where it switches or transcode the track");
         }
@@ -72,7 +72,7 @@ public final class ConfigChanges {
      * @return the exception to throw
      */
     public static MediaException.Unsupported unsupported(String container, int trackId) {
-        return new MediaException.Unsupported(container + " codec configuration change",
+        return new MediaException.Unsupported.Feature(container + " codec configuration change",
                 "track " + trackId + " changes its codec configuration, which " + container
                         + " cannot store; transcode the track or split the output where it changes");
     }

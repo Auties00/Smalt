@@ -3,7 +3,7 @@
    to ISO/IEC 23003). Modified for Smalt. */
 package com.github.auties00.smalt.audio.aac.internal.usac;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Holds the frequency band tables of one enhanced spectral band replication channel: the master table, the high

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -817,8 +817,10 @@ public final class Mp4Demuxer implements Demuxer {
      * whose samples are decrypted or passed through encrypted.
      *
      * @param tracks every track of the movie
-     * @throws MediaException.Unsupported if a track is protected, the encryption is not kept and the keys are
-     * {@link DecryptionKeys#none()}
+     * @throws MediaException.MissingKey if a track is protected with a default key, the encryption is not kept and
+     * the keys are {@link DecryptionKeys#none()}
+     * @throws MediaException.Unsupported if a track is protected without a default key, the encryption is not kept
+     * and the keys are {@link DecryptionKeys#none()}
      */
     private void checkKeys(List<Mp4Track> tracks) {
         for (var track : tracks) {
@@ -832,9 +834,13 @@ public final class Mp4Demuxer implements Demuxer {
             }
             if (keys.equals(DecryptionKeys.none())) {
                 var kind = track.entry != null ? track.entry.kind() : TrackKind.DATA;
-                throw new MediaException.Unsupported("mp4 encryption", "the " + kind.name().toLowerCase(Locale.ROOT)
-                        + " track " + track.fileId + " is encrypted ('" + FourCc.printable(protection.scheme().fourCc())
-                        + "') and no decryption key was given");
+                var message = "the " + kind.name().toLowerCase(Locale.ROOT) + " track " + track.fileId
+                        + " is encrypted ('" + FourCc.printable(protection.scheme().fourCc())
+                        + "') and no decryption key was given";
+                if (protection.defaults() != null) {
+                    throw new MediaException.MissingKey(protection.defaults().keyId(), message);
+                }
+                throw new MediaException.Unsupported.Feature("mp4 encryption", message);
             }
             track.encrypted = true;
         }
@@ -925,7 +931,7 @@ public final class Mp4Demuxer implements Demuxer {
             return null;
         }
         if (params.multiKey()) {
-            throw new MediaException.Unsupported("mp4 encryption", "a sample protected with several keys, which "
+            throw new MediaException.Unsupported.Feature("mp4 encryption", "a sample protected with several keys, which "
                     + "the encryption of a packet cannot describe");
         }
         byte[] iv;
@@ -966,7 +972,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param length its size in bytes
      * @throws MediaException.Malformed if the sample's initialization vector or subsample map is missing or does
      * not fit the sample
-     * @throws MediaException.Unsupported if the keys do not know the sample's key
+     * @throws MediaException.MissingKey if the keys do not know the sample's key
      */
     private void decrypt(Mp4Track track, int index, byte[] data, int offset, int length) {
         var samples = track.samples;
@@ -1083,7 +1089,8 @@ public final class Mp4Demuxer implements Demuxer {
      *
      * @param keyId the key identifier
      * @return the cipher
-     * @throws MediaException.Unsupported if the keys do not know the key
+     * @throws MediaException.MissingKey if the keys do not know the key
+     * @throws MediaException.Unsupported if the key the keys return is not 16 bytes long
      */
     private CencCipher cipher(byte[] keyId) {
         var cipher = ciphers.get(keyId);
@@ -1093,10 +1100,10 @@ public final class Mp4Demuxer implements Demuxer {
         var id = ByteBuffer.wrap(keyId);
         cipher = ciphersById.get(id);
         if (cipher == null) {
-            var key = keys.find(keyId.clone()).orElseThrow(() -> new MediaException.Unsupported("mp4 encryption",
+            var key = keys.find(keyId.clone()).orElseThrow(() -> new MediaException.MissingKey(keyId,
                     "no decryption key for key ID " + HexFormat.of().formatHex(keyId)));
             if (key.length != 16) {
-                throw new MediaException.Unsupported("mp4 encryption", "the key of key ID "
+                throw new MediaException.Unsupported.Feature("mp4 encryption", "the key of key ID "
                         + HexFormat.of().formatHex(keyId) + " is " + key.length + " bytes, not 16");
             }
             cipher = new CencCipher(key);
@@ -1995,7 +2002,7 @@ public final class Mp4Demuxer implements Demuxer {
                     }
                 }
                 if (lowest < released && !isHeld(lowest)) {
-                    throw new MediaException.Unsupported("seek", "seeking to " + micros + " us needs the bytes at"
+                    throw new MediaException.Unsupported.Feature("seek", "seeking to " + micros + " us needs the bytes at"
                             + " offset " + lowest + ", which a source read once no longer holds");
                 }
             }

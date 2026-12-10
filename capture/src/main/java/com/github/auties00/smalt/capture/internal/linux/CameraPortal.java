@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Opens a PipeWire connection to the cameras through the {@code org.freedesktop.portal.Camera}
@@ -47,7 +47,7 @@ final class CameraPortal {
     static int open(PortalBus bus) {
         try (var portal = new PortalClient(bus, CAMERA, "camera")) {
             if (!(portal.property("IsCameraPresent") instanceof Boolean present)) {
-                throw new MediaException.Unsupported("camera", "the camera portal does not report IsCameraPresent");
+                throw new MediaException.Unsupported.Feature("camera", "the camera portal does not report IsCameraPresent");
             }
             if (!present) {
                 return -1;

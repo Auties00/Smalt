@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.jxl.internal.JxlCodestream;
@@ -90,9 +90,6 @@ final class JxlFile implements ImageFile {
         this.limits = limits;
         var size = source.size();
         LimitChecks.checkAllocation(limits, size);
-        if (size < 0 || size > Integer.MAX_VALUE - 16) {
-            throw new MediaException.LimitExceeded("JPEG XL file of " + size + " bytes");
-        }
         this.data = new byte[(int) size];
         source.readFully(0, data, 0, data.length);
         this.codestream = JxlCodestream.open(data, limits);
@@ -176,7 +173,7 @@ final class JxlFile implements ImageFile {
         // removing a profile the codestream does not embed leaves the file as it is
         if (!(target.icc() instanceof ImageMetadataEdit.Change.Keep)
                 && (target.iccProfile() != null || codestream.icc() != null)) {
-            throw new MediaException.Unsupported("jxl", "the ICC profile of jxl files is part of the codestream and "
+            throw new MediaException.Unsupported.Feature("jxl", "the ICC profile of jxl files is part of the codestream and "
                     + "cannot be edited");
         }
         if ((target.iptc() instanceof ImageMetadataEdit.Change.Replace && target.iptcData() != null
@@ -293,11 +290,11 @@ final class JxlFile implements ImageFile {
         }
         // the reconstruction takes the Exif payload after its offset field, and the whole xml payload
         if (changeExif && lengths[0] > 0 && (exifBox == null ? 0 : exifBox.length - 12) != lengths[0]) {
-            throw new MediaException.Unsupported("jxl", "the EXIF block of a jxl file with JPEG reconstruction data "
+            throw new MediaException.Unsupported.Feature("jxl", "the EXIF block of a jxl file with JPEG reconstruction data "
                     + "must keep its length of " + lengths[0] + " bytes");
         }
         if (changeXmp && lengths[1] > 0 && (xmpBox == null ? 0 : xmpBox.length - 8) != lengths[1]) {
-            throw new MediaException.Unsupported("jxl", "the XMP packet of a jxl file with JPEG reconstruction data "
+            throw new MediaException.Unsupported.Feature("jxl", "the XMP packet of a jxl file with JPEG reconstruction data "
                     + "must keep its length of " + lengths[1] + " bytes");
         }
     }

@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.testkit.audio;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.time.Duration;
 import java.util.ArrayList;

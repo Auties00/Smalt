@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.avif.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.heif.HeifFile;
@@ -104,7 +104,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
                 grid = HeifStills.readGrid("avif", source, file, item, limits);
                 tiles = inputs(file, item, grid);
             }
-            default -> throw new MediaException.Unsupported("avif", "item " + item.id() + " is coded as '"
+            default -> throw new MediaException.Unsupported.Feature("avif", "item " + item.id() + " is coded as '"
                     + item.type() + "', not AV1");
         }
         var config = configOf(tiles);
@@ -176,7 +176,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
     static void requireSupported(HeifItem item) {
         var unsupported = item.unsupportedEssential(SUPPORTED_PROPERTIES);
         if (unsupported != null) {
-            throw new MediaException.Unsupported("avif", "item " + item.id() + " has the essential property '"
+            throw new MediaException.Unsupported.Feature("avif", "item " + item.id() + " has the essential property '"
                     + unsupported + "'");
         }
     }

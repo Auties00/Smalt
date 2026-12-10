@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.video;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.image.Orientation;
@@ -170,7 +170,7 @@ public final class VideoWriter implements AutoCloseable {
         this.options = options;
         this.interval = options.frameRate().invert();
         if (options.alpha() && !VideoEncoders.encodesAlpha(codec)) {
-            throw new MediaException.Unsupported("alpha", codec.displayName() + " cannot code alpha");
+            throw new MediaException.Unsupported.Feature("alpha", codec.displayName() + " cannot code alpha");
         }
         WriterSupport.requireTags(muxer, options.tags());
         if (options.width().isPresent()) {

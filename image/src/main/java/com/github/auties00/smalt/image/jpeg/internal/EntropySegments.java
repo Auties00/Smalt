@@ -141,7 +141,7 @@ public final class EntropySegments {
      * @param input the whole JPEG stream
      * @param from the index of the first entropy-coded byte, just after the SOS header
      * @param to the index one past the last byte of the stream
-     * @throws com.github.auties00.smalt.MediaException.LimitExceeded if the extracted data needs a
+     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the extracted data needs a
      * buffer beyond the limits
      */
     public void load(byte[] input, int from, int to) {

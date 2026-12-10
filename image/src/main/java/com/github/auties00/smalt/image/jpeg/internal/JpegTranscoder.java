@@ -2,7 +2,7 @@
    Vollbeding; Copyright (C) 2010-2024, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.exif.ExifReader;
 import com.github.auties00.smalt.image.exif.ExifWriter;
@@ -212,7 +212,7 @@ public final class JpegTranscoder {
             var valid = (colorSpace == JpegColorSpace.YCBCR && count == 3 || colorSpace == JpegColorSpace.GRAY && count == 1)
                     && first.h == frame.hMax && first.v == frame.vMax;
             if (!valid) {
-                throw new MediaException.Unsupported("jpeg grayscale conversion",
+                throw new MediaException.Unsupported.Feature("jpeg grayscale conversion",
                         "only a YCbCr or gray JPEG with full-resolution luma converts to grayscale losslessly");
             }
         }
@@ -268,7 +268,7 @@ public final class JpegTranscoder {
             LimitChecks.checkAllocation(options.limits(), image.length);
             drop = new JpegReader(image, 0, image.length, options.limits()).decodeCoefficients();
             if (drop.frame().precision != frame.precision) {
-                throw new MediaException.Unsupported("jpeg drop precision", "a " + drop.frame().precision
+                throw new MediaException.Unsupported.Feature("jpeg drop precision", "a " + drop.frame().precision
                         + "-bit image cannot be dropped into a " + frame.precision + "-bit one");
             }
         }
@@ -298,7 +298,7 @@ public final class JpegTranscoder {
             if (quantTables[slot] == null) {
                 quantTables[slot] = table;
             } else if (!Arrays.equals(quantTables[slot], table)) {
-                throw new MediaException.Unsupported("jpeg reused quantization slot",
+                throw new MediaException.Unsupported.Feature("jpeg reused quantization slot",
                         "components sharing quantization slot " + slot + " were coded with different tables");
             }
             int id;

@@ -2,7 +2,7 @@
    MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.compress;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 
 import java.io.EOFException;
 import java.io.FileNotFoundException;

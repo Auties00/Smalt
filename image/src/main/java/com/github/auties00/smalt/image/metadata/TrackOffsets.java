@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 
 import java.nio.charset.StandardCharsets;
@@ -218,7 +218,7 @@ final class TrackOffsets {
                 return;
             }
             if (new String(data, at + 4, 4, StandardCharsets.ISO_8859_1).equals("iloc")) {
-                throw new MediaException.Unsupported("heif", "a HEIF file whose tracks locate items of their own cannot "
+                throw new MediaException.Unsupported.Feature("heif", "a HEIF file whose tracks locate items of their own cannot "
                         + "be edited");
             }
             at += (int) size;
@@ -242,7 +242,7 @@ final class TrackOffsets {
         }
         var moved = value + delta;
         if (moved < 0 || (width == 4 && moved > 0xFFFF_FFFFL)) {
-            throw new MediaException.LimitExceeded("a moved track offset " + moved + " does not fit " + 8 * width + " bits");
+            throw new MediaException.CapacityExceeded("a moved track offset " + moved + " does not fit " + 8 * width + " bits");
         }
         if (width == 4) {
             ByteArrays.put32be(data, at, moved);

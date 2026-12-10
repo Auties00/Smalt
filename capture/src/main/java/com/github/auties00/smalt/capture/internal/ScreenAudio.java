@@ -1,6 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
-import com.github.auties00.smalt.MediaException;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
 import com.github.auties00.smalt.capture.VideoCaptureSession;
@@ -52,7 +52,7 @@ public final class ScreenAudio {
      */
     public static AudioCaptureSession defaultLoopback(ScreenCaptureOptions options, long originNanos) {
         var backend = AudioBackend.current();
-        var output = backend.defaultOutput().orElseThrow(() -> new MediaException.Unsupported("screen sound",
+        var output = backend.defaultOutput().orElseThrow(() -> new MediaException.Unsupported.Feature("screen sound",
                 "there is no default audio output whose sound the screen capture could record"));
         return align(backend.openLoopback(output, options.audioOptions()), originNanos);
     }
