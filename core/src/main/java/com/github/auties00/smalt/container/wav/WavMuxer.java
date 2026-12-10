@@ -240,7 +240,8 @@ public final class WavMuxer implements Muxer {
      *
      * @param output the sink, written from its position; not closed by this muxer
      * @param options the configuration
-     * @throws MediaException.Unsupported if the options ask for RF64 and the sink is not seekable
+     * @throws IllegalArgumentException if the options always ask for RF64 and the sink is not
+     * {@linkplain MediaSink#isSeekable() seekable}, since the RF64 header is patched after the samples
      * @throws MediaException.Io if the sink position cannot be read
      */
     public WavMuxer(MediaSink output, WavMuxerOptions options) {
@@ -259,8 +260,8 @@ public final class WavMuxer implements Muxer {
         this.output = Objects.requireNonNull(output, "output");
         this.options = Objects.requireNonNull(options, "options");
         if (options.rf64Policy() == WavMuxerOptions.Rf64.ALWAYS && !output.isSeekable()) {
-            throw new MediaException.Unsupported.Feature("non-seekable output",
-                    "an RF64 header is patched after the samples are written, so it needs a seekable output");
+            throw new IllegalArgumentException("an RF64 header is patched after the samples are written, so it needs a"
+                    + " seekable sink");
         }
         this.riffLimit = riffLimit;
         this.base = output.position();

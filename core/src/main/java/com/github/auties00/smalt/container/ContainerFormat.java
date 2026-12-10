@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.MediaFormat;
+
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -14,7 +16,7 @@ import java.util.Optional;
  * <p>Constants may be added in minor releases as new formats are recognized, so a {@code switch}
  * over this type needs a {@code default} branch.
  */
-public enum ContainerFormat {
+public enum ContainerFormat implements MediaFormat {
     /**
      * ISO base media file format: MP4, MOV, M4A, M4V, 3GP and 3G2.
      */

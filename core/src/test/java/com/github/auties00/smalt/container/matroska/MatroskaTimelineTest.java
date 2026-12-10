@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -620,10 +621,13 @@ class MatroskaTimelineTest {
             }
             var data = file(info(4000, uuid(1)), avTracks(), chapters(ordered(atoms.toArray(EbmlWriter.Node[]::new))),
                     av(0, 0, 4000));
-            try (var demuxer = open(data)) {
+            var options = DemuxerOptions.builder().limits(MediaLimits.builder().maxBytes(4 << 20).build()).build();
+            try (var demuxer = open(data, options)) {
                 assertEquals(80_000_000, demuxer.durationMicros());
-                assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class,
+                var failure = assertThrows(com.github.auties00.smalt.exception.MediaException.LimitExceeded.class,
                         () -> packets(demuxer));
+                assertEquals(com.github.auties00.smalt.exception.MediaException.LimitExceeded.Limit.BYTES,
+                        failure.limit());
                 demuxer.seek(0);
                 var first = demuxer.read();
                 assertEquals(new Origin(VIDEO, 0, 3200), origin(first));

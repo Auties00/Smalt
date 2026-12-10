@@ -8,7 +8,6 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.gif.internal.GifEncoderCore;
 import com.github.auties00.smalt.image.ops.ImageOps;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -42,7 +41,6 @@ public final class GifEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete GIF datastream
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
      * @see #encode(Picture, GifEncoderOptions)
@@ -61,7 +59,6 @@ public final class GifEncoder {
      * @param sink the output, written from its position; not closed
      * @throws MediaException.Unsupported if lossless coding is requested and the picture cannot be
      * coded exactly
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
      * @throws MediaException.Io if writing the sink fails
@@ -85,7 +82,6 @@ public final class GifEncoder {
      * @return the complete GIF datastream
      * @throws MediaException.Unsupported if lossless coding is requested and the picture has
      * translucent pixels or too many colors
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
      */
@@ -95,11 +91,9 @@ public final class GifEncoder {
         var rgba = picture instanceof RgbaPicture direct ? direct : ImageOps.toRgba(picture);
         checkDimensions(rgba.width(), rgba.height());
         try (var _ = ParallelBands.operation()) {
-            return Guards.encoding("GIF image", () -> {
-                var core = new GifEncoderCore(rgba.width(), rgba.height(), options);
-                core.add(rgba.pixels(), rgba.stride(), rgba.hasAlpha(), 0);
-                return core.finish();
-            });
+            var core = new GifEncoderCore(rgba.width(), rgba.height(), options);
+            core.add(rgba.pixels(), rgba.stride(), rgba.hasAlpha(), 0);
+            return core.finish();
         }
     }
 

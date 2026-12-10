@@ -282,11 +282,12 @@ class ContainerProviderTest {
         @Test
         @DisplayName("names the artifact that implements an absent container in the failure")
         void named() {
-            var failure = Artifacts.unsupportedContainer("mxf", "demuxable", "smalt-video");
-            assertInstanceOf(MediaException.Unsupported.Feature.class, failure);
-            assertEquals("mxf", failure.feature());
+            var failure = Artifacts.missingProvider(ContainerFormat.OTHER, "mxf", "demuxable", "smalt-video");
+            assertInstanceOf(MediaException.Unsupported.MissingProvider.class, failure);
+            assertEquals(ContainerFormat.OTHER, failure.format());
+            assertEquals(java.util.Optional.of("smalt-video"), failure.artifact());
             assertTrue(failure.getMessage().contains("com.github.auties00:smalt-video"), failure.getMessage());
-            var unnamed = Artifacts.unsupportedContainer("toy", "writable", null);
+            var unnamed = Artifacts.missingProvider(ContainerFormat.OTHER, "toy", "writable", null);
             assertEquals("toy is not writable by Smalt", unnamed.getMessage());
         }
     }

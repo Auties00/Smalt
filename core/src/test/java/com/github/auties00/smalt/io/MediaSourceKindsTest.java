@@ -349,14 +349,18 @@ class MediaSourceKindsTest {
         }
 
         @Test
-        @DisplayName("fails a memory-only source at its budget with MediaException.LimitExceeded")
+        @DisplayName("fails a memory-only source at its budget with a MemoryBudgetExceededException")
         void memoryOnly() {
             var data = random(11, 200_000);
             try (var source = MediaSource.of(new CountingStream(data, 8192), data.length,
                     StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(64 << 10).build())) {
                 source.readFully(0, new byte[60_000], 0, 60_000);
-                var failure = assertThrows(MediaException.LimitExceeded.class,
+                var failure = assertThrows(MediaException.Io.class,
                         () -> source.readFully(0, new byte[150_000], 0, 150_000));
+                var budget = assertInstanceOf(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
+                        failure.getCause());
+                assertEquals(64 << 10, budget.budget());
+                assertTrue(budget.requested() > budget.budget());
                 assertTrue(failure.getMessage().contains("memory budget"), failure.getMessage());
             }
             assertEmpty(directory);

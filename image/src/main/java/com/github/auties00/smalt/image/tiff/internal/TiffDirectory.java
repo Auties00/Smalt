@@ -271,9 +271,9 @@ public final class TiffDirectory {
      */
     private void checkCount(int index) {
         var values = valueCount(index);
-        if (values > Integer.MAX_VALUE / 8) {
-            throw new MediaException.LimitExceeded("TIFF tag " + tag(index) + " has " + values + " values");
+        if (values < 0) {
+            throw new MediaException.Malformed("TIFF tag " + tag(index) + " has an invalid value count");
         }
-        LimitChecks.checkAllocation(file.limits(), values * 8);
+        LimitChecks.checkAllocation(file.limits(), values > Long.MAX_VALUE / 8 ? Long.MAX_VALUE : values * 8);
     }
 }

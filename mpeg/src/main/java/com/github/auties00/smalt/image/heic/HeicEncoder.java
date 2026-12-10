@@ -89,11 +89,7 @@ public final class HeicEncoder {
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
             LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
-            try {
-                return HeicStillEncoder.encode(picture, options);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding a HEIC image");
-            }
+            return HeicStillEncoder.encode(picture, options);
         }
     }
 
@@ -141,11 +137,7 @@ public final class HeicEncoder {
             for (var entry : auxiliary) {
                 LimitChecks.checkPicture(options.limits(), entry.picture().width(), entry.picture().height());
             }
-            try {
-                return HeicStillEncoder.encode(picture, options, auxiliary, null, null);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding a HEIC image");
-            }
+            return HeicStillEncoder.encode(picture, options, auxiliary, null, null);
         }
     }
 
@@ -203,11 +195,7 @@ public final class HeicEncoder {
         try (var _ = ParallelBands.operation()) {
             LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
             LimitChecks.checkPicture(gainMapOptions.limits(), gainMap.image().width(), gainMap.image().height());
-            try {
-                return HeicStillEncoder.encode(picture, options, List.of(), gainMap, gainMapOptions);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding a HEIC image");
-            }
+            return HeicStillEncoder.encode(picture, options, List.of(), gainMap, gainMapOptions);
         }
     }
 

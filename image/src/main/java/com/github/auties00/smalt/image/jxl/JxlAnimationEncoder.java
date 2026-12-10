@@ -10,7 +10,6 @@ import com.github.auties00.smalt.image.jxl.internal.encode.JxlBitWriter;
 import com.github.auties00.smalt.image.jxl.internal.encode.JxlImageEncoder;
 import com.github.auties00.smalt.image.jxl.internal.header.ExtraChannelInfo;
 import com.github.auties00.smalt.image.jxl.internal.header.ImageHeader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -165,7 +164,6 @@ public final class JxlAnimationEncoder {
      * @throws IllegalArgumentException if the frame is not of the canvas size, its channels, sample depth or color
      * model differ from the first frame's, or the duration is negative or longer than 2^32 - 1 milliseconds
      * @throws IllegalStateException if the animation is finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(Picture frame, Duration duration) {
         Objects.requireNonNull(frame, "frame");
@@ -184,10 +182,7 @@ public final class JxlAnimationEncoder {
         var end = Math.addExact(elapsedMicros, micros);
         var ticks = round(end) - round(elapsedMicros);
         try (var _ = ParallelBands.operation()) {
-            Guards.encoding("JPEG XL animation frame", () -> {
-                add(frame, ticks);
-                return null;
-            });
+            add(frame, ticks);
         }
         elapsedMicros = end;
     }
@@ -346,10 +341,8 @@ public final class JxlAnimationEncoder {
         }
         finished = true;
         try (var _ = ParallelBands.operation()) {
-            return Guards.encoding("JPEG XL animation", () -> {
-                flush(true);
-                return JxlEncoder.wrap(out.toByteArray(), options, null);
-            });
+            flush(true);
+            return JxlEncoder.wrap(out.toByteArray(), options, null);
         }
     }
 }

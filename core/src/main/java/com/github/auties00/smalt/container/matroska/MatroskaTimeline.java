@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.DemuxerOptions;
@@ -92,11 +93,6 @@ final class MatroskaTimeline implements AutoCloseable {
      * How many times over the segments a timeline may read between seeks.
      */
     private static final long READ_FACTOR = 4;
-
-    /**
-     * The least number of payload bytes a timeline may read between seeks.
-     */
-    private static final long MIN_READ_BUDGET = 4 << 20;
 
     /**
      * The largest number of frames read at the start of a hard-linked segment for its first key frame.
@@ -228,9 +224,10 @@ final class MatroskaTimeline implements AutoCloseable {
      * @param segments the segments, the file's own first
      * @param durationNanos the duration, or {@code -1}
      * @param editions the edition played
+     * @param limits the limits, whose {@link MediaLimits#maxBytes()} bounds the bytes read between seeks
      */
     private MatroskaTimeline(List<Track> tracks, List<Part> parts, List<Segment> segments, long durationNanos,
-                             List<ChapterEdition> editions) {
+                             List<ChapterEdition> editions, MediaLimits limits) {
         tracks = primedTracks(tracks, parts.getFirst());
         this.tracks = tracks;
         this.parts = parts;
@@ -250,7 +247,7 @@ final class MatroskaTimeline implements AutoCloseable {
             var length = segment.demuxer.rawSourceSize();
             size = length < 0 || size > Long.MAX_VALUE / 8 - length ? Long.MAX_VALUE / 8 : size + length;
         }
-        this.budget = Math.max(MIN_READ_BUDGET, size * READ_FACTOR);
+        this.budget = Math.max(limits.maxBytes(), size * READ_FACTOR);
         var tail = 0L;
         for (var track : tracks) {
             tail = Math.max(tail, track.timeBase().rescale(codecDelay(track), NANOS));
@@ -822,11 +819,11 @@ final class MatroskaTimeline implements AutoCloseable {
                 var edition = new ChapterEdition(chapters, true, false, played.names());
                 return new MatroskaTimeline(main.rawTracks(), List.copyOf(builder.parts),
                         List.copyOf(builder.segments), builder.offset,
-                        chapters.isEmpty() ? List.of() : List.of(edition));
+                        chapters.isEmpty() ? List.of() : List.of(edition), options.limits());
             }
             if (builder.chain()) {
                 return new MatroskaTimeline(main.rawTracks(), List.copyOf(builder.parts),
-                        List.copyOf(builder.segments), builder.offset, chainEditions(builder.parts));
+                        List.copyOf(builder.segments), builder.offset, chainEditions(builder.parts), options.limits());
             }
             builder.closeAll();
             return null;
@@ -901,7 +898,7 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @return the packet, or {@code null} after the last part
      * @throws MediaException.LimitExceeded if the parts read more than {@value #READ_FACTOR} times the size of the
-     * segments, or {@value #MIN_READ_BUDGET} bytes when that is more, since the start or the last seek
+     * segments, or {@link MediaLimits#maxBytes()} bytes when that is more, since the start or the last seek
      */
     Packet read() {
         if (filter == null) {
@@ -954,8 +951,9 @@ final class MatroskaTimeline implements AutoCloseable {
                 endPart();
             } else {
                 if (readBytes > budget) {
-                    throw new MediaException.LimitExceeded("the virtual timeline read more than " + budget
-                            + " bytes, " + READ_FACTOR + " times its segments, since the last seek");
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, readBytes, budget,
+                            "the virtual timeline read more than " + budget + " bytes since the last seek: the "
+                            + "larger of the byte limit and " + READ_FACTOR + " times the size of its segments");
                 }
                 process(packet);
             }

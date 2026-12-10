@@ -1265,7 +1265,7 @@ final class AvTranscode {
         OutputMuxer openMuxer() {
             var capacity = (videoPlan == null ? 0 : 1) + audioPlans.size() + subtitles.size();
             var container = options.container();
-            return new OutputMuxer(() -> container.createMuxer(sink), capacity);
+            return new OutputMuxer(() -> container.createMuxer(sink), capacity, shared.limits());
         }
 
         /**
@@ -1792,7 +1792,7 @@ final class AvTranscode {
             }
             for (var file : fileTracks(track)) {
                 if (!VideoDecoders.isSupported(file.codec())) {
-                    throw Artifacts.missingCodec(file.codec(), "decodable", Artifacts.decoderOf(file.codec()));
+                    throw Artifacts.missingProvider(file.codec(), "decodable", Artifacts.decoderOf(file.codec()));
                 }
             }
             var codec = pickEncoder(settings.codec(), container.videoCodecs(), VideoEncoders::isSupported, "video");
@@ -1871,7 +1871,7 @@ final class AvTranscode {
                     throw new IllegalArgumentException(container + " cannot carry " + codec.displayName());
                 }
                 if (!encodable.test(codec)) {
-                    throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
+                    throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
                 }
                 return codec;
             }
@@ -1884,7 +1884,7 @@ final class AvTranscode {
                 throw new IllegalArgumentException(container + " files cannot carry " + kind);
             }
             var first = preferred.getFirst();
-            throw Artifacts.missingCodec(first, "encodable", Artifacts.encoderOf(first));
+            throw Artifacts.missingProvider(first, "encodable", Artifacts.encoderOf(first));
         }
 
         /**
@@ -1937,7 +1937,7 @@ final class AvTranscode {
             }
             for (var file : fileTracks(track)) {
                 if (!AudioDecoders.isSupported(file.codec())) {
-                    throw Artifacts.missingCodec(file.codec(), "decodable", Artifacts.decoderOf(file.codec()));
+                    throw Artifacts.missingProvider(file.codec(), "decodable", Artifacts.decoderOf(file.codec()));
                 }
             }
             return new AudioPlan(track, false, pickEncoder(settings.codec(), container.audioCodecs(),
@@ -2216,7 +2216,7 @@ final class AvTranscode {
                     var length = reader.frameCount() * firstDuration;
                     expected = scaledMicros(Math.max(0, (end >= 0 ? Math.min(end, length) : length) - start));
                 }
-                try (var muxer = new OutputMuxer(() -> container.createMuxer(sink), 1)) {
+                try (var muxer = new OutputMuxer(() -> container.createMuxer(sink), 1, shared.limits())) {
                     var burnIn = settings.subtitleBurnIn().orElse(null);
                     if (burnIn != null && burnIn.cues().isEmpty()) {
                         throw new IllegalArgumentException("an animated image has no subtitle track to burn in");

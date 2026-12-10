@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
@@ -143,7 +144,7 @@ class HlsDiscontinuityTest {
                     #EXT-X-DISCONTINUITY
                     #EXTINF:2,
                     c.ts
-                    """), "");
+                    """, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var segments = playlist.segments();
             assertEquals(3, segments.size());
             assertEquals(List.of(7L, 8L, 9L), segments.stream().map(HlsPlaylist.Segment::discontinuity).toList());
@@ -170,7 +171,7 @@ class HlsDiscontinuityTest {
                     #EXT-X-PROGRAM-DATE-TIME:2026-01-01T02:00:00.000+0100
                     #EXTINF:2,
                     c.ts
-                    """), "");
+                    """, MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var micros = Instant.parse("2026-01-01T00:00:00.250Z").toEpochMilli() * 1000;
             assertEquals(List.of(HlsPlaylist.Segment.NO_DATE, micros, micros + 2_000_000, micros + 3_600_000_000L
                             - 250_000), playlist.segments().stream().map(HlsPlaylist.Segment::dateMicros).toList());
@@ -181,8 +182,8 @@ class HlsDiscontinuityTest {
                 "#EXT-X-DISCONTINUITY-SEQUENCE:9223372036854775807\n#EXT-X-DISCONTINUITY"})
         @DisplayName("reject a malformed or overflowing discontinuity sequence number")
         void malformed(String tag) {
-            var lines = HlsPlaylist.lines("#EXTM3U\n" + tag + "\n#EXTINF:1,\na.ts\n");
-            assertThrows(MediaException.Malformed.class, () -> HlsPlaylist.media(lines, ""));
+            var lines = HlsPlaylist.lines("#EXTM3U\n" + tag + "\n#EXTINF:1,\na.ts\n", MediaLimits.DEFAULT);
+            assertThrows(MediaException.Malformed.class, () -> HlsPlaylist.media(lines, "", MediaLimits.DEFAULT));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -191,7 +192,7 @@ class HlsDiscontinuityTest {
         void undatedForm(String date) {
             var playlist = HlsPlaylist.media(HlsPlaylist.lines("#EXTM3U\n#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z"
                     + "\n#EXTINF:1,\na.ts\n#EXT-X-PROGRAM-DATE-TIME:" + date + "\n#EXTINF:1,\nb.ts\n"
-                    + "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:05Z\n#EXTINF:1,\nc.ts\n"), "");
+                    + "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:05Z\n#EXTINF:1,\nc.ts\n", MediaLimits.DEFAULT), "", MediaLimits.DEFAULT);
             var micros = Instant.parse("2026-01-01T00:00:00Z").toEpochMilli() * 1000;
             assertEquals(List.of(micros, HlsPlaylist.Segment.NO_DATE, micros + 5_000_000), playlist.segments()
                     .stream().map(HlsPlaylist.Segment::dateMicros).toList());

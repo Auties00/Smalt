@@ -257,14 +257,9 @@ public final class MatroskaDemuxer implements Demuxer {
     private static final int MAX_PEEKED_FRAMES = 512;
 
     /**
-     * The largest number of tracks accepted.
+     * The largest number of elements a scan for the next cluster walks.
      */
-    private static final int MAX_TRACKS = 1024;
-
-    /**
-     * The largest number of top-level elements walked before the first cluster.
-     */
-    private static final int MAX_HEADER_ELEMENTS = 1 << 16;
+    private static final int MAX_SCANNED_ELEMENTS = 1 << 16;
 
     /**
      * The largest number of further {@code SeekHead} elements followed from the first.
@@ -1041,7 +1036,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the segment data size, or {@link EbmlCursor#UNKNOWN_SIZE}
      */
     private long enterSegment() {
-        for (var skipped = 0; skipped < MAX_HEADER_ELEMENTS; skipped++) {
+        for (var skipped = 1; ; skipped++) {
+            LimitChecks.checkEntries(limits, skipped, "elements before the Matroska Segment");
             if (reader.atEnd()) {
                 throw new MediaException.Malformed("Matroska file has no Segment");
             }
@@ -1055,7 +1051,6 @@ public final class MatroskaDemuxer implements Demuxer {
             }
             reader.skip(size);
         }
-        throw new MediaException.Malformed("Matroska file has no Segment");
     }
 
     /**
@@ -1065,7 +1060,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the absolute offset of the first cluster, or {@code -1} when the segment has none
      */
     private long readSegmentHeader(SegmentHeader header) {
-        for (var count = 0; count < MAX_HEADER_ELEMENTS; count++) {
+        for (var count = 1; ; count++) {
+            LimitChecks.checkEntries(limits, count, "elements before the first Matroska Cluster");
             var position = reader.position();
             if (position >= segmentEnd || reader.atEnd()) {
                 return -1;
@@ -1106,7 +1102,6 @@ public final class MatroskaDemuxer implements Demuxer {
                 default -> reader.skip(size);
             }
         }
-        throw new MediaException.LimitExceeded("more than " + MAX_HEADER_ELEMENTS + " elements before the first Cluster");
     }
 
     /**
@@ -1284,9 +1279,7 @@ public final class MatroskaDemuxer implements Demuxer {
             if (element.id() != EbmlIds.TRACK_ENTRY) {
                 continue;
             }
-            if (entries.size() >= MAX_TRACKS) {
-                throw new MediaException.LimitExceeded("more than " + MAX_TRACKS + " tracks");
-            }
+            LimitChecks.checkEntries(limits, entries.size() + 1L, "Matroska tracks");
             var entry = MatroskaTrackEntry.parse(element.payload(), limits);
             if (entry.number <= 0 || entry.number > Integer.MAX_VALUE) {
                 throw new MediaException.Malformed("invalid track number " + entry.number);
@@ -1780,8 +1773,8 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @throws MediaException.Malformed {@inheritDoc}
      * @throws MediaException.LimitExceeded if the parts of a virtual timeline read more than four times the size of
-     * its segments (and more than 4 MiB) since the demuxer was created or last sought, as an edition of many short
-     * chapters can make them
+     * its segments, and more than {@link MediaLimits#maxBytes()}, since the demuxer was created or last sought, as an
+     * edition of many short chapters can make them
      * @throws MediaException.Io {@inheritDoc}
      */
     @Override
@@ -2219,7 +2212,7 @@ public final class MatroskaDemuxer implements Demuxer {
     private long scanCluster(long position) {
         var cursor = scanner();
         var limit = sourceSize >= 0 ? Math.min(sourceSize, segmentEnd) : segmentEnd;
-        for (var skipped = 0; skipped < MAX_HEADER_ELEMENTS; skipped++) {
+        for (var skipped = 0; skipped < MAX_SCANNED_ELEMENTS; skipped++) {
             if (position + 2 > limit) {
                 return -1;
             }

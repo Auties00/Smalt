@@ -217,12 +217,7 @@ public final class XmpPacket {
     public static XmpPacket parse(String xml) {
         Objects.requireNonNull(xml, "xml");
         var trimmed = trimPadding(xml);
-        XmlReader.Element root;
-        try {
-            root = XmlReader.parse(trimmed);
-        } catch (StackOverflowError error) {
-            throw new MediaException.Malformed("XMP packet nests too deeply");
-        }
+        var root = XmlReader.parse(trimmed);
         var rdf = findRdf(root, 0);
         if (rdf == null) {
             throw new MediaException.Malformed("XMP packet without an rdf:RDF element");

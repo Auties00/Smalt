@@ -300,17 +300,16 @@ public final class Mp4Muxer implements Muxer {
      *
      * @param output the sink to write; not closed by this muxer
      * @param options the muxer options
-     * @throws MediaException.Unsupported if the sink is not seekable and the options disable fast
-     * start, which patches the file after its media data
+     * @throws IllegalArgumentException if the sink is not {@linkplain MediaSink#isSeekable() seekable} and the
+     * options disable fast start, which patches the file after its media data
      * @throws MediaException.Io if the sink position cannot be read
      */
     public Mp4Muxer(MediaSink output, Mp4MuxerOptions options) {
         this.output = Objects.requireNonNull(output, "output");
         this.options = Objects.requireNonNull(options, "options");
         if (!options.fastStart() && !output.isSeekable()) {
-            throw new MediaException.Unsupported.Feature("non-seekable output",
-                    "an MP4 file without fast start patches its header after the media data, so it needs a seekable "
-                            + "output: enable fast start or write to a seekable sink");
+            throw new IllegalArgumentException("an MP4 file without fast start patches its header after the media "
+                    + "data, so it needs a seekable sink: enable fast start or write to a seekable sink");
         }
         this.tracks = new ArrayList<>();
         this.planning = false;

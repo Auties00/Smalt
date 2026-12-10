@@ -215,8 +215,9 @@ class HlsSampleAesTest {
         }
         var encrypted = new Presentation(playlist.toString(), files);
         var clear = read(new Presentation(clearPlaylist.toString(), clearFiles));
-        var exception = assertThrows(MediaException.Unsupported.class, () -> read(encrypted));
-        assertTrue(exception.getMessage().contains("com.apple.streamingkeydelivery"), exception.getMessage());
+        var exception = assertThrows(MediaException.MissingKey.class, () -> read(encrypted));
+        assertEquals(java.util.Optional.of("com.apple.streamingkeydelivery"), exception.keyFormat());
+        assertTrue(exception.keyId().isEmpty());
         var keyed = options(files).toBuilder().decryptionKeys(DecryptionKeys.single(KEY_B)).build();
         assertEquals(clear.packets(), read(encrypted, keyed).packets());
         // the options' key wins over an identity URI naming another key

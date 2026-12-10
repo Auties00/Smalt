@@ -928,15 +928,15 @@ final class MatroskaTrackEntry {
      * @param encoding the encryption
      * @return the cipher
      * @throws MediaException.MissingKey if the keys do not know the key
-     * @throws MediaException.Unsupported if the key the keys return is not 16 bytes long
+     * @throws IllegalStateException if the key the keys return is not 16 bytes long
      */
     private CencCipher cipher(ContentEncoding encoding) {
         if (cipher == null) {
             var key = keys.find(encoding.keyId().clone()).orElseThrow(() -> new MediaException.MissingKey(
                     encoding.keyId(), "no decryption key for key ID " + HexFormat.of().formatHex(encoding.keyId())));
             if (key.length != 16) {
-                throw new MediaException.Unsupported.Feature("matroska encryption", "the key of key ID "
-                        + HexFormat.of().formatHex(encoding.keyId()) + " is " + key.length + " bytes, not 16");
+                throw new IllegalStateException("the decryption keys returned a key of " + key.length
+                        + " bytes, not 16, for key ID " + HexFormat.of().formatHex(encoding.keyId()));
             }
             cipher = new CencCipher(key);
         }

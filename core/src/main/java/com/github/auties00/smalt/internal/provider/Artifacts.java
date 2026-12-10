@@ -146,18 +146,19 @@ public final class Artifacts {
     }
 
     /**
-     * Builds the failure raised when no provider handles a container format.
+     * Builds the failure raised when no provider handles a container format, naming the missing artifact when one
+     * implements it.
      *
-     * @param format the short name of the container format
+     * @param format the container format, {@link ContainerFormat#OTHER} for one the enum does not name
+     * @param name the short name of the container format
      * @param what what was attempted, completing the sentence "the format is not ..." (for example
      * {@code "demuxable"})
      * @param artifact the artifact id that implements the format, or {@code null}
      * @return the exception to throw
      */
-    public static MediaException.Unsupported.Feature unsupportedContainer(String format, String what, String artifact) {
-        // TODO: a container that a missing artifact implements is reported as a feature until the exception model
-        //  settles how a missing container provider is typed; containerOf names no artifact today.
-        return new MediaException.Unsupported.Feature(format, message(format, what, artifact));
+    public static MediaException.Unsupported.MissingProvider missingProvider(ContainerFormat format, String name,
+            String what, String artifact) {
+        return new MediaException.Unsupported.MissingProvider(format, message(name, what, artifact), artifact);
     }
 
     /**
@@ -170,8 +171,9 @@ public final class Artifacts {
      * @param artifact the artifact id that implements the codec, or {@code null}
      * @return the exception to throw
      */
-    public static MediaException.Unsupported.MissingCodec missingCodec(Codec codec, String what, String artifact) {
-        return new MediaException.Unsupported.MissingCodec(codec, message(codec.displayName(), what, artifact),
+    public static MediaException.Unsupported.MissingProvider missingProvider(Codec codec, String what,
+            String artifact) {
+        return new MediaException.Unsupported.MissingProvider(codec, message(codec.displayName(), what, artifact),
                 artifact);
     }
 
@@ -185,9 +187,9 @@ public final class Artifacts {
      * @param artifact the artifact id that implements the format, or {@code null}
      * @return the exception to throw
      */
-    public static MediaException.Unsupported.MissingCodec missingCodec(ImageFormat format, String what,
+    public static MediaException.Unsupported.MissingProvider missingProvider(ImageFormat format, String what,
             String artifact) {
-        return new MediaException.Unsupported.MissingCodec(format, message(nameOf(format), what, artifact),
+        return new MediaException.Unsupported.MissingProvider(format, message(nameOf(format), what, artifact),
                 artifact);
     }
 

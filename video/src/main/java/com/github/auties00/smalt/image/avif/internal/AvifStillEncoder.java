@@ -379,7 +379,7 @@ public final class AvifStillEncoder {
      *
      * @param pages the pages, at least one
      * @return the file
-     * @throws MediaException.LimitExceeded if a picture exceeds its limits, the encoder runs out of memory, or
+     * @throws MediaException.LimitExceeded if a picture exceeds its limits, or
      * {@link #encode(List, GainMap, AvifEncoderOptions)} throws it
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      */
@@ -388,11 +388,7 @@ public final class AvifStillEncoder {
             for (var page : pages) {
                 LimitChecks.checkPicture(page.options().limits(), page.picture().width(), page.picture().height());
             }
-            try {
-                return encode(pages, null, null);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding an AVIF image");
-            }
+            return encode(pages, null, null);
         }
     }
 

@@ -74,7 +74,7 @@ public final class AudioEncoders {
         }
         var provider = provider(codec);
         if (provider == null) {
-            throw Artifacts.missingCodec(codec, "encodable", Artifacts.encoderOf(codec));
+            throw Artifacts.missingProvider(codec, "encodable", Artifacts.encoderOf(codec));
         }
         return provider.createEncoder(codec, options);
     }

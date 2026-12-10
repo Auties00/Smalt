@@ -117,8 +117,6 @@ public final class HeicImageCodec implements HeifImageCodec {
             return operation.get();
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding a HEIC image");
         } catch (RegionOutsideImageException exception) {
             throw exception;
         } catch (RuntimeException exception) {

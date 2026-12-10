@@ -159,8 +159,6 @@ public final class AvifDecoder {
             return AvifFiles.probe(source, MediaLimits.DEFAULT);
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while probing an AVIF file");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed AVIF file", exception);
         }
@@ -209,8 +207,6 @@ public final class AvifDecoder {
             return AvifFiles.decode(source, options);
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding an AVIF file");
         } catch (RegionOutsideImageException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -352,8 +348,6 @@ public final class AvifDecoder {
             return operation.get();
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding an AVIF file");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed AVIF file", exception);
         }
@@ -400,8 +394,6 @@ public final class AvifDecoder {
             return AvifFiles.openAnimation(source, options);
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while opening an AVIF animation");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed AVIF file", exception);
         }
@@ -460,8 +452,6 @@ public final class AvifDecoder {
             return HeifPages.open(source, options, ImageFormat.AVIF);
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while opening the pages of an AVIF file");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed AVIF file", exception);
         }

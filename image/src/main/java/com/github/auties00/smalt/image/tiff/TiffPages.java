@@ -110,7 +110,6 @@ public final class TiffPages implements PageReader {
      * @throws IndexOutOfBoundsException if {@code index} is out of range
      * @throws MediaException.Malformed if the directory has a tag of an invalid type
      * @throws MediaException.LimitExceeded if a tag's values exceed the byte limit, or reading
-     * them runs out of memory
      * @throws MediaException.Io if reading the source fails
      */
     public TiffPage page(int index) {

@@ -6,10 +6,11 @@ import com.github.auties00.smalt.internal.check.Checks;
 /**
  * Holds the resource bounds a decoder or demuxer enforces on a single input.
  *
- * <p>Decoders compare every size a header declares against these bounds before allocating, and
- * raise {@link MediaException.LimitExceeded} when one is exceeded. This protects callers that
- * process untrusted input from decompression bombs: a few bytes of header claiming a
- * gigapixel image, millions of frames, or thousands of channels.
+ * <p>Decoders compare every size a header declares against these bounds before allocating, and every count and
+ * nesting level of a structure before building it, and raise {@link MediaException.LimitExceeded} when one is
+ * exceeded. This protects callers that process untrusted input from decompression bombs: a few bytes of header
+ * claiming a gigapixel image, millions of frames, thousands of channels, or a manifest that expands into billions of
+ * segments.
  *
  * <p>Instances are immutable and thread-safe; create them with {@link #builder()} or a preset such
  * as {@link #defaults()}.
@@ -18,20 +19,26 @@ public final class MediaLimits {
     /**
      * The limits applied when a caller supplies none, the instance {@link #defaults()} returns.
      */
-    public static final MediaLimits DEFAULT = new MediaLimits(16_384, 128L * 1024 * 1024, 1_000_000, 64, 1L << 30);
+    public static final MediaLimits DEFAULT = new MediaLimits(16_384, 128L * 1024 * 1024, 1_000_000, 64, 1L << 30,
+            1 << 20, 64);
 
     private final int maxDimension;
     private final long maxPixels;
     private final int maxFrames;
     private final int maxChannels;
     private final long maxBytes;
+    private final int maxEntries;
+    private final int maxDepth;
 
-    private MediaLimits(int maxDimension, long maxPixels, int maxFrames, int maxChannels, long maxBytes) {
+    private MediaLimits(int maxDimension, long maxPixels, int maxFrames, int maxChannels, long maxBytes,
+                        int maxEntries, int maxDepth) {
         this.maxDimension = maxDimension;
         this.maxPixels = maxPixels;
         this.maxFrames = maxFrames;
         this.maxChannels = maxChannels;
         this.maxBytes = maxBytes;
+        this.maxEntries = maxEntries;
+        this.maxDepth = maxDepth;
     }
 
     /**
@@ -100,6 +107,30 @@ public final class MediaLimits {
         return maxBytes;
     }
 
+    /**
+     * {@return the largest accepted number of entries of one structure of an input: the tracks of a file, the
+     * segments or lines of a playlist, the links of a manifest, the elements of a header or the values of a tag;
+     * positive; 1048576 by default}
+     *
+     * <p>Where the specification of a format fixes a maximum of its own, an input above that maximum is malformed
+     * whatever this bound is.
+     */
+    public int maxEntries() {
+        return maxEntries;
+    }
+
+    /**
+     * {@return the largest accepted nesting depth of one structure of an input, such as nested boxes, elements,
+     * links or references; positive; 64 by default}
+     *
+     * <p>Where the specification of a format bounds the nesting itself, an input nested deeper is malformed whatever
+     * this bound is. Parsers of nested structures may recurse once per level, so a bound far above the default needs
+     * a correspondingly larger thread stack.
+     */
+    public int maxDepth() {
+        return maxDepth;
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof MediaLimits that
@@ -107,7 +138,9 @@ public final class MediaLimits {
                 && maxPixels == that.maxPixels
                 && maxFrames == that.maxFrames
                 && maxChannels == that.maxChannels
-                && maxBytes == that.maxBytes;
+                && maxBytes == that.maxBytes
+                && maxEntries == that.maxEntries
+                && maxDepth == that.maxDepth;
     }
 
     @Override
@@ -116,13 +149,16 @@ public final class MediaLimits {
         result = 31 * result + Long.hashCode(maxPixels);
         result = 31 * result + Integer.hashCode(maxFrames);
         result = 31 * result + Integer.hashCode(maxChannels);
-        return 31 * result + Long.hashCode(maxBytes);
+        result = 31 * result + Long.hashCode(maxBytes);
+        result = 31 * result + Integer.hashCode(maxEntries);
+        return 31 * result + Integer.hashCode(maxDepth);
     }
 
     @Override
     public String toString() {
         return "MediaLimits[maxDimension=" + maxDimension + ", maxPixels=" + maxPixels + ", maxFrames=" + maxFrames
-                + ", maxChannels=" + maxChannels + ", maxBytes=" + maxBytes + "]";
+                + ", maxChannels=" + maxChannels + ", maxBytes=" + maxBytes + ", maxEntries=" + maxEntries
+                + ", maxDepth=" + maxDepth + "]";
     }
 
     /**
@@ -137,6 +173,8 @@ public final class MediaLimits {
         private int maxFrames;
         private int maxChannels;
         private long maxBytes;
+        private int maxEntries;
+        private int maxDepth;
 
         private Builder(MediaLimits limits) {
             this.maxDimension = limits.maxDimension;
@@ -144,6 +182,8 @@ public final class MediaLimits {
             this.maxFrames = limits.maxFrames;
             this.maxChannels = limits.maxChannels;
             this.maxBytes = limits.maxBytes;
+            this.maxEntries = limits.maxEntries;
+            this.maxDepth = limits.maxDepth;
         }
 
         /**
@@ -203,6 +243,28 @@ public final class MediaLimits {
         }
 
         /**
+         * Sets the largest accepted number of entries of one structure; see {@link MediaLimits#maxEntries()}.
+         *
+         * @param maxEntries the value
+         * @return this builder
+         */
+        public Builder maxEntries(int maxEntries) {
+            this.maxEntries = maxEntries;
+            return this;
+        }
+
+        /**
+         * Sets the largest accepted nesting depth of one structure; see {@link MediaLimits#maxDepth()}.
+         *
+         * @param maxDepth the value
+         * @return this builder
+         */
+        public Builder maxDepth(int maxDepth) {
+            this.maxDepth = maxDepth;
+            return this;
+        }
+
+        /**
          * Builds the limits.
          *
          * @return the limits
@@ -214,7 +276,9 @@ public final class MediaLimits {
                     Checks.positive("maximum pixel count", maxPixels),
                     Checks.positive("maximum frame count", maxFrames),
                     Checks.positive("maximum channel count", maxChannels),
-                    Checks.positive("maximum buffer size", maxBytes));
+                    Checks.positive("maximum buffer size", maxBytes),
+                    Checks.positive("maximum entry count", maxEntries),
+                    Checks.positive("maximum nesting depth", maxDepth));
         }
     }
 }

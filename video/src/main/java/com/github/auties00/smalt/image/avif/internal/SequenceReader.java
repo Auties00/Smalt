@@ -301,8 +301,6 @@ public final class SequenceReader implements AnimationReader {
             return frame;
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding an AVIF sequence");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed AVIF sequence", exception);
         }
@@ -379,8 +377,6 @@ public final class SequenceReader implements AnimationReader {
             seekFrom(Math.max(0, micros));
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while seeking an AVIF sequence");
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("malformed AVIF sequence", exception);
         }

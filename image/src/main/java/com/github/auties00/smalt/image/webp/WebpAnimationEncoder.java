@@ -9,7 +9,6 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.webp.internal.anim.AnimationEncoderCore;
 import com.github.auties00.smalt.image.webp.internal.anim.FrameEncoder;
 import com.github.auties00.smalt.internal.provider.image.WebpAnimationWriter;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -158,7 +157,6 @@ public final class WebpAnimationEncoder {
      * duration is out of range
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(RgbaPicture frame, int durationMillis) {
         try (var _ = ParallelBands.operation(operation)) {
@@ -173,10 +171,7 @@ public final class WebpAnimationEncoder {
             if (durationMillis < 0 || durationMillis >= AnimationEncoderCore.MAX_DURATION) {
                 throw new IllegalArgumentException("duration " + durationMillis + " is outside 0..16777215");
             }
-            Guards.encoding("WebP animation", () -> {
-                core.add(frame.pixels(), frame.stride(), frame.hasAlpha(), lastDuration);
-                return null;
-            });
+            core.add(frame.pixels(), frame.stride(), frame.hasAlpha(), lastDuration);
             lastDuration = durationMillis;
             hasFrames = true;
         }
@@ -196,7 +191,6 @@ public final class WebpAnimationEncoder {
      * duration is negative, or the delay exceeds 16777215 milliseconds
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(Picture frame, Duration duration) {
         Objects.requireNonNull(frame, "frame");
@@ -214,7 +208,6 @@ public final class WebpAnimationEncoder {
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      * @throws MediaException.Io if writing the sink fails
      */
@@ -231,7 +224,6 @@ public final class WebpAnimationEncoder {
      *
      * @return the WebP file
      * @throws IllegalStateException if no frame was added or the encoder is already finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      */
     public byte[] finish() {
@@ -243,14 +235,12 @@ public final class WebpAnimationEncoder {
                 throw new IllegalStateException("no frame was added");
             }
             finished = true;
-            return Guards.encoding("WebP animation", () -> {
-                var file = core.finish(lastDuration);
-                if (iccProfile == null && exif == null && xmp == null) {
-                    return file;
-                }
-                return WebpContainer.rebuild(file, exif != null, exif, iccProfile != null, iccProfile, xmp != null,
-                        xmp);
-            });
+            var file = core.finish(lastDuration);
+            if (iccProfile == null && exif == null && xmp == null) {
+                return file;
+            }
+            return WebpContainer.rebuild(file, exif != null, exif, iccProfile != null, iccProfile, xmp != null,
+                    xmp);
         }
     }
 

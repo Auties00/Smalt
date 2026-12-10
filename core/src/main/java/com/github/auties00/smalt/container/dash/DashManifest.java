@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.internal.SegmentSource;
 import com.github.auties00.smalt.container.internal.Uris;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.internal.xml.XmlReader;
@@ -69,19 +70,9 @@ final class DashManifest {
     private static final int MAX_LINK_DEPTH = 5;
 
     /**
-     * The most remote elements one manifest may resolve.
-     */
-    private static final int MAX_LINKS = 256;
-
-    /**
      * The most alternative base URLs kept for one element.
      */
     private static final int MAX_BASE_URLS = 8;
-
-    /**
-     * The most segments one representation may list.
-     */
-    private static final int MAX_SEGMENTS = 1 << 16;
 
     /**
      * The scheme of the trick-play property, whose adaptation sets are read only by trick play.
@@ -302,9 +293,11 @@ final class DashManifest {
      * @param periodStart the period start, in microseconds
      * @param periodLength the period duration, or -1 when unknown
      * @param window the window of a dynamic manifest, or {@code null}
+     * @param limits bounds the segments listed
      */
     private record Scope(XmlReader.Element period, XmlReader.Element set, XmlReader.Element element,
-                         List<String> bases, double baseOffset, long periodStart, long periodLength, Window window) {
+                         List<String> bases, double baseOffset, long periodStart, long periodLength, Window window,
+                         MediaLimits limits) {
         /**
          * {@return the representation, its adaptation set and its period, lowest first}
          */
@@ -375,10 +368,7 @@ final class DashManifest {
             if (href.equals(RESOLVE_TO_ZERO) || depth >= MAX_LINK_DEPTH) {
                 return List.of();
             }
-            if (++count[0] > MAX_LINKS) {
-                throw new MediaException.LimitExceeded("a DASH manifest of more than " + MAX_LINKS
-                        + " remote elements");
-            }
+            LimitChecks.checkEntries(context.limits(), ++count[0], "remote elements of a DASH manifest");
             var uri = Uris.resolve(context.uri(), href);
             var remote = context.remote().computeIfAbsent(uri + "#" + element.name(),
                     key -> remote(uri, element.name(), context));
@@ -509,7 +499,7 @@ final class DashManifest {
                         continue;
                     }
                     var scope = new Scope(period, set, element, baseUrls(setBases, element),
-                            setOffset + baseOffset(element), start, length, window);
+                            setOffset + baseOffset(element), start, length, window, context.limits());
                     representations.add(representation(scope, periods.size(), setGroups[position], dynamic,
                             context.now() != null));
                 }
@@ -985,7 +975,7 @@ final class DashManifest {
         var end = timing.end();
         if (timeline != null) {
             var nominal = -1L;
-            for (var entry : timeline(timeline, end)) {
+            for (var entry : timeline(timeline, end, scope.limits())) {
                 nominal = Math.max(nominal, entry.duration());
                 for (var count = 0L; count <= entry.repeat() && number <= endNumber; count++, number++) {
                     var time = entry.time() + count * entry.duration();
@@ -999,14 +989,14 @@ final class DashManifest {
                     var start = timing.micros(time);
                     if (entry.sequence() == 0) {
                         add(segments, new Segment(part(scope.bases(), substitute(media, element, number, time, 0),
-                                null), time, 0, start, segmentEnd));
+                                null), time, 0, start, segmentEnd), scope.limits());
                     }
                     for (var sub = 1; sub <= entry.sequence(); sub++) {
                         // the segments of a sequence share its time; their own times are known from their media
                         var span = segmentEnd - start;
                         add(segments, new Segment(part(scope.bases(), substitute(media, element, number, time, sub),
                                 null), time, sub, start + span * (sub - 1) / entry.sequence(),
-                                start + span * sub / entry.sequence()));
+                                start + span * sub / entry.sequence()), scope.limits());
                     }
                 }
             }
@@ -1040,14 +1030,12 @@ final class DashManifest {
             throw new MediaException.Unsupported.Feature("dash", "a live manifest that addresses segments by duration "
                     + "without an availability start time and a publish time");
         }
-        if (count - firstIndex > MAX_SEGMENTS) {
-            throw new MediaException.LimitExceeded("a DASH representation of more than " + MAX_SEGMENTS + " segments");
-        }
+        LimitChecks.checkEntries(scope.limits(), count - firstIndex, "segments of a DASH representation");
         number = Math.addExact(number, firstIndex);
         for (var index = firstIndex; index < count && number <= endNumber; index++, number++) {
             var time = timing.pto() + index * duration;
             add(segments, new Segment(part(scope.bases(), substitute(media, element, number, time, 0), null), time, 0,
-                    timing.micros(time), timing.micros(time + duration)));
+                    timing.micros(time), timing.micros(time + duration)), scope.limits());
         }
         return duration;
     }
@@ -1070,7 +1058,7 @@ final class DashManifest {
         var duration = number(inherited(levels, "SegmentList", "duration"), -1);
         var times = new ArrayList<long[]>();
         if (timeline != null) {
-            for (var entry : timeline(timeline, timing.end())) {
+            for (var entry : timeline(timeline, timing.end(), scope.limits())) {
                 for (var count = 0L; count <= entry.repeat() && times.size() < urls.size(); count++) {
                     var time = entry.time() + count * entry.duration();
                     times.add(new long[]{time, time + entry.duration()});
@@ -1092,7 +1080,7 @@ final class DashManifest {
                 segment = new Segment(part, index, 0, -1, -1);
             }
             if (segment.endMicros() < 0 || timing.available(segment.endMicros())) {
-                add(segments, segment);
+                add(segments, segment, scope.limits());
             }
         }
         return duration;
@@ -1115,12 +1103,13 @@ final class DashManifest {
      *
      * @param timeline the {@code SegmentTimeline} element
      * @param end the media time the period ends at, or {@link Long#MAX_VALUE} when unknown
+     * @param limits bounds the segments listed
      * @return the entries
      * @throws MediaException.Malformed if an entry has no positive duration
      * @throws MediaException.Unsupported if an entry repeats to the end of a period of unknown length
      * @throws MediaException.LimitExceeded if the timeline lists too many segments
      */
-    private static List<Entry> timeline(XmlReader.Element timeline, long end) {
+    private static List<Entry> timeline(XmlReader.Element timeline, long end, MediaLimits limits) {
         var entries = children(timeline, "S");
         var out = new ArrayList<Entry>();
         var time = 0L;
@@ -1135,9 +1124,10 @@ final class DashManifest {
                 throw new MediaException.Malformed("a DASH segment timeline entry without a positive duration");
             }
             var sequence = number(s.attribute("", "k"), 1);
-            if (sequence == 0 || sequence > MAX_SEGMENTS) {
+            if (sequence <= 0) {
                 throw new MediaException.Malformed("a DASH segment sequence of " + sequence + " segments");
             }
+            LimitChecks.checkEntries(limits, sequence, "segments of a DASH segment sequence");
             var repeat = signed(s.attribute("", "r"));
             if (repeat < 0) {
                 var stop = index + 1 < entries.size() && entries.get(index + 1).attribute("", "t") != null
@@ -1149,10 +1139,7 @@ final class DashManifest {
                 repeat = Math.max(0, (stop - time + duration - 1) / duration - 1);
             }
             total = Math.addExact(total, Math.multiplyExact(repeat + 1, sequence));
-            if (total > MAX_SEGMENTS) {
-                throw new MediaException.LimitExceeded("a DASH representation of more than " + MAX_SEGMENTS
-                        + " segments");
-            }
+            LimitChecks.checkEntries(limits, total, "segments of a DASH representation");
             out.add(new Entry(time, duration, repeat, sequence == 1 && s.attribute("", "k") == null ? 0 : sequence));
             time = Math.addExact(time, Math.multiplyExact(repeat + 1, duration));
         }
@@ -1164,13 +1151,11 @@ final class DashManifest {
      *
      * @param segments the segments of the representation listed so far
      * @param segment the segment added
+     * @param limits bounds the segments listed
      * @throws MediaException.LimitExceeded if the representation lists too many segments
      */
-    private static void add(List<Segment> segments, Segment segment) {
-        if (segments.size() >= MAX_SEGMENTS) {
-            throw new MediaException.LimitExceeded("a DASH representation of more than " + MAX_SEGMENTS
-                    + " segments");
-        }
+    private static void add(List<Segment> segments, Segment segment, MediaLimits limits) {
+        LimitChecks.checkEntries(limits, segments.size() + 1L, "segments of a DASH representation");
         segments.add(segment);
     }
 

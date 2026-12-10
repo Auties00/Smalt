@@ -191,7 +191,7 @@ class TiffStructureTest {
         }
 
         @Test
-        @DisplayName("rejects directories and values outside the input and values over the policy's maximum")
+        @DisplayName("rejects directories and values outside the input and values over the byte limit")
         void bounds() {
             var bytes = new Builder(false).entry(1, TiffTypes.BYTE, 100, 4000).build(1);
             var input = TiffInput.of(bytes);
@@ -201,10 +201,10 @@ class TiffStructureTest {
             var ifd = Ifd.read(input, 0, header, 8, Ifd.Policy.STRICT);
             assertThrows(MediaException.Malformed.class, () -> ifd.value(0, MediaLimits.DEFAULT));
             var large = new Builder(false).entry(1, TiffTypes.BYTE, 64, new byte[64]).build(1);
-            var tiny = new Ifd.Policy(16, true, 1, 32);
-            var limited = Ifd.read(TiffInput.of(large), 0, header, 8, tiny);
-            assertThrows(MediaException.LimitExceeded.class, () -> limited.value(0, MediaLimits.DEFAULT));
-            assertThrows(IllegalArgumentException.class, () -> new Ifd.Policy(16, true, 2, 32));
+            var limited = Ifd.read(TiffInput.of(large), 0, header, 8, new Ifd.Policy(16, true, 1));
+            assertThrows(MediaException.LimitExceeded.class,
+                    () -> limited.value(0, MediaLimits.builder().maxBytes(32).build()));
+            assertThrows(IllegalArgumentException.class, () -> new Ifd.Policy(16, true, 2));
             // a count that runs past the end of the input invalidates the first value too, although its bytes exist
             var counted = new Builder(true).entry(262, TiffTypes.SHORT, 0x7FFF0001L, 4).build(1);
             var countedInput = TiffInput.of(counted);

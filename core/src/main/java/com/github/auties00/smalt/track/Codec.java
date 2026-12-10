@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.track;
 
+import com.github.auties00.smalt.MediaFormat;
+
 import java.util.OptionalInt;
 
 /**
@@ -14,7 +16,7 @@ import java.util.OptionalInt;
  *
  * <p>Instances are immutable and thread-safe.
  */
-public enum Codec {
+public enum Codec implements MediaFormat {
     /**
      * ITU-T H.264 / MPEG-4 AVC.
      */

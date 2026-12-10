@@ -38,7 +38,6 @@ import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.internal.subtitle.AssFile;
@@ -261,8 +260,7 @@ public final class Containers {
      * @return the demuxer, which the caller closes
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.Malformed if the container is corrupt
-     * @throws MediaException.LimitExceeded if a size the container declares exceeds the limits, or reading its
-     * structure runs out of memory or stack
+     * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static Demuxer openDemuxer(MediaSource source) {
@@ -278,13 +276,12 @@ public final class Containers {
      * @return the demuxer, which the caller closes
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.Malformed if the container is corrupt
-     * @throws MediaException.LimitExceeded if a size the container declares exceeds the limits, or reading its
-     * structure runs out of memory or stack
+     * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
      * @throws MediaException.Io if reading the source fails
      */
     public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) {
         Objects.requireNonNull(options, "options");
-        return Guards.bounded("container", () -> open(source, options));
+        return open(source, options);
     }
 
     /**
@@ -315,7 +312,7 @@ public final class Containers {
                 : provider(format, detection.name(), ContainerProvider::demuxes);
         if (provider == null) {
             var name = detection.name();
-            throw Artifacts.unsupportedContainer(name, "demuxable", missingArtifact(format, name));
+            throw Artifacts.missingProvider(format, name, "demuxable", missingArtifact(format, name));
         }
         return Objects.requireNonNull(provider.openDemuxer(source, options), "the demuxer a provider opens");
     }
@@ -540,7 +537,7 @@ public final class Containers {
     private static Muxer openProvided(ContainerFormat format, String name, MediaSink output) {
         var provider = provider(format, name, ContainerProvider::muxes);
         if (provider == null) {
-            throw Artifacts.unsupportedContainer(name, "writable", missingArtifact(format, name));
+            throw Artifacts.missingProvider(format, name, "writable", missingArtifact(format, name));
         }
         return Objects.requireNonNull(provider.openMuxer(output), "the muxer a provider opens");
     }

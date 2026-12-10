@@ -6,7 +6,6 @@ import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.container.mp4.RemuxOptions;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -71,9 +70,8 @@ class SinkMuxingTest {
         com.github.auties00.smalt.testkit.validate.Validators.assertValid("sink-fast-start.mp4", stream.toByteArray());
         assertArrayEquals(memory.toByteArray(), stream.toByteArray());
         var progressive = Mp4MuxerOptions.mp4().toBuilder().fastStart(false).build();
-        var failure = assertThrows(MediaException.Unsupported.Feature.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> new Mp4Muxer(MediaSink.of(new ByteArrayOutputStream()), progressive));
-        assertEquals("non-seekable output", failure.feature());
     }
 
     @Test

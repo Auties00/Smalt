@@ -71,7 +71,8 @@ class AlphaVideoDecoderTest {
                 throw new MediaException.Unsupported.Feature("test", "unsupported test packet");
             }
             if ((packet.data()[0] & 0xFF) == 0xED) {
-                throw new MediaException.LimitExceeded("test packet over the limits");
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, 2, 1,
+                        "test packet over the limits");
             }
             held.add(packet);
             while (held.size() > delay) {

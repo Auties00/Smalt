@@ -58,7 +58,7 @@ public final class ExifReader {
      * end of the block clamped to their whole entries, entries of unknown types skipped; the value
      * budget bounds the values.
      */
-    private static final Ifd.Policy POLICY = new Ifd.Policy(0xFFFF, true, 0, Long.MAX_VALUE);
+    private static final Ifd.Policy POLICY = new Ifd.Policy(0xFFFF, true, 0);
 
     /**
      * Prevents instantiation.

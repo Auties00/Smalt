@@ -22,7 +22,7 @@ public final class LimitChecks {
      */
     public static final MediaLimits UNLIMITED = MediaLimits.builder().maxDimension(Integer.MAX_VALUE)
             .maxPixels(Long.MAX_VALUE).maxFrames(Integer.MAX_VALUE).maxChannels(Integer.MAX_VALUE)
-            .maxBytes(Long.MAX_VALUE).build();
+            .maxBytes(Long.MAX_VALUE).maxEntries(Integer.MAX_VALUE).maxDepth(Integer.MAX_VALUE).build();
 
     /**
      * Prevents instantiation.
@@ -105,6 +105,36 @@ public final class LimitChecks {
         if (bytes > allowed) {
             throw new MediaException.LimitExceeded(Limit.BYTES, bytes, allowed,
                     "allocation of " + bytes + " bytes exceeds the " + allowed + " byte limit");
+        }
+    }
+
+    /**
+     * Checks that the number of entries of one structure is within the limits.
+     *
+     * @param limits the bounds
+     * @param entries the number of entries, counting the one about to be added
+     * @param what the structure and its entries, a noun phrase for the message, such as {@code "tracks of the movie"}
+     * @throws MediaException.LimitExceeded if {@code entries} exceeds {@link MediaLimits#maxEntries()}
+     */
+    public static void checkEntries(MediaLimits limits, long entries, String what) {
+        if (entries > limits.maxEntries()) {
+            throw new MediaException.LimitExceeded(Limit.ENTRIES, entries, limits.maxEntries(),
+                    "more than " + limits.maxEntries() + " " + what);
+        }
+    }
+
+    /**
+     * Checks that a nesting depth of one structure is within the limits.
+     *
+     * @param limits the bounds
+     * @param depth the depth about to be entered, 1 for the outermost level
+     * @param what the structure, a noun phrase for the message, such as {@code "XML elements"}
+     * @throws MediaException.LimitExceeded if {@code depth} exceeds {@link MediaLimits#maxDepth()}
+     */
+    public static void checkDepth(MediaLimits limits, int depth, String what) {
+        if (depth > limits.maxDepth()) {
+            throw new MediaException.LimitExceeded(Limit.DEPTH, depth, limits.maxDepth(),
+                    what + " nest deeper than " + limits.maxDepth() + " levels");
         }
     }
 

@@ -375,7 +375,7 @@ class CencPassthroughTest {
              var demuxer = new Mp4Demuxer(source)) {
             throw new AssertionError("demuxed " + demuxer.tracks() + " without keys");
         } catch (com.github.auties00.smalt.exception.MediaException.MissingKey expected) {
-            assertEquals(16, expected.keyId().length);
+            assertEquals(16, expected.keyId().orElseThrow().length);
         }
     }
 

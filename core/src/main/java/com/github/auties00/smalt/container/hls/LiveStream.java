@@ -590,11 +590,13 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
             changed = false;
             return true;
         }
-        var lines = HlsPlaylist.lines(loaded);
+        var limits = shared.options().limits();
+        var lines = HlsPlaylist.lines(loaded, limits);
         if (HlsPlaylist.isMaster(lines)) {
             throw new MediaException.Malformed("the media playlist " + plan.uri() + " is a master playlist");
         }
-        var reloaded = HlsPlaylist.media(HlsPlaylist.define(lines, plan.uri(), plan.imported()).lines(), plan.uri());
+        var reloaded = HlsPlaylist.media(HlsPlaylist.define(lines, plan.uri(), plan.imported(), limits).lines(),
+                plan.uri(), limits);
         playlist = reloaded;
         text = loaded;
         changed = true;

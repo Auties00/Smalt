@@ -10,7 +10,6 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.internal.zlib.ZlibDeflater;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.io.ByteArrays;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -102,8 +101,7 @@ public final class PngEncoder {
      *
      * @param picture the pixels to encode
      * @return the complete PNG datastream
-     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits or encoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @see #encode(Picture, PngEncoderOptions)
      */
@@ -121,8 +119,7 @@ public final class PngEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
-     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits or encoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws MediaException.Io if writing the sink fails
      */
@@ -147,27 +144,24 @@ public final class PngEncoder {
      * @return the complete PNG datastream
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
-     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits or encoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public static byte[] encode(Picture picture, PngEncoderOptions options) {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
-        return Guards.encoding("PNG image", () -> {
-            try (var _ = ParallelBands.operation()) {
-                var profile = options.colorProfile().orElse(null);
-                var layout = switch (picture) {
-                    case RgbaPicture rgba -> PngLayout.of(rgba, profile);
-                    case Rgba16Picture wide -> PngLayout.of(wide, profile);
-                    case ChannelPicture channels when channels.bitDepth() > 8 ->
-                            PngLayout.of(ImageOps.toRgba16(channels), profile);
-                    case Yuv16Picture yuv when yuv.bitDepth() > 8 -> PngLayout.of(ImageOps.toRgba16(yuv), profile);
-                    default -> PngLayout.of(ImageOps.toRgba(picture), profile);
-                };
-                return encode(layout, picture.width(), picture.height(), options);
-            }
-        });
+        try (var _ = ParallelBands.operation()) {
+            var profile = options.colorProfile().orElse(null);
+            var layout = switch (picture) {
+                case RgbaPicture rgba -> PngLayout.of(rgba, profile);
+                case Rgba16Picture wide -> PngLayout.of(wide, profile);
+                case ChannelPicture channels when channels.bitDepth() > 8 ->
+                        PngLayout.of(ImageOps.toRgba16(channels), profile);
+                case Yuv16Picture yuv when yuv.bitDepth() > 8 -> PngLayout.of(ImageOps.toRgba16(yuv), profile);
+                default -> PngLayout.of(ImageOps.toRgba(picture), profile);
+            };
+            return encode(layout, picture.width(), picture.height(), options);
+        }
     }
 
     /**

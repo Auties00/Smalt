@@ -8,7 +8,6 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.internal.zlib.Zlib;
 import com.github.auties00.smalt.image.internal.zlib.ZlibDeflater;
 import com.github.auties00.smalt.internal.io.ByteArrays;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.provider.image.ApngAnimationWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
@@ -245,7 +244,6 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the picture size differs from the canvas size
      * @throws IllegalStateException if a frame or a fallback image was already added, or
      * the encoder is finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void setFallbackImage(RgbaPicture picture) {
         setFallback(picture);
@@ -261,7 +259,6 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the picture size differs from the canvas size
      * @throws IllegalStateException if a frame or a fallback image was already added, or
      * the encoder is finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void setFallbackImage(Rgba16Picture picture) {
         setFallback(picture);
@@ -280,11 +277,9 @@ public final class ApngEncoder {
                 throw new IllegalStateException("the fallback image must be set once, before the first frame");
             }
             checkSize(picture);
-            fallback = Guards.encoding("APNG image", () -> {
-                var pixels = new long[width * height];
-                read(picture, pixels);
-                return store(pixels, new long[pixels.length], 0, 0, width, height, 0, 1, false);
-            });
+            var pixels = new long[width * height];
+            read(picture, pixels);
+            fallback = store(pixels, new long[pixels.length], 0, 0, width, height, 0, 1, false);
         }
     }
 
@@ -300,7 +295,6 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size or a
      * delay term is out of range
      * @throws IllegalStateException if {@link #finish()} was called
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(RgbaPicture frame, int delayNumerator, int delayDenominator) {
         addPicture(frame, delayNumerator, delayDenominator);
@@ -318,7 +312,6 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size or a
      * delay term is out of range
      * @throws IllegalStateException if {@link #finish()} was called
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(Rgba16Picture frame, int delayNumerator, int delayDenominator) {
         addPicture(frame, delayNumerator, delayDenominator);
@@ -342,10 +335,7 @@ public final class ApngEncoder {
             if (delayDenominator < 1 || delayDenominator > MAX_DELAY_TERM) {
                 throw new IllegalArgumentException("delay denominator " + delayDenominator + " is outside 1..65535");
             }
-            Guards.encoding("APNG image", () -> {
-                add(frame, delayNumerator, delayDenominator);
-                return null;
-            });
+            add(frame, delayNumerator, delayDenominator);
         }
     }
 
@@ -364,7 +354,6 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size, the
      * duration is negative, or the delay exceeds 65535 seconds
      * @throws IllegalStateException if {@link #finish()} was called
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      */
     public void addFrame(Picture frame, Duration duration) {
         Objects.requireNonNull(frame, "frame");
@@ -382,7 +371,6 @@ public final class ApngEncoder {
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws MediaException.Io if writing the sink fails
      */
@@ -398,7 +386,6 @@ public final class ApngEncoder {
      * fallback image
      * @throws IllegalStateException if no frame was added or the encoder is already
      * finished
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      */
     public byte[] finish() {
@@ -409,7 +396,7 @@ public final class ApngEncoder {
             }
             finished = true;
             try {
-                return Guards.encoding("APNG image", this::write);
+                return write();
             } finally {
                 frames.clear();
                 fallback = null;

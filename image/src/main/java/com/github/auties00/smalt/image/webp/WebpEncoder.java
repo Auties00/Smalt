@@ -17,7 +17,6 @@ import com.github.auties00.smalt.image.webp.internal.riff.FourCc;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpWriter;
 import com.github.auties00.smalt.internal.color.YcgcoR;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
@@ -83,7 +82,6 @@ public final class WebpEncoder {
      * @param picture the picture, at most 16383 pixels per side
      * @return the WebP file
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
      * @see #encode(Picture, WebpEncoderOptions)
@@ -101,7 +99,6 @@ public final class WebpEncoder {
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
      * @throws MediaException.Io if writing the sink fails
@@ -128,7 +125,6 @@ public final class WebpEncoder {
      * @param options the encoder settings
      * @return the WebP file
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
-     * @throws MediaException.LimitExceeded if encoding runs out of memory
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
      */
@@ -138,8 +134,7 @@ public final class WebpEncoder {
             Objects.requireNonNull(options, "options");
             FrameEncoder.checkDimensions(picture.width(), picture.height());
             var icc = options.colorProfile().map(ColorProfile::toByteArray).orElse(null);
-            return Guards.encoding("WebP image",
-                    () -> options.isLossless() ? encodeLossless(picture, options, icc) : encodeLossy(picture, options, icc));
+            return options.isLossless() ? encodeLossless(picture, options, icc) : encodeLossy(picture, options, icc);
         }
     }
 

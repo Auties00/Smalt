@@ -361,8 +361,8 @@ public final class Transcoder {
      *                                      format is not encodable (the exception names the
      *                                      artifact to add)
      * @throws MediaException.Malformed     if the image is corrupt
-     * @throws MediaException.LimitExceeded if the image exceeds the limits, or no encoding fits the
-     *                                      byte budget
+     * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException.Io            if reading the input or writing the output fails
      */
     public static ImageTranscodeResult transcodeImage(MediaSource input, MediaSink output, ImageTranscodeOptions options) {
@@ -385,8 +385,8 @@ public final class Transcoder {
      * @throws MediaException.Unsupported if the input is not a decodable image or the output format
      *     is not encodable (the exception names the artifact to add)
      * @throws MediaException.Malformed if the image is corrupt
-     * @throws MediaException.LimitExceeded if the image exceeds the limits, or no encoding fits the
-     *     byte budget
+     * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException.Io if reading or writing a file fails
      */
     public static ImageTranscodeResult transcodeImage(Path input, Path output, ImageTranscodeOptions options) {

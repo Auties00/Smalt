@@ -80,7 +80,6 @@ public final class WebpDecoder {
      * @param source the file
      * @return the summary
      * @throws MediaException.Malformed if the file structure is invalid or truncated
-     * @throws MediaException.LimitExceeded if probing runs out of memory
      * @throws MediaException.Io if reading the source fails
      */
     public static ImageInfo probe(MediaSource source) {
@@ -105,8 +104,7 @@ public final class WebpDecoder {
      * @param source the input
      * @return the decoded image
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits, or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.Io if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
@@ -142,8 +140,7 @@ public final class WebpDecoder {
      * first {@code ICCP}, {@code EXIF} and {@code XMP } chunks)
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits, or decoding runs
-     * out of memory
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.Io if reading the source fails
      */

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.exception;
 
+import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
@@ -20,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers the data each {@link MediaException} subtype carries, its validation and its serialized form.
@@ -73,31 +74,25 @@ class MediaExceptionTest {
     @DisplayName("Unsupported")
     class UnsupportedTest {
         @Test
-        @DisplayName("a missing track codec reports the codec and the artifact")
-        void missingTrackCodec() {
-            var exception = new MediaException.Unsupported.MissingCodec(Codec.H264, "missing", "smalt-mpeg");
-            assertEquals(Optional.of(Codec.H264), exception.codec());
-            assertEquals(Optional.empty(), exception.format());
+        @DisplayName("a missing provider reports the format and the artifact")
+        void missingProvider() {
+            var exception = new MediaException.Unsupported.MissingProvider(Codec.H264, "missing", "smalt-mpeg");
+            assertEquals(Codec.H264, exception.format());
             assertEquals(Optional.of("smalt-mpeg"), exception.artifact());
             assertEquals("missing", exception.getMessage());
-            assertEquals(Optional.empty(), new MediaException.Unsupported.MissingCodec(Codec.H264, "m", null).artifact());
+            assertEquals(Optional.empty(),
+                    new MediaException.Unsupported.MissingProvider(Codec.H264, "m", null).artifact());
+            assertEquals(ImageFormat.JXL,
+                    new MediaException.Unsupported.MissingProvider(ImageFormat.JXL, "m", null).format());
+            assertEquals(ContainerFormat.OTHER,
+                    new MediaException.Unsupported.MissingProvider(ContainerFormat.OTHER, "m", null).format());
         }
 
         @Test
-        @DisplayName("a missing image codec reports the format")
-        void missingImageCodec() {
-            var exception = new MediaException.Unsupported.MissingCodec(ImageFormat.JXL, "missing", null);
-            assertEquals(Optional.empty(), exception.codec());
-            assertEquals(Optional.of(ImageFormat.JXL), exception.format());
-        }
-
-        @Test
-        @DisplayName("rejects a null codec, format or feature")
+        @DisplayName("rejects a null format or feature")
         void nulls() {
             assertThrows(NullPointerException.class,
-                    () -> new MediaException.Unsupported.MissingCodec((Codec) null, "m", null));
-            assertThrows(NullPointerException.class,
-                    () -> new MediaException.Unsupported.MissingCodec((ImageFormat) null, "m", null));
+                    () -> new MediaException.Unsupported.MissingProvider(null, "m", null));
             assertThrows(NullPointerException.class, () -> new MediaException.Unsupported.Feature(null, "m"));
         }
 
@@ -113,8 +108,8 @@ class MediaExceptionTest {
         @Test
         @DisplayName("keeps its data across serialization")
         void serialization() throws IOException, ClassNotFoundException {
-            var codec = roundTrip(new MediaException.Unsupported.MissingCodec(Codec.AV1, "m", "smalt-video"));
-            assertEquals(Optional.of(Codec.AV1), codec.codec());
+            var codec = roundTrip(new MediaException.Unsupported.MissingProvider(Codec.AV1, "m", "smalt-video"));
+            assertEquals(Codec.AV1, codec.format());
             assertEquals(Optional.of("smalt-video"), codec.artifact());
             assertEquals("hdr", roundTrip(new MediaException.Unsupported.Feature("hdr", "m")).feature());
         }
@@ -129,9 +124,22 @@ class MediaExceptionTest {
             var id = new byte[]{1, 2, 3};
             var exception = new MediaException.MissingKey(id, "m");
             id[0] = 9;
-            assertArrayEquals(new byte[]{1, 2, 3}, exception.keyId());
-            assertNotSame(exception.keyId(), exception.keyId());
-            assertArrayEquals(new byte[]{1, 2, 3}, roundTrip(exception).keyId());
+            assertArrayEquals(new byte[]{1, 2, 3}, exception.keyId().orElseThrow());
+            assertNotSame(exception.keyId().orElseThrow(), exception.keyId().orElseThrow());
+            assertArrayEquals(new byte[]{1, 2, 3}, roundTrip(exception).keyId().orElseThrow());
+            assertEquals(Optional.empty(), exception.keyFormat());
+            assertEquals(Optional.empty(), exception.uri());
+        }
+
+        @Test
+        @DisplayName("a key named by a format and a URI has no identifier")
+        void formatAndUri() throws IOException, ClassNotFoundException {
+            var exception = roundTrip(new MediaException.MissingKey(null, "com.apple.streamingkeydelivery",
+                    "skd://key", "m"));
+            assertTrue(exception.keyId().isEmpty());
+            assertEquals(Optional.of("com.apple.streamingkeydelivery"), exception.keyFormat());
+            assertEquals(Optional.of("skd://key"), exception.uri());
+            assertThrows(NullPointerException.class, () -> new MediaException.MissingKey(null, "m"));
         }
     }
 
@@ -159,12 +167,6 @@ class MediaExceptionTest {
                     () -> new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, 10, 10, "m"));
             assertThrows(NullPointerException.class, () -> new MediaException.LimitExceeded(null, 11, 10, "m"));
         }
-
-        @Test
-        @DisplayName("the transitional constructor names no bound")
-        void transitional() {
-            assertNull(new MediaException.LimitExceeded("m").limit());
-        }
     }
 
     @Test
@@ -173,5 +175,15 @@ class MediaExceptionTest {
         MediaException exception = new MediaException.CapacityExceeded("too large for RIFF");
         assertInstanceOf(MediaException.CapacityExceeded.class, roundTrip(exception));
         assertEquals("too large for RIFF", exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("an unreachable target reports the target and the smallest size")
+    void target() throws IOException, ClassNotFoundException {
+        var exception = roundTrip(new MediaException.TargetUnreachable(1000, 1500, "m"));
+        assertEquals(1000, exception.target());
+        assertEquals(1500, exception.smallest());
+        assertThrows(IllegalArgumentException.class, () -> new MediaException.TargetUnreachable(1000, 1000, "m"));
+        assertThrows(IllegalArgumentException.class, () -> new MediaException.TargetUnreachable(-1, 10, "m"));
     }
 }

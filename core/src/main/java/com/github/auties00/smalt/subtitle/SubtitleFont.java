@@ -1,7 +1,9 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.TrueTypeFont;
+import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.subtitle.render.FontFace;
 import com.github.auties00.smalt.io.MediaSource;
@@ -28,11 +30,6 @@ import java.util.Optional;
  * <p>Instances are immutable and thread-safe.
  */
 public final class SubtitleFont {
-    /**
-     * The largest font file read, in bytes.
-     */
-    private static final long MAX_SIZE = 64L << 20;
-
     private final TrueTypeFont font;
     private final FontFace face;
 
@@ -83,17 +80,13 @@ public final class SubtitleFont {
      * @return the font
      * @throws MediaException.Malformed if the source is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
-     * @throws MediaException.LimitExceeded if the source is longer than 64 MiB or of unknown length
+     * @throws MediaException.LimitExceeded if the source is longer than the {@link MediaLimits#maxBytes()} of the
+     * {@linkplain MediaLimits#defaults() default limits}
      * @throws MediaException.Io if reading the source fails
      */
     public static SubtitleFont read(MediaSource source) {
         Objects.requireNonNull(source, "source");
-        var size = source.size();
-        if (size < 0 || size > MAX_SIZE) {
-            throw new MediaException.LimitExceeded("a font must have a known length of at most " + MAX_SIZE + " bytes");
-        }
-        var data = new byte[(int) size];
-        source.readFully(0, data, 0, data.length);
+        var data = SourceBytes.readAll(source, MediaLimits.defaults(), false);
         return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(data)));
     }
 

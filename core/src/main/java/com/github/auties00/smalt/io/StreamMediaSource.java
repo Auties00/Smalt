@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.exception.MemoryBudgetExceededException;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.LocalSource;
 
@@ -510,9 +511,10 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             return true;
         }
         if (options.isMemoryOnly()) {
-            fail(new MediaException.LimitExceeded("the stream source would keep more than its memory budget of "
-                    + options.memoryBudget() + " bytes; raise StreamSourceOptions.memoryBudget or allow spilling"
-                    + " to disk"));
+            var message = "the stream source would keep more than its memory budget of " + options.memoryBudget()
+                    + " bytes; raise StreamSourceOptions.memoryBudget or allow spilling to disk";
+            fail(new MediaException.Io(message,
+                    new MemoryBudgetExceededException(memoryUsed, options.memoryBudget(), message)));
             return false;
         }
         try {

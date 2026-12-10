@@ -203,7 +203,8 @@ public interface MediaSource extends AutoCloseable {
      * in memory up to the {@linkplain StreamSourceOptions#memoryBudget() budget}, then in an
      * encrypted, owner-only spill file that is deleted on close and when the process ends, or,
      * for {@linkplain StreamSourceOptions#isMemoryOnly() memory-only} options, nowhere: the read
-     * that would exceed the budget fails with {@link MediaException.LimitExceeded}. A read past
+     * that would exceed the budget fails with {@link MediaException.Io} caused by a
+     * {@link com.github.auties00.smalt.exception.MemoryBudgetExceededException}. A read past
      * that point takes more bytes from the stream, under a lock; reads of bytes already taken run
      * concurrently. The demuxers and decoders of this library tell the source which bytes they
      * will never read again, so formats read front to back keep only a small window, while a

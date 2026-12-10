@@ -98,31 +98,28 @@ public final class Ifd {
      * @param clampTruncated whether a directory cut off by the end of the input keeps its whole
      * entries rather than being rejected
      * @param unknownTypeSize the size of a value of an unknown field type: 0 or 1
-     * @param maxValueBytes the largest value {@link Ifd#value(int, MediaLimits)} reads, in bytes, on top of
-     * {@link MediaLimits#maxBytes()}
      */
-    public record Policy(int maxEntries, boolean clampTruncated, int unknownTypeSize, long maxValueBytes) {
+    public record Policy(int maxEntries, boolean clampTruncated, int unknownTypeSize) {
         /**
          * The policy of TIFF image files: up to 65536 entries, truncated directories rejected,
-         * unknown types ignored, values bounded only by the limits.
+         * unknown types ignored.
          */
-        public static final Policy STRICT = new Policy(1 << 16, false, 0, Long.MAX_VALUE);
+        public static final Policy STRICT = new Policy(1 << 16, false, 0);
 
         /**
-         * The policy of camera raw files and EXIF blocks: up to 4096 entries, truncated
-         * directories clamped to their whole entries, unknown types read as bytes, values of at
-         * most 256 MiB.
+         * The lenient policy: up to 4096 entries, truncated directories clamped to their whole entries, unknown types
+         * read as bytes.
          */
-        public static final Policy LENIENT = new Policy(4096, true, 1, 256L << 20);
+        public static final Policy LENIENT = new Policy(4096, true, 1);
 
         /**
          * Checks the policy.
          *
-         * @throws IllegalArgumentException if {@code maxEntries} or {@code maxValueBytes} is not
-         * positive or {@code unknownTypeSize} is neither 0 nor 1
+         * @throws IllegalArgumentException if {@code maxEntries} is not positive or {@code unknownTypeSize} is neither
+         * 0 nor 1
          */
         public Policy {
-            if (maxEntries <= 0 || maxValueBytes <= 0 || (unknownTypeSize != 0 && unknownTypeSize != 1)) {
+            if (maxEntries <= 0 || (unknownTypeSize != 0 && unknownTypeSize != 1)) {
                 throw new IllegalArgumentException("invalid TIFF policy");
             }
         }
@@ -335,9 +332,6 @@ public final class Ifd {
         if (valueOffset(index) < 0 || position < 0 || (size >= 0 && (position > size || length > size - position))) {
             throw new MediaException.Malformed("TIFF tag " + tag(index) + " points past the end of the input");
         }
-        if (length > policy.maxValueBytes()) {
-            throw new MediaException.LimitExceeded("TIFF tag " + tag(index) + " holds " + length + " bytes");
-        }
         LimitChecks.checkAllocation(limits, length);
         var data = new byte[(int) length];
         if (input.readAvailable(position, data, 0, data.length) < data.length) {
@@ -362,10 +356,10 @@ public final class Ifd {
             throw new MediaException.Malformed("TIFF tag " + tag(index) + " has non-integer type " + type);
         }
         var values = valueCount(index);
-        if (values < 0 || values > Integer.MAX_VALUE / 8) {
-            throw new MediaException.LimitExceeded("TIFF tag " + tag(index) + " has " + values + " values");
+        if (values < 0) {
+            throw new MediaException.Malformed("TIFF tag " + tag(index) + " has an invalid value count");
         }
-        LimitChecks.checkAllocation(limits, values * 8);
+        LimitChecks.checkAllocation(limits, values > Long.MAX_VALUE / 8 ? Long.MAX_VALUE : values * 8);
         var data = value(index, limits);
         var size = TiffTypes.size(type);
         var result = new long[(int) values];

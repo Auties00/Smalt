@@ -115,8 +115,6 @@ public final class AvifImageCodec implements HeifImageCodec {
             return operation.get();
         } catch (MediaException exception) {
             throw exception;
-        } catch (OutOfMemoryError error) {
-            throw new MediaException.LimitExceeded("out of memory while decoding an AVIF image");
         } catch (RegionOutsideImageException exception) {
             throw exception;
         } catch (RuntimeException exception) {

@@ -92,11 +92,7 @@ public final class AvifEncoder {
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
             LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
-            try {
-                return AvifStillEncoder.encode(picture, options);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding an AVIF image");
-            }
+            return AvifStillEncoder.encode(picture, options);
         }
     }
 
@@ -143,12 +139,8 @@ public final class AvifEncoder {
             for (var auxiliary : auxiliaryImages) {
                 LimitChecks.checkPicture(options.limits(), auxiliary.picture().width(), auxiliary.picture().height());
             }
-            try {
-                return AvifStillEncoder.encode(List.of(new AvifStillEncoder.Page(picture, options, auxiliaryImages)),
-                        null, null);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding an AVIF image");
-            }
+            return AvifStillEncoder.encode(List.of(new AvifStillEncoder.Page(picture, options, auxiliaryImages)),
+                    null, null);
         }
     }
 
@@ -273,11 +265,7 @@ public final class AvifEncoder {
         try (var _ = ParallelBands.operation()) {
             LimitChecks.checkPicture(options.limits(), picture.width(), picture.height());
             LimitChecks.checkPicture(gainMapOptions.limits(), gainMap.image().width(), gainMap.image().height());
-            try {
-                return AvifStillEncoder.encode(picture, options, gainMap, gainMapOptions);
-            } catch (OutOfMemoryError error) {
-                throw new MediaException.LimitExceeded("out of memory while encoding an AVIF image");
-            }
+            return AvifStillEncoder.encode(picture, options, gainMap, gainMapOptions);
         }
     }
 

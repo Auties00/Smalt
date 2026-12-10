@@ -107,15 +107,15 @@ final class ImageTranscode {
      * @throws IllegalArgumentException if the crop region is not inside the picture
      * @throws MediaException.Unsupported if the input is not a decodable image or the output
      * format is not encodable
-     * @throws MediaException.LimitExceeded if the image exceeds the limits or no encoding fits the
-     * byte budget
+     * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      */
     ImageTranscodeResult run() {
         var info = Images.probe(input);
         var format = options.format().orElse(Images.isEncodable(info.format()) ? info.format() : ImageFormat.PNG);
         var animated = info.animated() && options.animation() == AnimationMode.KEEP && writers.supports(format);
         if (!animated && !Images.isEncodable(format)) {
-            throw Artifacts.missingCodec(format, "encodable", Artifacts.imageEncoderOf(format));
+            throw Artifacts.missingProvider(format, "encodable", Artifacts.imageEncoderOf(format));
         }
         var orientation = info.orientation();
         var swaps = orientation.swapsDimensions();
@@ -215,7 +215,7 @@ final class ImageTranscode {
      * @param format the output format
      * @param metadata the metadata the output records
      * @return the encoded image
-     * @throws MediaException.LimitExceeded if no encoding fits the budget
+     * @throws MediaException.TargetUnreachable if no encoding fits the budget
      */
     private Encoded encodeWithinBudget(Picture picture, ImageFormat format, TranscodeMetadata metadata) {
         var encoderOptions = options.encoderOptions();
@@ -223,23 +223,28 @@ final class ImageTranscode {
         var lossy = honorsQuality(format) && !encoderOptions.isLossless();
         var startQuality = encoderOptions.quality().orElse(DEFAULT_QUALITY);
         var current = picture;
+        var smallest = Long.MAX_VALUE;
         while (true) {
             var sized = metadata.apply(encoderOptions, format, current.width(), current.height());
             var encoded = encode(current, format, sized);
             if (encoded.length <= budget) {
                 return new Encoded(encoded, current.width(), current.height());
             }
+            smallest = Math.min(smallest, encoded.length);
             if (lossy) {
                 for (var quality = startQuality - QUALITY_STEP; quality >= MIN_QUALITY; quality -= QUALITY_STEP) {
                     encoded = encode(current, format, sized.toBuilder().quality(quality).build());
                     if (encoded.length <= budget) {
                         return new Encoded(encoded, current.width(), current.height());
                     }
+                    smallest = Math.min(smallest, encoded.length);
                 }
             }
             var longEdge = Math.max(current.width(), current.height());
             if (longEdge <= MIN_EDGE) {
-                throw new MediaException.LimitExceeded("no " + format + " encoding of the picture fits within " + budget + " bytes");
+                throw new MediaException.TargetUnreachable(budget, smallest, "no " + format
+                        + " encoding of the picture fits within " + budget + " bytes; the smallest is " + smallest
+                        + " bytes");
             }
             var width = Math.max(1, (int) Math.round(current.width() * SHRINK_FACTOR));
             var height = Math.max(1, (int) Math.round(current.height() * SHRINK_FACTOR));
@@ -325,7 +330,7 @@ final class ImageTranscode {
      * @param background the flattening background as {@code 0xRRGGBB}, or {@code -1} to keep alpha
      * @param metadata the metadata of the output and the conversion of the frames
      * @return what was written
-     * @throws MediaException.LimitExceeded if no attempt fits the budget
+     * @throws MediaException.TargetUnreachable if no attempt fits the budget
      */
     private ImageTranscodeResult animateWithinBudget(ImageFormat format, Region crop, SizePlan plan, int background,
                                                      AnimationMetadata metadata) {
@@ -334,15 +339,18 @@ final class ImageTranscode {
         var lossy = honorsQuality(format) && !encoderOptions.isLossless();
         var startQuality = encoderOptions.quality().orElse(DEFAULT_QUALITY);
         var frames = -1;
+        var smallest = Long.MAX_VALUE;
         for (var stride = 1; ; stride *= 2) {
             for (var factor = 1.0; ; factor *= SHRINK_FACTOR) {
                 var scaled = shrink(plan, factor);
                 var attempt = encodeAnimation(format, crop, scaled, background, encoderOptions, metadata, stride,
                         budget);
+                smallest = Math.min(smallest, attempt.size());
                 for (var quality = startQuality - QUALITY_STEP; attempt.data() == null && lossy && quality >= MIN_QUALITY;
                      quality -= QUALITY_STEP) {
                     attempt = encodeAnimation(format, crop, scaled, background,
                             encoderOptions.toBuilder().quality(quality).build(), metadata, stride, budget);
+                    smallest = Math.min(smallest, attempt.size());
                 }
                 if (attempt.data() != null) {
                     output.write(attempt.data());
@@ -360,7 +368,8 @@ final class ImageTranscode {
                 break;
             }
         }
-        throw new MediaException.LimitExceeded("no " + format + " encoding of the animation fits within " + budget
+        throw new MediaException.TargetUnreachable(budget, smallest, "no " + format
+                + " encoding of the animation fits within " + budget + " bytes; the smallest passed " + smallest
                 + " bytes");
     }
 
@@ -371,8 +380,10 @@ final class ImageTranscode {
      * @param width the canvas width
      * @param height the canvas height
      * @param frames the number of frames written
+     * @param size the size of the encoding in bytes, or, when it passed the budget, the size it had reached when the
+     * encoding stopped
      */
-    private record AnimationAttempt(byte[] data, int width, int height, int frames) {
+    private record AnimationAttempt(byte[] data, int width, int height, int frames, long size) {
     }
 
     /**
@@ -436,11 +447,12 @@ final class ImageTranscode {
                 writer.finish();
             } catch (RuntimeException failure) {
                 if (sink.exceeded) {
-                    return new AnimationAttempt(null, ops.outputWidth(), ops.outputHeight(), written);
+                    return new AnimationAttempt(null, ops.outputWidth(), ops.outputHeight(), written, sink.reached);
                 }
                 throw failure;
             }
-            return new AnimationAttempt(sink.memory.toByteArray(), ops.outputWidth(), ops.outputHeight(), written);
+            var data = sink.memory.toByteArray();
+            return new AnimationAttempt(data, ops.outputWidth(), ops.outputHeight(), written, data.length);
         }
     }
 
@@ -543,6 +555,11 @@ final class ImageTranscode {
          */
         private boolean exceeded;
 
+        /**
+         * The size the encoding reached with the write that passed the budget, in bytes.
+         */
+        private long reached;
+
         private BudgetSink(long budget) {
             this.budget = budget;
         }
@@ -565,6 +582,9 @@ final class ImageTranscode {
         @Override
         public void write(ByteBuffer data) {
             if (exceeded || memory.position() + data.remaining() > budget) {
+                if (!exceeded) {
+                    reached = memory.position() + data.remaining();
+                }
                 exceeded = true;
                 throw new OverBudget();
             }
