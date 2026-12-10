@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -186,10 +187,11 @@ class Vp8AlphaDifferentialTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp8Encoder(width, height, options)) {
                 for (var index = 0; index < 30; index++) {
-                    encoder.encode(new VideoFrame(AlphaClips.frame(index, width, height), index * 9000L, 9000, false),
+                    Codecs.encode(encoder,
+                            new VideoFrame(AlphaClips.frame(index, width, height), index * 9000L, 9000, false),
                             packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             var hidden = packets.stream().filter(packet -> packet.flags().contains(PacketFlag.DISCARD)).toList();
             assertFalse(hidden.isEmpty(), "the good-quality usage codes alternate references");
@@ -226,10 +228,10 @@ class Vp8AlphaDifferentialTest {
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp8Encoder(64, 48, options)) {
                 for (var index = 0; index < frames; index++) {
-                    encoder.encode(new VideoFrame(AlphaClips.frame(index, 64, 48), index * 9000L, 9000, false),
+                    Codecs.encode(encoder, new VideoFrame(AlphaClips.frame(index, 64, 48), index * 9000L, 9000, false),
                             packets::add);
                 }
-                encoder.flush(packets::add);
+                Codecs.finish(encoder, packets::add);
             }
             return packets;
         }
@@ -276,11 +278,11 @@ class Vp8AlphaDifferentialTest {
                 for (var packet : shown) {
                     var index = (int) (packet.pts() / 9000);
                     var got = new ArrayList<byte[]>();
-                    alphaDecoder.decode(packet, frame -> got.add(AlphaClips.alpha(frame.picture())));
+                    Codecs.decode(alphaDecoder, packet, frame -> got.add(AlphaClips.alpha(frame.picture())));
                     assertEquals(1, got.size());
                     var expected = AlphaClips.alpha(AlphaClips.frame(index * 3, width, height));
                     PAIRED.assertWithin("frame " + index + " pairs with its alpha", expected, got.getFirst());
-                    decoder.decode(packet, frame -> assertFalse(frame.picture().hasAlpha()));
+                    Codecs.decode(decoder, packet, frame -> assertFalse(frame.picture().hasAlpha()));
                 }
             }
         }

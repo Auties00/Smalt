@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
@@ -65,9 +66,10 @@ class MjpegEncoderTest {
     private static List<Packet> encode(MjpegEncoder encoder, List<? extends Picture> pictures) {
         var packets = new ArrayList<Packet>();
         for (var picture : pictures) {
-            encoder.encode(new VideoFrame(picture, Packet.NO_TIMESTAMP, Packet.UNKNOWN_DURATION, true), packets::add);
+            Codecs.encode(encoder, new VideoFrame(picture, Packet.NO_TIMESTAMP, Packet.UNKNOWN_DURATION, true),
+                    packets::add);
         }
-        encoder.flush(packets::add);
+        Codecs.finish(encoder, packets::add);
         return packets;
     }
 
@@ -179,7 +181,7 @@ class MjpegEncoderTest {
             var track = VideoTrack.builder().id(1).codec(Codec.MJPEG).timeBase(new Rational(1, 90000)).width(width)
                     .height(height).interlacing(scan).build();
             var decoded = new ArrayList<Picture>();
-            new MjpegDecoder(track).decode(packet, frame -> decoded.add(frame.picture()));
+            Codecs.decode(new MjpegDecoder(track), packet, frame -> decoded.add(frame.picture()));
             var stillTop = (YuvPicture) JpegDecoder.decode(MediaSource.of(topFirst ? first : second)).picture();
             var stillBottom = (YuvPicture) JpegDecoder.decode(MediaSource.of(topFirst ? second : first)).picture();
             var woven = assertInstanceOf(YuvPicture.class, decoded.getFirst());
@@ -408,7 +410,7 @@ class MjpegEncoderTest {
             var frames = new ArrayList<Picture>();
             try (var decoder = VideoDecoders.create(VideoTrack.builder().id(1).codec(Codec.MJPEG)
                     .timeBase(encoder.timeBase()).width(160).height(120).build())) {
-                decoder.decode(packets.getFirst(), frame -> frames.add(frame.picture()));
+                Codecs.decode(decoder, packets.getFirst(), frame -> frames.add(frame.picture()));
             }
             assertEquals(160, frames.getFirst().width());
         }
@@ -491,7 +493,7 @@ class MjpegEncoderTest {
             try (var decoder = VideoDecoders.create(stream.track())) {
                 for (var i = 0; i < packets.size(); i++) {
                     assertArrayEquals(packets.get(i).data(), stream.packets().get(i).data());
-                    decoder.decode(stream.packets().get(i), frame -> frames.add(frame.picture()));
+                    Codecs.decode(decoder, stream.packets().get(i), frame -> frames.add(frame.picture()));
                 }
             }
             if (Oracle.find(Oracle.Tool.FFMPEG).isEmpty()) {
@@ -532,7 +534,7 @@ class MjpegEncoderTest {
             var frames = new ArrayList<Picture>();
             try (var decoder = VideoDecoders.create(stream.track())) {
                 for (var packet : stream.packets()) {
-                    decoder.decode(packet, frame -> frames.add(frame.picture()));
+                    Codecs.decode(decoder, packet, frame -> frames.add(frame.picture()));
                 }
             }
             assertEquals(3, frames.size());

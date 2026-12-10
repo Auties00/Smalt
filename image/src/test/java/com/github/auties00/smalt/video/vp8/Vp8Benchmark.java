@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
@@ -92,7 +93,7 @@ public class Vp8Benchmark {
         try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(1280, 720))) {
             var pts = 0L;
             for (var packet : packets) {
-                decoder.decode(new Packet(1, packet, pts, pts, 1, false), blackhole::consume);
+                Codecs.decode(decoder, new Packet(1, packet, pts, pts, 1, false), blackhole::consume);
                 pts++;
             }
         }

@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Interlacing;
@@ -101,7 +102,8 @@ class MjpegFormatBTest {
         var track = VideoTrack.builder().id(1).codec(Codec.MJPEG).timeBase(new Rational(1, 25)).width(40).height(20)
                 .interlacing(Interlacing.BOTTOM_FIELD_FIRST_SEPARATED).build();
         var pictures = new ArrayList<Picture>();
-        new MjpegDecoder(track).decode(new Packet(1, frame, 0, 0, 1, true), video -> pictures.add(video.picture()));
+        Codecs.decode(new MjpegDecoder(track), new Packet(1, frame, 0, 0, 1, true),
+                video -> pictures.add(video.picture()));
         assertArrayEquals(MotionJpegTesting.planes(MotionJpegTesting.weave(stillBottom, stillTop, 20)),
                 MotionJpegTesting.planes(pictures.getFirst()));
     }
@@ -189,7 +191,7 @@ class MjpegFormatBTest {
         try (var decoder = VideoDecoders.create(stream.track())) {
             for (var i = 0; i < frames.size(); i++) {
                 assertArrayEquals(frames.get(i), stream.packets().get(i).data());
-                decoder.decode(stream.packets().get(i), video -> pictures.add(video.picture()));
+                Codecs.decode(decoder, stream.packets().get(i), video -> pictures.add(video.picture()));
                 assertArrayEquals(planes(originals.get(i)), MotionJpegTesting.planes(pictures.get(i)));
             }
         }

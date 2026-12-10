@@ -19,9 +19,9 @@ import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into Motion-JPEG video, every frame an independent baseline JPEG image.
@@ -35,10 +35,10 @@ import java.util.function.Consumer;
  * each starting with an {@code APP0 AVI1} segment in place of the JFIF one. Pictures of any
  * representation are accepted and converted as {@link JpegEncoder} converts them.
  *
- * <p>Every frame is independent: each {@link #encode(VideoFrame, Consumer)} emits one key-frame
+ * <p>Every frame is independent: each {@link #encode(VideoFrame)} completes one key-frame
  * packet carrying the frame's timestamp (or, without one, the timestamp following the previous
- * frame at the nominal frame rate) and duration, and {@link #flush(Consumer)} has nothing to
- * drain. The stream needs no codec configuration. The packets suit every container that carries
+ * frame at the nominal frame rate) and duration, and {@link #finish()} completes
+ * none; frames may follow it. The stream needs no codec configuration. The packets suit every container that carries
  * {@link Codec#MJPEG}: AVI, QuickTime and MP4, and Matroska.
  *
  * <p>Instances are not thread-safe. Large frames are encoded in parallel MCU rows on the module's
@@ -73,6 +73,11 @@ public final class MjpegEncoder implements VideoEncoder {
     private final int height;
 
     private final MjpegEncoderOptions options;
+
+    /**
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * The timestamps of the coded frames.
@@ -137,6 +142,7 @@ public final class MjpegEncoder implements VideoEncoder {
         if (width < 1 || height < minHeight || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("invalid picture size " + width + "x" + height);
         }
+        LimitChecks.checkEncoderSize(width, height);
         LimitChecks.checkPicture(options.limits(), width, height);
         this.width = width;
         this.height = height;
@@ -191,22 +197,23 @@ public final class MjpegEncoder implements VideoEncoder {
     }
 
     /**
-     * Encodes one frame into one key-frame packet.
+     * {@inheritDoc}
      *
-     * @param frame the next frame in presentation order
-     * @param output receives the packet
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
-        Objects.requireNonNull(frame, "frame");
-        Objects.requireNonNull(output, "output");
-        output.accept(encodeFrame(frame));
+    public void encode(VideoFrame frame) {
+        packets.add(encodeFrame(frame));
+    }
+
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
-     * Encodes one frame and returns its packet.
+     * Encodes one frame and returns its packet, which {@link #poll()} then does not return.
      *
      * @param frame the picture and its timestamp
      * @return the key-frame packet of track 0, whose presentation and decoding times are the frame's
@@ -264,13 +271,12 @@ public final class MjpegEncoder implements VideoEncoder {
     }
 
     /**
-     * Does nothing: Motion-JPEG frames are never held back.
+     * {@inheritDoc}
      *
-     * @param output receives no packet
+     * <p>No frame is ever held back, so this completes no packet.
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -90,7 +91,8 @@ class Vp8DifferentialTest {
         try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(width, height))) {
             var pts = 0L;
             for (var packet : packets) {
-                decoder.decode(new Packet(1, packet, pts, pts, 1, false), frame -> frames.add(Ivf.i420((YuvPicture) frame.picture())));
+                Codecs.decode(decoder, new Packet(1, packet, pts, pts, 1, false),
+                        frame -> frames.add(Ivf.i420((YuvPicture) frame.picture())));
                 pts++;
             }
         }

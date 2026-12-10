@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp8;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
@@ -81,7 +82,7 @@ class Vp8GoodComparisonTest {
             var pts = 0L;
             for (var data : packets) {
                 bytes += data.length;
-                decoder.decode(new Packet(1, data, pts, pts, 1, false), frame -> {
+                Codecs.decode(decoder, new Packet(1, data, pts, pts, 1, false), frame -> {
                     var picture = (YuvPicture) frame.picture();
                     var original = source.get(shown[0]);
                     var squared = 0.0;
@@ -116,9 +117,10 @@ class Vp8GoodComparisonTest {
         var packets = new ArrayList<byte[]>();
         try (var encoder = new Vp8Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < source.size(); i++) {
-                encoder.encode(new VideoFrame(source.get(i), i * 3000L, 3000, false), p -> packets.add(p.data()));
+                Codecs.encode(encoder, new VideoFrame(source.get(i), i * 3000L, 3000, false),
+                        p -> packets.add(p.data()));
             }
-            encoder.flush(p -> packets.add(p.data()));
+            Codecs.finish(encoder, p -> packets.add(p.data()));
         }
         return packets;
     }

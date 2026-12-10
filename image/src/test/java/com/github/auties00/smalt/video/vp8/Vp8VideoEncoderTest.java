@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.track.Codec;
@@ -120,7 +121,7 @@ class Vp8VideoEncoderTest {
                 }
                 var index = i;
                 var decoded = new int[1];
-                decoder.decode(packet, frame -> {
+                Codecs.decode(decoder, packet, frame -> {
                     decoded[0]++;
                     assertArrayEquals(expected, Ivf.i420((YuvPicture) frame.picture()), "frame " + index);
                 });
@@ -248,7 +249,7 @@ class Vp8VideoEncoderTest {
             try (var decoder = new Vp8Decoder(track(160, 96))) {
                 for (var i = 29; i < run.packets().size(); i++) {
                     var index = i;
-                    decoder.decode(run.packets().get(i), frame ->
+                    Codecs.decode(decoder, run.packets().get(i), frame ->
                             assertArrayEquals(run.recon().get(index), Ivf.i420((YuvPicture) frame.picture())));
                 }
             }
@@ -344,7 +345,7 @@ class Vp8VideoEncoderTest {
             try (var encoder = new Vp8Encoder(128, 64, fine()); var decoder = new Vp8Decoder(track(128, 64))) {
                 var packet = encoder.encodeFrame(new VideoFrame(input, 0, 1, false)).orElseThrow();
                 var decoded = new RgbaPicture[1];
-                decoder.decode(packet, frame -> decoded[0] = ImageOps.toRgba(frame.picture()));
+                Codecs.decode(decoder, packet, frame -> decoded[0] = ImageOps.toRgba(frame.picture()));
                 var error = tileInteriorError(source, decoded[0]);
                 assertTrue(error < 1, name + " input decodes " + error + " levels away from the source");
             }
@@ -771,9 +772,10 @@ class Vp8VideoEncoderTest {
             Arrays.fill(yuv444.y(), (byte) 90);
             try (var encoder = config(64, 32, 50_000).encoder()) {
                 var output = new ArrayList<Packet>();
-                encoder.encode(new VideoFrame(RgbaPicture.of(64, 32, 64 * 4, rgba, false), 0, 1, false), output::add);
-                encoder.encode(new VideoFrame(yuv444, 1, 1, false), output::add);
-                encoder.flush(output::add);
+                Codecs.encode(encoder, new VideoFrame(RgbaPicture.of(64, 32, 64 * 4, rgba, false), 0, 1, false),
+                        output::add);
+                Codecs.encode(encoder, new VideoFrame(yuv444, 1, 1, false), output::add);
+                Codecs.finish(encoder, output::add);
                 assertEquals(2, output.size());
                 assertTrue(encoder.codecConfig().isEmpty());
                 assertEquals(Codec.VP8, encoder.codec());
@@ -838,7 +840,7 @@ class Vp8VideoEncoderTest {
                 var dropped = 0;
                 for (var i = 0; i < frames.size(); i++) {
                     var output = new ArrayList<Packet>();
-                    encoder.encode(new VideoFrame(frames.get(i), i, 1, false), output::add);
+                    Codecs.encode(encoder, new VideoFrame(frames.get(i), i, 1, false), output::add);
                     if (output.isEmpty()) {
                         dropped++;
                     }

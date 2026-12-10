@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
 import com.github.auties00.smalt.video.vp8.internal.Vp8KeyFrameSettings;
@@ -234,7 +235,7 @@ class Vp8RobustnessTest {
                     try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(ivf.width(), ivf.height()))) {
                         for (var i = 0; i < packets.size(); i++) {
                             var packet = new Packet(1, packets.get(i), i, i, 1, false);
-                            expectMediaException(() -> decoder.decode(packet, frame -> {
+                            expectMediaException(() -> Codecs.decode(decoder, packet, frame -> {
                                 var picture = (YuvPicture) frame.picture();
                                 if (picture.width() <= 0 || picture.height() <= 0) {
                                     fail("empty picture");
@@ -268,9 +269,10 @@ class Vp8RobustnessTest {
                         var packet = new Packet(1, ivf.frames().get(i).data(), i, i, 1, false);
                         var verdict = expected.get(i);
                         switch (verdict) {
-                            case 0 -> decoder.decode(packet, frame -> assertTrue(((YuvPicture) frame.picture()).width() > 0));
+                            case 0 -> Codecs.decode(decoder, packet,
+                                    frame -> assertTrue(((YuvPicture) frame.picture()).width() > 0));
                             case 7 -> assertThrows(MediaException.Malformed.class,
-                                    () -> decoder.decode(packet, frame -> { }), name + " frame " + i);
+                                    () -> Codecs.decode(decoder, packet, frame -> { }), name + " frame " + i);
                             default -> fail("unexpected libvpx verdict " + verdict);
                         }
                     }
@@ -309,7 +311,7 @@ class Vp8RobustnessTest {
                     for (var i = 0; i < packets.size(); i++) {
                         var index = i;
                         try {
-                            decoder.decode(new Packet(1, packets.get(i), i, i, 1, false),
+                            Codecs.decode(decoder, new Packet(1, packets.get(i), i, i, 1, false),
                                     frame -> outputs.add(index >= key ? Ivf.i420((YuvPicture) frame.picture()) : null));
                         } catch (MediaException expected) {
                             // A corrupt frame and the inter frames that depend on it may be rejected.
@@ -331,14 +333,16 @@ class Vp8RobustnessTest {
             var ivf = Ivf.parse(vector("vp80-00-comprehensive-001.ivf"));
             try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(ivf.width(), ivf.height()))) {
                 var outputs = new ArrayList<Object>();
-                decoder.decode(new Packet(1, new byte[0], 0, 0, 1, false), outputs::add);
+                Codecs.decode(decoder, new Packet(1, new byte[0], 0, 0, 1, false), outputs::add);
                 assertEquals(0, outputs.size());
                 assertThrows(MediaException.Malformed.class,
-                        () -> decoder.decode(new Packet(1, ivf.frames().get(1).data(), 1, 1, 1, false), outputs::add));
+                        () -> Codecs.decode(decoder, new Packet(1, ivf.frames().get(1).data(), 1, 1, 1, false),
+                                outputs::add));
                 assertThrows(MediaException.Malformed.class,
-                        () -> decoder.decode(new Packet(1, new byte[]{0x10, 0x02}, 2, 2, 1, false), outputs::add));
-                decoder.decode(new Packet(1, ivf.frames().getFirst().data(), 3, 3, 1, false), outputs::add);
-                decoder.decode(new Packet(1, ivf.frames().get(1).data(), 4, 4, 1, false), outputs::add);
+                        () -> Codecs.decode(decoder, new Packet(1, new byte[]{0x10, 0x02}, 2, 2, 1, false),
+                                outputs::add));
+                Codecs.decode(decoder, new Packet(1, ivf.frames().getFirst().data(), 3, 3, 1, false), outputs::add);
+                Codecs.decode(decoder, new Packet(1, ivf.frames().get(1).data(), 4, 4, 1, false), outputs::add);
                 assertEquals(2, outputs.size());
             }
         }
@@ -357,7 +361,8 @@ class Vp8RobustnessTest {
             var size = WebpParser.vp8Dimensions(Arrays.copyOf(first, 10), first.length);
             try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(size[0], size[1]))) {
                 for (var i = 0; i < packets.size(); i++) {
-                    decoder.decode(new Packet(1, packets.get(i), i, i, 1, false), frame -> frames.add(Ivf.i420((YuvPicture) frame.picture())));
+                    Codecs.decode(decoder, new Packet(1, packets.get(i), i, i, 1, false),
+                            frame -> frames.add(Ivf.i420((YuvPicture) frame.picture())));
                 }
             }
             return frames;

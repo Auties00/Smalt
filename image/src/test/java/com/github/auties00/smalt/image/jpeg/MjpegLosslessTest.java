@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Interlacing;
@@ -112,7 +113,7 @@ class MjpegLosslessTest {
         var frames = new ArrayList<Picture>();
         try (var decoder = VideoDecoders.create(stream.track(), options)) {
             for (var packet : stream.packets()) {
-                decoder.decode(packet, frame -> frames.add(frame.picture()));
+                Codecs.decode(decoder, packet, frame -> frames.add(frame.picture()));
             }
         }
         return frames;
@@ -233,7 +234,7 @@ class MjpegLosslessTest {
         var track = VideoTrack.builder().id(1).codec(Codec.MJPEG).timeBase(new Rational(1, 25)).width(top.width())
                 .height(2 * top.height()).interlacing(Interlacing.INTERLACED).build();
         var pictures = new ArrayList<Picture>();
-        new MjpegDecoder(track).decode(new Packet(1, a, 0, 0, 1, true), video -> pictures.add(video.picture()));
+        Codecs.decode(new MjpegDecoder(track), new Packet(1, a, 0, 0, 1, true), video -> pictures.add(video.picture()));
         var doubled = assertInstanceOf(RgbaPicture.class, pictures.getFirst());
         assertEquals(2 * top.height(), doubled.height());
         assertRowsFrom(top, 0, doubled);

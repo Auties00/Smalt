@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.vp8.internal;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -102,7 +103,7 @@ class GoodEncoderTest {
         for (var i = 0; i < pictures.size(); i++) {
             good.encode(pictures.get(i), i * 3000L, 3000, TICK, false, sink);
         }
-        good.flush(sink);
+        good.finish(sink);
         return new Coded(packets, recons, good);
     }
 
@@ -135,7 +136,8 @@ class GoodEncoderTest {
         try (var decoder = new Vp8Decoder(track)) {
             var pts = 0L;
             for (var packet : packets) {
-                decoder.decode(new com.github.auties00.smalt.track.Packet(1, packet.data(), pts, pts, 1, packet.key()),
+                Codecs.decode(decoder,
+                        new com.github.auties00.smalt.track.Packet(1, packet.data(), pts, pts, 1, packet.key()),
                         frame -> frames.add(i420((YuvPicture) frame.picture())));
                 pts++;
             }

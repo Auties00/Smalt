@@ -23,10 +23,10 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.vp8.internal.GoodEncoder;
 import com.github.auties00.smalt.video.vp8.internal.RtEncoder;
 
+import java.util.ArrayDeque;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * Encodes pictures into a VP8 stream (RFC 6386), in real time at a constant bitrate for video
@@ -36,8 +36,8 @@ import java.util.function.Consumer;
  * {@link Vp8EncoderOptions#forRealtime()}): the stream holds key frames and inter frames that
  * predict, with motion compensation, from the last frame and from the golden and alternate
  * reference frames; it has no frame reordering, so every packet's presentation and decoding
- * timestamps are equal and each input frame produces its packet, or is dropped, before
- * {@link #encode(VideoFrame, Consumer)} returns. Each packet holds one frame, as stored in IVF and
+ * timestamps are equal and each input frame completes its packet, or is dropped, before
+ * {@link #encode(VideoFrame)} returns. Each packet holds one frame, as stored in IVF and
  * WebM. The first frame, the next frame after a {@link #requestKeyframe()} and every
  * {@code keyframeInterval}-th frame are key frames. {@link #reconfigure(Vp8EncoderOptions)}
  * changes the bitrate, frame rate, quantizers, key frame interval, speed and buffer of a running
@@ -49,10 +49,10 @@ import java.util.function.Consumer;
  * buffers {@link Vp8EncoderOptions#lookahead()} pictures, plans golden frame groups from their
  * first-pass statistics or from those of a whole clip ({@link Vp8FirstPass}), and codes each
  * group after a hidden alternate reference made by temporally filtering the picture that ends it.
- * Packets arrive in decoding order: each shown frame in a packet with its own timestamp and
+ * Packets are completed in decoding order: each shown frame in a packet with its own timestamp and
  * duration, each hidden frame in a packet of its own just before the shown frame after it,
  * flagged {@link PacketFlag#DISCARD}, with that frame's timestamp and no duration. The last
- * packets arrive at {@link #flush}; only {@link #encode} codes in this usage. Key frames come
+ * packets are completed by {@link #finish()}; only {@link #encode} codes in this usage. Key frames come
  * also at scene cuts. The best-quality usage ({@link Vp8EncoderUsage#BEST_QUALITY}) codes the same
  * way with a fuller search; what this class says of the good-quality usage applies to it too.
  *
@@ -99,6 +99,11 @@ public final class Vp8Encoder implements VideoEncoder {
     private final int width;
 
     private final int height;
+
+    /**
+     * The complete packets not polled yet.
+     */
+    private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
      * The real-time frame encoder, or {@code null} in the good-quality usage.
@@ -292,10 +297,9 @@ public final class Vp8Encoder implements VideoEncoder {
      * pictures than its first pass measured
      */
     @Override
-    public void encode(VideoFrame frame, Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void encode(VideoFrame frame) {
         if (good == null) {
-            encodeFrame(frame).ifPresent(output);
+            encodeFrame(frame).ifPresent(packets::add);
             return;
         }
         Objects.requireNonNull(frame, "frame");
@@ -315,30 +319,34 @@ public final class Vp8Encoder implements VideoEncoder {
             if (alpha != null) {
                 alpha.push(picture, timing.pts(), timing.duration());
             }
-            good.encode(toYuv420(picture), timing.pts(), timing.duration(), ticks, key,
-                    packet -> output.accept(packet(packet)));
+            good.encode(toYuv420(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
             frames.commit(timing.pts());
         }
     }
 
-    /**
-     * Counts a good-quality packet and wraps it in a packet.
-     *
-     * @param packet the loop's packet
-     * @return the packet
-     */
-    private Packet packet(GoodEncoder.Packet packet) {
-        if (packet.hidden()) {
-            hiddenBytes += packet.data().length;
-            return new Packet(0, packet.data(), packet.pts(), packet.pts(), 0, HIDDEN, PacketSideData.NONE);
-        }
-        var delivered = clock.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),
-                packet.key());
-        return alpha != null ? alpha.attach(delivered) : delivered;
+    @Override
+    public Packet poll() {
+        return packets.poll();
     }
 
     /**
-     * Encodes one frame and returns its packet.
+     * Counts a good-quality packet and queues it for {@link #poll()}.
+     *
+     * @param packet the loop's packet
+     */
+    private void complete(GoodEncoder.Packet packet) {
+        if (packet.hidden()) {
+            hiddenBytes += packet.data().length;
+            packets.add(new Packet(0, packet.data(), packet.pts(), packet.pts(), 0, HIDDEN, PacketSideData.NONE));
+            return;
+        }
+        var delivered = clock.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),
+                packet.key());
+        packets.add(alpha != null ? alpha.attach(delivered) : delivered);
+    }
+
+    /**
+     * Encodes one frame and returns its packet, which {@link #poll()} then does not return.
      *
      * <p>The frame is a key frame when it is the first, when the interval of
      * {@link Vp8EncoderOptions#keyframeInterval()} is due, or when {@link #requestKeyframe()} was
@@ -351,7 +359,7 @@ public final class Vp8Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not increase
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
-     * whose lookahead holds pictures back; use {@link #encode(VideoFrame, Consumer)} there
+     * whose lookahead holds pictures back; use {@link #encode(VideoFrame)} and {@link #poll()} there
      */
     public Optional<Packet> encodeFrame(VideoFrame frame) {
         Objects.requireNonNull(frame, "frame");
@@ -360,8 +368,8 @@ public final class Vp8Encoder implements VideoEncoder {
                 throw new IllegalStateException("encoder is closed");
             }
             if (good != null) {
-                throw new IllegalStateException("a good-quality vp8 encoder holds frames back; use encode(frame, "
-                        + "output) and flush(output)");
+                throw new IllegalStateException("a good-quality vp8 encoder holds frames back; use encode(frame) "
+                        + "and poll()");
             }
             var picture = frame.picture();
             if (picture.width() != width || picture.height() != height) {
@@ -413,15 +421,14 @@ public final class Vp8Encoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
-     * <p>In the real-time usage the encoder has no delay, so this emits nothing. In the
-     * good-quality usage the pictures of the lookahead are coded and their packets passed on; the
+     * <p>In the real-time usage the encoder has no delay, so this completes no packet. In the
+     * good-quality usage the pictures of the lookahead are coded. In both the
      * encoder stays usable, later pictures continuing the stream.
      *
      * @throws IllegalStateException if the encoder is closed
      */
     @Override
-    public void flush(Consumer<Packet> output) {
-        Objects.requireNonNull(output, "output");
+    public void finish() {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -429,7 +436,7 @@ public final class Vp8Encoder implements VideoEncoder {
             return;
         }
         try (var _ = ParallelBands.operation(operation)) {
-            good.flush(packet -> output.accept(packet(packet)));
+            good.finish(this::complete);
         }
     }
 

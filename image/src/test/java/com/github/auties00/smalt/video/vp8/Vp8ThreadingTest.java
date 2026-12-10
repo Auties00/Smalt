@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp8;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
@@ -49,7 +50,7 @@ class Vp8ThreadingTest {
             var options = VideoDecoderOptions.builder().threads(threads).build();
             try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(ivf.width(), ivf.height()), options)) {
                 for (var frame : ivf.frames()) {
-                    decoder.decode(new Packet(1, frame.data(), frame.pts(), frame.pts(), 0, false),
+                    Codecs.decode(decoder, new Packet(1, frame.data(), frame.pts(), frame.pts(), 0, false),
                             out -> actual.add(Ivf.md5(Ivf.i420((YuvPicture) out.picture()))));
                 }
             }
@@ -68,7 +69,7 @@ class Vp8ThreadingTest {
             for (var i = 0; i < frames.size(); i++) {
                 try {
                     var shown = new ArrayList<String>();
-                    decoder.decode(new Packet(1, frames.get(i), i, i, 1, false),
+                    Codecs.decode(decoder, new Packet(1, frames.get(i), i, i, 1, false),
                             out -> shown.add(Ivf.md5(Ivf.i420((YuvPicture) out.picture()))));
                     result.add(shown.toString());
                 } catch (MediaException exception) {

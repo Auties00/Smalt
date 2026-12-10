@@ -58,6 +58,21 @@ public final class LimitChecks {
     }
 
     /**
+     * Checks that a video encoder can convert the pictures it is constructed for: their RGBA form, the largest one a
+     * conversion passes through, fits one Java array. An encoder that passed this check never fails for the size of a
+     * picture it accepts.
+     *
+     * @param width the picture width, positive
+     * @param height the picture height, positive
+     * @throws IllegalArgumentException if a conversion of such a picture cannot fit
+     */
+    public static void checkEncoderSize(int width, int height) {
+        if (4L * width * height > MAX_ARRAY_BYTES) {
+            throw new IllegalArgumentException("a " + width + "x" + height + " picture is too large to encode");
+        }
+    }
+
+    /**
      * Checks that the area of a picture or mask is within the limits, whatever its sides are.
      *
      * @param limits the bounds
