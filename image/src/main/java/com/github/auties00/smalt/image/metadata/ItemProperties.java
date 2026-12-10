@@ -1,9 +1,11 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -17,11 +19,6 @@ import java.util.Set;
  * (ISO/IEC 23008-12, 9.3).
  */
 final class ItemProperties {
-    /**
-     * The largest number of properties or associations handled.
-     */
-    private static final int MAX_ENTRIES = 1 << 16;
-
     /**
      * The largest property index an association can hold, in its 15-bit form.
      */
@@ -49,10 +46,12 @@ final class ItemProperties {
      * @param primary the identifier of the primary item
      * @param replaceIcc whether the ICC profile changes
      * @param icc the new profile, or {@code null} to remove it
+     * @param limits the bounds of the properties and their associations
      * @throws MediaException.Malformed if the box is corrupt
      * @throws MediaException.LimitExceeded if the new property cannot be indexed
      */
-    static void encode(ByteWriter out, byte[] iprp, Set<Long> removed, long primary, boolean replaceIcc, byte[] icc) {
+    static void encode(ByteWriter out, byte[] iprp, Set<Long> removed, long primary, boolean replaceIcc, byte[] icc,
+                       MediaLimits limits) {
         if (removed.isEmpty() && !replaceIcc) {
             out.bytes(iprp);
             return;
@@ -65,10 +64,10 @@ final class ItemProperties {
             var size = boxSize(iprp, at);
             var type = new String(iprp, at + 4, 4, StandardCharsets.ISO_8859_1);
             if (type.equals("ipco") && properties == null) {
-                properties = parseContainer(Arrays.copyOfRange(iprp, at, at + size));
+                properties = parseContainer(Arrays.copyOfRange(iprp, at, at + size), limits);
                 children.add(new Object[]{type, null});
             } else if (type.equals("ipma") && size >= 16) {
-                maps.add(Ipma.parse(iprp, at, size));
+                maps.add(Ipma.parse(iprp, at, size, limits));
                 children.add(new Object[]{type, maps.getLast()});
             } else {
                 children.add(new Object[]{type, Arrays.copyOfRange(iprp, at, at + size)});
@@ -280,16 +279,15 @@ final class ItemProperties {
      * Splits the children of a container box.
      *
      * @param box the container box
+     * @param limits the bounds of the properties and their associations
      * @return the child boxes, in order
      * @throws MediaException.Malformed if a child is corrupt
      */
-    private static List<byte[]> parseContainer(byte[] box) {
+    private static List<byte[]> parseContainer(byte[] box, MediaLimits limits) {
         var result = new ArrayList<byte[]>();
         var at = headerSize(box);
         while (box.length - at >= 8) {
-            if (result.size() >= MAX_ENTRIES) {
-                throw new MediaException.Malformed("more than " + MAX_ENTRIES + " HEIF item properties");
-            }
+            LimitChecks.checkEntries(limits, result.size() + 1L, "HEIF item properties");
             var size = boxSize(box, at);
             result.add(Arrays.copyOfRange(box, at, at + size));
             at += size;
@@ -351,16 +349,15 @@ final class ItemProperties {
          * @param data the array holding the box
          * @param at the offset of the box
          * @param size the size of the box
+         * @param limits the bounds of the associations
          * @return the parsed box
          * @throws MediaException.Malformed if the box is truncated
          */
-        static Ipma parse(byte[] data, int at, int size) {
+        static Ipma parse(byte[] data, int at, int size, MediaLimits limits) {
             var version = data[at + 8] & 0xFF;
             var flags = (int) (ByteArrays.u32be(data, at + 8) & 0xFFFFFF);
             var count = ByteArrays.u32be(data, at + 12);
-            if (count > MAX_ENTRIES) {
-                throw new MediaException.Malformed("a HEIF ipma box with " + count + " entries");
-            }
+            LimitChecks.checkEntries(limits, count, "entries of a HEIF ipma box");
             var position = at + 16;
             var end = at + size;
             var idSize = version < 1 ? 2 : 4;

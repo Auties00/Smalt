@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.xml.XmlReader;
 
@@ -39,13 +40,15 @@ public final class TtmlMetadata {
      * @param data the document bytes
      * @param values the new text by local name ({@code title}, {@code desc}, {@code copyright}); a name without a
      * value gets no element
+     * @param limits the bounds of the document's elements
      * @return the document bytes
      * @throws MediaException.Malformed if the bytes are not a well-formed TTML document
+     * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements
      */
-    public static byte[] apply(byte[] data, Map<String, String> values) {
+    public static byte[] apply(byte[] data, Map<String, String> values, MediaLimits limits) {
         var length = TtmlDocument.documentLength(data);
         var text = TtmlDocument.decode(length == data.length ? data : Arrays.copyOf(data, length));
-        var edited = apply(text, values).getBytes(StandardCharsets.UTF_8);
+        var edited = apply(text, values, limits).getBytes(StandardCharsets.UTF_8);
         if (length == data.length) {
             return edited;
         }
@@ -55,18 +58,20 @@ public final class TtmlMetadata {
     }
 
     /**
-     * Rewrites the text of a document with new metadata elements, as {@link #apply(byte[], Map)} describes.
+     * Rewrites the text of a document with new metadata elements, as {@link #apply(byte[], Map, MediaLimits)} describes.
      *
      * @param text the document text
      * @param values the new text by local name
+     * @param limits the bounds of the document's elements
      * @return the document text
      * @throws MediaException.Malformed if the text is not a well-formed TTML document
+     * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements
      */
-    static String apply(String text, Map<String, String> values) {
+    static String apply(String text, Map<String, String> values, MediaLimits limits) {
         if (text.startsWith("﻿")) {
             text = text.substring(1);
         }
-        var root = XmlReader.parse(text);
+        var root = XmlReader.parse(text, limits);
         if (!root.name().equals("tt") || !TtmlDocument.isTtml(root.namespace())) {
             throw new MediaException.Malformed("not a TTML document: the root element is not tt");
         }

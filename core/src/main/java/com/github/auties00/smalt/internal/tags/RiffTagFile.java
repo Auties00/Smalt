@@ -5,6 +5,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
@@ -56,11 +57,6 @@ import java.util.Set;
  */
 final class RiffTagFile implements TagFile {
     /**
-     * The largest number of chunks read.
-     */
-    private static final int MAX_CHUNKS = 1 << 16;
-
-    /**
      * The size of the {@code ds64} chunk written when a file becomes RF64: the header, the 64-bit
      * RIFF size, data size and sample count, and an empty table.
      */
@@ -75,11 +71,6 @@ final class RiffTagFile implements TagFile {
      * The filler chunk identifier.
      */
     private static final String JUNK = "JUNK";
-
-    /**
-     * The largest descriptive chunk read.
-     */
-    private static final int MAX_DESCRIPTIVE = 16 << 20;
 
     /**
      * The identifier of the WAV chunk holding XMP.
@@ -199,9 +190,7 @@ final class RiffTagFile implements TagFile {
         var position = 12L;
         long dataSize64 = -1;
         while (size - position >= 8) {
-            if (list.size() >= MAX_CHUNKS) {
-                throw new MediaException.Malformed("more than " + MAX_CHUNKS + " RIFF chunks");
-            }
+            LimitChecks.checkEntries(limits, list.size() + 1L, "RIFF chunks");
             var chunkHeader = TagIo.read(source, position, 8, limits);
             var id = new String(chunkHeader, 0, 4, StandardCharsets.ISO_8859_1);
             long chunkSize = ByteArrays.u32(chunkHeader, 4, !bigEndian);
@@ -234,7 +223,7 @@ final class RiffTagFile implements TagFile {
         for (var chunk : chunks) {
             var descriptive = descriptive(chunk);
             if (descriptive != null) {
-                if (chunk.payloadSize() > MAX_DESCRIPTIVE) {
+                if (chunk.payloadSize() > limits.maxBytes()) {
                     continue;
                 }
                 var payload = TagIo.read(source, chunk.offset() + 8, chunk.payloadSize(), limits);
@@ -255,7 +244,7 @@ final class RiffTagFile implements TagFile {
                 }
                 continue;
             }
-            if (xmpCandidate(chunk) && chunk.payloadSize() <= MAX_DESCRIPTIVE) {
+            if (xmpCandidate(chunk) && chunk.payloadSize() <= limits.maxBytes()) {
                 readXmp(chunk);
             } else if (isId3(chunk) && found == null && chunk.payloadSize() >= Id3v2Tag.HEADER_SIZE) {
                 var bytes = TagIo.read(source, chunk.offset() + 8, chunk.payloadSize(), limits);
@@ -348,7 +337,7 @@ final class RiffTagFile implements TagFile {
         var payload = TagIo.read(source, chunk.offset() + 8 + skip, chunk.payloadSize() - skip, limits);
         XmpPacket packet;
         try {
-            packet = XmpPacket.parse(payload);
+            packet = XmpPacket.parse(payload, limits);
         } catch (MediaException.Malformed exception) {
             return;
         }

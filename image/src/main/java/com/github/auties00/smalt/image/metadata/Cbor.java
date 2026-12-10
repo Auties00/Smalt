@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
@@ -24,11 +26,6 @@ import java.util.Map;
  */
 final class Cbor {
     /**
-     * The deepest nesting of arrays, maps and tags decoded.
-     */
-    private static final int MAX_DEPTH = 64;
-
-    /**
      * The value of the break code that ends an indefinite-length item.
      */
     private static final Object BREAK = new Object();
@@ -37,6 +34,8 @@ final class Cbor {
      * The data.
      */
     private final byte[] data;
+
+    private final MediaLimits limits;
 
     /**
      * The index of the next byte.
@@ -54,8 +53,10 @@ final class Cbor {
      * @param data the bytes
      * @param offset the index of the first item
      * @param length the length of the data
+     * @param limits the bounds of the nesting
      */
-    private Cbor(byte[] data, int offset, int length) {
+    private Cbor(byte[] data, int offset, int length, MediaLimits limits) {
+        this.limits = limits;
         this.data = data;
         this.position = offset;
         this.end = offset + length;
@@ -65,12 +66,14 @@ final class Cbor {
      * Decodes the one item that fills the data.
      *
      * @param data the bytes
+     * @param limits the bounds of the nesting
      * @return the decoded value
      * @throws MediaException.Malformed if the data is not one well-formed item
+     * @throws MediaException.LimitExceeded if arrays, maps and tags nest deeper than {@link MediaLimits#maxDepth()}
      */
-    static Object decode(byte[] data) {
-        var decoder = new Cbor(data, 0, data.length);
-        var value = decoder.item(0);
+    static Object decode(byte[] data, MediaLimits limits) {
+        var decoder = new Cbor(data, 0, data.length, limits);
+        var value = decoder.item(1);
         if (value == BREAK) {
             throw new MediaException.Malformed("CBOR break code outside an indefinite-length item");
         }
@@ -83,13 +86,11 @@ final class Cbor {
     /**
      * Decodes the next item.
      *
-     * @param depth the nesting depth
+     * @param depth the nesting depth, 1 for the outermost item
      * @return the value, or {@link #BREAK}
      */
     private Object item(int depth) {
-        if (depth > MAX_DEPTH) {
-            throw new MediaException.Malformed("CBOR items nested more than " + MAX_DEPTH + " deep");
-        }
+        LimitChecks.checkDepth(limits, depth, "CBOR items");
         var initial = next();
         var major = initial >>> 5;
         var info = initial & 0x1F;

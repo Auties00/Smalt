@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -12,10 +14,6 @@ import java.util.List;
  * Walks and builds ISO base media file format boxes held in memory.
  */
 final class Mp4Boxes {
-    /**
-     * The largest number of children listed for one box.
-     */
-    private static final int MAX_CHILDREN = 1 << 16;
     private Mp4Boxes() {
         throw new AssertionError();
     }
@@ -29,12 +27,14 @@ final class Mp4Boxes {
      * @param data the bytes
      * @param start the index of the first box
      * @param end the end of the range
+     * @param limits the bounds of the number of boxes
      * @return the boxes in order
+     * @throws MediaException.LimitExceeded if the range holds more than {@link MediaLimits#maxEntries()} boxes
      */
-    static List<Box> children(byte[] data, int start, int end) {
+    static List<Box> children(byte[] data, int start, int end, MediaLimits limits) {
         var result = new ArrayList<Box>();
         var position = start;
-        while (end - position >= 8 && result.size() < MAX_CHILDREN) {
+        while (end - position >= 8) {
             long size = ByteArrays.u32be(data, position);
             var header = 8;
             if (size == 1) {
@@ -49,6 +49,7 @@ final class Mp4Boxes {
             if (size < header || size > end - position) {
                 break;
             }
+            LimitChecks.checkEntries(limits, result.size() + 1L, "children of an MP4 box");
             result.add(new Box(type(data, position + 4), position, header, (int) size));
             position += (int) size;
         }

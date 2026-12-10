@@ -232,7 +232,7 @@ public final class JpegEncoder {
         }
         try {
             return XmpPacket.parse(xmp.get());
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             throw new IllegalArgumentException("the XMP packet of an Ultra HDR image does not parse: "
                     + exception.getMessage(), exception);
         }

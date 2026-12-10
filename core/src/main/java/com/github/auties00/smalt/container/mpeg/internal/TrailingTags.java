@@ -650,7 +650,7 @@ public final class TrailingTags {
     private static void readApe(byte[] bytes, Map<String, String> metadata, Annotations annotations) {
         ApeTag tag;
         try {
-            tag = ApeTag.parse(bytes);
+            tag = ApeTag.parse(bytes, MediaLimits.DEFAULT);
         } catch (MediaException ignored) {
             // a corrupt tag is skipped; the audio before it stays readable
             return;

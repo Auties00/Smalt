@@ -46,7 +46,8 @@ import java.util.Set;
  */
 public final class RawAacPayloadDemuxer implements Demuxer {
     /**
-     * The largest raw data block, in bytes.
+     * The largest raw data block read, in bytes, above the 6144 bits per channel of ISO/IEC 14496-3 for the most
+     * channels a program can have.
      */
     private static final int MAX_BLOCK = 1 << 16;
 

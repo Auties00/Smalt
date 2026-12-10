@@ -125,11 +125,6 @@ import java.util.zip.GZIPInputStream;
  */
 final class Mp4TagFile implements TagFile {
     /**
-     * The largest number of top-level boxes read.
-     */
-    private static final int MAX_TOP_LEVEL = 1 << 16;
-
-    /**
      * The first character of the QuickTime and iTunes text atoms, {@code 0xA9}.
      */
     private static final char COPYRIGHT_SIGN = (char) 0xA9;
@@ -219,11 +214,6 @@ final class Mp4TagFile implements TagFile {
      * The gzip header flag of a comment field (RFC 1952 section 2.3.1).
      */
     private static final int GZIP_COMMENT = 0x10;
-
-    /**
-     * The largest movie fragment box read into memory to locate a sample or correct its offsets.
-     */
-    private static final long MAX_FRAGMENT = 64L << 20;
 
     /**
      * The {@code tfhd} flag of an explicit base data offset (ISO/IEC 14496-12 clause 8.8.7).
@@ -405,9 +395,7 @@ final class Mp4TagFile implements TagFile {
         var brand = (String) null;
         var compatibleCmaf = false;
         while (size - position >= 8) {
-            if (boxes.size() >= MAX_TOP_LEVEL) {
-                throw new MediaException.Malformed("more than " + MAX_TOP_LEVEL + " top-level MP4 boxes");
-            }
+            LimitChecks.checkEntries(limits, boxes.size() + 1L, "top-level MP4 boxes");
             var header = TagIo.read(source, position, Math.min(16, size - position), limits);
             long boxSize = ByteArrays.u32be(header, 0);
             if (boxSize == 1) {
@@ -496,7 +484,7 @@ final class Mp4TagFile implements TagFile {
     private boolean readXmpBox(long[] box) {
         var start = box[0] + box[2] + 16;
         try {
-            xmp = XmpPacket.parse(TagIo.read(source, start, box[0] + box[1] - start, limits));
+            xmp = XmpPacket.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
             return true;
         } catch (MediaException.Malformed exception) {
             return false;
@@ -522,21 +510,21 @@ final class Mp4TagFile implements TagFile {
      * as the demuxer reads it.
      */
     private void findTimecodeTracks() {
-        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length)) {
+        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (!trak.type().equals("trak") || !handlerType(trak).equals(Mp4TimecodeTrack.TYPE)) {
                 continue;
             }
-            var id = trackId(moov, trak);
+            var id = trackId(moov, trak, limits);
             var stbl = sampleTable(trak);
             byte[] fields = null;
             var count = 0L;
             var size = 0L;
             var offset = -1L;
             if (stbl != null) {
-                var tables = Mp4Boxes.children(moov, stbl.payload(), stbl.end());
+                var tables = Mp4Boxes.children(moov, stbl.payload(), stbl.end(), limits);
                 var stsd = Mp4Boxes.find(tables, "stsd");
                 if (stsd != null && stsd.end() - stsd.payload() >= 8) {
-                    var entries = Mp4Boxes.children(moov, stsd.payload() + 8, stsd.end());
+                    var entries = Mp4Boxes.children(moov, stsd.payload() + 8, stsd.end(), limits);
                     if (!entries.isEmpty() && entries.getFirst().type().equals(Mp4TimecodeTrack.TYPE)
                             && entries.getFirst().end() - entries.getFirst().payload()
                             >= 8 + Mp4TimecodeTrack.ENTRY_FIELDS) {
@@ -605,7 +593,7 @@ final class Mp4TagFile implements TagFile {
             var type = topLevelTypes.get(index);
             byte[] fragment = null;
             var payload = 0;
-            if (type.equals("moof") && box[1] <= MAX_FRAGMENT) {
+            if (type.equals("moof") && box[1] <= Math.min(limits.maxBytes(), LimitChecks.MAX_ARRAY_BYTES)) {
                 fragment = TagIo.read(source, box[0], box[1], limits);
                 payload = (int) box[2];
             } else if (type.equals(COMPRESSED_FRAGMENT)) {
@@ -681,11 +669,11 @@ final class Mp4TagFile implements TagFile {
     private List<TrafLayout> trafLayouts(byte[] fragment, int from, long start) {
         var result = new ArrayList<TrafLayout>();
         var previousEnd = -1L;
-        for (var traf : Mp4Boxes.children(fragment, from, fragment.length)) {
+        for (var traf : Mp4Boxes.children(fragment, from, fragment.length, limits)) {
             if (!traf.type().equals("traf")) {
                 continue;
             }
-            var children = Mp4Boxes.children(fragment, traf.payload(), traf.end());
+            var children = Mp4Boxes.children(fragment, traf.payload(), traf.end(), limits);
             var tfhd = Mp4Boxes.find(children, "tfhd");
             if (tfhd == null || tfhd.end() - tfhd.payload() < 8) {
                 continue;
@@ -766,11 +754,11 @@ final class Mp4TagFile implements TagFile {
      * @return the size, or {@code 0} without such a box
      */
     private long trexDefaultSize(long trackId) {
-        var mvex = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length), "mvex");
+        var mvex = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvex");
         if (mvex == null) {
             return 0;
         }
-        for (var trex : Mp4Boxes.children(moov, mvex.payload(), mvex.end())) {
+        for (var trex : Mp4Boxes.children(moov, mvex.payload(), mvex.end(), limits)) {
             if (trex.type().equals("trex") && trex.end() - trex.payload() >= 24
                     && ByteArrays.u32be(moov, trex.payload() + 4) == trackId) {
                 return ByteArrays.u32be(moov, trex.payload() + 16);
@@ -825,9 +813,10 @@ final class Mp4TagFile implements TagFile {
      * @param trak the {@code trak} box
      */
     private Mp4Boxes.Box sampleTable(Mp4Boxes.Box trak) {
-        var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end()), "mdia");
-        var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end()), "minf");
-        return minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, minf.payload(), minf.end()), "stbl");
+        var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
+        var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
+                "minf");
+        return minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, minf.payload(), minf.end(), limits), "stbl");
     }
 
     /**
@@ -846,9 +835,9 @@ final class Mp4TagFile implements TagFile {
         var used = new HashSet<Long>();
         var traks = new ArrayList<Mp4Boxes.Box>();
         var ids = new ArrayList<Long>();
-        for (var child : Mp4Boxes.children(moov, moovPayload(), moov.length)) {
+        for (var child : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (child.type().equals("trak")) {
-                var fileId = trackId(moov, child);
+                var fileId = trackId(moov, child, limits);
                 traks.add(child);
                 ids.add(fileId > 0 && fileId <= Integer.MAX_VALUE && used.add(fileId) ? fileId : 0);
             }
@@ -856,7 +845,7 @@ final class Mp4TagFile implements TagFile {
         var next = 1L;
         for (var index = 0; index < traks.size(); index++) {
             var trak = traks.get(index);
-            var fileId = trackId(moov, trak);
+            var fileId = trackId(moov, trak, limits);
             long publicId = ids.get(index);
             if (publicId == 0) {
                 while (used.contains(next)) {
@@ -880,7 +869,7 @@ final class Mp4TagFile implements TagFile {
      * @return the track
      */
     private TrackInfo decodeTrack(Mp4Boxes.Box trak, int publicId) {
-        var children = Mp4Boxes.children(moov, trak.payload(), trak.end());
+        var children = Mp4Boxes.children(moov, trak.payload(), trak.end(), limits);
         var tkhd = Mp4Boxes.find(children, "tkhd");
         var enabled = tkhd == null || tkhd.size() < 12 || (moov[tkhd.payload() + 3] & Mp4TrackMetadata.ENABLED) != 0;
         var disposition = EnumSet.noneOf(TrackDisposition.class);
@@ -893,13 +882,13 @@ final class Mp4TagFile implements TagFile {
         var keys = new HashSet<String>();
         var slots = new ArrayList<KeyedSlot>();
         for (var child : children) {
-            if (child.type().equals("meta") && Mp4KeyedMetadata.isKeyed(moov, child)) {
-                slots.add(new KeyedSlot(child, Mp4KeyedMetadata.parse(moov, child)));
+            if (child.type().equals("meta") && Mp4KeyedMetadata.isKeyed(moov, child, limits)) {
+                slots.add(new KeyedSlot(child, Mp4KeyedMetadata.parse(moov, child, limits)));
             }
         }
         if (udta != null) {
             var forms = new HashMap<>(integerForms);
-            for (var child : Mp4Boxes.children(moov, udta.payload(), udta.end())) {
+            for (var child : Mp4Boxes.children(moov, udta.payload(), udta.end(), limits)) {
                 switch (child.type()) {
                     case "name" -> {
                         var name = new String(moov, child.payload(), child.end() - child.payload(),
@@ -917,12 +906,13 @@ final class Mp4TagFile implements TagFile {
                         }
                     }
                     case "meta" -> {
-                        if (Mp4KeyedMetadata.isKeyed(moov, child)) {
-                            slots.add(new KeyedSlot(child, Mp4KeyedMetadata.parse(moov, child)));
+                        if (Mp4KeyedMetadata.isKeyed(moov, child, limits)) {
+                            slots.add(new KeyedSlot(child, Mp4KeyedMetadata.parse(moov, child, limits)));
                         } else if (isItunesMeta(child)) {
-                            var ilst = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(child), child.end()), "ilst");
+                            var ilst = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(child), child.end(),
+                                    limits), "ilst");
                             if (ilst != null) {
-                                for (var item : Mp4Boxes.children(moov, ilst.payload(), ilst.end())) {
+                                for (var item : Mp4Boxes.children(moov, ilst.payload(), ilst.end(), limits)) {
                                     if (item.type().equals("covr") || !decodeItem(item, builder, keys)) {
                                         opaque.add(Arrays.copyOfRange(moov, item.offset(), item.end()));
                                     }
@@ -1055,9 +1045,9 @@ final class Mp4TagFile implements TagFile {
         System.arraycopy(payload, 0, movie, header, payload.length);
         var saved = movie.length - box[1];
         var end = box[0] + movie.length;
-        for (var trak : Mp4Boxes.children(movie, header, movie.length)) {
+        for (var trak : Mp4Boxes.children(movie, header, movie.length, limits)) {
             if (trak.type().equals("trak")) {
-                relocateChunks(movie, trak, saved, end);
+                relocateChunks(movie, trak, saved, end, limits);
             }
         }
         return movie;
@@ -1092,16 +1082,20 @@ final class Mp4TagFile implements TagFile {
      * @param trak the {@code trak} box
      * @param shift the distance to move the offsets back by
      * @param threshold the first offset that moves
+     * @param limits the bounds of the boxes
      * @throws MediaException.Malformed if a moved offset is negative
      */
-    private static void relocateChunks(byte[] movie, Mp4Boxes.Box trak, long shift, long threshold) {
-        var mdia = Mp4Boxes.find(Mp4Boxes.children(movie, trak.payload(), trak.end()), "mdia");
-        var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(movie, mdia.payload(), mdia.end()), "minf");
-        var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(movie, minf.payload(), minf.end()), "stbl");
+    private static void relocateChunks(byte[] movie, Mp4Boxes.Box trak, long shift, long threshold,
+                                       MediaLimits limits) {
+        var mdia = Mp4Boxes.find(Mp4Boxes.children(movie, trak.payload(), trak.end(), limits), "mdia");
+        var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(movie, mdia.payload(), mdia.end(), limits),
+                "minf");
+        var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(movie, minf.payload(), minf.end(), limits),
+                "stbl");
         if (stbl == null) {
             return;
         }
-        for (var table : Mp4Boxes.children(movie, stbl.payload(), stbl.end())) {
+        for (var table : Mp4Boxes.children(movie, stbl.payload(), stbl.end(), limits)) {
             var wide = table.type().equals("co64");
             if (!wide && !table.type().equals("stco") || table.end() - table.payload() < 8) {
                 continue;
@@ -1153,9 +1147,10 @@ final class Mp4TagFile implements TagFile {
      */
     private MediaTags decode(List<byte[]> opaque) {
         var builder = MediaTags.builder();
-        var children = Mp4Boxes.children(moov, moovPayload(), moov.length);
+        var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
         var udta = Mp4Boxes.find(children, "udta");
-        var udtaChildren = udta == null ? List.<Mp4Boxes.Box>of() : Mp4Boxes.children(moov, udta.payload(), udta.end());
+        var udtaChildren = udta == null ? List.<Mp4Boxes.Box>of() : Mp4Boxes.children(moov, udta.payload(),
+                udta.end(), limits);
         Mp4Boxes.Box meta = null;
         for (var child : udtaChildren) {
             if (child.type().equals("meta") && isItunesMeta(child)) {
@@ -1165,9 +1160,9 @@ final class Mp4TagFile implements TagFile {
         }
         var keys = new HashSet<String>();
         if (meta != null) {
-            var ilst = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(meta), meta.end()), "ilst");
+            var ilst = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(meta), meta.end(), limits), "ilst");
             if (ilst != null) {
-                for (var item : Mp4Boxes.children(moov, ilst.payload(), ilst.end())) {
+                for (var item : Mp4Boxes.children(moov, ilst.payload(), ilst.end(), limits)) {
                     if (timecodeTarget >= 0 && isTimecodeItem(item)) {
                         timecodeItems.add(Arrays.copyOfRange(moov, item.offset(), item.end()));
                     } else if (!decodeItem(item, builder, keys)) {
@@ -1199,7 +1194,7 @@ final class Mp4TagFile implements TagFile {
             var atom = Mp4Boxes.find(udtaChildren, XMP_ATOM);
             if (atom != null) {
                 try {
-                    xmp = XmpPacket.parse(Arrays.copyOfRange(moov, atom.payload(), atom.end()));
+                    xmp = XmpPacket.parse(Arrays.copyOfRange(moov, atom.payload(), atom.end()), limits);
                 } catch (MediaException.Malformed ignored) {
                     // an atom that holds no packet is kept as it is
                 }
@@ -1234,8 +1229,8 @@ final class Mp4TagFile implements TagFile {
                              Set<String> keys) {
         for (var level : List.of(children, udtaChildren)) {
             for (var child : level) {
-                if (child.type().equals("meta") && Mp4KeyedMetadata.isKeyed(moov, child)) {
-                    keyedSlots.add(new KeyedSlot(child, Mp4KeyedMetadata.parse(moov, child)));
+                if (child.type().equals("meta") && Mp4KeyedMetadata.isKeyed(moov, child, limits)) {
+                    keyedSlots.add(new KeyedSlot(child, Mp4KeyedMetadata.parse(moov, child, limits)));
                 }
             }
         }
@@ -1359,7 +1354,7 @@ final class Mp4TagFile implements TagFile {
      * @return {@code true} when its handler is {@code mdir} or it has no handler
      */
     private boolean isItunesMeta(Mp4Boxes.Box meta) {
-        var hdlr = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(meta), meta.end()), "hdlr");
+        var hdlr = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(meta), meta.end(), limits), "hdlr");
         return hdlr == null || hdlr.size() < 20 || Mp4Boxes.type(moov, hdlr.payload() + 8).equals("mdir");
     }
 
@@ -1388,7 +1383,7 @@ final class Mp4TagFile implements TagFile {
      */
     private boolean decodeItem(Mp4Boxes.Box item, MediaTags.Builder builder, Set<String> keys) {
         var code = item.type();
-        var parts = Mp4Boxes.children(moov, item.payload(), item.end());
+        var parts = Mp4Boxes.children(moov, item.payload(), item.end(), limits);
         String mean = null;
         String name = null;
         var data = new ArrayList<Mp4Boxes.Box>();
@@ -1646,7 +1641,7 @@ final class Mp4TagFile implements TagFile {
      * {@return the movie duration from {@code mvhd}, in units of its timescale, or {@code -1} when unknown}
      */
     private long movieDurationUnits() {
-        var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length), "mvhd");
+        var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvhd");
         if (mvhd == null || mvhd.size() < 32) {
             return -1;
         }
@@ -1827,14 +1822,9 @@ final class Mp4TagFile implements TagFile {
                 virtual += virtualSize(index);
             }
             if (!neutralized.isEmpty() && (type.equals("moof") || type.equals("mfra"))) {
-                if (box[1] > MAX_FRAGMENT) {
-                    throw new MediaException.Unsupported.Feature("mp4", "a movie fragment of " + box[1]
-                            + " bytes names a"
-                            + " removed track");
-                }
                 var bytes = TagIo.read(source, box[0], box[1], limits);
                 var ranges = type.equals("moof") ? neutralizeFragments(bytes, (int) box[2], boxStart, neutralized)
-                        : neutralizeIndexes(bytes, (int) box[2], neutralized);
+                        : neutralizeIndexes(bytes, (int) box[2], neutralized, limits);
                 for (var range : ranges) {
                     result.add(new Splice(box[0] + range[0], range[1],
                             Arrays.copyOfRange(bytes, range[0], range[0] + range[1])));
@@ -1846,7 +1836,7 @@ final class Mp4TagFile implements TagFile {
             }
             var fragment = inflate(TagIo.read(source, box[0] + box[2], box[1] - box[2], limits));
             var changed = !neutralizeFragments(fragment, 0, boxStart, neutralized).isEmpty();
-            changed |= delta != 0 && patchFragment(fragment, 0, fragment.length, 0, delta);
+            changed |= delta != 0 && patchFragment(fragment, 0, fragment.length, 0, delta, limits);
             if (!changed) {
                 continue;
             }
@@ -1905,12 +1895,12 @@ final class Mp4TagFile implements TagFile {
         if (!layouts.isEmpty() && layouts.getLast().end() < 0) {
             var named = false;
             var after = false;
-            for (var traf : Mp4Boxes.children(fragment, from, fragment.length)) {
+            for (var traf : Mp4Boxes.children(fragment, from, fragment.length, limits)) {
                 if (!traf.type().equals("traf")) {
                     continue;
                 }
                 after |= traf.offset() > layouts.getLast().traf().offset();
-                var tfhd = Mp4Boxes.find(Mp4Boxes.children(fragment, traf.payload(), traf.end()), "tfhd");
+                var tfhd = Mp4Boxes.find(Mp4Boxes.children(fragment, traf.payload(), traf.end(), limits), "tfhd");
                 named |= tfhd != null && tfhd.end() - tfhd.payload() >= 8
                         && tracks.contains(ByteArrays.u32be(fragment, tfhd.payload() + 4));
             }
@@ -1931,7 +1921,7 @@ final class Mp4TagFile implements TagFile {
             if (removedBefore && layout.chained()) {
                 var shift = layout.base() - (keptEnd < 0 ? start : keptEnd);
                 if (shift != 0) {
-                    result.addAll(shiftRuns(fragment, layout.traf(), shift));
+                    result.addAll(shiftRuns(fragment, layout.traf(), shift, limits));
                 }
             }
             keptEnd = layout.end();
@@ -1945,15 +1935,16 @@ final class Mp4TagFile implements TagFile {
      * @param fragment the bytes holding the track fragment
      * @param traf the {@code traf} box
      * @param shift the distance
+     * @param limits the bounds of the boxes
      * @return the offset in {@code fragment} and the size of each changed {@code trun} box
      * @throws MediaException.Unsupported if a track run that starts the data of the track fragment states no data
      * offset
      * @throws MediaException.CapacityExceeded if an offset no longer fits 32 bits
      */
-    private static List<int[]> shiftRuns(byte[] fragment, Mp4Boxes.Box traf, long shift) {
+    private static List<int[]> shiftRuns(byte[] fragment, Mp4Boxes.Box traf, long shift, MediaLimits limits) {
         var result = new ArrayList<int[]>();
         var first = true;
-        for (var trun : Mp4Boxes.children(fragment, traf.payload(), traf.end())) {
+        for (var trun : Mp4Boxes.children(fragment, traf.payload(), traf.end(), limits)) {
             if (!trun.type().equals("trun") || trun.end() - trun.payload() < 8) {
                 continue;
             }
@@ -1987,11 +1978,12 @@ final class Mp4TagFile implements TagFile {
      * @param mfra the bytes of the {@code mfra} box
      * @param from the index of the first child
      * @param tracks the identifiers of the removed tracks
+     * @param limits the bounds of the boxes
      * @return the offset in {@code mfra} and the size of each turned box
      */
-    private static List<int[]> neutralizeIndexes(byte[] mfra, int from, Set<Long> tracks) {
+    private static List<int[]> neutralizeIndexes(byte[] mfra, int from, Set<Long> tracks, MediaLimits limits) {
         var result = new ArrayList<int[]>();
-        for (var child : Mp4Boxes.children(mfra, from, mfra.length)) {
+        for (var child : Mp4Boxes.children(mfra, from, mfra.length, limits)) {
             if (child.type().equals("tfra") && child.end() - child.payload() >= 8
                     && tracks.contains(ByteArrays.u32be(mfra, child.payload() + 4))) {
                 result.add(free(mfra, child));
@@ -2021,7 +2013,7 @@ final class Mp4TagFile implements TagFile {
      * @throws MediaException.Unsupported if a chunk offset points past the fragment
      */
     private void checkNoChunksAfter(long offset) {
-        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length)) {
+        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (trak.type().equals("trak")) {
                 for (var chunk : chunkOffsets(trak)) {
                     if (chunk > offset) {
@@ -2126,16 +2118,17 @@ final class Mp4TagFile implements TagFile {
      * @param to the end of the children
      * @param depth the nesting depth
      * @param delta the distance to move the offsets by
+     * @param limits the bounds of the boxes
      * @return whether a {@code tfhd} box states an explicit base data offset
      */
-    private static boolean patchFragment(byte[] box, int from, int to, int depth, long delta) {
+    private static boolean patchFragment(byte[] box, int from, int to, int depth, long delta, MediaLimits limits) {
         if (depth > 2) {
             return false;
         }
         var patched = false;
-        for (var child : Mp4Boxes.children(box, from, to)) {
+        for (var child : Mp4Boxes.children(box, from, to, limits)) {
             if (child.type().equals("traf")) {
-                patched |= patchFragment(box, child.payload(), child.end(), depth + 1, delta);
+                patched |= patchFragment(box, child.payload(), child.end(), depth + 1, delta, limits);
             } else if (child.type().equals("tfhd") && child.size() >= 24) {
                 var flags = ByteArrays.u32be(box, child.payload()) & 0xFFFFFF;
                 if ((flags & 1) != 0) {
@@ -2163,11 +2156,11 @@ final class Mp4TagFile implements TagFile {
         var start = topLevel.get(index)[0];
         var end = start + topLevel.get(index)[1];
         var holdsRemoved = false;
-        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length)) {
+        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (!trak.type().equals("trak")) {
                 continue;
             }
-            var dropped = removed.contains(trackId(moov, trak));
+            var dropped = removed.contains(trackId(moov, trak, limits));
             for (var offset : chunkOffsets(trak)) {
                 var inside = offset >= start && offset < end;
                 if (inside && !dropped) {
@@ -2187,13 +2180,15 @@ final class Mp4TagFile implements TagFile {
      */
     private List<Long> chunkOffsets(Mp4Boxes.Box trak) {
         var result = new ArrayList<Long>();
-        var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end()), "mdia");
-        var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end()), "minf");
-        var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, minf.payload(), minf.end()), "stbl");
+        var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
+        var minf = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
+                "minf");
+        var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, minf.payload(), minf.end(), limits),
+                "stbl");
         if (stbl == null) {
             return result;
         }
-        for (var table : Mp4Boxes.children(moov, stbl.payload(), stbl.end())) {
+        for (var table : Mp4Boxes.children(moov, stbl.payload(), stbl.end(), limits)) {
             var wide = table.type().equals("co64");
             if (!wide && !table.type().equals("stco") || table.end() - table.payload() < 8) {
                 continue;
@@ -2227,8 +2222,9 @@ final class Mp4TagFile implements TagFile {
      * {@code hdlr}
      */
     private String handlerType(Mp4Boxes.Box trak) {
-        var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end()), "mdia");
-        var hdlr = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end()), "hdlr");
+        var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
+        var hdlr = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
+                "hdlr");
         return hdlr == null || hdlr.size() < 20 ? "" : Mp4Boxes.type(moov, hdlr.payload() + 8);
     }
 
@@ -2371,7 +2367,7 @@ final class Mp4TagFile implements TagFile {
          */
         Rewrite(MediaTags newTags, TagWriteOptions options) {
             this.keepOpaque = options.preserveUnknown();
-            var children = Mp4Boxes.children(moov, moovPayload(), moov.length);
+            var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
             var fragmented = Mp4Boxes.find(children, "mvex") != null;
             var fragmentNamed = fragmented ? fragmentTracks() : Set.<Long>of();
             var timecodeText = cmaf ? null : newTags.get(TIMECODE).map(String::strip).orElse(null);
@@ -2410,7 +2406,8 @@ final class Mp4TagFile implements TagFile {
             this.keyedBoxes = new byte[keyedSlots.size()][];
             for (var index = 0; index < keyedSlots.size(); index++) {
                 var slot = keyedSlots.get(index);
-                keyedBoxes[index] = slot.metadata().rebuild(moov, slot.box(), routing.keyed().get(index), keepOpaque);
+                keyedBoxes[index] = slot.metadata().rebuild(moov, slot.box(), routing.keyed().get(index), keepOpaque,
+                        limits);
             }
             this.freshKeyed = routing.fresh().isEmpty() ? new byte[0]
                     : Mp4KeyedMetadata.create(routing.fresh());
@@ -2462,7 +2459,7 @@ final class Mp4TagFile implements TagFile {
                 if (!child.type().equals("trak")) {
                     continue;
                 }
-                var id = trackId(moov, child);
+                var id = trackId(moov, child, limits);
                 largestAll = Math.max(largestAll, id);
                 if (removed.contains(id)) {
                     continue;
@@ -2661,7 +2658,7 @@ final class Mp4TagFile implements TagFile {
          * {@code moov}
          */
         byte[] build(long delta, long threshold) {
-            var children = Mp4Boxes.children(moov, moovPayload(), moov.length);
+            var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
             var lastTrak = -1;
             for (var index = 0; index < children.size(); index++) {
                 if (children.get(index).type().equals("trak")) {
@@ -2682,7 +2679,7 @@ final class Mp4TagFile implements TagFile {
                         udtaWritten = true;
                     }
                     case "trak" -> {
-                        var id = trackId(moov, child);
+                        var id = trackId(moov, child, limits);
                         if (timecodeTrack != null && id == replacedTimecode) {
                             body.bytes(timecodeTrak(child, timescale));
                         } else if (!removed.contains(id)) {
@@ -2732,13 +2729,13 @@ final class Mp4TagFile implements TagFile {
             if (old == null) {
                 return trak;
             }
-            var id = trackId(moov, old);
+            var id = trackId(moov, old, limits);
             var described = changedTracks.get(id);
             var info = trackInfo.get(id);
             var routed = described == null || info == null ? null : routeTrack(info, described, keepOpaque);
             var extra = new ByteWriter(256);
             var udtaWritten = false;
-            for (var child : Mp4Boxes.children(moov, old.payload(), old.end())) {
+            for (var child : Mp4Boxes.children(moov, old.payload(), old.end(), limits)) {
                 if (child.type().equals("meta")) {
                     var slot = info == null ? -1 : slotOf(info.keyed(), child);
                     extra.bytes(routed != null && slot >= 0 ? routed.keyed()[slot] : copy(child));
@@ -2822,7 +2819,7 @@ final class Mp4TagFile implements TagFile {
          */
         private byte[] withExtends(Mp4Boxes.Box mvex) {
             var out = new ByteWriter(mvex.size() + 64);
-            for (var child : Mp4Boxes.children(moov, mvex.payload(), mvex.end())) {
+            for (var child : Mp4Boxes.children(moov, mvex.payload(), mvex.end(), limits)) {
                 if (child.type().equals("trex") && child.payload() + 8 <= child.end()
                         && removed.contains(ByteArrays.u32be(moov, child.payload() + 4))) {
                     continue;
@@ -2868,10 +2865,10 @@ final class Mp4TagFile implements TagFile {
          * @return the box
          */
         private byte[] rebuildTrack(Mp4Boxes.Box trak, long delta, long threshold, long reference, long timecode) {
-            var id = trackId(moov, trak);
+            var id = trackId(moov, trak, limits);
             var described = changedTracks.get(id);
             var patched = patchedTimecode != null && id == timecodeTracks.get(timecodeTarget).trackId();
-            var children = Mp4Boxes.children(moov, trak.payload(), trak.end());
+            var children = Mp4Boxes.children(moov, trak.payload(), trak.end(), limits);
             var tref = Mp4Boxes.find(children, "tref");
             var dropsReferences = tref != null && !removed.isEmpty();
             if (delta == 0 && !dropping && reference < 0 && timecode < 0 && described == null && !patched
@@ -2887,10 +2884,11 @@ final class Mp4TagFile implements TagFile {
                     case "tref" -> out.bytes(references(child, reference, timecode));
                     case "mdia" -> {
                         var mdia = delta != 0
-                                ? Mp4Boxes.box("mdia", relocate(moov, child.payload(), child.end(), delta, threshold, 0))
+                                ? Mp4Boxes.box("mdia", relocate(moov, child.payload(), child.end(), delta, threshold,
+                                        0, limits))
                                 : copy(child);
                         if (patched) {
-                            setDropFrame(mdia, patchedTimecode.dropFrame());
+                            setDropFrame(mdia, patchedTimecode.dropFrame(), limits);
                         }
                         out.bytes(mdia);
                     }
@@ -2954,7 +2952,7 @@ final class Mp4TagFile implements TagFile {
                                      TrackRouting routed) {
             var out = new ByteWriter(256);
             if (old != null) {
-                for (var child : Mp4Boxes.children(moov, old.payload(), old.end())) {
+                for (var child : Mp4Boxes.children(moov, old.payload(), old.end(), limits)) {
                     var slot = info == null || !child.type().equals("meta") ? -1 : slotOf(info.keyed(), child);
                     if (slot >= 0) {
                         out.bytes(routed != null ? routed.keyed()[slot] : copy(child));
@@ -2988,7 +2986,7 @@ final class Mp4TagFile implements TagFile {
         private byte[] references(Mp4Boxes.Box tref, long reference, long timecode) {
             var out = new ByteWriter(tref.size() + 24);
             var timecodeWritten = false;
-            for (var child : Mp4Boxes.children(moov, tref.payload(), tref.end())) {
+            for (var child : Mp4Boxes.children(moov, tref.payload(), tref.end(), limits)) {
                 if (child.type().equals(Mp4TimecodeTrack.TYPE)) {
                     var ids = new ByteWriter(child.size());
                     for (var at = child.payload(); at + 4 <= child.end(); at += 4) {
@@ -3077,7 +3075,7 @@ final class Mp4TagFile implements TagFile {
         var boxes = new byte[info.keyed().size()][];
         for (var index = 0; index < boxes.length; index++) {
             var slot = info.keyed().get(index);
-            boxes[index] = slot.metadata().rebuild(moov, slot.box(), keyed.get(index), keepOpaque);
+            boxes[index] = slot.metadata().rebuild(moov, slot.box(), keyed.get(index), keepOpaque, limits);
         }
         return new TrackRouting(described.withTags(udtaTags.build()), boxes,
                 fresh.isEmpty() ? new byte[0] : Mp4KeyedMetadata.create(fresh));
@@ -3088,16 +3086,19 @@ final class Mp4TagFile implements TagFile {
      *
      * @param mdia the {@code mdia} box
      * @param dropFrame whether the timecode counts drop-frame
+     * @param limits the bounds of the boxes
      */
-    private static void setDropFrame(byte[] mdia, boolean dropFrame) {
+    private static void setDropFrame(byte[] mdia, boolean dropFrame, MediaLimits limits) {
         var header = ByteArrays.u32be(mdia, 0) == 1 ? 16 : 8;
-        var minf = Mp4Boxes.find(Mp4Boxes.children(mdia, header, mdia.length), "minf");
-        var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(mdia, minf.payload(), minf.end()), "stbl");
-        var stsd = stbl == null ? null : Mp4Boxes.find(Mp4Boxes.children(mdia, stbl.payload(), stbl.end()), "stsd");
+        var minf = Mp4Boxes.find(Mp4Boxes.children(mdia, header, mdia.length, limits), "minf");
+        var stbl = minf == null ? null : Mp4Boxes.find(Mp4Boxes.children(mdia, minf.payload(), minf.end(), limits),
+                "stbl");
+        var stsd = stbl == null ? null : Mp4Boxes.find(Mp4Boxes.children(mdia, stbl.payload(), stbl.end(), limits),
+                "stsd");
         if (stsd == null || stsd.end() - stsd.payload() < 8) {
             return;
         }
-        var entries = Mp4Boxes.children(mdia, stsd.payload() + 8, stsd.end());
+        var entries = Mp4Boxes.children(mdia, stsd.payload() + 8, stsd.end(), limits);
         if (entries.isEmpty() || entries.getFirst().end() - entries.getFirst().payload()
                 < 8 + Mp4TimecodeTrack.ENTRY_FIELDS) {
             return;
@@ -3136,7 +3137,7 @@ final class Mp4TagFile implements TagFile {
      * {@return the movie timescale from {@code mvhd}, or 1000 when it has none}
      */
     private long movieTimescale() {
-        var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length), "mvhd");
+        var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvhd");
         if (mvhd == null || mvhd.size() < 32) {
             return 1000;
         }
@@ -3150,10 +3151,11 @@ final class Mp4TagFile implements TagFile {
      *
      * @param data the bytes holding the track
      * @param trak the {@code trak} box
+     * @param limits the bounds of the boxes
      * @return the track identifier, or {@code -1} when it has no readable {@code tkhd}
      */
-    private static long trackId(byte[] data, Mp4Boxes.Box trak) {
-        var tkhd = Mp4Boxes.find(Mp4Boxes.children(data, trak.payload(), trak.end()), "tkhd");
+    private static long trackId(byte[] data, Mp4Boxes.Box trak, MediaLimits limits) {
+        var tkhd = Mp4Boxes.find(Mp4Boxes.children(data, trak.payload(), trak.end(), limits), "tkhd");
         if (tkhd == null || tkhd.size() < 24) {
             return -1;
         }
@@ -3183,11 +3185,11 @@ final class Mp4TagFile implements TagFile {
             } else {
                 continue;
             }
-            for (var traf : Mp4Boxes.children(moof, header, moof.length)) {
+            for (var traf : Mp4Boxes.children(moof, header, moof.length, limits)) {
                 if (!traf.type().equals("traf")) {
                     continue;
                 }
-                var tfhd = Mp4Boxes.find(Mp4Boxes.children(moof, traf.payload(), traf.end()), "tfhd");
+                var tfhd = Mp4Boxes.find(Mp4Boxes.children(moof, traf.payload(), traf.end(), limits), "tfhd");
                 if (tfhd != null && tfhd.payload() + 8 <= tfhd.end()) {
                     ids.add(ByteArrays.u32be(moof, tfhd.payload() + 4));
                 }
@@ -3205,7 +3207,8 @@ final class Mp4TagFile implements TagFile {
     private boolean oversizedFragments() {
         for (var index = 0; index < topLevel.size(); index++) {
             var type = topLevelTypes.get(index);
-            if ((type.equals("moof") || type.equals("mfra")) && topLevel.get(index)[1] > MAX_FRAGMENT) {
+            if ((type.equals("moof") || type.equals("mfra"))
+                    && topLevel.get(index)[1] > Math.min(limits.maxBytes(), LimitChecks.MAX_ARRAY_BYTES)) {
                 return true;
             }
         }
@@ -3220,15 +3223,15 @@ final class Mp4TagFile implements TagFile {
      */
     private Set<Long> findChapterTracks() {
         var result = new HashSet<Long>();
-        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length)) {
+        for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (!trak.type().equals("trak")) {
                 continue;
             }
-            var tref = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end()), "tref");
+            var tref = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "tref");
             if (tref == null) {
                 continue;
             }
-            for (var reference : Mp4Boxes.children(moov, tref.payload(), tref.end())) {
+            for (var reference : Mp4Boxes.children(moov, tref.payload(), tref.end(), limits)) {
                 if (reference.type().equals("chap")) {
                     for (var at = reference.payload(); at + 4 <= reference.end(); at += 4) {
                         result.add(ByteArrays.u32be(moov, at));
@@ -3250,17 +3253,18 @@ final class Mp4TagFile implements TagFile {
      * @param delta the shift
      * @param threshold the first old offset that moves
      * @param depth the nesting depth
+     * @param limits the bounds of the boxes
      * @return the rebuilt children
      * @throws MediaException.Malformed if a shifted offset is negative
      */
-    static byte[] relocate(byte[] data, int start, int end, long delta, long threshold, int depth) {
+    static byte[] relocate(byte[] data, int start, int end, long delta, long threshold, int depth, MediaLimits limits) {
         var out = new ByteWriter(end - start + 64);
-        for (var child : Mp4Boxes.children(data, start, end)) {
+        for (var child : Mp4Boxes.children(data, start, end, limits)) {
             switch (child.type()) {
                 case "minf", "stbl" -> {
                     if (depth < 8) {
                         Mp4Boxes.box(out, child.type(), relocate(data, child.payload(), child.end(), delta, threshold,
-                                depth + 1));
+                                depth + 1, limits));
                     } else {
                         out.bytes(data, child.offset(), child.size());
                     }
@@ -3413,13 +3417,13 @@ final class Mp4TagFile implements TagFile {
         Mp4Boxes.Box lociTemplate = null;
         var xmpWritten = false;
         if (old != null) {
-            for (var child : Mp4Boxes.children(moov, old.payload(), old.end())) {
+            for (var child : Mp4Boxes.children(moov, old.payload(), old.end(), limits)) {
                 if (child.type().equals(LocationInformation.TYPE) && lociTemplate == null
                         && LocationInformation.coordinates(moov, child.payload(), child.end()) != null) {
                     lociTemplate = child;
                 }
             }
-            for (var child : Mp4Boxes.children(moov, old.payload(), old.end())) {
+            for (var child : Mp4Boxes.children(moov, old.payload(), old.end(), limits)) {
                 switch (child.type()) {
                     case "meta" -> {
                         var slot = keyedSlot(child);
@@ -3583,7 +3587,7 @@ final class Mp4TagFile implements TagFile {
         var childrenStart = metaChildren(old);
         out.bytes(moov, old.payload(), childrenStart - old.payload());
         var hasHandler = false;
-        for (var child : Mp4Boxes.children(moov, childrenStart, old.end())) {
+        for (var child : Mp4Boxes.children(moov, childrenStart, old.end(), limits)) {
             switch (child.type()) {
                 case "ilst", "free", "skip" -> {
                 }
@@ -3968,10 +3972,11 @@ final class Mp4TagFile implements TagFile {
                 var whole = spliceAt(position, size);
                 if (whole != null) {
                     sink.write(whole.bytes(), 0, whole.bytes().length);
-                } else if ((type.equals("moof") || type.equals("mfra")) && size <= MAX_FRAGMENT) {
+                } else if ((type.equals("moof") || type.equals("mfra"))
+                        && size <= Math.min(limits.maxBytes(), LimitChecks.MAX_ARRAY_BYTES)) {
                     var box = TagIo.read(source, position, size, limits);
                     if (type.equals("moof")) {
-                        patchFragment(box, 8, box.length, 0, delta);
+                        patchFragment(box, 8, box.length, 0, delta, limits);
                     } else {
                         patchIndex(box);
                     }
@@ -4032,7 +4037,7 @@ final class Mp4TagFile implements TagFile {
          * @param box the {@code mfra} bytes
          */
         private void patchIndex(byte[] box) {
-            for (var child : Mp4Boxes.children(box, 8, box.length)) {
+            for (var child : Mp4Boxes.children(box, 8, box.length, limits)) {
                 if (!child.type().equals("tfra") || child.size() < 24) {
                     continue;
                 }

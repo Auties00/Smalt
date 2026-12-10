@@ -423,7 +423,7 @@ public final class WavDemuxer implements Demuxer {
             }
             this.coded = null;
             if (header.payload == Payload.PCM) {
-                var adm = AdmLayouts.layout(header.chna, header.axml, header.channels, true);
+                var adm = AdmLayouts.layout(header.chna, header.axml, header.channels, true, limits);
                 if (adm != null) {
                     header.layout = adm;
                 }

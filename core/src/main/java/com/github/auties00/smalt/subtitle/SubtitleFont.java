@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.TrueTypeFont;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.limits.Guards;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.subtitle.render.FontFace;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -45,11 +46,31 @@ public final class SubtitleFont {
      * @return the font
      * @throws MediaException.Malformed if the data is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
     public static SubtitleFont of(byte[] data) {
+        return of(data, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Reads a font, or the first font of a collection, from its file contents under limits.
+     *
+     * <p>The limits also bound the glyphs drawn with the font: {@link MediaLimits#maxEntries()} the components and
+     * charstring operators of an outline and the work of shaping a run of text, {@link MediaLimits#maxDepth()} the
+     * nesting of composite glyphs.
+     *
+     * @param data the font file; copied
+     * @param limits the bounds of the font
+     * @return the font
+     * @throws MediaException.Malformed if the data is not a font or its tables are damaged
+     * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the font exceeds the limits
+     */
+    public static SubtitleFont of(byte[] data, MediaLimits limits) {
         Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(limits, "limits");
         var copy = Arrays.copyOf(data, data.length);
-        return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(copy)));
+        return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(copy, limits)));
     }
 
     /**
@@ -59,15 +80,36 @@ public final class SubtitleFont {
      * @return the fonts, in file order
      * @throws MediaException.Malformed if the data is not a font or a collection, or a font is damaged
      * @throws MediaException.Unsupported if PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the fonts exceed the {@linkplain MediaLimits#defaults() default limits}
      */
     public static List<SubtitleFont> allOf(byte[] data) {
+        return allOf(data, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Reads every font of a file under limits, which bound each font as {@link #of(byte[], MediaLimits)} describes.
+     *
+     * @param data the font or collection file; copied
+     * @param limits the bounds of the fonts
+     * @return the fonts, in file order
+     * @throws MediaException.Malformed if the data is not a font or a collection, or a font is damaged
+     * @throws MediaException.Unsupported if PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the collection holds more than {@link MediaLimits#maxEntries()} fonts, or
+     * the fonts together need more than {@link MediaLimits#maxBytes()} of memory besides the file
+     */
+    public static List<SubtitleFont> allOf(byte[] data, MediaLimits limits) {
         Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(limits, "limits");
         var copy = Arrays.copyOf(data, data.length);
         return Guards.malformed("font", () -> {
-            var count = TrueTypeFont.count(copy);
-            var fonts = new ArrayList<SubtitleFont>(count);
+            var count = TrueTypeFont.count(copy, limits);
+            var fonts = new ArrayList<SubtitleFont>();
+            var held = 0L;
             for (var index = 0; index < count; index++) {
-                fonts.add(new SubtitleFont(TrueTypeFont.read(copy, index)));
+                var font = TrueTypeFont.read(copy, index, limits);
+                held += font.footprint();
+                LimitChecks.checkAllocation(limits, held);
+                fonts.add(new SubtitleFont(font));
             }
             return List.copyOf(fonts);
         });
@@ -80,14 +122,31 @@ public final class SubtitleFont {
      * @return the font
      * @throws MediaException.Malformed if the source is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
-     * @throws MediaException.LimitExceeded if the source is longer than the {@link MediaLimits#maxBytes()} of the
-     * {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
      * @throws MediaException.Io if reading the source fails
      */
     public static SubtitleFont read(MediaSource source) {
+        return read(source, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Reads a font, or the first font of a collection, from a source, which is not closed, under limits, which bound
+     * the font as {@link #of(byte[], MediaLimits)} describes.
+     *
+     * @param source the font file
+     * @param limits the bounds of the font
+     * @return the font
+     * @throws MediaException.Malformed if the source is not a font or its tables are damaged
+     * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.LimitExceeded if the source is longer than {@link MediaLimits#maxBytes()} or the font
+     * exceeds another limit
+     * @throws MediaException.Io if reading the source fails
+     */
+    public static SubtitleFont read(MediaSource source, MediaLimits limits) {
         Objects.requireNonNull(source, "source");
-        var data = SourceBytes.readAll(source, MediaLimits.defaults(), false);
-        return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(data)));
+        Objects.requireNonNull(limits, "limits");
+        var data = SourceBytes.readAll(source, limits, false);
+        return Guards.malformed("font", () -> new SubtitleFont(TrueTypeFont.read(data, limits)));
     }
 
     /**

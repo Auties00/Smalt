@@ -94,35 +94,86 @@ public final class Ifd {
     /**
      * Selects how a reader of the TIFF family treats the cases its format leaves open.
      *
-     * @param maxEntries the largest entry count a directory may declare
      * @param clampTruncated whether a directory cut off by the end of the input keeps its whole
      * entries rather than being rejected
      * @param unknownTypeSize the size of a value of an unknown field type: 0 or 1
      */
-    public record Policy(int maxEntries, boolean clampTruncated, int unknownTypeSize) {
+    public record Policy(boolean clampTruncated, int unknownTypeSize) {
         /**
-         * The policy of TIFF image files: up to 65536 entries, truncated directories rejected,
-         * unknown types ignored.
+         * The policy of TIFF image files: truncated directories rejected, unknown types ignored.
          */
-        public static final Policy STRICT = new Policy(1 << 16, false, 0);
+        public static final Policy STRICT = new Policy(false, 0);
 
         /**
-         * The lenient policy: up to 4096 entries, truncated directories clamped to their whole entries, unknown types
-         * read as bytes.
+         * The lenient policy: truncated directories clamped to their whole entries, unknown types read as bytes.
          */
-        public static final Policy LENIENT = new Policy(4096, true, 1);
+        public static final Policy LENIENT = new Policy(true, 1);
 
         /**
          * Checks the policy.
          *
-         * @throws IllegalArgumentException if {@code maxEntries} is not positive or {@code unknownTypeSize} is neither
-         * 0 nor 1
+         * @throws IllegalArgumentException if {@code unknownTypeSize} is neither 0 nor 1
          */
         public Policy {
-            if (maxEntries <= 0 || (unknownTypeSize != 0 && unknownTypeSize != 1)) {
+            if (unknownTypeSize != 0 && unknownTypeSize != 1) {
                 throw new IllegalArgumentException("invalid TIFF policy");
             }
         }
+    }
+
+    /**
+     * Reads the entry count of a directory.
+     *
+     * @param input the bytes the directory is read from
+     * @param base the absolute position of the TIFF header
+     * @param header the header of the structure
+     * @param offset the offset of the directory, relative to {@code base}
+     * @param limits the bounds of the directory
+     * @return the number of entries the directory declares
+     */
+    private static int entryCount(TiffInput input, long base, TiffHeader header, long offset, MediaLimits limits) {
+        var countSize = header.big() ? 8 : 2;
+        var position = base + offset;
+        var size = input.size();
+        if (offset < 0 || position < 0 || (size >= 0 && position + countSize > size)) {
+            throw new MediaException.Malformed("TIFF directory offset " + offset + " is outside the input");
+        }
+        var bytes = new byte[countSize];
+        if (input.readAvailable(position, bytes, 0, countSize) < countSize) {
+            throw new MediaException.Malformed("truncated TIFF directory");
+        }
+        var declared = header.big() ? int64(bytes, 0, header.little()) : ByteArrays.u16(bytes, 0, header.little());
+        if (declared < 0) {
+            throw new MediaException.Malformed("TIFF directory declares " + Long.toUnsignedString(declared)
+                    + " entries");
+        }
+        LimitChecks.checkEntries(limits, declared, "entries of a TIFF directory");
+        return (int) declared;
+    }
+
+    /**
+     * Reads the offset of the directory that follows one, without reading its entries.
+     *
+     * @param input the bytes the directory is read from
+     * @param base the absolute position of the TIFF header
+     * @param header the header of the structure
+     * @param offset the offset of the directory, relative to {@code base}
+     * @param limits the bounds of the directory
+     * @return the offset of the next directory, or {@code 0} when there is none or it is truncated
+     * @throws MediaException.Malformed if the offset is negative or points past the input, or the entries are truncated
+     * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
+     */
+    public static long next(TiffInput input, long base, TiffHeader header, long offset, MediaLimits limits) {
+        var count = entryCount(input, base, header, offset, limits);
+        var end = base + offset + (header.big() ? 8 : 2) + (long) count * header.entrySize();
+        var pointer = new byte[1 + header.fieldSize()];
+        // the byte before the pointer is the last of the entries, or of the count
+        var read = input.readAvailable(end - 1, pointer, 0, pointer.length);
+        if (read < 1) {
+            throw new MediaException.Malformed("truncated TIFF directory");
+        }
+        return read < pointer.length ? 0 : header.big() ? int64(pointer, 1, header.little())
+                : ByteArrays.u32(pointer, 1, header.little());
     }
 
     /**
@@ -133,29 +184,20 @@ public final class Ifd {
      * @param header the header of the structure
      * @param offset the offset of the directory, relative to {@code base}
      * @param policy the policy of the reader
+     * @param limits the bounds of the directory
      * @return the directory
-     * @throws MediaException.Malformed if the offset is negative or points past the input, the
-     * count exceeds the policy's maximum, or the directory is truncated and the policy rejects
-     * that
+     * @throws MediaException.Malformed if the offset is negative or points past the input, or the directory is
+     * truncated and the policy rejects that
+     * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
      */
-    public static Ifd read(TiffInput input, long base, TiffHeader header, long offset, Policy policy) {
+    public static Ifd read(TiffInput input, long base, TiffHeader header, long offset, Policy policy,
+                           MediaLimits limits) {
         var countSize = header.big() ? 8 : 2;
         var entrySize = header.entrySize();
         var position = base + offset;
         var size = input.size();
-        if (offset < 0 || position < 0 || (size >= 0 && position + countSize > size)) {
-            throw new MediaException.Malformed("TIFF directory offset " + offset + " is outside the input");
-        }
-        var countBytes = new byte[countSize];
-        if (input.readAvailable(position, countBytes, 0, countSize) < countSize) {
-            throw new MediaException.Malformed("truncated TIFF directory");
-        }
-        var declared = header.big() ? int64(countBytes, 0, header.little())
-                : ByteArrays.u16(countBytes, 0, header.little());
-        if (declared < 0 || declared > policy.maxEntries()) {
-            throw new MediaException.Malformed("TIFF directory declares " + declared + " entries");
-        }
-        var count = (int) declared;
+        var declared = entryCount(input, base, header, offset, limits);
+        var count = declared;
         if (policy.clampTruncated() && size >= 0) {
             count = (int) Math.min(count, Math.max(0, (size - position - countSize) / entrySize));
         }

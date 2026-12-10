@@ -36,6 +36,8 @@ final class WebpFile implements ImageFile {
      */
     private final byte[] file;
 
+    private final MediaLimits limits;
+
     /**
      * Reads and validates the file.
      *
@@ -44,6 +46,7 @@ final class WebpFile implements ImageFile {
      * @throws MediaException.Malformed if the RIFF structure is invalid
      */
     WebpFile(MediaSource source, MediaLimits limits) {
+        this.limits = limits;
         this.file = ImageFiles.read(source, 0, source.size(), limits);
         WebpContainer.parse(file);
     }
@@ -64,8 +67,8 @@ final class WebpFile implements ImageFile {
         XmpPacket xmp = null;
         if (xmpBytes != null) {
             try {
-                xmp = XmpPacket.parse(xmpBytes);
-            } catch (MediaException ignored) {
+                xmp = XmpPacket.parse(xmpBytes, limits);
+            } catch (MediaException.Malformed ignored) {
                 // a packet that does not parse is left out
             }
         }
@@ -73,7 +76,7 @@ final class WebpFile implements ImageFile {
         var jumbf = new ArrayList<JumbfBox>();
         for (var chunk : WebpContainer.parse(file)) {
             if (chunk.fourCc().equals(C2PA)) {
-                jumbf.addAll(ImageFiles.c2pa(file, chunk.payloadOffset(), chunk.size()));
+                jumbf.addAll(ImageFiles.c2pa(file, chunk.payloadOffset(), chunk.size(), limits));
             }
         }
         return new ImageMetadata(ImageFormat.WEBP, exif, xmp, null, icc, List.of(), Map.of(), jumbf);

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DecryptionKeys;
@@ -97,16 +98,17 @@ class MatroskaContentEncodingMuxTest {
      */
     private static List<byte[]> contentEncodings(byte[] file) {
         var result = new ArrayList<byte[]>();
-        for (var top : Ebml.children(file, 0, file.length)) {
+        for (var top : Ebml.children(file, 0, file.length, MediaLimits.DEFAULT)) {
             if (top.id() != EbmlIds.SEGMENT) {
                 continue;
             }
-            for (var level1 : Ebml.children(file, top.data(), top.end())) {
+            for (var level1 : Ebml.children(file, top.data(), top.end(), MediaLimits.DEFAULT)) {
                 if (level1.id() != EbmlIds.TRACKS) {
                     continue;
                 }
-                for (var entry : Ebml.children(file, level1.data(), level1.end())) {
-                    var encodings = Ebml.find(Ebml.children(file, entry.data(), entry.end()), EbmlIds.CONTENT_ENCODINGS);
+                for (var entry : Ebml.children(file, level1.data(), level1.end(), MediaLimits.DEFAULT)) {
+                    var encodings = Ebml.find(Ebml.children(file, entry.data(), entry.end(), MediaLimits.DEFAULT),
+                            EbmlIds.CONTENT_ENCODINGS);
                     result.add(encodings == null ? null : Arrays.copyOfRange(file, encodings.data(), encodings.end()));
                 }
                 return result;
@@ -233,7 +235,8 @@ class MatroskaContentEncodingMuxTest {
         var file = mux(source, MatroskaMuxerOptions.builder().compression(track, MatroskaCompression.zlib())
                 .encryption(WebmEncryption.of(KEY_ID, KEY)).build());
         var encodings = contentEncodings(file).getFirst();
-        assertEquals(2, Ebml.children(encodings, 0, encodings.length).size(), "a compression and an encryption");
+        assertEquals(2, Ebml.children(encodings, 0, encodings.length, MediaLimits.DEFAULT).size(),
+                "a compression and an encryption");
         EncryptedFixtures.assertSameData("zlib then AES-CTR", source.of(track),
                 demux(file, DecryptionKeys.of(KEY_ID, KEY)).values().iterator().next());
         var probe = ContainerProbe.probe(MuxSupport.save("content-encoding-zlib-aes.mkv", file));

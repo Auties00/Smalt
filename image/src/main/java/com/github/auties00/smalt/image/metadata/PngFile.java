@@ -80,11 +80,6 @@ final class PngFile implements ImageFile {
     private static final Set<String> READ = Set.of("IHDR", "eXIf", "iCCP", "iTXt", "tEXt", "zTXt", C2PA);
 
     /**
-     * The largest number of chunks read.
-     */
-    private static final int MAX_CHUNKS = 1 << 20;
-
-    /**
      * The source.
      */
     private final MediaSource source;
@@ -123,9 +118,7 @@ final class PngFile implements ImageFile {
         var position = 8L;
         var total = 0L;
         while (size - position >= 12) {
-            if (list.size() >= MAX_CHUNKS) {
-                throw new MediaException.Malformed("more than " + MAX_CHUNKS + " PNG chunks");
-            }
+            LimitChecks.checkEntries(limits, list.size() + 1L, "PNG chunks");
             var header = ImageFiles.read(source, position, 8, limits);
             var length = ((header[0] & 0xFFL) << 24) | ((header[1] & 0xFFL) << 16) | ((header[2] & 0xFFL) << 8)
                     | (header[3] & 0xFFL);
@@ -200,8 +193,8 @@ final class PngFile implements ImageFile {
                     if (entry[0].equals(XMP_KEYWORD)) {
                         if (xmp == null) {
                             try {
-                                xmp = XmpPacket.parse(entry[1]);
-                            } catch (MediaException ignored) {
+                                xmp = XmpPacket.parse(entry[1], limits);
+                            } catch (MediaException.Malformed ignored) {
                                 // a packet that does not parse is left out
                             }
                         }
@@ -211,7 +204,7 @@ final class PngFile implements ImageFile {
                         text.putIfAbsent(entry[0], entry[1]);
                     }
                 }
-                case C2PA -> jumbf.addAll(ImageFiles.c2pa(data));
+                case C2PA -> jumbf.addAll(ImageFiles.c2pa(data, limits));
                 default -> {
                 }
             }

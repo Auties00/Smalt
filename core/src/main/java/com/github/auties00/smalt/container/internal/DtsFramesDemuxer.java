@@ -40,9 +40,9 @@ import java.util.Set;
  */
 public final class DtsFramesDemuxer implements Demuxer {
     /**
-     * The largest stored frame, core and extension substreams included, in bytes.
+     * The number of bytes first made available from an offset, which holds the frames of most streams.
      */
-    private static final int MAX_FRAME = 1 << 17;
+    private static final int WINDOW = 1 << 17;
 
     /**
      * The largest data walked at construction for an exact duration and seek index.
@@ -139,7 +139,14 @@ public final class DtsFramesDemuxer implements Demuxer {
     /**
      * The bytes read from the data, from {@link #bufferStart}, in big-endian word order.
      */
-    private final byte[] buffer = new byte[2 * MAX_FRAME];
+    private byte[] buffer = new byte[2 * WINDOW];
+
+    /**
+     * The number of bytes made available from an offset, half of {@link #buffer}.
+     */
+    private int window = WINDOW;
+
+    private final MediaLimits limits;
 
     /**
      * The header of the frame being measured, in the 16-bit big-endian form.
@@ -205,6 +212,7 @@ public final class DtsFramesDemuxer implements Demuxer {
     public DtsFramesDemuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits,
                             ContainerFormat format) {
         this.format = format;
+        this.limits = limits;
         this.source = source;
         this.dataStart = dataStart;
         this.dataEnd = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;
@@ -258,7 +266,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @return {@code true} when the samples are DTS frames
      */
     public static boolean startsWithFrames(MediaSource source, long dataStart, long dataEnd) {
-        var limit = dataEnd < 0 ? MAX_FRAME : (int) Math.min(MAX_FRAME, dataEnd - dataStart);
+        var limit = dataEnd < 0 ? WINDOW : (int) Math.min(WINDOW, dataEnd - dataStart);
         var lead = new byte[limit];
         var read = readFully(source, dataStart, lead, 0, limit);
         var form = read >= PACKED_HEADER ? formAt(lead, 0) : null;
@@ -385,7 +393,7 @@ public final class DtsFramesDemuxer implements Demuxer {
     }
 
     /**
-     * Makes the bytes from an offset available in {@link #buffer}, up to {@value #MAX_FRAME} of them or the end of
+     * Makes the bytes from an offset available in {@link #buffer}, up to {@link #window} of them or the end of
      * the data.
      *
      * <p>Swapped words are swapped back in place, so the buffer of a swapped form always starts on a stored word,
@@ -402,8 +410,8 @@ public final class DtsFramesDemuxer implements Demuxer {
             bufferLength = 0;
             held = 0;
         }
-        if (held - (at - base) >= MAX_FRAME || bufferStart + bufferLength >= end) {
-            return (int) Math.max(0, Math.min(bufferStart + bufferLength - at, MAX_FRAME));
+        if (held - (at - base) >= window || bufferStart + bufferLength >= end) {
+            return (int) Math.max(0, Math.min(bufferStart + bufferLength - at, window));
         }
         var keep = (int) held;
         System.arraycopy(buffer, (int) (base - bufferStart), buffer, 0, keep);
@@ -427,7 +435,7 @@ public final class DtsFramesDemuxer implements Demuxer {
                 break;
             }
         }
-        return (int) Math.max(0, Math.min(bufferStart + bufferLength - at, MAX_FRAME));
+        return (int) Math.max(0, Math.min(bufferStart + bufferLength - at, window));
     }
 
     /**
@@ -449,7 +457,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      *
      * @return the stored length of the frame, read from the buffer at {@link #position}, or {@code -1} at the end of
      * the stream
-     * @throws MediaException.Malformed if a frame is longer than {@value #MAX_FRAME} bytes
+     * @throws MediaException.LimitExceeded if a frame needs a larger buffer than the limits allow
      */
     private int measure() {
         while (position < end) {
@@ -486,7 +494,11 @@ public final class DtsFramesDemuxer implements Demuxer {
             }
             if (length > available) {
                 if (position + available < end) {
-                    throw new MediaException.Malformed("DTS frame longer than " + MAX_FRAME + " bytes");
+                    var grown = Math.max(length, 2L * window);
+                    LimitChecks.checkAllocation(limits, 2 * grown);
+                    window = (int) grown;
+                    buffer = Arrays.copyOf(buffer, 2 * window);
+                    continue;
                 }
                 position = end;
                 return -1;

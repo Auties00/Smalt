@@ -80,13 +80,13 @@ class GuardsTest {
     }
 
     @Test
-    @DisplayName("the unlimited probe limits accept the largest sizes and equal the probes' former copies")
+    @DisplayName("the unlimited probe limits accept the largest sizes and keep the default entry and depth bounds")
     void unlimited() {
         assertEquals(MediaLimits.builder().maxDimension(Integer.MAX_VALUE).maxPixels(Long.MAX_VALUE)
                 .maxFrames(Integer.MAX_VALUE).maxChannels(Integer.MAX_VALUE).maxBytes(Long.MAX_VALUE)
-                .maxEntries(Integer.MAX_VALUE).maxDepth(Integer.MAX_VALUE).build(), LimitChecks.UNLIMITED);
-        LimitChecks.checkEntries(LimitChecks.UNLIMITED, Integer.MAX_VALUE, "entries");
-        LimitChecks.checkDepth(LimitChecks.UNLIMITED, Integer.MAX_VALUE, "levels");
+                .build(), LimitChecks.UNLIMITED);
+        assertEquals(MediaLimits.DEFAULT.maxEntries(), LimitChecks.UNLIMITED.maxEntries());
+        assertEquals(MediaLimits.DEFAULT.maxDepth(), LimitChecks.UNLIMITED.maxDepth());
         LimitChecks.checkPicture(LimitChecks.UNLIMITED, Integer.MAX_VALUE, 1);
         LimitChecks.checkChannels(LimitChecks.UNLIMITED, 255);
         LimitChecks.checkFrames(LimitChecks.UNLIMITED, Integer.MAX_VALUE);

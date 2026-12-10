@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.Segment;
@@ -1421,7 +1422,7 @@ public final class TsMuxer implements Muxer {
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         TtmlDocument document;
         try {
-            document = TtmlDocument.parse(packet.data());
+            document = TtmlDocument.parse(packet.data(), MediaLimits.DEFAULT);
         } catch (MediaException exception) {
             throw new IllegalArgumentException("a packet of TTML track " + packet.trackId() + " is not a TTML document: "
                     + exception.getMessage(), exception);

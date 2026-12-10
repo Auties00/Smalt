@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.exif;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -58,7 +59,7 @@ public final class ExifReader {
      * end of the block clamped to their whole entries, entries of unknown types skipped; the value
      * budget bounds the values.
      */
-    private static final Ifd.Policy POLICY = new Ifd.Policy(0xFFFF, true, 0);
+    private static final Ifd.Policy POLICY = new Ifd.Policy(true, 0);
 
     /**
      * Prevents instantiation.
@@ -119,30 +120,30 @@ public final class ExifReader {
         }
         var input = TiffInput.of(tiff);
         var budget = new long[]{Math.max(MIN_VALUE_BUDGET, 4L * tiff.length)};
-        var first = Ifd.read(input, 0, header, ifd0Offset, POLICY);
+        var first = Ifd.read(input, 0, header, ifd0Offset, POLICY, MediaLimits.DEFAULT);
         var ifd0 = readDirectory(tiff, first, budget);
         var exifOffset = pointer(ifd0.get(ExifData.EXIF_IFD_POINTER));
         var gpsOffset = pointer(ifd0.get(ExifData.GPS_IFD_POINTER));
         Map<Integer, ExifValue> exif = Map.of();
         if (validDirectory(tiff, exifOffset) && exifOffset != ifd0Offset) {
-            exif = readDirectory(tiff, Ifd.read(input, 0, header, exifOffset, POLICY), budget);
+            exif = readDirectory(tiff, Ifd.read(input, 0, header, exifOffset, POLICY, MediaLimits.DEFAULT), budget);
         }
         Map<Integer, ExifValue> gps = Map.of();
         if (validDirectory(tiff, gpsOffset) && gpsOffset != ifd0Offset && gpsOffset != exifOffset) {
-            gps = readDirectory(tiff, Ifd.read(input, 0, header, gpsOffset, POLICY), budget);
+            gps = readDirectory(tiff, Ifd.read(input, 0, header, gpsOffset, POLICY, MediaLimits.DEFAULT), budget);
         }
         var interopOffset = pointer(exif.get(ExifData.INTEROP_IFD_POINTER));
         Map<Integer, ExifValue> interop = Map.of();
         if (validDirectory(tiff, interopOffset) && interopOffset != ifd0Offset && interopOffset != exifOffset
                 && interopOffset != gpsOffset) {
-            interop = readDirectory(tiff, Ifd.read(input, 0, header, interopOffset, POLICY), budget);
+            interop = readDirectory(tiff, Ifd.read(input, 0, header, interopOffset, POLICY, MediaLimits.DEFAULT), budget);
         }
         var ifd1Offset = first.next() == 0 ? -1 : first.next();
         Map<Integer, ExifValue> ifd1 = Map.of();
         Optional<byte[]> thumbnail = Optional.empty();
         if (validDirectory(tiff, ifd1Offset) && ifd1Offset != ifd0Offset && ifd1Offset != exifOffset
                 && ifd1Offset != gpsOffset && ifd1Offset != interopOffset) {
-            ifd1 = readDirectory(tiff, Ifd.read(input, 0, header, ifd1Offset, POLICY), budget);
+            ifd1 = readDirectory(tiff, Ifd.read(input, 0, header, ifd1Offset, POLICY, MediaLimits.DEFAULT), budget);
             if (ExifData.describesStrips(ifd1)) {
                 thumbnail = Optional.ofNullable(strips(tiff, ifd1));
             } else {

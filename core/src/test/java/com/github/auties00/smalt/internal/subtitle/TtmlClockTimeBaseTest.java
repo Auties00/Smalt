@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +32,7 @@ class TtmlClockTimeBaseTest {
      */
     private static TtmlDocument document(String parameters, String paragraphs) {
         return TtmlDocument.parse("<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:ttp=\"http://www.w3.org/ns/ttml#parameter\""
-                + " ttp:timeBase=\"clock\" " + parameters + "><body><div>" + paragraphs + "</div></body></tt>");
+                + " ttp:timeBase=\"clock\" " + parameters + "><body><div>" + paragraphs + "</div></body></tt>", MediaLimits.DEFAULT);
     }
 
     /**
@@ -65,10 +67,10 @@ class TtmlClockTimeBaseTest {
         // the end with frames is no time, so the paragraph lasts as long as the document; the begin with frames and
         // sub-frames is no time, so the paragraph begins with its parent
         var expected = TtmlDocument.parse("<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>"
-                + "<p begin=\"00:00:01\">a</p><p end=\"00:00:06\">b</p><p begin=\"2s\">c</p></div></body></tt>");
+                + "<p begin=\"00:00:01\">a</p><p end=\"00:00:06\">b</p><p begin=\"2s\">c</p></div></body></tt>", MediaLimits.DEFAULT);
         assertEquals(times(expected), times(document));
         var media = TtmlDocument.parse("<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:ttp=\"http://www.w3.org/ns/ttml#parameter\""
-                + " ttp:frameRate=\"25\"><body><div><p begin=\"00:00:01\" end=\"00:00:04:12\">a</p></div></body></tt>");
+                + " ttp:frameRate=\"25\"><body><div><p begin=\"00:00:01\" end=\"00:00:04:12\">a</p></div></body></tt>", MediaLimits.DEFAULT);
         assertEquals(List.of(List.of(1_000_000L, 4_480_000L)), times(media), "the media time base keeps frames");
     }
 
@@ -80,7 +82,7 @@ class TtmlClockTimeBaseTest {
         assertEquals(TtmlDocument.ClockMode.UTC, document("ttp:clockMode=\"utc\"", "").clockMode().orElseThrow());
         for (var base : List.of("media", "smpte")) {
             var other = TtmlDocument.parse("<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:ttp=\"http://www.w3.org/ns/ttml#parameter\""
-                    + " ttp:timeBase=\"" + base + "\" ttp:clockMode=\"gps\"><body/></tt>");
+                    + " ttp:timeBase=\"" + base + "\" ttp:clockMode=\"gps\"><body/></tt>", MediaLimits.DEFAULT);
             assertTrue(other.clockMode().isEmpty(), base);
             assertThrows(IllegalStateException.class, () -> other.realTime(0, LocalDate.of(2024, 1, 1), ZoneOffset.UTC));
         }

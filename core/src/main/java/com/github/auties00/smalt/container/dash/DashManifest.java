@@ -329,12 +329,12 @@ final class DashManifest {
      * @throws MediaException.Malformed if the manifest is not an MPD or its addressing is malformed
      * @throws MediaException.Unsupported if a live manifest addresses segments by duration without a time to list
      * them at
-     * @throws MediaException.LimitExceeded if a representation lists too many segments, or the manifest too many
-     * remote elements
+     * @throws MediaException.LimitExceeded if a representation lists too many segments, the manifest too many
+     * remote elements, or a document nests too deeply or holds too many elements
      */
     static Manifest parse(String text, Context context) {
         try {
-            var root = XmlReader.parse(text);
+            var root = XmlReader.parse(text, context.limits());
             var resolved = link(root, context, 0, new int[1]);
             if (resolved.size() != 1) {
                 throw new MediaException.Malformed("a DASH manifest whose root element is remote");
@@ -429,7 +429,7 @@ final class DashManifest {
             // the remote entity is zero or more elements, not a document: they are read inside one element that
             // binds the namespaces a manifest's elements use
             wrapper = XmlReader.parse("<remote xmlns=\"" + NAMESPACE + "\" xmlns:xlink=\"" + XLINK + "\">" + text
-                    + "</remote>");
+                    + "</remote>", context.limits());
         } catch (MediaException.Malformed malformed) {
             return List.of();
         }

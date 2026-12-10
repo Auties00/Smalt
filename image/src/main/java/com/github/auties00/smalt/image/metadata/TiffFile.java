@@ -99,7 +99,7 @@ final class TiffFile implements ImageFile {
      * The directory policy: up to 65536 entries, a directory cut off by the end of the file
      * clamped to its whole entries, unknown types kept with an unknown size.
      */
-    static final Ifd.Policy POLICY = new Ifd.Policy(1 << 16, true, 0);
+    static final Ifd.Policy POLICY = new Ifd.Policy(true, 0);
 
     /**
      * The tags of TIFF 6.0, its technical notes and the extensions in common use that lay out or
@@ -209,7 +209,7 @@ final class TiffFile implements ImageFile {
             throw new MediaException.Malformed("IFD0 offset " + first + " lies outside the " + source.size()
                     + " byte file");
         }
-        this.ifd0 = Ifd.read(input, 0, header, first, POLICY);
+        this.ifd0 = Ifd.read(input, 0, header, first, POLICY, limits);
         this.ifd0Complete = declaredEntries(first) == ifd0.count() && endOf(ifd0) <= source.size();
         var budget = new long[]{0};
         var result = new HashMap<ExifData.Directory, Directory>();
@@ -239,7 +239,7 @@ final class TiffFile implements ImageFile {
                 && chained.size() <= pages; ) {
             Ifd ifd;
             try {
-                ifd = Ifd.read(input, 0, header, next, POLICY);
+                ifd = Ifd.read(input, 0, header, next, POLICY, limits);
             } catch (MediaException.Malformed exception) {
                 break;
             }
@@ -337,7 +337,7 @@ final class TiffFile implements ImageFile {
         var xmpBytes = owned(XMP);
         if (xmpBytes != null) {
             try {
-                xmp = XmpPacket.parse(xmpBytes);
+                xmp = XmpPacket.parse(xmpBytes, limits);
             } catch (MediaException.Malformed ignored) {
                 // a packet that does not parse is left out
             }
@@ -353,7 +353,7 @@ final class TiffFile implements ImageFile {
             }
         }
         return new ImageMetadata(format, exif, xmp, iptc != null && !iptc.isEmpty() ? iptc : null, owned(ICC),
-                comments, text, ImageFiles.c2pa(c2paStore));
+                comments, text, ImageFiles.c2pa(c2paStore, limits));
     }
 
     /**
@@ -543,7 +543,7 @@ final class TiffFile implements ImageFile {
             return null;
         }
         try {
-            return Ifd.read(input, 0, header, offset, POLICY);
+            return Ifd.read(input, 0, header, offset, POLICY, limits);
         } catch (MediaException.Malformed exception) {
             return null;
         }

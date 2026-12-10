@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.tags;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
@@ -95,7 +96,7 @@ public final class MatroskaSegmentProbe {
                     if (info.length < element.size()) {
                         return null;
                     }
-                    return identifiers(info);
+                    return identifiers(info, MediaLimits.DEFAULT);
                 }
                 position += element.length() + element.size();
             }
@@ -109,12 +110,13 @@ public final class MatroskaSegmentProbe {
      * Reads the identifiers of an {@code Info} element.
      *
      * @param info the element data
+     * @param limits the bounds of the elements
      * @return the identifiers
      */
-    private static Identifiers identifiers(byte[] info) {
+    private static Identifiers identifiers(byte[] info, MediaLimits limits) {
         String segment = null;
         String previous = null;
-        for (var child : Ebml.children(info, 0, info.length)) {
+        for (var child : Ebml.children(info, 0, info.length, limits)) {
             if (child.size() != 16) {
                 continue;
             }

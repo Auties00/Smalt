@@ -185,13 +185,14 @@ public final class TiffFile {
      * @param offset the absolute offset of the directory's entry count
      * @return the directory
      * @throws MediaException.Malformed if the directory overlaps the header, lies past the end of
-     * the file, declares more than 65536 entries or is truncated
+     * the file or is truncated
+     * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
      */
     public TiffDirectory readDirectory(long offset) {
         if (offset < TiffHeader.SIZE) {
             throw new MediaException.Malformed("TIFF directory offset " + offset + " is out of bounds");
         }
-        return new TiffDirectory(this, Ifd.read(input, 0, header, offset, Ifd.Policy.STRICT));
+        return new TiffDirectory(this, Ifd.read(input, 0, header, offset, Ifd.Policy.STRICT, limits));
     }
 
     /**

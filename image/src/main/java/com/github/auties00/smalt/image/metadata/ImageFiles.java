@@ -59,8 +59,7 @@ final class ImageFiles {
 
     /**
      * Runs an operation on an image file under the decoder policy of {@link Guards}: runtime
-     * failures caused by corrupt input become {@link MediaException.Malformed}, exhausted memory or
-     * stack {@link MediaException.LimitExceeded}.
+     * failures caused by corrupt input become {@link MediaException.Malformed}.
      *
      * @param operation the work to run
      * @param <T> the result type
@@ -136,16 +135,17 @@ final class ImageFiles {
      * @param data the bytes
      * @param offset the index of the superbox
      * @param length the length of the range
+     * @param limits the bounds of the superbox
      * @return the superbox, or {@code null} when the range does not start with a well-formed one
      */
-    static JumbfBox jumbf(byte[] data, int offset, int length) {
+    static JumbfBox jumbf(byte[] data, int offset, int length, MediaLimits limits) {
         try {
             if (!JumbfBox.SUPERBOX.equals(JumbfBox.type(data, offset))) {
                 return null;
             }
             var size = JumbfBox.length(data, offset, offset + length);
             return JumbfBox.parse(offset == 0 && size == data.length ? data
-                    : Arrays.copyOfRange(data, offset, (int) (offset + size)));
+                    : Arrays.copyOfRange(data, offset, (int) (offset + size)), limits);
         } catch (MediaException.Malformed exception) {
             return null;
         }
@@ -158,11 +158,12 @@ final class ImageFiles {
      * @param data the bytes, or {@code null}
      * @param offset the index of the superbox
      * @param length the length of the range
+     * @param limits the bounds of the superbox
      * @return the superbox in a list, or an empty list when the data is {@code null} or does not
      * start with a well-formed superbox of type {@link C2paManifestStore#TYPE}
      */
-    static List<JumbfBox> c2pa(byte[] data, int offset, int length) {
-        var box = data == null ? null : jumbf(data, offset, length);
+    static List<JumbfBox> c2pa(byte[] data, int offset, int length, MediaLimits limits) {
+        var box = data == null ? null : jumbf(data, offset, length, limits);
         return box == null || !box.type().equals(C2paManifestStore.TYPE) ? List.of() : List.of(box);
     }
 
@@ -170,11 +171,12 @@ final class ImageFiles {
      * Parses the C2PA manifest store that fills or starts the data.
      *
      * @param data the bytes, or {@code null}
+     * @param limits the bounds of the superbox
      * @return the superbox in a list, or an empty list when the data is {@code null} or does not
      * start with a well-formed superbox of type {@link C2paManifestStore#TYPE}
      */
-    static List<JumbfBox> c2pa(byte[] data) {
-        return data == null ? List.of() : c2pa(data, 0, data.length);
+    static List<JumbfBox> c2pa(byte[] data, MediaLimits limits) {
+        return data == null ? List.of() : c2pa(data, 0, data.length, limits);
     }
 
     /**

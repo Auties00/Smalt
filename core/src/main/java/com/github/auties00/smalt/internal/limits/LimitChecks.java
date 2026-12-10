@@ -17,12 +17,13 @@ public final class LimitChecks {
     public static final long MAX_ARRAY_BYTES = Integer.MAX_VALUE - 16;
 
     /**
-     * Limits that accept every input, for header probes that allocate no pixel or sample memory
-     * and must describe a file whatever its size.
+     * Limits that accept pictures, streams and buffers of every size, for header probes that allocate no pixel or
+     * sample memory and must describe a file whatever its size. The number of entries and the nesting of a structure
+     * stay within the default limits, because a probe builds and recurses into the structures it describes.
      */
     public static final MediaLimits UNLIMITED = MediaLimits.builder().maxDimension(Integer.MAX_VALUE)
             .maxPixels(Long.MAX_VALUE).maxFrames(Integer.MAX_VALUE).maxChannels(Integer.MAX_VALUE)
-            .maxBytes(Long.MAX_VALUE).maxEntries(Integer.MAX_VALUE).maxDepth(Integer.MAX_VALUE).build();
+            .maxBytes(Long.MAX_VALUE).build();
 
     /**
      * Prevents instantiation.
@@ -53,6 +54,24 @@ public final class LimitChecks {
         if ((long) width * height > limits.maxPixels()) {
             throw new MediaException.LimitExceeded(Limit.PIXELS, (long) width * height, limits.maxPixels(),
                     "picture size " + width + "x" + height + " exceeds the " + limits.maxPixels() + " pixel area limit");
+        }
+    }
+
+    /**
+     * Checks that the area of a picture or mask is within the limits, whatever its sides are.
+     *
+     * @param limits the bounds
+     * @param width the width in pixels, not negative
+     * @param height the height in pixels, not negative
+     * @param what the picture, a noun phrase for the message, such as {@code "subtitle mask"}
+     * @throws MediaException.LimitExceeded if the area exceeds {@link MediaLimits#maxPixels()} or an array
+     */
+    public static void checkArea(MediaLimits limits, int width, int height, String what) {
+        var pixels = (long) width * height;
+        var allowed = Math.min(limits.maxPixels(), MAX_ARRAY_BYTES);
+        if (pixels > allowed) {
+            throw new MediaException.LimitExceeded(Limit.PIXELS, pixels, allowed, what + " of " + width + "x" + height
+                    + " exceeds the " + allowed + " pixel limit");
         }
     }
 

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.testkit.Conformance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -68,7 +69,7 @@ class ImscStylesConformanceTest {
         var tests = new ArrayList<DynamicTest>();
         for (var entry : expected.entrySet()) {
             var data = documents.get(entry.getKey());
-            tests.add(DynamicTest.dynamicTest(entry.getKey(), () -> check(entry.getKey(), TtmlDocument.parse(data),
+            tests.add(DynamicTest.dynamicTest(entry.getKey(), () -> check(entry.getKey(), TtmlDocument.parse(data, MediaLimits.DEFAULT),
                     entry.getValue())));
         }
         return tests.stream();

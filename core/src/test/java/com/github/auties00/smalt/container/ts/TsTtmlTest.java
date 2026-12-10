@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.Containers;
@@ -202,7 +203,7 @@ class TsTtmlTest {
     @DisplayName("cuts a TTML file into segments of three seconds that keep the rules of clause 5.2.3.4")
     void segmentsLongDocument(String name) throws IOException {
         var document = imsc(name);
-        var source = TtmlDocument.parse(document);
+        var source = TtmlDocument.parse(document, MediaLimits.DEFAULT);
         assertTrue(source.endMicros() > 5_000_000, "a document longer than a segment may be active");
         assertTrue(source.images().isEmpty());
         Track track;
@@ -224,7 +225,7 @@ class TsTtmlTest {
             assertEquals(activation / 100, segment.field().mediaTime(), "segment_mediatime of segment " + index);
             assertEquals(index * 3 * TICKS, segment.pts() - segments.getFirst().pts(), "PTS of segment " + index);
             var text = new String(segment.field().document(), StandardCharsets.UTF_8);
-            var cues = TtmlDocument.parse(segment.field().document()).cues();
+            var cues = TtmlDocument.parse(segment.field().document(), MediaLimits.DEFAULT).cues();
             if (cues.isEmpty()) {
                 assertEquals(EMPTY, text, "a segment without subtitles is the empty document");
             }
@@ -302,7 +303,7 @@ class TsTtmlTest {
         var read = MuxSupport.demux(data);
         var documents = read.packetsOf(read.tracks().getFirst());
         assertEquals(1, documents.size());
-        assertEquals(3000, TtmlDocument.parse(documents.getFirst().data()).cues().size());
+        assertEquals(3000, TtmlDocument.parse(documents.getFirst().data(), MediaLimits.DEFAULT).cues().size());
     }
 
     @Test

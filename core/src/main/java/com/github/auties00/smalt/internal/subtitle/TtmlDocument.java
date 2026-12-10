@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.xml.XmlReader;
 
 import java.net.URLDecoder;
@@ -141,11 +143,6 @@ public final class TtmlDocument {
      * A time that never comes: the end of an element without an end.
      */
     private static final long INDEFINITE = Long.MAX_VALUE;
-
-    /**
-     * The largest number of cues a document yields.
-     */
-    private static final int MAX_CUES = 1 << 20;
 
     /**
      * The anchor distance below which a region's anchor is taken for the default one of its alignment.
@@ -509,27 +506,31 @@ public final class TtmlDocument {
      * Parses a document.
      *
      * @param data the document bytes, possibly followed by the PNG images of an MP4 sample, which are ignored
+     * @param limits the bounds of the elements and cues
      * @return the parsed document
      * @throws MediaException.Malformed if the bytes are not a well-formed TTML document
+     * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements or cues
      */
-    public static TtmlDocument parse(byte[] data) {
+    public static TtmlDocument parse(byte[] data, MediaLimits limits) {
         var length = documentLength(data);
-        return parse(decode(length == data.length ? data : Arrays.copyOf(data, length)));
+        return parse(decode(length == data.length ? data : Arrays.copyOf(data, length)), limits);
     }
 
     /**
      * Parses a document.
      *
      * @param text the document text
+     * @param limits the bounds of the elements and cues
      * @return the parsed document
      * @throws MediaException.Malformed if the text is not a well-formed TTML document
+     * @throws MediaException.LimitExceeded if the document nests too deeply or holds too many elements or cues
      */
-    public static TtmlDocument parse(String text) {
-        var root = XmlReader.parse(text);
+    public static TtmlDocument parse(String text, MediaLimits limits) {
+        var root = XmlReader.parse(text, limits);
         if (!root.name().equals("tt") || !isTtml(root.namespace())) {
             throw new MediaException.Malformed("not a TTML document: the root element is not tt");
         }
-        return new Parser(root).run();
+        return new Parser(root, limits).run();
     }
 
     /**
@@ -660,6 +661,8 @@ public final class TtmlDocument {
          */
         private final XmlReader.Element root;
 
+        private final MediaLimits limits;
+
         /**
          * The style properties of each named style, its references resolved, by identifier.
          */
@@ -764,9 +767,11 @@ public final class TtmlDocument {
          * Constructs a parser.
          *
          * @param root the root element
+         * @param limits the bounds of the cues
          */
-        Parser(XmlReader.Element root) {
+        Parser(XmlReader.Element root, MediaLimits limits) {
             this.root = root;
+            this.limits = limits;
         }
 
         /**
@@ -923,7 +928,7 @@ public final class TtmlDocument {
                     metadata.putIfAbsent(section.name(), section.text().strip());
                 }
             }
-            collectResources(head, 0);
+            collectResources(head);
             for (var section : head.elements()) {
                 if (section.name().equals("layout") && isTtml(section.namespace())) {
                     for (var region : section.elements()) {
@@ -944,12 +949,8 @@ public final class TtmlDocument {
          * {@code smpte:image} elements, and the TTML2 {@code image} and {@code data} elements with an identifier.
          *
          * @param element the element to search
-         * @param depth the nesting depth
          */
-        private void collectResources(XmlReader.Element element, int depth) {
-            if (depth > 64) {
-                return;
-            }
+        private void collectResources(XmlReader.Element element) {
             for (var child : element.elements()) {
                 var id = id(child);
                 if (child.name().equals("agent") && child.namespace().equals(TTM) && id != null) {
@@ -958,12 +959,12 @@ public final class TtmlDocument {
                     embedded.putIfAbsent(id, child.text());
                 } else if ((child.name().equals("image") || child.name().equals("data")) && isTtml(child.namespace())
                         && id != null) {
-                    var data = child.name().equals("data") ? child : firstData(child, 0);
+                    var data = child.name().equals("data") ? child : firstData(child);
                     if (data != null) {
                         embedded.putIfAbsent(id, data.text());
                     }
                 }
-                collectResources(child, depth + 1);
+                collectResources(child);
             }
         }
 
@@ -993,18 +994,14 @@ public final class TtmlDocument {
          * Returns the first TTML2 {@code data} element of a resource.
          *
          * @param element the resource element
-         * @param depth the nesting depth
          * @return the element, or {@code null}
          */
-        private static XmlReader.Element firstData(XmlReader.Element element, int depth) {
-            if (depth > 8) {
-                return null;
-            }
+        private static XmlReader.Element firstData(XmlReader.Element element) {
             for (var child : element.elements()) {
                 if (child.name().equals("data") && isTtml(child.namespace())) {
                     return child;
                 }
-                var nested = firstData(child, depth + 1);
+                var nested = firstData(child);
                 if (nested != null) {
                     return nested;
                 }
@@ -1750,9 +1747,6 @@ public final class TtmlDocument {
          * @param chain the containers from {@code body} to {@code element}
          */
         private void walkContainers(XmlReader.Element element, Computed computed, List<XmlReader.Element> chain) {
-            if (chain.size() > 64) {
-                return;
-            }
             for (var child : element.elements()) {
                 if (!isTtml(child.namespace())) {
                     continue;
@@ -1926,7 +1920,7 @@ public final class TtmlDocument {
          */
         private void paragraph(XmlReader.Element paragraph, List<XmlReader.Element> chain) {
             var interval = intervals.get(paragraph);
-            if (interval == null || interval.end() <= interval.begin() || cues.size() >= MAX_CUES) {
+            if (interval == null || interval.end() <= interval.begin()) {
                 return;
             }
             var regionId = regionOf(paragraph, chain);
@@ -1985,6 +1979,7 @@ public final class TtmlDocument {
                         previous = new Cue(previous.startMicros(), time, previous.text());
                         cues.set(cues.size() - 1, previous);
                     } else {
+                        LimitChecks.checkEntries(limits, cues.size() + 1L, "cues of a TTML document");
                         previous = new Cue(start, time, styled);
                         cues.add(previous);
                     }
@@ -2056,7 +2051,7 @@ public final class TtmlDocument {
             if (own != null) {
                 return own.strip();
             }
-            var nested = nestedRegion(paragraph, 0);
+            var nested = nestedRegion(paragraph);
             if (nested != null) {
                 return nested;
             }
@@ -2073,19 +2068,15 @@ public final class TtmlDocument {
          * Returns the region of the first descendant span that names one.
          *
          * @param element the element to search
-         * @param depth the nesting depth
          * @return the region identifier, or {@code null}
          */
-        private static String nestedRegion(XmlReader.Element element, int depth) {
-            if (depth > 64) {
-                return null;
-            }
+        private static String nestedRegion(XmlReader.Element element) {
             for (var child : element.elements()) {
                 var region = child.attribute("", "region");
                 if (region != null) {
                     return region.strip();
                 }
-                var nested = nestedRegion(child, depth + 1);
+                var nested = nestedRegion(child);
                 if (nested != null) {
                     return nested;
                 }

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.edit.EditPlan;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MatroskaTag;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -52,11 +53,6 @@ import java.util.function.LongUnaryOperator;
  * by the shift.
  */
 final class MatroskaTagFile implements TagFile {
-    /**
-     * The largest number of level-1 elements listed.
-     */
-    private static final int MAX_ELEMENTS = 1 << 20;
-
     /**
      * The largest EBML header whose {@code DocTypeVersion} an edit raises.
      */
@@ -218,9 +214,7 @@ final class MatroskaTagFile implements TagFile {
         var list = new ArrayList<long[]>();
         position = segmentData;
         while (position < end) {
-            if (list.size() >= MAX_ELEMENTS) {
-                throw new MediaException.Malformed("more than " + MAX_ELEMENTS + " Matroska level-1 elements");
-            }
+            LimitChecks.checkEntries(limits, list.size() + 1L, "Matroska level-1 elements");
             var element = headerAt(position);
             if (element == null || element.size() == Ebml.UNKNOWN) {
                 break;
@@ -243,7 +237,7 @@ final class MatroskaTagFile implements TagFile {
         var opaque = new ArrayList<byte[]>();
         var structured = new ArrayList<MatroskaTag>();
         if (tagsElement != null) {
-            MatroskaTags.decodeTags(tagsElement, root(tagsElement), entries, opaque, structured);
+            MatroskaTags.decodeTags(tagsElement, root(tagsElement), entries, opaque, structured, limits);
         }
         this.opaqueTags = List.copyOf(opaque);
         this.tagEntries = entries.build().entries();
@@ -255,13 +249,15 @@ final class MatroskaTagFile implements TagFile {
             builder.add(entry.key(), entry.value());
         }
         if (chaptersElement != null) {
-            builder.editions(MatroskaTags.decodeEditions(chaptersElement, root(chaptersElement), durationMicros()));
+            builder.editions(MatroskaTags.decodeEditions(chaptersElement, root(chaptersElement), durationMicros(),
+                    limits));
         }
         var pictures = new ArrayList<AttachedPicture>();
         var attachments = new ArrayList<Attachment>();
         var files = new ArrayList<byte[]>();
         if (attachmentsElement != null) {
-            MatroskaTags.decodeAttachments(attachmentsElement, root(attachmentsElement), pictures, attachments, files);
+            MatroskaTags.decodeAttachments(attachmentsElement, root(attachmentsElement), pictures, attachments, files,
+                    limits);
         }
         builder.attachments(attachments);
         builder.matroskaTags(structured);
@@ -283,11 +279,11 @@ final class MatroskaTagFile implements TagFile {
      * {@code Tag} elements targeting it alone.
      */
     private void readTracks() {
-        for (var entry : Ebml.children(tracksElement, root(tracksElement).data(), tracksElement.length)) {
+        for (var entry : Ebml.children(tracksElement, root(tracksElement).data(), tracksElement.length, limits)) {
             if (entry.id() != EbmlIds.TRACK_ENTRY) {
                 continue;
             }
-            var fields = Ebml.children(tracksElement, entry.data(), entry.end());
+            var fields = Ebml.children(tracksElement, entry.data(), entry.end(), limits);
             var number = Ebml.find(fields, EbmlIds.TRACK_NUMBER);
             if (number == null || Ebml.unsigned(tracksElement, number) <= 0
                     || Ebml.unsigned(tracksElement, number) > Integer.MAX_VALUE) {
@@ -315,7 +311,7 @@ final class MatroskaTagFile implements TagFile {
                 trackTagsBuilder.add(StandardTag.TITLE.key(), name);
             }
             for (var tag : targeting(uid)) {
-                for (var item : MatroskaTags.decodeSimpleTags(tag, root(tag))) {
+                for (var item : MatroskaTags.decodeSimpleTags(tag, root(tag), limits)) {
                     if (name == null || name.isEmpty() || !item.key().equals(StandardTag.TITLE.key())) {
                         trackTagsBuilder.add(item.key(), item.value());
                     }
@@ -340,8 +336,8 @@ final class MatroskaTagFile implements TagFile {
             return result;
         }
         for (var tag : opaqueTags) {
-            var children = Ebml.children(tag, root(tag).data(), tag.length);
-            var targets = MatroskaTags.targets(tag, Ebml.find(children, EbmlIds.TARGETS));
+            var children = Ebml.children(tag, root(tag).data(), tag.length, limits);
+            var targets = MatroskaTags.targets(tag, Ebml.find(children, EbmlIds.TARGETS), limits);
             if (targets.singleTrack() && targets.trackUid() == uid) {
                 result.add(tag);
             }
@@ -358,11 +354,12 @@ final class MatroskaTagFile implements TagFile {
      */
     private byte[] tracksWith(Map<Long, TrackTags> changed) {
         var out = new ByteWriter(tracksElement.length + 256);
-        for (var entry : Ebml.children(tracksElement, root(tracksElement).data(), tracksElement.length)) {
+        for (var entry : Ebml.children(tracksElement, root(tracksElement).data(), tracksElement.length, limits)) {
             if (entry.id() == EbmlIds.CRC32) {
                 continue;
             }
-            var fields = entry.id() == EbmlIds.TRACK_ENTRY ? Ebml.children(tracksElement, entry.data(), entry.end())
+            var fields = entry.id() == EbmlIds.TRACK_ENTRY ? Ebml.children(tracksElement, entry.data(), entry.end(),
+                    limits)
                     : List.<Ebml.Element>of();
             var number = Ebml.find(fields, EbmlIds.TRACK_NUMBER);
             var track = number != null ? changed.get(Ebml.unsigned(tracksElement, number)) : null;
@@ -434,7 +431,7 @@ final class MatroskaTagFile implements TagFile {
             return none;
         }
         var bytes = TagIo.readAvailable(source, 0, (int) total);
-        var children = Ebml.children(bytes, header.length(), bytes.length);
+        var children = Ebml.children(bytes, header.length(), bytes.length, limits);
         var docType = Ebml.find(children, EbmlIds.DOC_TYPE);
         var version = Ebml.find(children, EbmlIds.DOC_TYPE_VERSION);
         if (docType != null && Ebml.string(bytes, docType).equals("webm")) {
@@ -509,7 +506,7 @@ final class MatroskaTagFile implements TagFile {
         if (info == null) {
             return -1;
         }
-        var children = Ebml.children(info, root(info).data(), info.length);
+        var children = Ebml.children(info, root(info).data(), info.length, limits);
         var scale = Ebml.find(children, EbmlIds.TIMESTAMP_SCALE);
         var duration = Ebml.find(children, EbmlIds.DURATION);
         if (duration == null) {
@@ -526,7 +523,8 @@ final class MatroskaTagFile implements TagFile {
         if (infoElement == null) {
             return null;
         }
-        var title = Ebml.find(Ebml.children(infoElement, root(infoElement).data(), infoElement.length), EbmlIds.TITLE);
+        var title = Ebml.find(Ebml.children(infoElement, root(infoElement).data(), infoElement.length, limits),
+                EbmlIds.TITLE);
         return title != null ? Ebml.string(infoElement, title) : null;
     }
 
@@ -538,7 +536,7 @@ final class MatroskaTagFile implements TagFile {
      */
     private byte[] infoWithTitle(String title) {
         var out = new ByteWriter(infoElement.length + 64);
-        for (var child : Ebml.children(infoElement, root(infoElement).data(), infoElement.length)) {
+        for (var child : Ebml.children(infoElement, root(infoElement).data(), infoElement.length, limits)) {
             if (child.id() != EbmlIds.TITLE && child.id() != EbmlIds.CRC32 && child.id() != EbmlIds.VOID) {
                 out.bytes(infoElement, child.offset(), child.end() - child.offset());
             }
@@ -598,7 +596,7 @@ final class MatroskaTagFile implements TagFile {
                 var replaced = targeting(uid);
                 kept.removeAll(replaced);
                 // the tags of TagBinary values are not modeled, so the rewritten tag keeps them as they were
-                var binary = MatroskaTags.binarySimpleTags(replaced);
+                var binary = MatroskaTags.binarySimpleTags(replaced, limits);
                 var entries = track.getValue().tags().toBuilder().remove(StandardTag.TITLE).build().entries();
                 if (uid != 0 && (!entries.isEmpty() || binary.length > 0)) {
                     kept.add(MatroskaTags.encodeTrackTag(uid, entries, binary));
@@ -791,11 +789,11 @@ final class MatroskaTagFile implements TagFile {
             return null;
         }
         var head = TagIo.read(source, elements.get(index)[0], elements.get(index)[1], limits);
-        for (var seek : Ebml.children(head, root(head).data(), head.length)) {
+        for (var seek : Ebml.children(head, root(head).data(), head.length, limits)) {
             if (seek.id() != EbmlIds.SEEK) {
                 continue;
             }
-            var target = Ebml.find(Ebml.children(head, seek.data(), seek.end()), EbmlIds.SEEK_ID);
+            var target = Ebml.find(Ebml.children(head, seek.data(), seek.end(), limits), EbmlIds.SEEK_ID);
             if (target != null && Ebml.unsigned(head, target) == (id & 0xFFFFFFFFL)) {
                 return new long[]{elements.get(index)[0] + seek.offset(), seek.end() - seek.offset()};
             }
@@ -853,7 +851,7 @@ final class MatroskaTagFile implements TagFile {
             }
             tail.add(element);
         }
-        var cuesSize = oldCues != null ? reencodeCues(oldCues, position -> position).length : 0;
+        var cuesSize = oldCues != null ? reencodeCues(oldCues, position -> position, limits).length : 0;
         var seekCount = metadata.size() + (oldCues != null ? 1 : 0);
         for (var element : head) {
             if ((int) element[2] == EbmlIds.INFO || (int) element[2] == EbmlIds.TRACKS) {
@@ -938,14 +936,14 @@ final class MatroskaTagFile implements TagFile {
             plan.bytes(bytes);
         }
         if (cuesBeforeClusters) {
-            plan.bytes(reencodeCues(oldCues, relocate));
+            plan.bytes(reencodeCues(oldCues, relocate, limits));
         }
         if (padding > 0) {
             plan.bytes(Ebml.voidElement(padding));
         }
         for (var element : tail) {
             if ((int) element[2] == EbmlIds.CUES) {
-                plan.bytes(reencodeCues(oldCues, relocate));
+                plan.bytes(reencodeCues(oldCues, relocate, limits));
             } else {
                 plan.copy(element[0], element[1]);
             }
@@ -1024,11 +1022,12 @@ final class MatroskaTagFile implements TagFile {
      *
      * @param cues the old element
      * @param relocate maps an old segment-relative position to the new one
+     * @param limits the bounds of the elements
      * @return the new element
      */
-    private static byte[] reencodeCues(byte[] cues, LongUnaryOperator relocate) {
+    private static byte[] reencodeCues(byte[] cues, LongUnaryOperator relocate, MediaLimits limits) {
         var out = new ByteWriter(cues.length + 1024);
-        for (var point : Ebml.children(cues, root(cues).data(), cues.length)) {
+        for (var point : Ebml.children(cues, root(cues).data(), cues.length, limits)) {
             if (point.id() != EbmlIds.CUE_POINT) {
                 if (point.id() != EbmlIds.CRC32 && point.id() != EbmlIds.VOID) {
                     out.bytes(cues, point.offset(), point.end() - point.offset());
@@ -1036,13 +1035,13 @@ final class MatroskaTagFile implements TagFile {
                 continue;
             }
             var pointOut = new ByteWriter(point.size() + 16);
-            for (var child : Ebml.children(cues, point.data(), point.end())) {
+            for (var child : Ebml.children(cues, point.data(), point.end(), limits)) {
                 if (child.id() != EbmlIds.CUE_TRACK_POSITIONS) {
                     pointOut.bytes(cues, child.offset(), child.end() - child.offset());
                     continue;
                 }
                 var positions = new ByteWriter(child.size() + 16);
-                for (var field : Ebml.children(cues, child.data(), child.end())) {
+                for (var field : Ebml.children(cues, child.data(), child.end(), limits)) {
                     if (field.id() == EbmlIds.CUE_CLUSTER_POSITION) {
                         Ebml.unsigned(positions, EbmlIds.CUE_CLUSTER_POSITION, relocate.applyAsLong(Ebml.unsigned(cues, field)), 8);
                     } else {

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
@@ -61,6 +62,8 @@ public final class SubtitleReader implements AutoCloseable {
      */
     private final CaptionService service;
 
+    private final MediaLimits limits;
+
     /**
      * The video track whose captions are read, or {@code null}.
      */
@@ -98,7 +101,9 @@ public final class SubtitleReader implements AutoCloseable {
      * @param track   the track read
      * @param markup  the markup of the returned cues
      */
-    private SubtitleReader(Demuxer demuxer, Track track, Track video, SubtitleMarkup markup, CaptionService service) {
+    private SubtitleReader(Demuxer demuxer, Track track, Track video, SubtitleMarkup markup, CaptionService service,
+                           MediaLimits limits) {
+        this.limits = limits;
         this.demuxer = demuxer;
         this.track = track;
         this.video = video;
@@ -160,7 +165,7 @@ public final class SubtitleReader implements AutoCloseable {
                 }
                 var captions = ClosedCaptions.track(video);
                 return new SubtitleReader(demuxer, captions, video, options.markup().orElse(SubtitleMarkup.SUBRIP),
-                        service(options, captions));
+                        service(options, captions), options.limits());
             }
             Track selected = null;
             for (var track : demuxer.tracks()) {
@@ -178,7 +183,7 @@ public final class SubtitleReader implements AutoCloseable {
             }
             var markup = SimpleText.isPlainText(selected) ? SubtitleMarkup.SUBRIP : Subtitles.markupOf(selected.codec());
             return new SubtitleReader(demuxer, selected, null, options.markup().orElse(markup),
-                    selected.codec().isCaption() ? service(options, selected) : null);
+                    selected.codec().isCaption() ? service(options, selected) : null, options.limits());
         } catch (RuntimeException exception) {
             demuxer.close();
             throw exception;
@@ -314,7 +319,7 @@ public final class SubtitleReader implements AutoCloseable {
     private void restart() {
         ready.clear();
         ended = false;
-        decoder = new SubtitleDecoder(track, service);
+        decoder = new SubtitleDecoder(track, service, limits);
         extractor = video == null ? null : new CaptionExtractor(video);
         merger = new CueMerger(ready::addLast, track.codec() == Codec.TTML);
     }

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
@@ -71,9 +72,10 @@ final class TranscodeMetadata {
      * @param decoded the decoded input, after any conversion to sRGB
      * @param metadata what happens to the EXIF block and XMP packet
      * @param color how the color space is treated
+     * @param limits the bounds of the XMP packet
      * @return the metadata
      */
-    static TranscodeMetadata of(DecodedImage decoded, MetadataMode metadata, ColorMode color) {
+    static TranscodeMetadata of(DecodedImage decoded, MetadataMode metadata, ColorMode color, MediaLimits limits) {
         ColorProfile profile = null;
         if (color == ColorMode.KEEP_PROFILE) {
             var declared = decoded.colorProfile().orElse(null);
@@ -90,7 +92,7 @@ final class TranscodeMetadata {
         XmpPacket packet = null;
         if (xmp != null) {
             try {
-                var stored = XmpPacket.parse(xmp);
+                var stored = XmpPacket.parse(xmp, limits);
                 var parsed = stripLocation ? stored.withoutIf(XmpLocations::isLocation) : stored;
                 var sized = parsed.get(XmpPacket.EXIF, PIXEL_X).isPresent()
                         || parsed.get(XmpPacket.EXIF, PIXEL_Y).isPresent();

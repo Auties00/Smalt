@@ -20,7 +20,7 @@ final class TrackOffsets {
             "moof", "traf", "mfra", "udta", "tref", "sinf", "schi");
 
     /**
-     * The deepest box nesting followed.
+     * The deepest box nesting followed, above the deepest the containers of ISO/IEC 14496-12 allow.
      */
     private static final int MAX_DEPTH = 16;
 

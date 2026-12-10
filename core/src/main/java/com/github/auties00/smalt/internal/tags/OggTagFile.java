@@ -49,11 +49,6 @@ import java.util.Set;
  */
 final class OggTagFile implements TagFile {
     /**
-     * The largest number of pages read while looking for the header packets of a link.
-     */
-    private static final int MAX_HEADER_PAGES = 4096;
-
-    /**
      * The number of bytes read at the end of a link to find its last granule position.
      */
     private static final int TAIL = 1 << 17;
@@ -323,9 +318,7 @@ final class OggTagFile implements TagFile {
         position = first.end();
         var done = false;
         while (!done) {
-            if (pages.size() >= MAX_HEADER_PAGES) {
-                throw new MediaException.Malformed("Ogg header packets span more than " + MAX_HEADER_PAGES + " pages");
-            }
+            LimitChecks.checkEntries(limits, pages.size() + 1L, "pages of Ogg header packets");
             var page = OggPages.read(source, position);
             if (page == null) {
                 throw new MediaException.Malformed("Ogg stream ends inside its header packets at offset " + position);

@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,10 +43,10 @@ import java.util.zip.Inflater;
  *
  * <p>Every size is checked before it is used: the {@code meta} box and every item read against
  * {@link MediaLimits#maxBytes()}, every child box and field against its parent, and the number
- * of top-level boxes against {@value #MAX_TOP_LEVEL_BOXES}. Structural errors raise
+ * of top-level boxes against {@link MediaLimits#maxEntries()}. Structural errors raise
  * {@link MediaException.Malformed}; the parser never follows references, so cyclic
  * {@code iref} graphs cannot make it loop, and {@link #readItem} follows the
- * {@code iloc} references of construction method {@code 2} only {@value #MAX_ITEM_DEPTH} deep.
+ * {@code iloc} references of construction method {@code 2} only {@link MediaLimits#maxDepth()} deep.
  * The rules follow ISO/IEC 14496-12 clause 8.11, ISO/IEC 23008-12 and MIAF (ISO/IEC 23000-22).
  * Instances are immutable and thread-safe.
  *
@@ -61,21 +62,6 @@ public final class HeifFile {
      * The content type of {@code mime} items that hold an XMP packet.
      */
     public static final String XMP_TYPE = "application/rdf+xml";
-
-    /**
-     * The most top-level boxes walked before the parse gives up.
-     */
-    public static final int MAX_TOP_LEVEL_BOXES = 1 << 16;
-
-    /**
-     * The most nested items {@link #readItem} follows through construction method {@code 2}.
-     */
-    public static final int MAX_ITEM_DEPTH = 8;
-
-    /**
-     * The largest {@code ftyp} box accepted.
-     */
-    private static final int MAX_FTYP = 1 << 12;
 
     /**
      * The property types that must be marked essential when associated (AVIF clause 2.3.2.1.1,
@@ -252,9 +238,7 @@ public final class HeifFile {
         var needsMovie = false;
         var minorVersion = "";
         for (var count = 0; ; count++) {
-            if (count == MAX_TOP_LEVEL_BOXES) {
-                throw new MediaException.Malformed("heif: more than " + MAX_TOP_LEVEL_BOXES + " top-level boxes");
-            }
+            LimitChecks.checkEntries(limits, count, "top-level boxes of a HEIF file");
             var read = readHeader(source, position, header);
             if (read <= 0) {
                 break;
@@ -289,9 +273,11 @@ public final class HeifFile {
                 if (!type.equals("ftyp")) {
                     throw new MediaException.Malformed("heif: the file does not start with a ftyp box");
                 }
-                if (payloadSize < 8 || payloadSize > MAX_FTYP) {
+                if (payloadSize < 8) {
                     throw new MediaException.Malformed("heif: ftyp box of size " + boxSize);
                 }
+                LimitChecks.checkEntries(limits, (payloadSize - 8) / 4, "compatible brands of a HEIF file");
+                LimitChecks.checkAllocation(limits, payloadSize);
                 var ftyp = new byte[(int) payloadSize];
                 source.readFully(payloadOffset, ftyp, 0, ftyp.length);
                 var parsed = new ArrayList<String>();
@@ -1038,23 +1024,55 @@ public final class HeifFile {
      * @throws MediaException.Io if reading the source fails
      */
     public byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits) {
-        return readItem(source, item, limits, 0);
+        return readItem(source, item, limits, new Construction());
     }
 
     /**
-     * Reads the data of an item, following construction method {@code 2} to a bounded depth.
+     * Holds the work done to read one item, which the items it is constructed from can multiply.
+     */
+    private static final class Construction {
+        private final Set<Integer> path = new HashSet<>();
+        private long extents;
+        private long bytes;
+
+        /**
+         * Accounts for an item about to be read.
+         *
+         * @param item the item, located
+         * @param limits the bounds
+         * @throws MediaException.Malformed if the item is constructed from itself
+         * @throws MediaException.LimitExceeded if the items nest too deeply, or hold too many extents or bytes together
+         */
+        void enter(HeifItem item, MediaLimits limits) {
+            if (!path.add(item.id())) {
+                throw new MediaException.Malformed("heif: item " + item.id() + " is constructed from itself");
+            }
+            LimitChecks.checkDepth(limits, path.size(), "constructed HEIF items");
+            extents += item.extentOffsets.length;
+            LimitChecks.checkEntries(limits, extents, "extents of a constructed HEIF item");
+            bytes = saturatedSum(bytes, item.size());
+            var allowed = limits.maxBytes() > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : limits.maxBytes() * 4;
+            if (bytes > allowed) {
+                throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, bytes, allowed,
+                        "heif: constructing an item reads more than four times the byte limit");
+            }
+        }
+
+        private static long saturatedSum(long left, long right) {
+            return right > Long.MAX_VALUE - left ? Long.MAX_VALUE : left + right;
+        }
+    }
+
+    /**
+     * Reads the data of an item, following construction method {@code 2}.
      *
      * @param source the file
      * @param item the item to read
-     * @param limits the bound of the item size
-     * @param depth the number of items already being read on the way to this one
+     * @param limits the bounds of the item
+     * @param construction the work done on the way to this item
      * @return the data
      */
-    private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, int depth) {
-        if (depth >= MAX_ITEM_DEPTH) {
-            throw new MediaException.Malformed("heif: item " + item.id() + " is constructed from items nested deeper than "
-                    + MAX_ITEM_DEPTH);
-        }
+    private byte[] readItem(MediaSource source, HeifItem item, MediaLimits limits, Construction construction) {
         if (!item.located) {
             throw new MediaException.Malformed("heif: item " + item.id() + " has no location");
         }
@@ -1063,6 +1081,7 @@ public final class HeifFile {
         }
         var total = item.size();
         LimitChecks.checkAllocation(limits, total);
+        construction.enter(item, limits);
         checkExtents(source, item);
         var data = new byte[(int) total];
         var position = 0;
@@ -1086,7 +1105,7 @@ public final class HeifFile {
                             throw new MediaException.Malformed("heif: item " + item.id() + " is built from missing item "
                                     + targets[index - 1]);
                         }
-                        referenced = readItem(source, target, limits, depth + 1);
+                        referenced = readItem(source, target, limits, construction);
                         referencedIndex = index;
                     }
                     copyRange(referenced, offset, data, position, length, item, "the referenced item");
@@ -1094,6 +1113,7 @@ public final class HeifFile {
             }
             position += length;
         }
+        construction.path.remove(item.id());
         return data;
     }
 
@@ -1217,8 +1237,7 @@ public final class HeifFile {
      * @throws MediaException.Io if reading the source fails
      */
     public byte[] xmpOf(MediaSource source, HeifItem item, MediaLimits limits) {
-        var current = item;
-        for (var depth = 0; current != null && depth <= MAX_ITEM_DEPTH; depth++) {
+        for (var current : lineage(item, true, limits)) {
             for (var description : descriptionsOf(current.id())) {
                 if (!description.type().equals("mime") || !description.isLocated()
                         || !description.contentType().toLowerCase(Locale.ROOT).startsWith(XMP_TYPE)) {
@@ -1230,10 +1249,27 @@ public final class HeifFile {
                     return null;
                 }
             }
-            var inputs = current.references("dimg");
-            current = inputs.length == 0 ? null : item(inputs[0]);
         }
         return null;
+    }
+
+    /**
+     * Returns an image item and the items it is derived from through first inputs, where the color and metadata of a
+     * derived image are looked for.
+     *
+     * @param item the image item
+     * @param throughGrids whether the first tile of a grid stands for the grid
+     * @param limits the bounds; items nested deeper than {@link MediaLimits#maxDepth()} are left out
+     * @return the item, its first input, the first input of that one and so on, each item once
+     */
+    public List<HeifItem> lineage(HeifItem item, boolean throughGrids, MediaLimits limits) {
+        var lineage = new LinkedHashSet<HeifItem>();
+        var current = item;
+        while (current != null && lineage.size() < limits.maxDepth() && lineage.add(current)) {
+            var inputs = current.references("dimg");
+            current = inputs.length == 0 || !throughGrids && current.type().equals("grid") ? null : item(inputs[0]);
+        }
+        return List.copyOf(lineage);
     }
 
     /**

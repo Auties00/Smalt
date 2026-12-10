@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.nio.charset.StandardCharsets;
@@ -68,16 +69,6 @@ final class HeifMetaEditor {
      * The purpose of the C2PA {@code uuid} box that holds the manifest store.
      */
     private static final String MANIFEST_PURPOSE = "manifest";
-
-    /**
-     * The largest number of top-level boxes read.
-     */
-    private static final int MAX_BOXES = 1 << 12;
-
-    /**
-     * The largest number of items handled.
-     */
-    private static final int MAX_ITEMS = 1 << 16;
 
     /**
      * The source.
@@ -155,9 +146,7 @@ final class HeifMetaEditor {
         var firstEnd = -1L;
         long[] store = null;
         while (size - position >= 8) {
-            if (++count > MAX_BOXES) {
-                throw new MediaException.Malformed("more than " + MAX_BOXES + " top-level HEIF boxes");
-            }
+            LimitChecks.checkEntries(limits, ++count, "top-level HEIF boxes");
             var header = ImageFiles.readAvailable(source, position, 16);
             long boxSize = u32(header, 0);
             if (boxSize == 1 && header.length == 16) {
@@ -201,7 +190,8 @@ final class HeifMetaEditor {
         var headerSize = u32(meta, 0) == 1 ? 16 : 8;
         this.children = new ArrayList<>();
         var at = headerSize + 4;
-        while (meta.length - at >= 8 && children.size() < MAX_BOXES) {
+        while (meta.length - at >= 8) {
+            LimitChecks.checkEntries(limits, children.size() + 1L, "children of a HEIF meta box");
             long childSize = u32(meta, at);
             if (childSize < 8 || childSize > meta.length - at) {
                 throw new MediaException.Malformed("invalid HEIF meta child size " + childSize);
@@ -239,7 +229,7 @@ final class HeifMetaEditor {
             return null;
         }
         var store = purposeStart + purpose.length + 1 + 8;
-        var superbox = ImageFiles.jumbf(box, store, box.length - store);
+        var superbox = ImageFiles.jumbf(box, store, box.length - store, limits);
         return superbox != null && superbox.type().equals(C2paManifestStore.TYPE) ? superbox : null;
     }
 
@@ -282,8 +272,8 @@ final class HeifMetaEditor {
      */
     EditPlan plan(boolean replaceExif, byte[] exif, boolean replaceXmp, byte[] xmp, boolean replaceIcc, byte[] icc,
                   boolean replaceC2pa, byte[] store) {
-        var iloc = Iloc.parse(child("iloc"));
-        var infos = parseInfos(child("iinf"));
+        var iloc = Iloc.parse(child("iloc"), limits);
+        var infos = parseInfos(child("iinf"), limits);
         var pitm = child("pitm");
         if (pitm == null || pitm.length < 14) {
             throw new MediaException.Unsupported.Feature("heif", "a HEIF file without a primary item cannot be edited");
@@ -488,11 +478,13 @@ final class HeifMetaEditor {
                 case "iloc" -> iloc.encode(body, removed, added, moved, dataStart);
                 case "iinf" -> encodeInfos(body, meta, offset, infos, removed, added);
                 case "iref" -> {
-                    encodeReferences(body, Arrays.copyOfRange(meta, offset, offset + size), removed, added, primary, wide);
+                    encodeReferences(body, Arrays.copyOfRange(meta, offset, offset + size), removed, added, primary,
+                            wide, limits);
                     irefWritten = true;
                 }
-                case "iprp" -> ItemProperties.encode(body, Arrays.copyOfRange(meta, offset, offset + size), removed, primary,
-                        colors.replace(), colors.icc());
+                case "iprp" -> ItemProperties.encode(body, Arrays.copyOfRange(meta, offset, offset + size), removed,
+                        primary,
+                        colors.replace(), colors.icc(), limits);
                 case "idat" -> {
                     var idat = Arrays.copyOfRange(meta, offset, offset + size);
                     for (var range : idatZeros) {
@@ -508,7 +500,7 @@ final class HeifMetaEditor {
                 default -> body.bytes(meta, offset, size);
             }
             if (type.equals("iinf") && !added.isEmpty() && child("iref") == null && !irefWritten) {
-                encodeReferences(body, null, removed, added, primary, wide);
+                encodeReferences(body, null, removed, added, primary, wide, limits);
                 irefWritten = true;
             }
         }
@@ -536,17 +528,19 @@ final class HeifMetaEditor {
      * Parses the item information entries.
      *
      * @param iinf the {@code iinf} box
+     * @param limits the bounds of the box
      * @return the entries
      * @throws MediaException.Malformed if the box is missing or corrupt
      */
-    private static List<Info> parseInfos(byte[] iinf) {
+    private static List<Info> parseInfos(byte[] iinf, MediaLimits limits) {
         if (iinf == null || iinf.length < 14) {
             throw new MediaException.Malformed("HEIF file without an iinf box");
         }
         var version = iinf[8] & 0xFF;
         var at = version == 0 ? 14 : 16;
         var result = new ArrayList<Info>();
-        while (iinf.length - at >= 8 && result.size() < MAX_ITEMS) {
+        while (iinf.length - at >= 8) {
+            LimitChecks.checkEntries(limits, result.size() + 1L, "items of a HEIF iinf box");
             var size = (int) u32(iinf, at);
             if (size < 8 || size > iinf.length - at) {
                 throw new MediaException.Malformed("invalid HEIF infe box size " + size);
@@ -633,10 +627,11 @@ final class HeifMetaEditor {
      * @param added the new items
      * @param primary the primary item identifier
      * @param wide whether identifiers need 32 bits
+     * @param limits the bounds of the box
      * @throws MediaException.Malformed if the old box is corrupt
      */
     private static void encodeReferences(ByteWriter out, byte[] iref, Set<Long> removed, List<Object[]> added,
-                                         long primary, boolean wide) {
+                                         long primary, boolean wide, MediaLimits limits) {
         var references = new ArrayList<Object[]>();
         var version = 0;
         if (iref != null) {
@@ -646,7 +641,8 @@ final class HeifMetaEditor {
             version = iref[8] & 0xFF;
             var idSize = version == 0 ? 2 : 4;
             var at = 12;
-            while (iref.length - at >= 8 + idSize + 2 && references.size() < MAX_ITEMS) {
+            while (iref.length - at >= 8 + idSize + 2) {
+                LimitChecks.checkEntries(limits, references.size() + 1L, "references of a HEIF iref box");
                 var size = (int) u32(iref, at);
                 if (size < 8 + idSize + 2 || size > iref.length - at) {
                     throw new MediaException.Malformed("invalid HEIF reference box size " + size);
@@ -794,10 +790,11 @@ final class HeifMetaEditor {
          * Parses a box.
          *
          * @param iloc the box
+         * @param limits the bounds of the item count
          * @return the parsed box
          * @throws MediaException.Malformed if the box is missing or corrupt
          */
-        static Iloc parse(byte[] iloc) {
+        static Iloc parse(byte[] iloc, MediaLimits limits) {
             if (iloc == null || iloc.length < 16) {
                 throw new MediaException.Malformed("HEIF file without an iloc box");
             }
@@ -818,9 +815,7 @@ final class HeifMetaEditor {
                 count = u32(iloc, at);
                 at += 4;
             }
-            if (count > MAX_ITEMS) {
-                throw new MediaException.Malformed("HEIF iloc box with " + count + " items");
-            }
+            LimitChecks.checkEntries(limits, count, "items of a HEIF iloc box");
             var items = new ArrayList<Item>();
             for (var i = 0L; i < count; i++) {
                 var need = (version < 2 ? 2 : 4) + (version >= 1 ? 2 : 0) + 2 + baseOffsetSize + 2;

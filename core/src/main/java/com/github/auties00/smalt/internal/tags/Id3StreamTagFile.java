@@ -147,7 +147,7 @@ final class Id3StreamTagFile implements TagFile {
                         limits)));
                 case APE -> {
                     if (apeTag == null) {
-                        apeTag = ApeTag.parse(TagIo.read(source, region.offset(), region.length(), limits));
+                        apeTag = ApeTag.parse(TagIo.read(source, region.offset(), region.length(), limits), limits);
                     }
                 }
                 case ID3V2 -> located.add(new Located(Id3v2Tag.parse(TagIo.read(source, region.offset(), region.length(),

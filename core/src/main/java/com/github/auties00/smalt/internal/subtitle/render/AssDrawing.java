@@ -1,6 +1,9 @@
 package com.github.auties00.smalt.internal.subtitle.render;
 
+import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.font.GlyphPath;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayList;
 
@@ -23,11 +26,6 @@ final class AssDrawing {
     private static final int CUBIC = 3;
     private static final int SPLINE = 4;
     private static final int EXTEND = 5;
-
-    /**
-     * The most points a drawing may have.
-     */
-    private static final int MAX_POINTS = 1 << 20;
 
     private AssDrawing() {
         throw new AssertionError();
@@ -52,13 +50,15 @@ final class AssDrawing {
      * Parses a drawing.
      *
      * @param text the drawing commands
+     * @param limits the bounds of the drawing
      * @return the shape; empty when the text draws nothing
+     * @throws MediaException.LimitExceeded if the drawing has more than {@link MediaLimits#maxEntries()} points
      */
-    static Shape parse(String text) {
+    static Shape parse(String text, MediaLimits limits) {
         var types = new ArrayList<Integer>();
         var xs = new ArrayList<Double>();
         var ys = new ArrayList<Double>();
-        tokenize(text, types, xs, ys);
+        tokenize(text, types, xs, ys, limits);
         var path = new GlyphPath();
         double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
@@ -159,7 +159,8 @@ final class AssDrawing {
         return bounds;
     }
 
-    private static void tokenize(String text, ArrayList<Integer> types, ArrayList<Double> xs, ArrayList<Double> ys) {
+    private static void tokenize(String text, ArrayList<Integer> types, ArrayList<Double> xs, ArrayList<Double> ys,
+                                 MediaLimits limits) {
         var position = new int[]{0};
         var root = false;
         var mSeen = false;
@@ -237,10 +238,7 @@ final class AssDrawing {
                     // other characters are skipped until a known command
                 }
             }
-            if (types.size() > MAX_POINTS) {
-                types.clear();
-                return;
-            }
+            LimitChecks.checkEntries(limits, types.size(), "points of an ASS drawing");
         }
     }
 

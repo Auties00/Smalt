@@ -23,11 +23,6 @@ import java.util.Map;
  */
 final class HeifImageFile implements ImageFile {
     /**
-     * The largest number of top-level boxes searched for the C2PA box.
-     */
-    private static final int MAX_BOXES = 1 << 12;
-
-    /**
      * The source.
      */
     private final MediaSource source;
@@ -76,7 +71,7 @@ final class HeifImageFile implements ImageFile {
     private List<JumbfBox> jumbf() {
         var size = source.size();
         var position = 0L;
-        for (var count = 0; count < MAX_BOXES && size - position >= 8; count++) {
+        for (var count = 0; count < limits.maxEntries() && size - position >= 8; count++) {
             var header = ImageFiles.readAvailable(source, position, 16);
             long boxSize = ByteArrays.u32be(header, 0);
             if (boxSize == 1 && header.length == 16) {
@@ -115,7 +110,7 @@ final class HeifImageFile implements ImageFile {
             } else if (item.type().equals("mime") && xmp == null
                     && item.contentType() != null && item.contentType().toLowerCase(Locale.ROOT).startsWith(HeifMetaEditor.XMP_TYPE)) {
                 try {
-                    xmp = XmpPacket.parse(file.readItem(source, item, limits));
+                    xmp = XmpPacket.parse(file.readItem(source, item, limits), limits);
                 } catch (MediaException.Malformed ignored) {
                     // a packet that does not parse is left out
                 }

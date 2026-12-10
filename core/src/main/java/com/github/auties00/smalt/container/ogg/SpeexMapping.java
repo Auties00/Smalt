@@ -27,20 +27,10 @@ import java.util.Map;
  */
 final class SpeexMapping extends OggMapping {
     /**
-     * The largest number of extra headers accepted, which bounds a hostile header count.
-     */
-    private static final int MAX_EXTRA_HEADERS = 64;
-
-    /**
      * The largest frame size accepted, which bounds a hostile header; Speex frames hold at most 640
      * samples (ultra-wideband).
      */
     private static final int MAX_FRAME_SIZE = 1 << 16;
-
-    /**
-     * The largest number of frames per packet accepted.
-     */
-    private static final int MAX_FRAMES_PER_PACKET = 1 << 8;
 
     /**
      * The identification header.
@@ -84,12 +74,15 @@ final class SpeexMapping extends OggMapping {
             var frameSize = ByteArrays.i32le(packet, 56);
             var framesPerPacket = ByteArrays.i32le(packet, 64);
             extraHeaders = ByteArrays.i32le(packet, 68);
-            if (sampleRate <= 0 || extraHeaders < 0 || extraHeaders > MAX_EXTRA_HEADERS || frameSize < 0
-                    || frameSize > MAX_FRAME_SIZE || framesPerPacket < 0 || framesPerPacket > MAX_FRAMES_PER_PACKET) {
+            var samples = (long) frameSize * Math.max(1, framesPerPacket);
+            if (sampleRate <= 0 || extraHeaders < 0 || frameSize < 0 || frameSize > MAX_FRAME_SIZE || framesPerPacket < 0
+                    || samples > Integer.MAX_VALUE) {
                 throw new MediaException.Malformed("invalid Speex header");
             }
+            LimitChecks.checkEntries(limits, extraHeaders, "extra headers of a Speex stream");
+            LimitChecks.checkEntries(limits, framesPerPacket, "frames of a Speex packet");
             LimitChecks.checkChannels(limits, channels);
-            packetSamples = frameSize * Math.max(1, framesPerPacket);
+            packetSamples = (int) samples;
             return;
         }
         if (index == 1 && metadata != null) {

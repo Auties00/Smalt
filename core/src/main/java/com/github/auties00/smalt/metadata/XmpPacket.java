@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.metadata;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.xml.XmlReader;
 
@@ -142,11 +143,6 @@ public final class XmpPacket {
             "relation");
 
     /**
-     * The deepest structure nesting decoded.
-     */
-    private static final int MAX_DEPTH = 32;
-
-    /**
      * A packet without properties.
      */
     private static final XmpPacket EMPTY = new XmpPacket(List.of(), Map.of());
@@ -192,44 +188,78 @@ public final class XmpPacket {
      *
      * @param xml the serialized packet
      * @return the packet
-     * @throws NullPointerException     if {@code xml} is {@code null}
-     * @throws MediaException.Malformed if the bytes are not well-formed XML, hold a character
-     *                                  reference to a character XML cannot hold, or hold no
-     *                                  {@code rdf:RDF} element
+     * @throws MediaException.Malformed if the bytes are not well-formed XML, hold a character reference to a character
+     * XML cannot hold, or hold no {@code rdf:RDF} element
+     * @throws MediaException.LimitExceeded if the packet exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
     public static XmpPacket parse(byte[] xml) {
-        Objects.requireNonNull(xml, "xml");
-        return parse(decode(xml));
+        return parse(xml, MediaLimits.DEFAULT);
     }
 
     /**
-     * Parses a serialized packet.
+     * Parses a serialized packet under limits.
+     *
+     * <p>The bytes are read as {@link #parse(byte[])} reads them.
+     *
+     * @param xml the serialized packet
+     * @param limits the bounds of the packet
+     * @return the packet
+     * @throws MediaException.Malformed if the bytes are not well-formed XML, hold a character reference to a character
+     * XML cannot hold, or hold no {@code rdf:RDF} element
+     * @throws MediaException.LimitExceeded if the elements of the packet nest deeper than
+     * {@link MediaLimits#maxDepth()} or number more than {@link MediaLimits#maxEntries()}
+     */
+    public static XmpPacket parse(byte[] xml, MediaLimits limits) {
+        Objects.requireNonNull(xml, "xml");
+        Objects.requireNonNull(limits, "limits");
+        return parse(decode(xml), limits);
+    }
+
+    /**
+     * Parses the text of a serialized packet.
      *
      * <p>The text is read as {@link #parse(byte[])} reads decoded bytes.
      *
      * @param xml the serialized packet
      * @return the packet
-     * @throws NullPointerException     if {@code xml} is {@code null}
-     * @throws MediaException.Malformed if the text is not well-formed XML, holds a character
-     *                                  reference to a character XML cannot hold, or holds no
-     *                                  {@code rdf:RDF} element
+     * @throws MediaException.Malformed if the text is not well-formed XML, holds a character reference to a character
+     * XML cannot hold, or holds no {@code rdf:RDF} element
+     * @throws MediaException.LimitExceeded if the packet exceeds the {@linkplain MediaLimits#defaults() default limits}
      */
     public static XmpPacket parse(String xml) {
+        return parse(xml, MediaLimits.DEFAULT);
+    }
+
+    /**
+     * Parses the text of a serialized packet under limits.
+     *
+     * <p>The text is read as {@link #parse(byte[])} reads decoded bytes.
+     *
+     * @param xml the serialized packet
+     * @param limits the bounds of the packet
+     * @return the packet
+     * @throws MediaException.Malformed if the text is not well-formed XML, holds a character reference to a character
+     * XML cannot hold, or holds no {@code rdf:RDF} element
+     * @throws MediaException.LimitExceeded if the elements of the packet nest deeper than
+     * {@link MediaLimits#maxDepth()} or number more than {@link MediaLimits#maxEntries()}
+     */
+    public static XmpPacket parse(String xml, MediaLimits limits) {
         Objects.requireNonNull(xml, "xml");
+        Objects.requireNonNull(limits, "limits");
         var trimmed = trimPadding(xml);
-        var root = XmlReader.parse(trimmed);
+        var root = XmlReader.parse(trimmed, limits);
         var rdf = findRdf(root, 0);
         if (rdf == null) {
             throw new MediaException.Malformed("XMP packet without an rdf:RDF element");
         }
         var properties = new ArrayList<XmpProperty>();
         var prefixes = new LinkedHashMap<String, String>();
-        collectPrefixes(root, prefixes, 0);
+        collectPrefixes(root, prefixes);
         for (var description : rdf.elements()) {
             if (!description.is(RDF, "Description")) {
                 continue;
             }
-            for (var property : fields(description, 0)) {
+            for (var property : fields(description)) {
                 if (indexOf(properties, property.namespace(), property.name()) < 0) {
                     properties.add(property);
                 }
@@ -299,29 +329,25 @@ public final class XmpPacket {
      *
      * @param element the element whose subtree is scanned
      * @param prefixes receives the prefixes keyed by namespace, first declaration winning
-     * @param depth the nesting depth
      */
-    private static void collectPrefixes(XmlReader.Element element, Map<String, String> prefixes, int depth) {
+    private static void collectPrefixes(XmlReader.Element element, Map<String, String> prefixes) {
         for (var entry : element.declared().entrySet()) {
             if (!entry.getKey().isEmpty() && XmpProperty.isName(entry.getKey())) {
                 prefixes.putIfAbsent(entry.getValue(), entry.getKey());
             }
         }
-        if (depth < MAX_DEPTH) {
-            for (var child : element.elements()) {
-                collectPrefixes(child, prefixes, depth + 1);
-            }
+        for (var child : element.elements()) {
+            collectPrefixes(child, prefixes);
         }
     }
 
     /**
      * Reads the properties of a node element ({@code rdf:Description} or a structure).
      *
-     * @param node  the node element
-     * @param depth the structure depth
+     * @param node the node element
      * @return the properties
      */
-    private static List<XmpProperty> fields(XmlReader.Element node, int depth) {
+    private static List<XmpProperty> fields(XmlReader.Element node) {
         var result = new ArrayList<XmpProperty>();
         for (var attribute : node.attributes()) {
             if (isSyntax(attribute.namespace()) || attribute.namespace().isEmpty() || !XmpProperty.isName(attribute.name())) {
@@ -333,10 +359,7 @@ public final class XmpPacket {
             if (isSyntax(child.namespace()) || child.namespace().isEmpty() || !XmpProperty.isName(child.name())) {
                 continue;
             }
-            var value = value(child, depth);
-            if (value != null) {
-                result.add(new XmpProperty(child.namespace(), child.name(), value));
-            }
+            result.add(new XmpProperty(child.namespace(), child.name(), value(child)));
         }
         return result;
     }
@@ -355,21 +378,17 @@ public final class XmpPacket {
      * Reads the value of a property element or array item.
      *
      * @param element the property element or array item
-     * @param depth the structure depth
-     * @return the value, or {@code null} when nesting is too deep
+     * @return the value
      */
-    private static XmpValue value(XmlReader.Element element, int depth) {
-        if (depth > MAX_DEPTH) {
-            return null;
-        }
+    private static XmpValue value(XmlReader.Element element) {
         var resource = element.attribute(RDF, "resource");
         if (resource != null) {
             return XmpValue.text(resource);
         }
         var language = element.attribute(XmlReader.XML_NAMESPACE, "lang");
         if ("Resource".equals(element.attribute(RDF, "parseType"))) {
-            var qualified = qualified(element, language, depth);
-            return qualified != null ? qualified : new XmpValue.Struct(fields(element, depth + 1));
+            var qualified = qualified(element, language);
+            return qualified != null ? qualified : new XmpValue.Struct(fields(element));
         }
         var children = element.elements();
         if (children.size() == 1) {
@@ -384,25 +403,22 @@ public final class XmpPacket {
                 var items = new ArrayList<XmpValue>();
                 for (var item : child.elements()) {
                     if (item.is(RDF, "li")) {
-                        var value = value(item, depth + 1);
-                        if (value != null) {
-                            items.add(value);
-                        }
+                        items.add(value(item));
                     }
                 }
                 return new XmpValue.Array(kind, items);
             }
             if (child.is(RDF, "Description")) {
                 var childLanguage = child.attribute(XmlReader.XML_NAMESPACE, "lang");
-                var qualified = qualified(child, childLanguage != null ? childLanguage : language, depth);
-                return qualified != null ? qualified : new XmpValue.Struct(fields(child, depth + 1));
+                var qualified = qualified(child, childLanguage != null ? childLanguage : language);
+                return qualified != null ? qualified : new XmpValue.Struct(fields(child));
             }
         }
         if (!children.isEmpty()) {
-            var qualified = qualified(element, language, depth);
-            return qualified != null ? qualified : new XmpValue.Struct(fields(element, depth + 1));
+            var qualified = qualified(element, language);
+            return qualified != null ? qualified : new XmpValue.Struct(fields(element));
         }
-        var attributeValue = qualified(element, language, depth);
+        var attributeValue = qualified(element, language);
         if (attributeValue != null) {
             return attributeValue;
         }
@@ -414,7 +430,7 @@ public final class XmpPacket {
             }
         }
         if (structAttributes) {
-            return new XmpValue.Struct(fields(element, depth + 1));
+            return new XmpValue.Struct(fields(element));
         }
         return new XmpValue.Text(element.text(), language);
     }
@@ -426,12 +442,10 @@ public final class XmpPacket {
      * @param node the property element or {@code rdf:Description} holding the value and its qualifiers
      * @param language the {@code xml:lang} of the enclosing element, the language of a text value without its own,
      * or {@code null}
-     * @param depth the structure depth
-     * @return the value with its qualifiers, or {@code null} when the node holds no {@code rdf:value} or nesting
-     * is too deep
+     * @return the value with its qualifiers, or {@code null} when the node holds no {@code rdf:value}
      */
-    private static XmpValue qualified(XmlReader.Element node, String language, int depth) {
-        XmpValue value = null;
+    private static XmpValue qualified(XmlReader.Element node, String language) {
+        XmpValue value;
         var attribute = node.attribute(RDF, "value");
         if (attribute != null) {
             value = new XmpValue.Text(attribute, language);
@@ -440,16 +454,13 @@ public final class XmpPacket {
             if (element.isEmpty()) {
                 return null;
             }
-            value = value(element.get(), depth + 1);
+            value = value(element.get());
             if (value instanceof XmpValue.Text text && text.language().isEmpty() && language != null) {
                 value = new XmpValue.Text(text.value(), language, text.qualifiers());
             }
         }
-        if (value == null) {
-            return null;
-        }
         var qualifiers = new ArrayList<>(value.qualifiers());
-        qualifiers.addAll(fields(node, depth + 1));
+        qualifiers.addAll(fields(node));
         return value.withQualifiers(qualifiers);
     }
 
@@ -710,7 +721,7 @@ public final class XmpPacket {
         var result = new LinkedHashMap<String, String>();
         var used = new java.util.HashSet<String>(List.of("x", "rdf", "xml"));
         for (var property : properties) {
-            assign(property, result, used, 0);
+            assign(property, result, used);
         }
         return result;
     }
@@ -721,9 +732,8 @@ public final class XmpPacket {
      * @param property the property to assign prefixes to
      * @param result the prefixes keyed by namespace
      * @param used the prefixes taken
-     * @param depth the structure depth
      */
-    private void assign(XmpProperty property, Map<String, String> result, java.util.Set<String> used, int depth) {
+    private void assign(XmpProperty property, Map<String, String> result, java.util.Set<String> used) {
         if (!result.containsKey(property.namespace())) {
             var prefix = prefixes.getOrDefault(property.namespace(), KNOWN_PREFIXES.get(property.namespace()));
             if (prefix == null || used.contains(prefix)) {
@@ -735,9 +745,7 @@ public final class XmpPacket {
             used.add(prefix);
             result.put(property.namespace(), prefix);
         }
-        if (depth < MAX_DEPTH) {
-            visit(property.value(), result, used, depth + 1);
-        }
+        visit(property.value(), result, used);
     }
 
     /**
@@ -746,21 +754,20 @@ public final class XmpPacket {
      * @param value the value whose fields are visited
      * @param result the prefixes keyed by namespace
      * @param used the prefixes taken
-     * @param depth the structure depth
      */
-    private void visit(XmpValue value, Map<String, String> result, java.util.Set<String> used, int depth) {
+    private void visit(XmpValue value, Map<String, String> result, java.util.Set<String> used) {
         for (var qualifier : value.qualifiers()) {
-            assign(qualifier, result, used, depth);
+            assign(qualifier, result, used);
         }
         switch (value) {
             case XmpValue.Struct struct -> {
                 for (var field : struct.fields()) {
-                    assign(field, result, used, depth);
+                    assign(field, result, used);
                 }
             }
             case XmpValue.Array array -> {
                 for (var item : array.items()) {
-                    visit(item, result, used, depth);
+                    visit(item, result, used);
                 }
             }
             case XmpValue.Text _ -> {
