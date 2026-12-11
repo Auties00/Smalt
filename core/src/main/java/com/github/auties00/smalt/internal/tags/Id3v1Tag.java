@@ -251,7 +251,7 @@ public final class Id3v1Tag {
      */
     private static void add(List<MediaTags.Entry> result, StandardTag tag, String value) {
         if (!value.isBlank()) {
-            result.add(new MediaTags.Entry(tag.key(), value));
+            result.add(TagEntries.entry(tag.key(), value));
         }
     }
 

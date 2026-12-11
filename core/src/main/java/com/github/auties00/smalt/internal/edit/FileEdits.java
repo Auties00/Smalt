@@ -47,7 +47,7 @@ public final class FileEdits {
      * @throws IOException if reading or writing the file fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Outcome apply(Path file, boolean allowInPlace, IoFunction<MediaSource, EditPlan> planner)
+    public static Outcome apply(Path file, boolean allowInPlace, IoFunction<MediaSource, EditPlan, MediaException> planner)
             throws IOException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(planner, "planner");

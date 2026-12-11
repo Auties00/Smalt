@@ -121,7 +121,7 @@ public final class HeicImageCodec implements HeifImageCodec {
      * @param <T> the type of the result
      * @return the result of the operation
      */
-    private static <T> T guarded(IoSupplier<T> operation) throws IOException, InterruptedException {
+    private static <T, X extends Exception> T guarded(IoSupplier<T, X> operation) throws IOException, X, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
         }

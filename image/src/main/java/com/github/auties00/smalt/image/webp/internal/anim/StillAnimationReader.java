@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp.internal.anim;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -28,7 +29,7 @@ public final class StillAnimationReader implements AnimationReader {
     /**
      * Decodes the image when the frame is first requested.
      */
-    private final IoSupplier<RgbaPicture> decoder;
+    private final IoSupplier<RgbaPicture, MediaException> decoder;
 
     /**
      * The decoded frame, or {@code null} before the first {@link #advance()}.
@@ -47,7 +48,7 @@ public final class StillAnimationReader implements AnimationReader {
      * @param height  the image height
      * @param decoder decodes the image to RGBA
      */
-    public StillAnimationReader(int width, int height, IoSupplier<RgbaPicture> decoder) {
+    public StillAnimationReader(int width, int height, IoSupplier<RgbaPicture, MediaException> decoder) {
         this.width = width;
         this.height = height;
         this.decoder = decoder;

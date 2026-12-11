@@ -28,7 +28,7 @@ public final class SeekableAnimationReader implements AnimationReader {
     /**
      * Opens the animation from its start.
      */
-    private final IoSupplier<AnimationReader> opener;
+    private final IoSupplier<AnimationReader, MediaException> opener;
 
     /**
      * The reader currently composited.
@@ -56,7 +56,7 @@ public final class SeekableAnimationReader implements AnimationReader {
      * @param opener  reopens the animation from its start
      * @param initial the reader already opened by {@code opener}
      */
-    private SeekableAnimationReader(IoSupplier<AnimationReader> opener, AnimationReader initial) {
+    private SeekableAnimationReader(IoSupplier<AnimationReader, MediaException> opener, AnimationReader initial) {
         this.opener = opener;
         this.delegate = initial;
     }
@@ -71,7 +71,7 @@ public final class SeekableAnimationReader implements AnimationReader {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader of(IoSupplier<AnimationReader> opener) throws IOException, InterruptedException {
+    public static AnimationReader of(IoSupplier<AnimationReader, MediaException> opener) throws IOException, InterruptedException {
         Objects.requireNonNull(opener, "opener");
         return new SeekableAnimationReader(opener, Objects.requireNonNull(opener.get(), "reader"));
     }

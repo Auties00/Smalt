@@ -941,7 +941,7 @@ public final class HeicFiles {
         }
         var primary = primary(file);
         var info = stillInfo(source, file, shown(file, primary), limits);
-        var frame = new IoSupplier<Picture>() {
+        var frame = new IoSupplier<Picture, MediaException>() {
             private Picture decoded;
 
             @Override
@@ -978,7 +978,7 @@ public final class HeicFiles {
         /**
          * Decodes the image, once for every reader sharing it.
          */
-        private final IoSupplier<Picture> decoder;
+        private final IoSupplier<Picture, MediaException> decoder;
 
         /**
          * Whether the frame was read.
@@ -992,7 +992,7 @@ public final class HeicFiles {
          * @param height the image height
          * @param decoder decodes the image
          */
-        private StillReader(int width, int height, IoSupplier<Picture> decoder) {
+        private StillReader(int width, int height, IoSupplier<Picture, MediaException> decoder) {
             this.width = width;
             this.height = height;
             this.decoder = decoder;

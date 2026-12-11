@@ -299,7 +299,7 @@ public final class ApeTag {
                     }
                     for (var value : values) {
                         if (!value.isBlank()) {
-                            entries.add(new MediaTags.Entry(key, value));
+                            entries.add(TagEntries.entry(key, value));
                         }
                     }
                 }

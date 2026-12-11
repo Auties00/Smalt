@@ -1203,7 +1203,7 @@ public final class RiffMetadataChunks {
 
     private static void add(List<MediaTags.Entry> out, String key, String value) {
         if (!value.isBlank()) {
-            out.add(new MediaTags.Entry(key, value.strip().replace("\0", "")));
+            out.add(TagEntries.entry(key, value.strip().replace("\0", "")));
         }
     }
 

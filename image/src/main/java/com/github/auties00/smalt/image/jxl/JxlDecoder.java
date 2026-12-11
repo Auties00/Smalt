@@ -640,7 +640,7 @@ public final class JxlDecoder {
      * @param <T> the result type
      * @return the result of {@code body}
      */
-    private static <T> T run(IoSupplier<T> body) throws IOException, InterruptedException {
+    private static <T, X extends Exception> T run(IoSupplier<T, X> body) throws IOException, X, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return body.get();
         }

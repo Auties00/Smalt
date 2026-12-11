@@ -220,8 +220,9 @@ public final class Containers {
             boolean matched;
             try {
                 matched = provider.matches(view, offset);
-            } catch (MediaException exception) {
-                // A provider that breaks the contract by throwing must not make detection fail for every input
+            } catch (RuntimeException exception) {
+                // A provider that breaks the contract by throwing must not make detection fail for every input: its
+                // failure is not reported as a property of the input, it only makes the provider not match
                 matched = false;
             }
             if (matched) {

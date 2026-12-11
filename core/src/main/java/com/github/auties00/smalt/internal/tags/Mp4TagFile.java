@@ -907,7 +907,7 @@ final class Mp4TagFile implements TagFile {
                         var end = name.indexOf('\0');
                         name = (end >= 0 ? name.substring(0, end) : name).strip();
                         if (!name.isEmpty() && keys.add(StandardTag.TITLE.key())) {
-                            builder.add(StandardTag.TITLE.key(), name);
+                            TagEntries.add(builder, StandardTag.TITLE.key(), name);
                         }
                     }
                     case "kind" -> {
@@ -936,7 +936,7 @@ final class Mp4TagFile implements TagFile {
                         if (text != null) {
                             var key = keyOf(child.type());
                             if (!text.isBlank() && keys.add(StandardTag.normalize(key).toLowerCase(Locale.ROOT))) {
-                                builder.add(key, text);
+                                TagEntries.add(builder, key, text);
                             }
                         }
                     }
@@ -1189,7 +1189,7 @@ final class Mp4TagFile implements TagFile {
             if (text != null) {
                 var key = keyOf(child.type());
                 if (!text.isBlank() && keys.add(StandardTag.normalize(key).toLowerCase(Locale.ROOT))) {
-                    builder.add(key, text);
+                    TagEntries.add(builder, key, text);
                 }
             }
         }
@@ -1200,7 +1200,7 @@ final class Mp4TagFile implements TagFile {
             }
         }
         if (lociValue != null && keys.add(LOCI)) {
-            builder.add(LOCI, lociValue);
+            TagEntries.add(builder, LOCI, lociValue);
         }
         decodeKeyed(children, udtaChildren, builder, keys);
         if (xmp == null) {
@@ -1271,7 +1271,7 @@ final class Mp4TagFile implements TagFile {
                 keyedKeys.computeIfAbsent(lower, _ -> new HashSet<>()).add(index);
                 if (!keys.contains(lower) || added.contains(lower)) {
                     for (var value : item.values()) {
-                        builder.add(item.key(), value);
+                        TagEntries.add(builder, item.key(), value);
                     }
                     added.add(lower);
                 }
@@ -1463,7 +1463,7 @@ final class Mp4TagFile implements TagFile {
         for (var value : values) {
             if (!value.isEmpty()) {
                 try {
-                    builder.add(key, value);
+                    TagEntries.add(builder, key, value);
                     added = true;
                 } catch (IllegalArgumentException exception) {
                     return false;

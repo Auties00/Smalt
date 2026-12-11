@@ -88,7 +88,7 @@ final class JpegSecondaries {
      * perfect for an image
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static JpegSecondaries transform(byte[] data, JpegTransformOptions options, IoFunction<byte[], byte[]> transform)
+    static JpegSecondaries transform(byte[] data, JpegTransformOptions options, IoFunction<byte[], byte[], MediaException> transform)
             throws IOException, InterruptedException {
         if (options.wipe().isPresent() || options.dropImage().isPresent()) {
             return null;
