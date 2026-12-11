@@ -726,7 +726,7 @@ public final class Id3v2Tag {
         }
         var date = timestamp != null ? timestamp : composeDate(year, dayMonth, time);
         if (date != null && !date.isBlank()) {
-            entries.add(Math.max(0, Math.min(dateIndex, entries.size())), new MediaTags.Entry(StandardTag.DATE.key(), date));
+            entries.add(Math.max(0, Math.min(dateIndex, entries.size())), TagEntries.entry(StandardTag.DATE.key(), date));
         }
         decodeChapters(chapterFrames, chapters);
         return new Content(entries, pictures, attachments, chapters, opaque, chapterFrames, xmp, xmpFrame);
@@ -879,7 +879,7 @@ public final class Id3v2Tag {
                 return null;
             }
             if (!name.isBlank()) {
-                result.add(new MediaTags.Entry(key, name));
+                result.add(TagEntries.entry(key, name));
             }
         }
         return result;
@@ -954,7 +954,7 @@ public final class Id3v2Tag {
             return;
         }
         try {
-            entries.add(new MediaTags.Entry(key, value));
+            entries.add(TagEntries.entry(key, value));
         } catch (IllegalArgumentException ignored) {
             // a key no format can store, such as one with control characters, is dropped
         }

@@ -133,7 +133,7 @@ final class Lyrics3Tag {
                 continue;
             }
             var value = (tag == StandardTag.LYRICS ? field.value().replace("\r\n", "\n") : field.value()).strip();
-            result.add(new MediaTags.Entry(tag.key(), value));
+            result.add(TagEntries.entry(tag.key(), value));
         }
         return result;
     }

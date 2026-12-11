@@ -391,7 +391,7 @@ public final class Subtitles {
      * @throws IOException if writing fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec, IoSupplier<Muxer> muxer,
+    private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec, IoSupplier<Muxer, MediaException> muxer,
                               MediaSink sink) throws IOException, InterruptedException {
         Objects.requireNonNull(cues, "cues");
         Objects.requireNonNull(markup, "markup");

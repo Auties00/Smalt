@@ -38,7 +38,7 @@ final class OutputMuxer implements AutoCloseable {
     /**
      * Creates the muxer once every track is declared.
      */
-    private final IoSupplier<Muxer> factory;
+    private final IoSupplier<Muxer, MediaException> factory;
 
     /**
      * The muxer receiving the tracks and packets, or {@code null} before every track is declared.
@@ -96,7 +96,7 @@ final class OutputMuxer implements AutoCloseable {
      * @param limits the limits, whose {@link MediaLimits#maxBytes()} bounds the payload held before every track is
      * declared
      */
-    OutputMuxer(IoSupplier<Muxer> factory, int capacity, MediaLimits limits) {
+    OutputMuxer(IoSupplier<Muxer, MediaException> factory, int capacity, MediaLimits limits) {
         this.factory = Objects.requireNonNull(factory, "factory");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.tracks = new Track[capacity];

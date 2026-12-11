@@ -246,7 +246,7 @@ final class MatroskaTagFile implements TagFile {
         this.tagEntries = entries.build().entries();
         var builder = MediaTags.builder();
         if (infoTitle != null && !infoTitle.isEmpty() && !entries.build().contains(StandardTag.TITLE.key())) {
-            builder.add(StandardTag.TITLE.key(), infoTitle);
+            TagEntries.add(builder, StandardTag.TITLE.key(), infoTitle);
         }
         for (var entry : tagEntries) {
             builder.add(entry.key(), entry.value());

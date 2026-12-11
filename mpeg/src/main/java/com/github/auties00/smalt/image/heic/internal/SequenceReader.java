@@ -237,7 +237,7 @@ public final class SequenceReader implements AnimationReader {
         /**
          * Supplies the next sample of the track, or {@code null} at its end.
          */
-        private final IoSupplier<Packet> samples;
+        private final IoSupplier<Packet, MediaException> samples;
 
         /**
          * The bounds of the pictures held.
@@ -302,7 +302,7 @@ public final class SequenceReader implements AnimationReader {
          * @param samples supplies the next sample of the track, or {@code null} at its end
          * @param limits the bounds; at most {@link MediaLimits#maxFrames()} pictures are held
          */
-        private Lane(ItemDecoder decoder, IoSupplier<Packet> samples, MediaLimits limits) {
+        private Lane(ItemDecoder decoder, IoSupplier<Packet, MediaException> samples, MediaLimits limits) {
             this.decoder = decoder;
             this.samples = samples;
             this.limits = limits;

@@ -164,7 +164,7 @@ public final class VorbisComment {
                 continue;
             }
             try {
-                builder.add(name, value);
+                TagEntries.add(builder, name, value);
             } catch (IllegalArgumentException ignored) {
                 // a field whose name no format can store is dropped
             }

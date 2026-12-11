@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.region;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageInfo;
@@ -40,8 +41,8 @@ public final class ImageRegions {
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo> probe,
-                                      IoFunction<ImageDecoderOptions, DecodedImage> decoder) throws IOException,
+    public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo, MediaException> probe,
+                                      IoFunction<ImageDecoderOptions, DecodedImage, MediaException> decoder) throws IOException,
             InterruptedException {
         var region = options.region();
         if (region.isEmpty()) {

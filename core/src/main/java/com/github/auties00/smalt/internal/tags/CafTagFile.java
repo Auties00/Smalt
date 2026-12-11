@@ -196,7 +196,7 @@ final class CafTagFile implements TagFile {
             var key = new String(body, offset, keyEnd - offset, StandardCharsets.UTF_8);
             var value = new String(body, keyEnd + 1, valueEnd - keyEnd - 1, StandardCharsets.UTF_8);
             if (!key.isEmpty() && !value.isEmpty()) {
-                builder.add(standardKey(key), value);
+                TagEntries.add(builder, standardKey(key), value);
             }
             offset = valueEnd + 1;
         }

@@ -259,7 +259,7 @@ final class RiffTagFile implements TagFile {
             } else if (aiff && aiffKey(chunk.id()) != null) {
                 var text = text(TagIo.read(source, chunk.offset() + 8, chunk.payloadSize(), limits));
                 if (!text.isBlank()) {
-                    info.add(new MediaTags.Entry(aiffKey(chunk.id()), text));
+                    info.add(TagEntries.entry(aiffKey(chunk.id()), text));
                 }
             }
         }
@@ -531,7 +531,7 @@ final class RiffTagFile implements TagFile {
                 continue;
             }
             try {
-                entries.add(new MediaTags.Entry(infoKey(id.strip()), text));
+                entries.add(TagEntries.entry(infoKey(id.strip()), text));
             } catch (IllegalArgumentException ignored) {
                 // an identifier with control characters is dropped
             }

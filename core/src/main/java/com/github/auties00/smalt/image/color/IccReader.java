@@ -1188,11 +1188,11 @@ final class IccReader {
      * @param at the start of the range
      * @param length the length of the range
      * @param end the end of the tag
-     * @throws IllegalArgumentException if the range leaves the tag
+     * @throws MediaException.Malformed if the range leaves the tag
      */
     private void checkRange(int at, long length, int end) {
         if (at < 0 || length < 0 || at + length > end || end > size) {
-            throw new IllegalArgumentException("range outside the tag");
+            throw new MediaException.Malformed("an ICC tag declares a range outside the tag");
         }
     }
 
