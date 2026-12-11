@@ -111,14 +111,18 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
         try {
             if (isCopied(stream, fileType)) {
                 try (var sink = MediaSink.of(out)) {
-                    return copy((EncodingAudioInputStream) stream, sink);
+                    var written = copy((EncodingAudioInputStream) stream, sink);
+                    finish(sink);
+                    return written;
                 }
             }
             var input = pcmOf(stream);
             var target = EncodedFiles.forFileType(fileType, input.getFormat()).orElseThrow();
             if (!target.needsSeekableSink()) {
                 try (var sink = MediaSink.of(out)) {
-                    return encode(input, target, sink);
+                    var written = encode(input, target, sink);
+                    finish(sink);
+                    return written;
                 }
             }
             return spool(input, target, out);
@@ -138,11 +142,15 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
         Objects.requireNonNull(out, "out");
         check(stream, fileType);
         try (var sink = MediaSink.of(out.toPath())) {
+            int written;
             if (isCopied(stream, fileType)) {
-                return copy((EncodingAudioInputStream) stream, sink);
+                written = copy((EncodingAudioInputStream) stream, sink);
+            } else {
+                var input = pcmOf(stream);
+                written = encode(input, EncodedFiles.forFileType(fileType, input.getFormat()).orElseThrow(), sink);
             }
-            var input = pcmOf(stream);
-            return encode(input, EncodedFiles.forFileType(fileType, input.getFormat()).orElseThrow(), sink);
+            finish(sink);
+            return written;
         } catch (MediaException exception) {
             throw new IOException("cannot encode the audio: " + exception.getMessage(), exception);
         }
@@ -277,6 +285,7 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
                 StandardOpenOption.DELETE_ON_CLOSE)) {
             try (var sink = MediaSink.of(channel)) {
                 encode(input, target, sink);
+                finish(sink);
             }
             var size = channel.size();
             var output = Channels.newChannel(out);
@@ -287,6 +296,21 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
             return (int) Math.min(Integer.MAX_VALUE, size);
         } finally {
             Files.deleteIfExists(file);
+        }
+    }
+
+    /**
+     * Commits a sink once the file is written.
+     *
+     * @param sink the sink
+     * @throws IOException if writing the sink fails, or the thread is interrupted while it waits for the sink
+     * ({@link java.io.InterruptedIOException}, with the interrupt status restored)
+     */
+    private static void finish(MediaSink sink) throws IOException {
+        try {
+            sink.finish();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 }

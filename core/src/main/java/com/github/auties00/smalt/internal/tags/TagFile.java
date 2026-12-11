@@ -20,7 +20,9 @@ public sealed interface TagFile permits CafTagFile, FlacTagFile, Id3StreamTagFil
      * Returns the tags, pictures and chapters of the file.
      *
      * @return the tags
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     MediaTags read() throws IOException, InterruptedException;
 

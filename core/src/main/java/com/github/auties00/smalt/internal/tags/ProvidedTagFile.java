@@ -54,7 +54,9 @@ final class ProvidedTagFile implements TagFile {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the provider plans to copy bytes past the end of the file
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {

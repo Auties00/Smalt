@@ -137,9 +137,11 @@ public interface ContainerProvider {
      * @param source the input, read from offset zero by the returned demuxer and not closed by it
      * @param options the limits the demuxer enforces
      * @return the demuxer, which the caller closes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt
      * @throws MediaException.Unsupported if the file uses a feature the demuxer lacks
      * @throws MediaException.LimitExceeded if a size the container declares exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -207,8 +209,10 @@ public interface ContainerProvider {
      * @param source the file, read from offset zero; not closed
      * @param limits the bounds on every metadata item
      * @return the tags
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, MediaException,
             InterruptedException {
@@ -230,9 +234,11 @@ public interface ContainerProvider {
      * @param tags the tags, pictures and chapters to store
      * @param options how to write them
      * @return the plan of the output
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the format cannot store the tags this way
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,
             MediaException, InterruptedException {

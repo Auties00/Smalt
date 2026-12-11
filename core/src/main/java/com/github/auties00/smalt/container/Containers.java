@@ -629,6 +629,8 @@ public final class Containers {
          * {@inheritDoc}
          *
          * @throws IllegalArgumentException if the format cannot carry the track's codec
+         * @throws IOException if writing the sink fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         @Override
         public void addTrack(Track track) throws IOException, InterruptedException {
