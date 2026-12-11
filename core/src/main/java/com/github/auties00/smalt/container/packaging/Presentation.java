@@ -1627,8 +1627,10 @@ final class Presentation implements AutoCloseable {
      * @param muxer the muxer of the stream
      * @param track the track to declare
      * @param rendition the rendition name, for the message
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the muxer rejects the track, for example an AAC configuration ADTS
      * cannot express
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static void declare(Muxer muxer, Track track, String rendition) throws IOException, InterruptedException {
         try {

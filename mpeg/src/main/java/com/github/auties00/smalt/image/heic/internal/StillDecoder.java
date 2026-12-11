@@ -1138,34 +1138,20 @@ public final class StillDecoder {
      * @param indices the indices of the tiles to decode
      * @param sink receives every decoded tile
      */
-    private void decodeTiles(List<HeifItem> tiles, List<Integer> indices, TileSink sink) {
+    private void decodeTiles(List<HeifItem> tiles, List<Integer> indices, TileSink sink) throws IOException,
+            InterruptedException {
         var count = indices.size();
         var workers = Math.min(count, ParallelBands.enabled() ? 1 + ParallelBands.available() : 1);
         var next = new AtomicInteger();
-        var tasks = new ArrayList<Callable<Void>>(workers);
-        for (var w = 0; w < workers; w++) {
-            tasks.add(() -> {
-                var tileDecoders = new Decoders(1);
-                for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
-                    var index = (int) indices.get(k);
-                    var frame = decodeCoded(tileDecoders, tiles.get(index));
-                    sink.accept(index, tileDecoders, frame);
-                    ParallelBands.checkpoint();
-                }
-                return null;
-            });
-        }
-        if (workers == 1) {
-            try {
-                tasks.getFirst().call();
-            } catch (RuntimeException exception) {
-                throw exception;
-            } catch (Exception exception) {
-                throw new IllegalStateException(exception);
+        ParallelBands.runIo(workers, worker -> {
+            var tileDecoders = new Decoders(1);
+            for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
+                var index = (int) indices.get(k);
+                var frame = decodeCoded(tileDecoders, tiles.get(index));
+                sink.accept(index, tileDecoders, frame);
+                ParallelBands.checkpoint();
             }
-            return;
-        }
-        ParallelBands.invokeAll(tasks);
+        });
     }
 
     /**

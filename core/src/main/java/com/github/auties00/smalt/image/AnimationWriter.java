@@ -59,8 +59,10 @@ public interface AnimationWriter extends AutoCloseable {
      *                                      the duration is negative or exceeds what the format
      *                                      stores
      * @throws IllegalStateException        if the writer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(RgbaPicture picture, long durationMicros)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
@@ -78,8 +80,10 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws IllegalArgumentException     if the picture size differs from the canvas size, or
      *                                      the duration exceeds what the format stores
      * @throws IllegalStateException        if the writer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     default void write(AnimationFrame frame) throws IOException, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {

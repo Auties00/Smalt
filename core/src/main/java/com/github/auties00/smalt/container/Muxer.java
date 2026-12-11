@@ -31,8 +31,10 @@ public interface Muxer extends AutoCloseable {
      * @throws IllegalArgumentException if the id is already used or the container cannot carry the codec
      * @throws IllegalStateException if a packet was already written and {@link #supportsLateTracks()} does not
      * hold, or the muxer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the muxer cannot carry the track under its options, such as an
      * encrypted PCM track of a progressive MP4 file
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void addTrack(Track track) throws IOException, MediaException.Unsupported, InterruptedException;
 

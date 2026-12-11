@@ -174,6 +174,7 @@ public final class Transcoder {
         var completed = false;
         try (var source = MediaSource.of(input); var sink = MediaSink.of(output)) {
             var result = transcode(source, sink, resolved);
+            sink.finish();
             completed = true;
             return result;
         } finally {
@@ -341,6 +342,7 @@ public final class Transcoder {
             }
             try (var sink = MediaSink.of(output)) {
                 var result = concat(sources, sink, options);
+                sink.finish();
                 completed = true;
                 return result;
             }
@@ -414,6 +416,7 @@ public final class Transcoder {
         var completed = false;
         try (var source = MediaSource.of(input); var sink = MediaSink.of(output)) {
             var result = transcodeImage(source, sink, options);
+            sink.finish();
             completed = true;
             return result;
         } finally {

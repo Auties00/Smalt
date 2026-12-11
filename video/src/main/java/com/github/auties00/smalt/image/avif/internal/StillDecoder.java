@@ -257,12 +257,15 @@ final class StillDecoder {
      * @param hdr receives the mastering display and content light level of the tiles
      * @param window the grid images to decode
      * @return the canvas of the window
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a tile is corrupt or does not match the grid
      * @throws MediaException.LimitExceeded if the canvas exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static Canvas decodeGrid(MediaSource source, HeifFile file, StillPlan plan, MediaLimits limits,
                                      ChromaFormat format, int width, int height, int tileWidth, int tileHeight,
-                                     boolean wide, SequenceHeader[] first, Object[] hdr, HeifRegions.Window window) {
+                                     boolean wide, SequenceHeader[] first, Object[] hdr, HeifRegions.Window window)
+            throws IOException, InterruptedException {
         var grid = plan.grid();
         var target = new Canvas(limits, window.width(), window.height(), format, plan.config().bitDepth(), wide,
                 plan.hasAlpha());
@@ -565,46 +568,32 @@ final class StillDecoder {
      * first tile, at indexes 0 and 1
      */
     private static void decodeTiles(MediaSource source, HeifFile file, List<HeifItem> tiles, List<Integer> indices,
-                                    MediaLimits limits, TileSink sink, Object[] hdr) {
+                                    MediaLimits limits, TileSink sink, Object[] hdr) throws IOException,
+            InterruptedException {
         var count = indices.size();
         var workers = Math.min(count, ParallelBands.enabled() ? 1 + ParallelBands.available() : 1);
         var next = new AtomicInteger();
-        var tasks = new ArrayList<Callable<Void>>(workers);
-        for (var w = 0; w < workers; w++) {
-            tasks.add(() -> {
-                var decoder = new ItemDecoder(limits, true);
-                for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
-                    var index = (int) indices.get(k);
-                    var item = tiles.get(index);
-                    var payload = file.readItem(source, item, limits);
-                    var frame = decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
-                            StillPlan.operatingPoint(item), StillPlan.layer(item));
-                    try {
-                        sink.accept(index, frame);
-                    } finally {
-                        frame.release();
-                    }
-                    if (index == 0) {
-                        hdr[0] = decoder.masteringDisplay();
-                        hdr[1] = decoder.contentLightLevel();
-                    }
-                    ParallelBands.checkpoint();
+        ParallelBands.runIo(workers, worker -> {
+            var decoder = new ItemDecoder(limits, true);
+            for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
+                var index = (int) indices.get(k);
+                var item = tiles.get(index);
+                var payload = file.readItem(source, item, limits);
+                var frame = decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
+                        StillPlan.operatingPoint(item), StillPlan.layer(item));
+                try {
+                    sink.accept(index, frame);
+                } finally {
+                    frame.release();
                 }
-                decoder.close();
-                return null;
-            });
-        }
-        if (workers == 1) {
-            try {
-                tasks.getFirst().call();
-            } catch (RuntimeException exception) {
-                throw exception;
-            } catch (Exception exception) {
-                throw new IllegalStateException(exception);
+                if (index == 0) {
+                    hdr[0] = decoder.masteringDisplay();
+                    hdr[1] = decoder.contentLightLevel();
+                }
+                ParallelBands.checkpoint();
             }
-            return;
-        }
-        ParallelBands.invokeAll(tasks);
+            decoder.close();
+        });
     }
 
     /**
