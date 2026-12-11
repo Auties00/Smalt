@@ -1021,7 +1021,7 @@ public final class FrameDecoder {
     /**
      * Parses the audio frame and the blocks of a valid frame.
      */
-    private void parseFrame() {
+    private void parseFrame() throws InvalidFrame {
         ditherCount = 0;
         skipFieldCount = 0;
         Arrays.fill(transientLocation, -1);
@@ -1067,7 +1067,7 @@ public final class FrameDecoder {
     /**
      * Parses the E-AC-3 audio frame header (A/52 Annex E section 2.2.3).
      */
-    private void parseAudioFrame() {
+    private void parseAudioFrame() throws InvalidFrame {
         var channels = header.channels;
         var blockCount = header.blocks;
         if (header.numblkscod == 3) {
@@ -1191,7 +1191,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void parseBlock(int b) {
+    private void parseBlock(int b) throws InvalidFrame {
         var enhanced = header.enhanced;
         var channels = header.channels;
         var acmod = header.acmod;
@@ -1245,7 +1245,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void parseSpectralExtension(int b) {
+    private void parseSpectralExtension(int b) throws InvalidFrame {
         var channels = header.channels;
         var strategy = b == 0 || read(1) != 0;
         if (strategy) {
@@ -1330,7 +1330,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void parseCoupling(int b) {
+    private void parseCoupling(int b) throws InvalidFrame {
         var enhanced = header.enhanced;
         var channels = header.channels;
         var acmod = header.acmod;
@@ -1442,7 +1442,7 @@ public final class FrameDecoder {
      * @param enhanced whether the frame is E-AC-3
      * @param acmod the audio coding mode
      */
-    private void parseCouplingStrategy(boolean enhanced, int acmod) {
+    private void parseCouplingStrategy(boolean enhanced, int acmod) throws InvalidFrame {
         phaseFlagsInUse = acmod == 2 && read(1) != 0;
         couplingBegin = read(4);
         int endCode;
@@ -1475,7 +1475,7 @@ public final class FrameDecoder {
      * Parses the enhanced coupling strategy after the coupled channels (A/52 Annex E section
      * 2.2.4).
      */
-    private void parseEnhancedCouplingStrategy() {
+    private void parseEnhancedCouplingStrategy() throws InvalidFrame {
         var beginCode = read(4);
         ecplBeginCode = beginCode;
         ecplBegin = beginCode < 3 ? beginCode * 2 : beginCode < 13 ? beginCode + 2 : beginCode * 2 - 10;
@@ -1592,7 +1592,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void parseExponents(int b) {
+    private void parseExponents(int b) throws InvalidFrame {
         var enhanced = header.enhanced;
         var channels = header.channels;
         int couplingStrategy;
@@ -1696,7 +1696,7 @@ public final class FrameDecoder {
      * @param groupSize the number of mantissas sharing each exponent: 1, 2 or 4
      * @param bits the width of a group code
      */
-    private void decodeExponents(int[] out, int first, int absolute, int groups, int groupSize, int bits) {
+    private void decodeExponents(int[] out, int first, int absolute, int groups, int groupSize, int bits) throws InvalidFrame {
         if (first >= 0) {
             out[first] = absolute;
         }
@@ -1726,7 +1726,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void parseBitAllocation(int b) {
+    private void parseBitAllocation(int b) throws InvalidFrame {
         var enhanced = header.enhanced;
         var channels = header.channels;
         var lfe = header.lfe;
@@ -1992,7 +1992,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void parseMantissas(int b) {
+    private void parseMantissas(int b) throws InvalidFrame {
         var channels = header.channels;
         var state = blocks[b];
         group3Next = group3End = 0;
@@ -2036,7 +2036,7 @@ public final class FrameDecoder {
      * @param end one past the last mantissa
      * @param dither whether zero-bit mantissas are replaced with dither
      */
-    private void readChannel(float[] out, int[] exponents, int[] pointers, int start, int end, boolean dither) {
+    private void readChannel(float[] out, int[] exponents, int[] pointers, int start, int end, boolean dither) throws InvalidFrame {
         var scale = Ac3Tables.POW2_NEG;
         var widths = Ac3Tables.MANTISSA_BITS;
         var bin = start;
@@ -2109,7 +2109,7 @@ public final class FrameDecoder {
      *
      * @param b the block index
      */
-    private void readCoupling(int b) {
+    private void readCoupling(int b) throws InvalidFrame {
         var values = couplingValues[b];
         var dither = couplingDither[b];
         var exponents = this.exponents[CPL];
@@ -2134,7 +2134,7 @@ public final class FrameDecoder {
      * @param pointer the bit allocation pointer, from 1 to 15
      * @return the mantissa as a fraction
      */
-    private float mantissa(int pointer) {
+    private float mantissa(int pointer) throws InvalidFrame {
         switch (pointer) {
             case 1 -> {
                 if (group3Next == group3End) {
@@ -2201,7 +2201,7 @@ public final class FrameDecoder {
      * first block for a full-bandwidth channel, never for the coupling and LFE
      * channels
      */
-    private void readHybrid(int slot, int start, int end, boolean dither) {
+    private void readHybrid(int slot, int start, int end, boolean dither) throws InvalidFrame {
         var mode = read(2);
         var endPointer = mode < 2 ? 12 : 17;
         var hebap = pointers[slot];
@@ -2725,7 +2725,7 @@ public final class FrameDecoder {
     /**
      * Signals an invalid frame without the cost of a stack trace.
      */
-    private static final class InvalidFrame extends RuntimeException {
+    private static final class InvalidFrame extends Exception {
         /**
          * Creates the signal.
          */
