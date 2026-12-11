@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -37,15 +36,13 @@ class OpusDredConformanceTest {
 
     private static Map<String, byte[]> files;
 
-    private static synchronized Map<String, byte[]> files() {
+    private static synchronized Map<String, byte[]> files() throws IOException {
         if (files != null) {
             return files;
         }
         var map = new HashMap<String, byte[]>();
         try (var input = new GZIPInputStream(Files.newInputStream(Conformance.vector(TARBALL)), 1 << 16)) {
             untar(input, map);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         files = map;
         return map;
@@ -78,7 +75,7 @@ class OpusDredConformanceTest {
         }
     }
 
-    private static byte[] file(String name) {
+    private static byte[] file(String name) throws IOException {
         var data = files().get(name);
         assertTrue(data != null, name + " is not in " + TARBALL);
         return data;
@@ -131,7 +128,7 @@ class OpusDredConformanceTest {
     @ParameterizedTest(name = "vector {0}")
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
     @DisplayName("decodes the DRED of each vector to its reference features within the draft's thresholds")
-    void dredDecoding(int vector) {
+    void dredDecoding(int vector) throws IOException {
         var reference = floats(file("vector" + vector + "_dred_dec.f32"));
         var ours = decode(file("vector" + vector + "_dred.bit"));
         assertEquals(reference.length, ours.length, "feature count");

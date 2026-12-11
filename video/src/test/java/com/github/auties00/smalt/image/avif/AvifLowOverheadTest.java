@@ -41,7 +41,7 @@ class AvifLowOverheadTest {
 
     private static final byte[] XMP = "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>".getBytes(StandardCharsets.US_ASCII);
 
-    private static RgbaPicture transparent() {
+    private static RgbaPicture transparent() throws IOException {
         var source = ImageOps.toRgba(AvifEncoderCompositionTest.picture(StillTesting.foreman(0), ColorInfo.JPEG));
         var out = RgbaPicture.allocate(source.width(), source.height(), true);
         for (var i = 0; i < source.width() * source.height(); i++) {

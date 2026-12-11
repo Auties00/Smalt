@@ -41,16 +41,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Tags through re-encoding transcodes")
 class TranscodeTagsCodecTest {
-    private static final Path DIRECTORY = Scratch.directory("transcode-tags-codecs");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("transcode-tags-codecs");
+        }
+        return directory;
+    }
 
     private static final List<Chapter> CHAPTERS = List.of(Chapter.of(0, 1_000_000, "Opening"),
             Chapter.of(1_000_000, 2_000_000, "Middle"), Chapter.of(2_000_000, 3_000_000, "Closing"));
 
-    private static byte[] cover() {
+    private static byte[] cover() throws IOException {
         return Fixtures.read(Fixtures.testImage("png", 32, 24, List.of()));
     }
 
-    private static MediaTags sample() {
+    private static MediaTags sample() throws IOException {
         return MediaTags.builder()
                 .set(StandardTag.TITLE, "Encoded Title")
                 .set(StandardTag.ARTIST, "Encoded Artist")
@@ -82,7 +89,7 @@ class TranscodeTagsCodecTest {
                 Arguments.of("flac to aac in mp4", "flac", TONE, List.of("-c:a", "flac"), OutputContainer.MP4, Codec.AAC));
     }
 
-    private static Map<String, String> ffprobe(Path file) {
+    private static Map<String, String> ffprobe(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_format", "-show_streams", "-show_chapters", "-of", "flat", file.toString())), StandardCharsets.UTF_8);
         var result = new HashMap<String, String>();
@@ -105,7 +112,7 @@ class TranscodeTagsCodecTest {
     }
 
     private static Path save(String name, byte[] data) throws IOException {
-        var file = DIRECTORY.resolve(name);
+        var file = directory().resolve(name);
         Files.write(file, data);
         return file;
     }

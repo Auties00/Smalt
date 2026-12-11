@@ -42,7 +42,7 @@ class TiffSampleEncodingTest {
     }
 
     /** The samples libtiff decodes, uncompressed and without a predictor, as unsigned little-endian values. */
-    private static long[] libtiffSamples(byte[] file) {
+    private static long[] libtiffSamples(byte[] file) throws IOException {
         var output = LibTiff.tiffcp(file, List.of("-c", "none", "-s"));
         var raw = LibTiff.RawStrips.read(output);
         var bytes = raw.bits() / 8;

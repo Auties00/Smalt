@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -39,19 +38,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("encoders on real programme material")
 class ProgrammeEncodingTest {
-    private static final Path WORK = com.github.auties00.smalt.testkit.Scratch.directory("programme-encoding");
+    private static Path work;
+
+    private static synchronized Path work() throws IOException {
+        if (work == null) {
+            work = com.github.auties00.smalt.testkit.Scratch.directory("programme-encoding");
+        }
+        return work;
+    }
 
     private static final String[] STEMS = {"L", "R", "C", "LFE", "Ls", "Rs"};
 
     private static final int SECONDS = 10;
 
     /** Reads ten seconds of a file from a start time, through ffmpeg, as planes of a channel count. */
-    private static float[][] read(Path file, int start, int channels) {
+    private static float[][] read(Path file, int start, int channels) throws IOException {
         var samples = Oracle.decodeAudio(file, List.of("-ss", Integer.toString(start), "-t", Integer.toString(SECONDS)));
         return AacTestSupport.deinterleave(samples, channels);
     }
 
-    static AudioBuffer surround() {
+    static AudioBuffer surround() throws IOException {
         var planes = new float[6][];
         for (var c = 0; c < 6; c++) {
             planes[c] = read(Conformance.vector("blender-ToS-TOS_DVDSURROUND." + STEMS[c] + ".aif"), 120, 1)[0];
@@ -59,21 +65,17 @@ class ProgrammeEncodingTest {
         return new AudioBuffer(ChannelLayout.SURROUND_5_1, 48000, planes, planes[0].length);
     }
 
-    static AudioBuffer stereo() {
+    static AudioBuffer stereo() throws IOException {
         var planes = read(Conformance.vector("blender-sintel-m+e-st.flac"), 120, 2);
         return new AudioBuffer(ChannelLayout.STEREO, 48000, planes, planes[0].length);
     }
 
-    private static AudioBuffer programme(String name) {
+    private static AudioBuffer programme(String name) throws IOException {
         return name.equals("surround") ? surround() : stereo();
     }
 
-    private static Path write(String name, byte[] data) {
-        try {
-            return Files.write(WORK.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path write(String name, byte[] data) throws IOException {
+        return Files.write(work().resolve(name), data);
     }
 
     private static byte[] pcm(AudioBuffer input) {
@@ -87,10 +89,11 @@ class ProgrammeEncodingTest {
     }
 
     /** Encodes the input with an ffmpeg encoder into a file of a format. */
-    private static Path ffmpegEncode(String name, AudioBuffer input, String codec, int bitrate, String format) {
+    private static Path ffmpegEncode(String name, AudioBuffer input, String codec, int bitrate, String format)
+            throws IOException {
         var source = write(name + ".f32", pcm(input));
         var layout = input.channels() == 6 ? "5.1" : "stereo";
-        var output = WORK.resolve(name + "-ffmpeg." + format);
+        var output = work().resolve(name + "-ffmpeg." + format);
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-y", "-f", "f32le", "-ar", "48000",
                 "-ch_layout", layout, "-i", source.toString(), "-c:a", codec, "-b:a", Integer.toString(bitrate), "-f",
                 format, output.toString()));
@@ -101,7 +104,7 @@ class ProgrammeEncodingTest {
      * Returns the segmental SNR of ffmpeg's decode of a file against the input over the channels but the LFE, the
      * decode aligned by the delay, up to 4096 samples, that best matches the first channel.
      */
-    private static double quality(AudioBuffer input, Path file) {
+    private static double quality(AudioBuffer input, Path file) throws IOException {
         var decoded = AacTestSupport.deinterleave(Oracle.decodeAudio(file), input.channels());
         var reference = input.plane(0);
         var bestDelay = 0;

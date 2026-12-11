@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -56,18 +55,16 @@ class UsacConcealmentTest {
      */
     private static final Tolerance.Snr RECOVERY = new Tolerance.Snr(15);
 
-    static AacTestSupport.Stream stream(String name) {
+    static AacTestSupport.Stream stream(String name) throws IOException {
         return AacTestSupport.parseRaw(resource(name + ".raw"), new String(resource(name + ".meta"),
                 StandardCharsets.US_ASCII));
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var input = UsacConcealmentTest.class.getResourceAsStream(
                 "/com/github/auties00/smalt/audio/aac/usac/" + name)) {
             assertTrue(input != null, "missing " + name);
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -431,7 +428,7 @@ class UsacConcealmentTest {
 
     @TestFactory
     @DisplayName("conceal frames of the ISO/IEC 23003-3 conformance sequences lost at fixed positions")
-    Stream<DynamicTest> conformance() {
+    Stream<DynamicTest> conformance() throws IOException {
         var archive = Conformance.archive("iso-23003-3-usac-smoke");
         return archive.members().stream().filter(member -> member.endsWith(".mp4")).sorted()
                 .map(member -> DynamicTest.dynamicTest(member.substring(member.indexOf('/') + 1), () -> {

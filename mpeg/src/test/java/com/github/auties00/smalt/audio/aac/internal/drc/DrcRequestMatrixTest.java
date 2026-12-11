@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.aac.internal.AacBitReader;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -136,7 +137,7 @@ class DrcRequestMatrixTest {
     private record Item(String name, MpegDrcConformanceTest.Wav input, byte[] bitstream) {
     }
 
-    private static ArrayList<Item> items() {
+    private static ArrayList<Item> items() throws IOException {
         var archive = Conformance.archive("iso-23003-4-drc-smoke");
         var members = new HashMap<String, String>();
         for (var member : archive.members()) {
@@ -199,7 +200,7 @@ class DrcRequestMatrixTest {
 
     @TestFactory
     @DisplayName("every in-band item plays under every request")
-    Stream<DynamicTest> matrix() {
+    Stream<DynamicTest> matrix() throws IOException {
         var items = items();
         var requests = requests();
         var tests = new ArrayList<DynamicTest>();
@@ -229,7 +230,7 @@ class DrcRequestMatrixTest {
 
     @TestFactory
     @DisplayName("every in-band item plays under every loudness measurement preference")
-    Stream<DynamicTest> measurements() {
+    Stream<DynamicTest> measurements() throws IOException {
         var tests = new ArrayList<DynamicTest>();
         for (var item : items()) {
             for (var album = 0; album < 2; album++) {

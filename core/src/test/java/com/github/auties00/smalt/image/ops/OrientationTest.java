@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -197,7 +198,7 @@ class OrientationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("matches ffmpeg exactly on RGBA, gray, 4:2:0 and 4:4:4 at odd sizes")
-        void matches(Orientation orientation) {
+        void matches(Orientation orientation) throws IOException {
             var width = 67;
             var height = 45;
             var rgbaRaw = Pictures.testsrc(width, height, "rgba");

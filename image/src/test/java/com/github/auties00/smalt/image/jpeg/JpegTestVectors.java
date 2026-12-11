@@ -3,7 +3,6 @@ package com.github.auties00.smalt.image.jpeg;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -20,68 +19,64 @@ final class JpegTestVectors {
         throw new AssertionError();
     }
 
-    static byte[] testorig() {
+    static byte[] testorig() throws IOException {
         return vector("ljt-testorig.jpg");
     }
 
-    static byte[] testimgint() {
+    static byte[] testimgint() throws IOException {
         return vector("ljt-testimgint.jpg");
     }
 
-    static byte[] testimgari() {
+    static byte[] testimgari() throws IOException {
         return vector("ljt-testimgari.jpg");
     }
 
-    static byte[] testorigPpm() {
+    static byte[] testorigPpm() throws IOException {
         return vector("ljt-testorig.ppm");
     }
 
-    static byte[] testorig12() {
+    static byte[] testorig12() throws IOException {
         return vector("ljt-testorig12.jpg");
     }
 
-    static byte[] test1Icc() {
+    static byte[] test1Icc() throws IOException {
         return vector("ljt-test1.icc");
     }
 
-    static byte[] testScan() {
+    static byte[] testScan() throws IOException {
         return vector("ljt-test.scan");
     }
 
-    static byte[] testorigPgm() {
+    static byte[] testorigPgm() throws IOException {
         return vector("ljt-testorig.pgm");
     }
 
-    static byte[] monkey16Ppm() {
+    static byte[] monkey16Ppm() throws IOException {
         return vector("ljt-monkey16.ppm");
     }
 
-    static byte[] monkey16Pgm() {
+    static byte[] monkey16Pgm() throws IOException {
         return vector("ljt-monkey16.pgm");
     }
 
-    static byte[] ijgTestimgPpm() {
+    static byte[] ijgTestimgPpm() throws IOException {
         return vector("ijg6b-testimg.ppm");
     }
 
-    static byte[] ijgTestimgJpg() {
+    static byte[] ijgTestimgJpg() throws IOException {
         return vector("ijg6b-testimg.jpg");
     }
 
-    static byte[] ijgTestprog() {
+    static byte[] ijgTestprog() throws IOException {
         return vector("ijg6b-testprog.jpg");
     }
 
-    static byte[] ijgTestimgp() {
+    static byte[] ijgTestimgp() throws IOException {
         return vector("ijg6b-testimgp.jpg");
     }
 
-    static byte[] vector(String name) {
+    static byte[] vector(String name) throws IOException {
         Path path = Conformance.vector(name);
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return Files.readAllBytes(path);
     }
 }

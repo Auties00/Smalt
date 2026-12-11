@@ -33,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -58,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * decodes recorded in {@code images.tsv}; PNG color chunks; encoders embedding a profile.
  */
 class ColorManagedCodecTest {
-    static List<String[]> rows() {
+    static List<String[]> rows() throws IOException {
         try (var in = ColorManagedCodecTest.class.getResourceAsStream("images.tsv")) {
             var rows = new ArrayList<String[]>();
             for (var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\r?\n")) {
@@ -67,21 +66,15 @@ class ColorManagedCodecTest {
                 }
             }
             return rows;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Stream<Arguments> images() {
+    static Stream<Arguments> images() throws IOException {
         return rows().stream().map(row -> Arguments.of(row[0], row[5]));
     }
 
-    static byte[] vector(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] vector(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
     static byte[] rgb(Picture picture) {
@@ -345,8 +338,6 @@ class ColorManagedCodecTest {
             var compressed = new java.io.ByteArrayOutputStream();
             try (var deflater = new java.util.zip.DeflaterOutputStream(compressed)) {
                 deflater.write(hlg);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             var iccp = new java.io.ByteArrayOutputStream();
             iccp.writeBytes("HLG".getBytes(StandardCharsets.ISO_8859_1));

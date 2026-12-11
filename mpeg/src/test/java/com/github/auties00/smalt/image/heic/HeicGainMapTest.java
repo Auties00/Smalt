@@ -50,11 +50,11 @@ public class HeicGainMapTest {
     static final String MATTE = "urn:com:apple:photo:2018:aux:portraiteffectsmatte";
     static final String APPLE = "urn:com:apple:photo:2020:aux:hdrgainmap";
 
-    static Coded color(int width, int height) {
+    static Coded color(int width, int height) throws IOException {
         return encode("scale=" + width + ":" + height, width, height, "yuv420p", "");
     }
 
-    static Coded gray(int width, int height, String expression) {
+    static Coded gray(int width, int height, String expression) throws IOException {
         return encode("scale=" + width + ":" + height + ",format=gray,geq=lum='" + expression + "'", width, height,
                 "gray", "");
     }
@@ -122,7 +122,7 @@ public class HeicGainMapTest {
     }
 
     /** A portrait photo: the primary image, a half-size depth map and matte, and a gain map of the given size. */
-    public static byte[] portrait(int gainMapWidth, int gainMapHeight, byte[] exif) {
+    public static byte[] portrait(int gainMapWidth, int gainMapHeight, byte[] exif) throws IOException {
         var builder = heic();
         var primary = still(builder, color(128, 96));
         builder.primary(primary);
@@ -243,7 +243,7 @@ public class HeicGainMapTest {
     @Nested
     @DisplayName("tmap items")
     class ToneMap {
-        static byte[] file(byte[] payload, boolean preferred) {
+        static byte[] file(byte[] payload, boolean preferred) throws IOException {
             var builder = heic();
             var primary = still(builder, color(64, 48));
             builder.primary(primary);

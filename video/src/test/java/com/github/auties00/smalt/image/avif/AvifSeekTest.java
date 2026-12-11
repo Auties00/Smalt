@@ -37,7 +37,7 @@ class AvifSeekTest {
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
     /** Encodes a libaom sequence with a key frame every {@code interval} frames. */
-    private static byte[] sequence(int rate, int frames, int interval, String pixelFormat) {
+    private static byte[] sequence(int rate, int frames, int interval, String pixelFormat) throws IOException {
         return Fixtures.read(Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i",
                         "testsrc2=size=48x32:rate=" + rate), List.of("-frames:v", Integer.toString(frames),
                 "-pix_fmt", pixelFormat, "-c:v", "libaom-av1", "-cpu-used", "8", "-g", Integer.toString(interval),

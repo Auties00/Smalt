@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -117,12 +116,8 @@ class Ac3DecoderMetadataTest {
         return Ac3EncoderTest.concatenate(Eac3EncoderTest.encode(options, Ac3EncoderTest.signal(layout, 48000, 0.5)));
     }
 
-    private Path write(String name, byte[] data) {
-        try {
-            return Files.write(directory.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        return Files.write(directory.resolve(name), data);
     }
 
     @Nested
@@ -476,7 +471,7 @@ class Ac3DecoderMetadataTest {
                     .builder().karaoke(Ac3Karaoke.AWARE).objectAudio(Ac3ObjectAudio.OBJECTS).build());
         }
 
-        private static byte[] read(Path path) {
+        private static byte[] read(Path path) throws IOException {
             return Ac3TestSupport.read(path);
         }
     }

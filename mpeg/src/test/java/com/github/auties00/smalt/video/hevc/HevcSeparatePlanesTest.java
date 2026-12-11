@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -62,29 +61,27 @@ class HevcSeparatePlanesTest {
             return name;
         }
 
-        byte[] stream() {
+        byte[] stream() throws IOException {
             var data = resource(name + ".bit");
             assertEquals(streamSha256, sha256(data), name + " stream");
             return data;
         }
 
-        byte[] plane(int plane) {
+        byte[] plane(int plane) throws IOException {
             return resource(name + "-" + plane + ".bit");
         }
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var input = HevcSeparatePlanesTest.class.getResourceAsStream("planes/" + name)) {
             if (input == null) {
                 throw new IllegalStateException("missing vector " + name);
             }
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Stream<Vector> vectors() {
+    static Stream<Vector> vectors() throws IOException {
         var vectors = new ArrayList<Vector>();
         for (var line : new String(resource("vectors.tsv"), StandardCharsets.US_ASCII).split("\n")) {
             if (line.isBlank() || line.startsWith("#")) {
@@ -98,7 +95,7 @@ class HevcSeparatePlanesTest {
         return vectors.stream();
     }
 
-    static Stream<Arguments> threads() {
+    static Stream<Arguments> threads() throws IOException {
         return vectors().flatMap(vector -> Stream.of(Arguments.of(vector, 1), Arguments.of(vector, 4)));
     }
 
@@ -164,7 +161,7 @@ class HevcSeparatePlanesTest {
         assertTrue(depths.stream().allMatch(depth -> depth == vector.bitDepth()), depths.toString());
     }
 
-    static Stream<Arguments> missingPlanes() {
+    static Stream<Arguments> missingPlanes() throws IOException {
         // without plane 0, a vector whose later planes continue the picture has no slice segment starting the picture
         return vectors().flatMap(vector -> IntStream.range(vector.name().equals("planes-ra-10") ? 0 : 1, 3)
                 .mapToObj(plane -> Arguments.of(vector, plane)));
@@ -173,7 +170,7 @@ class HevcSeparatePlanesTest {
     @ParameterizedTest(name = "{0} without plane {1}")
     @MethodSource("missingPlanes")
     @DisplayName("reports a picture that lacks the slices of a plane as malformed")
-    void missingPlane(Vector vector, int plane) {
+    void missingPlane(Vector vector, int plane) throws IOException {
         // the first picture ends with its decoded picture hash, the first suffix SEI message (NAL unit type 40)
         var kept = new ArrayList<byte[]>();
         var firstPicture = true;
@@ -190,7 +187,7 @@ class HevcSeparatePlanesTest {
 
     @Test
     @DisplayName("reports colour_plane_id 3 as malformed")
-    void planeThree() {
+    void planeThree() throws IOException {
         var vector = vectors().filter(v -> v.name().equals("planes-intra-8")).findFirst().orElseThrow();
         var nals = new ArrayList<byte[]>();
         for (var nal : HevcTestStreams.nalUnits(vector.stream())) {

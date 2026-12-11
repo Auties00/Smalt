@@ -53,7 +53,7 @@ class Av1LargeScaleTileEncoderTest {
     private static final int STEP = 6;
 
     /** The view of camera {@code index}: a crop of foreman shifted by STEP samples per camera. */
-    private static Picture view(int index, ChromaFormat format, int depth) {
+    private static Picture view(int index, ChromaFormat format, int depth) throws IOException {
         var layout = switch (format) {
             case YUV420 -> SequenceHeader.LAYOUT_I420;
             case YUV422 -> SequenceHeader.LAYOUT_I422;
@@ -282,7 +282,7 @@ class Av1LargeScaleTileEncoderTest {
 
     @Test
     @DisplayName("rejects tile layouts of unequal tiles, missing anchors and out-of-range tile lists")
-    void rejections() {
+    void rejections() throws IOException {
         var options = Av1EncoderOptions.forIntraOnly(70).toBuilder().tileColumnsLog2(2).tileRowsLog2(1).build();
         assertThrows(IllegalArgumentException.class, () -> new Av1LargeScaleTileEncoder(WIDTH + 8, HEIGHT, options));
         assertThrows(IllegalArgumentException.class,

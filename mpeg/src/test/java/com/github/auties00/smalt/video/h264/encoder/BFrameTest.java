@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264Decoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,7 @@ class BFrameTest {
     @MethodSource("streams")
     @DisplayName("ffmpeg decodes B pictures to exactly the encoder's reconstruction")
     void bitExact(H264Profile profile, H264EncoderSpeed speed, int width, int height, int frames, int bFrames, int threads,
-                  H264RateControl rc) {
+                  H264RateControl rc) throws IOException {
         var encoded = encode(setup(width, height, profile, speed, rc, bFrames + 6, bFrames), frames, threads);
         var name = "bframes-" + profile + "-" + speed + "-" + width + "x" + height + "-b" + bFrames + "-t" + threads + "-" + rc;
         assertEquals(frames, encoded.packets().size());
@@ -98,7 +99,7 @@ class BFrameTest {
     @ParameterizedTest(name = "{0} frames")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3, 4, 5, 6, 9})
     @DisplayName("streams shorter than the look-ahead decode to exactly the encoder's reconstruction")
-    void shortStreams(int frames) {
+    void shortStreams(int frames) throws IOException {
         var encoded = encode(setup(48, 32, H264Profile.MAIN, H264EncoderSpeed.BALANCED, H264RateControl.CONSTANT_QUALITY,
                 10, 3), frames, 1);
         assertEquals(frames, encoded.packets().size());
@@ -108,7 +109,7 @@ class BFrameTest {
     @ParameterizedTest(name = "{0} {1} threads={2}")
     @MethodSource("lookaheadOnlyStreams")
     @DisplayName("a look-ahead without B pictures decodes to exactly the encoder's reconstruction, with either entropy coder")
-    void lookaheadOnly(H264Profile profile, H264EncoderSpeed speed, int threads) {
+    void lookaheadOnly(H264Profile profile, H264EncoderSpeed speed, int threads) throws IOException {
         var encoded = encode(setup(176, 144, profile, speed, H264RateControl.AVERAGE_BITRATE, 12, 0), 26, threads);
         assertEquals(26, encoded.packets().size());
         EncoderHarness.assertBitExact("lookahead-" + profile + "-" + speed + "-t" + threads, encoded);

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,7 +32,7 @@ class Ac3ConfigsTest {
     @TempDir
     Path directory;
 
-    private byte[] box(Path stream, String type) {
+    private byte[] box(Path stream, String type) throws IOException {
         var mp4 = directory.resolve("remux.mp4");
         // the input format is named: the arm64 builds of ffmpeg 7.1 do not always probe a short raw E-AC-3 stream
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-y", "-f",
@@ -51,7 +52,7 @@ class Ac3ConfigsTest {
     @ParameterizedTest(name = "{0} Hz, {1} channels, {2}")
     @CsvSource({"48000, 6, 448k", "44100, 2, 192k", "32000, 1, 64k"})
     @DisplayName("builds the dac3 box ffmpeg writes and reads the layout back from it")
-    void dac3(int sampleRate, int channels, String bitrate) {
+    void dac3(int sampleRate, int channels, String bitrate) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var stream = Fixtures.tone("ac3", 440, sampleRate, channels, 0.2, List.of("-c:a", "ac3", "-b:a", bitrate));
         var data = Fixtures.read(stream);
@@ -71,7 +72,7 @@ class Ac3ConfigsTest {
     @ParameterizedTest(name = "{0} Hz, {1} channels, {2}")
     @CsvSource({"48000, 6, 384k", "44100, 2, 96k"})
     @DisplayName("builds the dec3 box ffmpeg writes and reads the layout back from it")
-    void dec3(int sampleRate, int channels, String bitrate) {
+    void dec3(int sampleRate, int channels, String bitrate) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var stream = Fixtures.tone("eac3", 440, sampleRate, channels, 0.2, List.of("-c:a", "eac3", "-b:a", bitrate));
         var data = Fixtures.read(stream);

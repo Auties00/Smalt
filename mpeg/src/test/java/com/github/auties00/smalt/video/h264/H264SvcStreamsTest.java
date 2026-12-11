@@ -15,7 +15,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -60,7 +59,7 @@ class H264SvcStreamsTest {
             return name;
         }
 
-        byte[] bytes() {
+        byte[] bytes() throws IOException {
             var data = resource(name + ".264");
             assertEquals(sha256, H264SvcStreamsTest.sha256(data), name + " changed");
             return data;
@@ -81,7 +80,7 @@ class H264SvcStreamsTest {
         }
     }
 
-    static List<Vector> vectors() {
+    static List<Vector> vectors() throws IOException {
         var result = new ArrayList<Vector>();
         for (var line : new String(resource("streams.tsv"), StandardCharsets.UTF_8).replace("\r", "").split("\n")) {
             if (line.isBlank() || line.startsWith("#")) {
@@ -99,26 +98,24 @@ class H264SvcStreamsTest {
         return result;
     }
 
-    static Stream<Vector> all() {
+    static Stream<Vector> all() throws IOException {
         return vectors().stream();
     }
 
-    static Vector vector(String name) {
+    static Vector vector(String name) throws IOException {
         return vectors().stream().filter(vector -> vector.name.equals(name)).findFirst().orElseThrow();
     }
 
-    static Stream<Arguments> layers() {
+    static Stream<Arguments> layers() throws IOException {
         return vectors().stream().flatMap(vector -> vector.layers.stream().map(layer -> Arguments.of(vector, layer)));
     }
 
-    static byte[] resource(String file) {
+    static byte[] resource(String file) throws IOException {
         try (var input = H264SvcStreamsTest.class.getResourceAsStream("svc/" + file)) {
             if (input == null) {
                 throw new IllegalStateException("missing resource svc/" + file);
             }
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

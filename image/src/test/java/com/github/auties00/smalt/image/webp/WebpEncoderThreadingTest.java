@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.webp;
 
 import com.github.auties00.smalt.image.RgbaPicture;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +47,7 @@ class WebpEncoderThreadingTest {
 
     @Test
     @DisplayName("writes cwebp's bytes for the soak picture")
-    void cwebp() {
+    void cwebp() throws IOException {
         var picture = picture();
         WebpEncoderModesTest.assertSameAsCwebp("soak", WebpEncoderModesTest.png("threading-soak", picture), picture,
                 "-q 75", OPTIONS);

@@ -30,7 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -125,7 +124,7 @@ class VideoProcessingTranscodeTest {
                 com.github.auties00.smalt.image.ChromaFormat.YUV444, color, 16);
     }
 
-    static String stream(Path file, String entries) {
+    static String stream(Path file, String entries) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=" + entries, "-of",
@@ -161,7 +160,7 @@ class VideoProcessingTranscodeTest {
     @Nested
     @DisplayName("color")
     class Color {
-        static Path hdr10Hevc() {
+        static Path hdr10Hevc() throws IOException {
             Oracle.assumeEncoder("libx265");
             return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x96:rate=10:duration=1"),
                     List.of("-vf", "format=yuv420p10le", "-c:v", "libx265", "-x265-params",
@@ -257,7 +256,7 @@ class VideoProcessingTranscodeTest {
     @DisplayName("deinterlacing")
     class Deinterlacing {
         /** 25 interlaced frames a second of moving content, coded as interlaced H.264, top field first. */
-        static Path interlaced() {
+        static Path interlaced() throws IOException {
             return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=50:duration=1"),
                     List.of("-vf", "tinterlace=mode=interleave_top,setfield=tff", "-c:v", "libx264", "-flags",
                             "+ildct+ilme", "-x264-params", "tff=1:threads=1", "-qp", "4", "-pix_fmt", "yuv420p"));
@@ -301,7 +300,7 @@ class VideoProcessingTranscodeTest {
     @Nested
     @DisplayName("frame rates and pulldown")
     class Pulldowns {
-        static Path film() {
+        static Path film() throws IOException {
             return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=24000/1001:duration=2"),
                     List.of("-c:v", "libx264", "-qp", "2", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
         }
@@ -403,12 +402,10 @@ class VideoProcessingTranscodeTest {
     @Nested
     @DisplayName("overlays")
     class Overlays {
-        static SubtitleFont font() {
+        static SubtitleFont font() throws IOException {
             try (var stream = VideoProcessingTranscodeTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {
                 return SubtitleFont.of(stream.readAllBytes());
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
 

@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,24 +45,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("PNG ancillary chunks")
 class PngAncillaryChunksTest {
-    private static final Path DIRECTORY = Scratch.directory("png-ancillary");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("png-ancillary");
+        }
+        return directory;
+    }
 
     private static PngAncillaryChunks read(byte[] png) throws IOException, InterruptedException {
         return PngDecoder.readAncillaryChunks(MediaSource.of(png));
     }
 
-    private static Path write(String name, byte[] data) {
-        try {
-            var file = DIRECTORY.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path write(String name, byte[] data) throws IOException {
+        var file = directory().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /** Returns exiftool's PNG tags of each file, keyed by file name then tag name. */
-    private static Map<String, Map<String, String>> exiftool(List<Path> files, String... tags) {
+    private static Map<String, Map<String, String>> exiftool(List<Path> files, String... tags) throws IOException {
         var arguments = new ArrayList<String>();
         arguments.add("-T");
         arguments.add("-FileName");
@@ -88,7 +90,7 @@ class PngAncillaryChunksTest {
     }
 
     /** Returns a binary tag exiftool extracts from a file, or an empty array. */
-    private static byte[] exiftoolBinary(Path file, String tag) {
+    private static byte[] exiftoolBinary(Path file, String tag) throws IOException {
         return Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), List.of("-b", "-PNG:" + tag, file.toString()));
     }
 

@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("ID3 timed metadata")
 class TimedId3Test {
     /** Returns the format tags ffprobe reads from a file, by key. */
-    private static Map<String, String> ffprobeTags(Path file) {
+    private static Map<String, String> ffprobeTags(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "format_tags", "-of", "default=noprint_wrappers=1", file.toString())),
                 StandardCharsets.UTF_8);
@@ -104,7 +104,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes private frames by owner as ffprobe reads them")
-    void privateFrames() {
+    void privateFrames() throws IOException {
         var file = Conformance.vector("fate-id3v2-id3v2_priv.mp3");
         var expected = ffprobeTags(file);
         var sample = TimedId3.parse(leadingTag(Fixtures.read(file)));
@@ -124,7 +124,7 @@ class TimedId3Test {
 
     @Test
     @DisplayName("decodes the text and user-defined text frames ffmpeg writes in ID3v2.3 and ID3v2.4")
-    void textFrames() {
+    void textFrames() throws IOException {
         for (var version : List.of("3", "4")) {
             var file = Fixtures.tone("mp3", 440, 44_100, 1, 0.2, List.of("-c:a", "libmp3lame", "-id3v2_version",
                     version, "-metadata", "title=Live Ünïcode", "-metadata", "artist=Smalt",

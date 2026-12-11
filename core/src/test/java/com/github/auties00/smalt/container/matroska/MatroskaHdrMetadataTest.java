@@ -18,7 +18,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -486,12 +485,8 @@ class MatroskaHdrMetadataTest {
         return references;
     }
 
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** A minimal EBML walker over whole files; unknown sizes extend to the end of the parent. */

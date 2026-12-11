@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -50,9 +49,16 @@ class Av1LayersTest {
     record Frame(int width, int height, String md5) {
     }
 
-    private static final Map<String, List<Frame>> REFERENCES = references();
+    private static Map<String, List<Frame>> references;
 
-    private static Map<String, List<Frame>> references() {
+    private static synchronized Map<String, List<Frame>> references() throws IOException {
+        if (references == null) {
+            references = readReferences();
+        }
+        return references;
+    }
+
+    private static Map<String, List<Frame>> readReferences() throws IOException {
         try (var input = Av1LayersTest.class.getResourceAsStream("layers/layers.tsv")) {
             var references = new LinkedHashMap<String, List<Frame>>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -66,8 +72,6 @@ class Av1LayersTest {
                 frames.add(new Frame(Integer.parseInt(columns[4]), Integer.parseInt(columns[5]), columns[6]));
             }
             return references;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -75,12 +79,12 @@ class Av1LayersTest {
         return vector + " " + point + " " + allLayers;
     }
 
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException {
         var cases = new ArrayList<Arguments>();
         for (var vector : VECTORS) {
             for (var point = 0; point < 32; point++) {
                 for (var allLayers : new boolean[]{false, true}) {
-                    if (REFERENCES.containsKey(key(vector, point, allLayers))) {
+                    if (references().containsKey(key(vector, point, allLayers))) {
                         cases.add(Arguments.of(vector, point, allLayers));
                     }
                 }
@@ -93,7 +97,7 @@ class Av1LayersTest {
     @MethodSource("cases")
     @DisplayName("every frame matches aomdec's output for the operating point and layer setting")
     void operatingPoint(String vector, int point, boolean allLayers) throws Exception {
-        var expected = REFERENCES.get(key(vector, point, allLayers));
+        var expected = references().get(key(vector, point, allLayers));
         var options = Av1DecoderOptions.builder().operatingPoint(point).allLayers(allLayers);
         assertEquals(expected, decode(vector, options.build()), "default threads");
         assertEquals(expected, decode(vector, options.threads(1).build()), "calling thread");
@@ -127,8 +131,6 @@ class Av1LayersTest {
                 }
                 Codecs.finish(decoder, sink);
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return frames;
     }

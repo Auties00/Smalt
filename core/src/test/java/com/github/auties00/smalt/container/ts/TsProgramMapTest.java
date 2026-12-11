@@ -37,7 +37,7 @@ class TsProgramMapTest {
     static final long PROBE = 256 * 1024;
 
     /** Returns the first recording: H.264 and AAC on PIDs 0x100 and 0x101, table version 0. */
-    static Path first(double seconds, boolean padded) {
+    static Path first(double seconds, boolean padded) throws IOException {
         var output = new ArrayList<>(List.of("-c:v", "libx264", "-g", "25", "-bf", "0", "-c:a", "aac", "-ac", "2"));
         if (padded) {
             output.addAll(List.of("-muxrate", "4000000"));
@@ -46,12 +46,12 @@ class TsProgramMapTest {
     }
 
     /** Returns the second recording: H.264, AAC and MP2 on PIDs from 0x200, table version 1. */
-    static Path second() {
+    static Path second() throws IOException {
         return second(0);
     }
 
     /** Returns the second recording with its timestamps offset by a number of seconds. */
-    static Path second(int offsetSeconds) {
+    static Path second(int offsetSeconds) throws IOException {
         return Fixtures.ffmpeg("ts", List.of(
                         "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=2",
                         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",

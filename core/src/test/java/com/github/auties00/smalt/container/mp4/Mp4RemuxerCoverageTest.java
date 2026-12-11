@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,7 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Mp4Remuxer codec coverage")
 class Mp4RemuxerCoverageTest {
-    static Mp4RemuxerTest.Output remux(Path input, String name, RemuxOptions options) throws InterruptedException {
+    static Mp4RemuxerTest.Output remux(Path input, String name, RemuxOptions options) throws IOException,
+            InterruptedException {
         return Mp4RemuxerTest.remux(input, name, options);
     }
 
@@ -88,12 +88,12 @@ class Mp4RemuxerCoverageTest {
         return out.toByteArray();
     }
 
-    static String videoMd5(Path file) {
+    static String videoMd5(Path file) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:v:0", "-f", "md5", "-")), StandardCharsets.US_ASCII).trim();
     }
 
-    static String audioMd5(Path file, int stream) {
+    static String audioMd5(Path file, int stream) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:a:" + stream, "-c:a", "pcm_f64le", "-f", "md5", "-")), StandardCharsets.US_ASCII).trim();
     }
@@ -103,7 +103,7 @@ class Mp4RemuxerCoverageTest {
      * at most {@code extraFrames} sample frames: ffmpeg trims the end of an Ogg stream by its granule
      * position but does not trim the end of an MP4 edit list.
      */
-    static void assertSameDecodedAudio(Path input, Path output, int channels, int extraFrames) {
+    static void assertSameDecodedAudio(Path input, Path output, int channels, int extraFrames) throws IOException {
         var want = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", input.toString(),
                 "-map", "0:a:0", "-c:a", "pcm_f32le", "-f", "f32le", "-"));
         var got = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", output.toString(),
@@ -216,7 +216,7 @@ class Mp4RemuxerCoverageTest {
     @Nested
     @DisplayName("track selections")
     class Selections {
-        static Path multiTrack() {
+        static Path multiTrack() throws IOException {
             var inputs = new ArrayList<>(Mp4Fixtures.video(160, 120, 1.5, 25));
             inputs.addAll(List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5",
                     "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=1.5"));
@@ -242,24 +242,20 @@ class Mp4RemuxerCoverageTest {
             Mp4RemuxerTest.assertSameData(input, 1, named.file(), 1);
         }
 
-        static Path subtitled(String extension, String codec) {
-            try {
-                var directory = Files.createDirectories(Path.of("target", "media-fixtures"));
-                var srt = directory.resolve("remux-cues.srt");
-                Files.writeString(srt, "1\n00:00:00,300 --> 00:00:01,000\nHello\n\n2\n00:00:01,500 --> 00:00:02,200\nWorld\n",
-                        StandardCharsets.UTF_8);
-                var inputs = new ArrayList<>(Mp4Fixtures.both(160, 120, 2.5, 48000));
-                inputs.addAll(List.of("-i", srt.toString()));
-                return Fixtures.ffmpeg(extension, inputs, List.of("-map", "0:v", "-map", "1:a", "-map", "2:s", "-c:v", "libx264",
-                        "-c:a", "aac", "-c:s", codec));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        static Path subtitled(String extension, String codec) throws IOException {
+            var directory = Files.createDirectories(Path.of("target", "media-fixtures"));
+            var srt = directory.resolve("remux-cues.srt");
+            Files.writeString(srt, "1\n00:00:00,300 --> 00:00:01,000\nHello\n\n2\n00:00:01,500 --> 00:00:02,200\nWorld\n",
+                    StandardCharsets.UTF_8);
+            var inputs = new ArrayList<>(Mp4Fixtures.both(160, 120, 2.5, 48000));
+            inputs.addAll(List.of("-i", srt.toString()));
+            return Fixtures.ffmpeg(extension, inputs, List.of("-map", "0:v", "-map", "1:a", "-map", "2:s", "-c:v", "libx264",
+                    "-c:a", "aac", "-c:s", codec));
         }
 
         @Test
         @DisplayName("copies the 3GPP timed text samples of an MP4 input as they are")
-        void timedText() throws InterruptedException {
+        void timedText() throws IOException, InterruptedException {
             var input = subtitled("mp4", "mov_text");
             var output = remux(input, "mp4-mov-text", RemuxOptions.video().toBuilder().allSubtitleTracks().build());
             assertEquals(List.of(Codec.H264, Codec.AAC, Codec.MOV_TEXT), output.result().tracks().stream().map(Track::codec).toList());
@@ -388,8 +384,8 @@ class Mp4RemuxerCoverageTest {
             inputs.addAll(List.of("-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=1"));
             var input = Fixtures.ffmpeg("mov", inputs, List.of("-map", "0", "-map", "1", "-map", "2", "-c:v", "mjpeg",
                     "-c:a", "pcm_s24le", "-ac", "2"));
-            var transcoded = Mp4MuxerTest.OUTPUT.resolve("transcode-mov.mov");
-            Files.createDirectories(Mp4MuxerTest.OUTPUT);
+            var transcoded = Mp4MuxerTest.output().resolve("transcode-mov.mov");
+            Files.createDirectories(Mp4MuxerTest.output());
             com.github.auties00.smalt.transcode.TranscodeResult result;
             try (var source = MediaSource.of(input); var channel = java.nio.channels.FileChannel.open(transcoded,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE,

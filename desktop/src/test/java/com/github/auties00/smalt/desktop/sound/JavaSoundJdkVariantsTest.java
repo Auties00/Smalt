@@ -76,11 +76,11 @@ class JavaSoundJdkVariantsTest {
         }
     }
 
-    private static Path tone(String extension, String... options) {
+    private static Path tone(String extension, String... options) throws IOException {
         return Fixtures.tone(extension, 440, RATE, 1, 0.25, List.of(options));
     }
 
-    static Stream<Arguments> samples() {
+    static Stream<Arguments> samples() throws IOException {
         return Stream.of(
                 Arguments.of("WAV u8", tone("wav", "-c:a", "pcm_u8")),
                 Arguments.of("WAV s16", tone("wav", "-c:a", "pcm_s16le")),

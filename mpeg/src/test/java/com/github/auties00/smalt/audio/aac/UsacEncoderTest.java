@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -171,7 +172,7 @@ class UsacEncoderTest {
 
     /** Writes an M4A file, checks that ffmpeg decodes it cleanly and returns ffmpeg's decode. */
     private float[][] ffmpegDecode(String name, HeAacEncoderTest.Encoded encoded, AacEncoderOptions options)
-            throws InterruptedException {
+            throws IOException, InterruptedException {
         var test = new HeAacEncoderTest();
         test.directory = directory;
         var file = test.mp4(name, encoded, options);

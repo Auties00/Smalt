@@ -42,7 +42,7 @@ class WavDescriptiveChunksTest {
 
     private static final String UMID = "0x0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20";
 
-    private static byte[] plain() {
+    private static byte[] plain() throws IOException {
         return Fixtures.read(Fixtures.tone("wav", 440, RATE, 2, 2, List.of("-c:a", "pcm_s16le")));
     }
 
@@ -74,7 +74,7 @@ class WavDescriptiveChunksTest {
         return sink.toByteArray();
     }
 
-    private static Map<String, String> ffprobeTags(byte[] file) {
+    private static Map<String, String> ffprobeTags(byte[] file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var path = MuxSupport.save("bext-" + Integer.toHexString(java.util.Arrays.hashCode(file)) + ".wav", file);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.jpeg;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.ops.Region;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +30,7 @@ final class JpegtranSwitches {
         return key;
     }
 
-    static byte[] dropImage(String key) {
+    static byte[] dropImage(String key) throws IOException {
         if (key.startsWith("drop:")) {
             var image = DROPS.get(key);
             if (image == null) {
@@ -40,7 +41,7 @@ final class JpegtranSwitches {
         return JpegTransformsTest.twelveBit(key);
     }
 
-    static JpegTransformOptions options(List<String> switches) {
+    static JpegTransformOptions options(List<String> switches) throws IOException {
         var builder = JpegTransformOptions.jpegtran().toBuilder();
         for (var i = 0; i < switches.size(); i++) {
             switch (switches.get(i)) {

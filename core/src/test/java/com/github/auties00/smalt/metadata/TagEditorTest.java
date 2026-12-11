@@ -41,7 +41,7 @@ class TagEditorTest {
         }
     }
 
-    static Stream<Arguments> containers() {
+    static Stream<Arguments> containers() throws IOException {
         return Stream.of(
                 new Case("mp3 id3v2.4", TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k")), true, true, false, true),
                 new Case("mp3 id3v2.3", TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k",

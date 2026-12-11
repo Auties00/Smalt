@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.EOFException;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -99,7 +100,7 @@ class InPlaceReadTest {
                     }
                     default -> log.add("end " + reader.atEnd() + " " + reader.remaining());
                 }
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 log.add(exception.getClass().getSimpleName() + ": " + exception.getMessage());
             }
             log.add("at " + reader.position());

@@ -218,7 +218,7 @@ class C2paMetadataTest {
             if (Oracle.find(Oracle.Tool.EXIFTOOL).isPresent()) {
                 var name = "c2pa-embedded." + extension;
                 MetadataSupport.save(name, embedded);
-                assertEquals(labels(List.of(store.box())), exiftoolLabels(MetadataSupport.DIRECTORY.resolve(name).toString()));
+                assertEquals(labels(List.of(store.box())), exiftoolLabels(MetadataSupport.directory().resolve(name).toString()));
                 assertEquals(MetadataSupport.exiftoolWarnings(input, "c2pa-input." + extension),
                         MetadataSupport.exiftoolWarnings(embedded, name));
             }
@@ -258,7 +258,7 @@ class C2paMetadataTest {
                 var name = "c2pa-every-" + kind + "." + ImageMetadata.read(image).format().name().toLowerCase(Locale.ROOT);
                 MetadataSupport.save(name, replaced);
                 assertEquals(labels(List.of(second.box())),
-                        exiftoolLabels(MetadataSupport.DIRECTORY.resolve(name).toString()), kind);
+                        exiftoolLabels(MetadataSupport.directory().resolve(name).toString()), kind);
                 assertEquals(MetadataSupport.exiftoolWarnings(image, "c2pa-before-" + name),
                         MetadataSupport.exiftoolWarnings(replaced, name), kind);
             }
@@ -358,7 +358,7 @@ class C2paMetadataTest {
     }
 
     /** {@return the JUMDLabel values exiftool reads from a file, in its order} */
-    private static List<String> exiftoolLabels(String file) {
+    private static List<String> exiftoolLabels(String file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1),
                 List.of("-a", "-s", "-charset", "UTF8", "-JUMBF:JUMDLabel", file)), StandardCharsets.UTF_8);
         var labels = new ArrayList<String>();

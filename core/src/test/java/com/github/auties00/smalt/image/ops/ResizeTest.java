@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Quality;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -611,7 +612,7 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("gray planes reach at least 38 dB against ffmpeg's scaler")
-        void gray(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void gray(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
             var raw = Pictures.testsrc(inWidth, inHeight, "gray");
             var picture = Pictures.fromRaw(raw, inWidth, inHeight, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);
             var expected = Pictures.ffmpeg(raw, "gray", inWidth, inHeight,
@@ -624,7 +625,7 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("evenCases")
         @DisplayName("4:2:0 pictures reach at least 38 dB against ffmpeg's scaler")
-        void yuv420(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void yuv420(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
             var raw = Pictures.testsrc(inWidth, inHeight, "yuv420p");
             var picture = Pictures.fromRaw(raw, inWidth, inHeight, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
             var expected = Pictures.ffmpeg(raw, "yuv420p", inWidth, inHeight, "scale=" + outWidth + ":" + outHeight + ":"
@@ -637,7 +638,7 @@ class ResizeTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @MethodSource("cases")
         @DisplayName("opaque RGBA pictures reach at least 38 dB against ffmpeg's scaler, channel by channel")
-        void rgba(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) {
+        void rgba(ResizeFilter filter, int inWidth, int inHeight, int outWidth, int outHeight) throws IOException {
             var raw = Pictures.testsrc(inWidth, inHeight, "rgba");
             var picture = RgbaPicture.of(inWidth, inHeight, 4 * inWidth, raw, false);
             var actual = Pictures.tight((RgbaPicture) ImageOps.resize(picture, outWidth, outHeight, filter));

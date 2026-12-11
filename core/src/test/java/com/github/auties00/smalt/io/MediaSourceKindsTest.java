@@ -20,7 +20,6 @@ import java.io.ByteArrayInputStream;
 import java.io.EOFException;
 import java.io.FilterInputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
@@ -42,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -178,24 +178,24 @@ class MediaSourceKindsTest {
         @Test
         @DisplayName("maps a supplier failure to IOException")
         void supplierFailure() {
+            var cause = new IOException("no network");
             try (var source = MediaSource.of(() -> {
-                throw new UncheckedIOException(new IOException("no network"));
+                throw cause;
             }, 10)) {
                 var failure = assertThrows(IOException.class, () -> source.read(0, new byte[4], 0, 4));
-                assertEquals("no network", failure.getCause().getMessage());
+                assertSame(cause, failure, "the opener's failure, not wrapped");
             }
         }
 
         @Test
-        @DisplayName("reports a stream shorter than its declared length as IOException caused by EOFException")
+        @DisplayName("reports a stream shorter than its declared length as EOFException")
         void truncated() throws IOException, InterruptedException {
             var data = random(3, 5000);
             try (var source = MediaSource.of(new CountingStream(data, 512), 8000)) {
                 var head = new byte[5000];
                 source.readFully(0, head, 0, head.length);
                 assertArrayEquals(data, head);
-                var failure = assertThrows(IOException.class, () -> source.readFully(4000, new byte[2000], 0, 2000));
-                assertInstanceOf(EOFException.class, failure.getCause());
+                var failure = assertThrows(EOFException.class, () -> source.readFully(4000, new byte[2000], 0, 2000));
                 assertTrue(failure.getMessage().contains("5000") && failure.getMessage().contains("8000"), failure.getMessage());
                 assertThrows(IOException.class, () -> source.read(6000, new byte[10], 0, 10));
                 assertEquals(10, source.read(10, new byte[10], 0, 10), "kept bytes stay readable");
@@ -237,7 +237,7 @@ class MediaSourceKindsTest {
             stream.failPosition = 30_000;
             try (var source = MediaSource.of(stream, data.length, budget(8 << 10, directory))) {
                 var failure = assertThrows(IOException.class, () -> source.readFully(0, new byte[40_000], 0, 40_000));
-                assertEquals("connection reset", failure.getCause().getMessage());
+                assertSame(stream.failAfter, failure, "the stream's failure, not wrapped");
                 var head = new byte[30_000];
                 source.readFully(0, head, 0, head.length);
                 assertArrayEquals(Arrays.copyOf(data, 30_000), head);
@@ -247,7 +247,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("serves concurrent reads of kept bytes and of bytes past the frontier")
-        void concurrentReads() throws InterruptedException {
+        void concurrentReads() throws IOException, InterruptedException {
             var data = random(8, 400_000);
             try (var source = MediaSource.of(new CountingStream(data, 3000), data.length, budget(64 << 10, directory))) {
                 var threads = new ArrayList<Thread>();
@@ -355,13 +355,11 @@ class MediaSourceKindsTest {
             try (var source = MediaSource.of(new CountingStream(data, 8192), data.length,
                     StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(64 << 10).build())) {
                 source.readFully(0, new byte[60_000], 0, 60_000);
-                var failure = assertThrows(IOException.class,
+                var budget = assertThrows(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
                         () -> source.readFully(0, new byte[150_000], 0, 150_000));
-                var budget = assertInstanceOf(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
-                        failure.getCause());
                 assertEquals(64 << 10, budget.budget());
                 assertTrue(budget.requested() > budget.budget());
-                assertTrue(failure.getMessage().contains("memory budget"), failure.getMessage());
+                assertTrue(budget.getMessage().contains("memory budget"), budget.getMessage());
             }
             assertEmpty(directory);
         }
@@ -427,7 +425,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("is gone after the stream fails mid-spill")
-        void goneAfterFailure() {
+        void goneAfterFailure() throws IOException {
             var data = random(14, 400_000);
             var stream = new CountingStream(data, 65_536);
             stream.failAfter = new IOException("broken pipe");
@@ -440,7 +438,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("reports a spill directory that cannot hold a file as IOException")
-        void unusableDirectory() {
+        void unusableDirectory() throws IOException {
             var data = random(15, 200_000);
             var missing = directory.resolve("missing");
             try (var source = MediaSource.of(new CountingStream(data, 65_536), data.length, budget(16 << 10, missing))) {
@@ -562,7 +560,7 @@ class MediaSourceKindsTest {
                         }
                         default -> log.add("pos " + reader.position() + " end " + reader.atEnd());
                     }
-                } catch (MediaException.Malformed failure) {
+                } catch (MediaException.Malformed | EOFException failure) {
                     log.add("malformed");
                     reader.seek(0);
                 }
@@ -577,12 +575,8 @@ class MediaSourceKindsTest {
         }
     }
 
-    static void assertEmpty(Path directory) {
-        try {
-            assertEquals(List.of(), list(directory), "no spill file is left behind");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static void assertEmpty(Path directory) throws IOException {
+        assertEquals(List.of(), list(directory), "no spill file is left behind");
     }
 
     /** Asserts that no 32-byte run of the plaintext, sampled every 997 bytes, occurs in a file. */

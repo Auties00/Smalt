@@ -41,7 +41,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,7 +66,7 @@ class JxlEncoderTest {
     /** djxl and Smalt evaluate the XYB and IDCT float transforms with different approximations. */
     static final Tolerance DECODERS = Tolerance.offByOne();
 
-    static Path scratch(String name) {
+    static Path scratch(String name) throws IOException {
         return Scratch.directory("jxl-encoder").resolve(name);
     }
 
@@ -230,20 +229,12 @@ class JxlEncoderTest {
         return ImageHeader.read(new JxlBitReader(file, offset, file.length - offset));
     }
 
-    static void write(Path file, byte[] data) {
-        try {
-            Files.write(file, data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static void write(Path file, byte[] data) throws IOException {
+        Files.write(file, data);
     }
 
-    static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Decodes a PNG to 8-bit RGBA, forcing an alpha channel so that pictures compare sample for sample. */
@@ -723,7 +714,7 @@ class JxlEncoderTest {
             }
         }
 
-        static byte[] cjpeg(String name) {
+        static byte[] cjpeg(String name) throws IOException {
             return read(Path.of("src/test/resources/com/github/auties00/smalt/image/jpeg/cjpeg", name));
         }
 
@@ -774,7 +765,7 @@ class JxlEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("unsupported")
         @DisplayName("rejects arithmetic coding and sampling factors JPEG XL cannot hold")
-        void rejected(String name) {
+        void rejected(String name) throws IOException {
             var jpeg = cjpeg(name);
             assertThrows(MediaException.class, () -> JxlEncoder.recompressJpeg(MediaSource.of(jpeg)));
         }
@@ -809,7 +800,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects CMYK files and files whose height a DNL marker defines")
-        void unsupportedLayouts() {
+        void unsupportedLayouts() throws IOException {
             var cmyk = JpegEncoder.encode(SyntheticProfiles.cmykPicture(24, 16), JpegEncoderOptions.builder()
                     .colorSpace(JpegEncoderOptions.ColorSpace.CMYK).colorProfile(ColorProfile.parse(
                             SyntheticProfiles.cmyk())).build());
@@ -837,7 +828,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects files that are not JPEG")
-        void malformed() {
+        void malformed() throws IOException {
             assertThrows(MediaException.Malformed.class, () -> JxlEncoder.recompressJpeg(MediaSource.of(new byte[]{1,
                     2, 3, 4})));
             var truncated = Arrays.copyOf(cjpeg("227x149-yuv420-baseline.jpg"), 600);

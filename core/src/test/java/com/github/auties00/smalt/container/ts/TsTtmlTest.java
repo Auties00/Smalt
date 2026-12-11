@@ -349,7 +349,7 @@ class TsTtmlTest {
      * @param file the transport stream
      * @return the descriptors by PID, in program map order
      */
-    private static Map<Integer, Descriptor> tsduckDescriptors(Path file) {
+    private static Map<Integer, Descriptor> tsduckDescriptors(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.TSP);
         var log = Oracle.runMerged(Oracle.Tool.TSP, Duration.ofMinutes(2), List.of("-I", "file", file.toString(), "-P",
                 "tables", "--tid", "2", "--max-tables", "1", "-O", "drop"));
@@ -379,7 +379,7 @@ class TsTtmlTest {
      * @param file the transport stream
      * @return the number of PTS leaps by PID, in PID order
      */
-    private static Map<Integer, Long> ptsLeaps(Path file) {
+    private static Map<Integer, Long> ptsLeaps(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.TSP);
         var log = Oracle.runMerged(Oracle.Tool.TSP, Duration.ofMinutes(2), List.of("-I", "file", file.toString(), "-P",
                 "analyze", "--normalized", "-O", "drop"));
@@ -486,7 +486,7 @@ class TsTtmlTest {
      * @param file the stream
      * @return the segments, in order
      */
-    private static List<Segment> segments(Path file) {
+    private static List<Segment> segments(Path file) throws IOException {
         var probe = ContainerProbe.probe(file);
         var data = ContainerProbe.packetData(file);
         var result = new ArrayList<Segment>();

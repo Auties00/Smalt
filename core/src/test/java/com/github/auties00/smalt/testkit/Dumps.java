@@ -3,7 +3,6 @@ package com.github.auties00.smalt.testkit;
 import org.opentest4j.AssertionFailedError;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,17 +72,13 @@ public final class Dumps {
      * @throws AssertionFailedError if the golden file is missing or differs, naming the first differing
      * line
      */
-    public static void assertMatches(String name, String actual) {
+    public static void assertMatches(String name, String actual) throws IOException {
         var text = actual.endsWith("\n") ? actual : actual + "\n";
         var file = golden(name);
         if (updating()) {
-            try {
-                Files.createDirectories(file.toAbsolutePath().getParent());
-                if (!Files.isRegularFile(file) || !normalize(Files.readString(file)).equals(text)) {
-                    Files.writeString(file, text, StandardCharsets.UTF_8);
-                }
-            } catch (IOException exception) {
-                throw new UncheckedIOException("cannot write " + file, exception);
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            if (!Files.isRegularFile(file) || !normalize(Files.readString(file)).equals(text)) {
+                Files.writeString(file, text, StandardCharsets.UTF_8);
             }
             return;
         }
@@ -92,11 +87,7 @@ public final class Dumps {
                     + "; run with -Dsmalt.test.updateDumps=true to create it and review it");
         }
         String expected;
-        try {
-            expected = normalize(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (IOException exception) {
-            throw new UncheckedIOException("cannot read " + file, exception);
-        }
+        expected = normalize(Files.readString(file, StandardCharsets.UTF_8));
         if (!expected.equals(text)) {
             throw new AssertionFailedError("dump " + name + " differs from " + file + " " + firstDifference(expected,
                     text) + "; run with -Dsmalt.test.updateDumps=true to accept the change", expected, text);

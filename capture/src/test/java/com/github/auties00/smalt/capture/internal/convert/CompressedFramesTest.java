@@ -39,7 +39,7 @@ class CompressedFramesTest {
     /**
      * Splits a raw stream into the access units ffprobe reports, with their key flags.
      */
-    private static List<Unit> units(byte[] stream, String vector) {
+    private static List<Unit> units(byte[] stream, String vector) throws IOException {
         var csv = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "packet=pos,size,flags", "-of", "csv=p=0",
                 Conformance.vector(vector).toString())), StandardCharsets.US_ASCII);

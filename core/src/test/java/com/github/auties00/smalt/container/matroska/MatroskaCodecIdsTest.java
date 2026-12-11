@@ -53,12 +53,8 @@ class MatroskaCodecIdsTest {
         }
     }
 
-    private static byte[] bytes(String vector) {
-        try {
-            return java.nio.file.Files.readAllBytes(Conformance.vector(vector));
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    private static byte[] bytes(String vector) throws IOException {
+        return java.nio.file.Files.readAllBytes(Conformance.vector(vector));
     }
 
     @ParameterizedTest(name = "{0}")

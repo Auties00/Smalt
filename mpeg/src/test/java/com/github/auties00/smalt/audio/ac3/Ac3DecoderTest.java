@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -69,21 +68,17 @@ class Ac3DecoderTest {
         return Ac3TestSupport.SAMPLES;
     }
 
-    private Path write(String name, byte[] data) {
-        try {
-            var path = directory.resolve(name);
-            Files.write(path, data);
-            return path;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        var path = directory.resolve(name);
+        Files.write(path, data);
+        return path;
     }
 
     private static boolean enhanced(byte[] stream) {
         return ((stream[5] & 0xFF) >> 3) > 10;
     }
 
-    private Path cleared(Ac3TestSupport.Sample sample, byte[] stream) {
+    private Path cleared(Ac3TestSupport.Sample sample, byte[] stream) throws IOException {
         return write("cleared" + (enhanced(stream) ? ".eac3" : ".ac3"), stream);
     }
 
@@ -246,7 +241,7 @@ class Ac3DecoderTest {
         @ParameterizedTest(name = "sample {0}")
         @ValueSource(ints = {0, 2, 3, 7})
         @DisplayName("raise only MediaException on mutated and truncated packets")
-        void mutations(int index) {
+        void mutations(int index) throws IOException {
             var stream = Ac3TestSupport.read(Ac3TestSupport.SAMPLES.get(index).file());
             var units = Ac3TestSupport.units(stream);
             var codec = enhanced(stream) ? Codec.EAC3 : Codec.AC3;
@@ -325,7 +320,7 @@ class Ac3DecoderTest {
     @DisplayName("production encoder streams against ffmpeg")
     class Production {
         /** Returns the elementary stream of a file: an AC-3 file as it is, the track of an MP4 file copied out. */
-        private byte[] elementary(String vector) {
+        private byte[] elementary(String vector) throws IOException {
             var file = com.github.auties00.smalt.testkit.Conformance.vector(vector);
             if (!vector.endsWith(".mp4")) {
                 return Ac3TestSupport.read(file);

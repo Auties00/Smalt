@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -44,12 +43,8 @@ class Eac3MediaFoundationTest {
     @TempDir
     Path directory;
 
-    private static byte[] ticket(String rate) {
-        try {
-            return Files.readAllBytes(Conformance.vector("ffmpeg-trac-10958-its-not-unusual-" + rate + ".ec3"));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] ticket(String rate) throws IOException {
+        return Files.readAllBytes(Conformance.vector("ffmpeg-trac-10958-its-not-unusual-" + rate + ".ec3"));
     }
 
     private static float[] smalt(byte[] stream) throws Exception {

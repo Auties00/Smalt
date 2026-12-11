@@ -237,7 +237,8 @@ final class HeicReference {
     /**
      * Decodes the last picture of an Annex B stream with ffmpeg.
      */
-    static Planes decode(byte[] annexB, int frames, int width, int height, ChromaFormat format, int depth) {
+    static Planes decode(byte[] annexB, int frames, int width, int height, ChromaFormat format, int depth)
+            throws IOException {
         return decode("hevc", annexB, frames, width, height, format, depth);
     }
 
@@ -245,7 +246,7 @@ final class HeicReference {
      * Decodes the last picture of an Annex B stream of a codec ffmpeg demuxes as {@code demuxer}.
      */
     static Planes decode(String demuxer, byte[] annexB, int frames, int width, int height, ChromaFormat format,
-                         int depth) {
+                         int depth) throws IOException {
         return decode(demuxer, annexB, frames, width, height, format, depth, false);
     }
 
@@ -254,7 +255,7 @@ final class HeicReference {
      * when {@code crop} is set (a coded item showing its ispe size, smaller than the coded picture).
      */
     private static Planes decode(String demuxer, byte[] annexB, int frames, int width, int height, ChromaFormat format,
-                                 int depth, boolean crop) {
+                                 int depth, boolean crop) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-f", demuxer, "-i", "pipe:0"));
         if (crop) {
             arguments.addAll(List.of("-vf", "crop=" + width + ":" + height + ":0:0:exact=1"));
@@ -276,7 +277,7 @@ final class HeicReference {
      * Decodes every picture of an Annex B stream of a codec ffmpeg demuxes as {@code demuxer}, in output order.
      */
     static List<Planes> decodeAll(String demuxer, byte[] annexB, int frames, int width, int height,
-                                  ChromaFormat format, int depth) {
+                                  ChromaFormat format, int depth) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), annexB, List.of("-v", "error", "-f", demuxer,
                 "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", pixelFormat(format, depth), "-"));
         var bytes = depth == 8 ? 1 : 2;
@@ -296,7 +297,8 @@ final class HeicReference {
     /**
      * Decodes every picture of a file ffmpeg can demux (an image sequence) with ffmpeg.
      */
-    static List<Planes> decodeFile(Path file, int width, int height, ChromaFormat format, int depth, boolean editList) {
+    static List<Planes> decodeFile(Path file, int width, int height, ChromaFormat format, int depth, boolean editList)
+            throws IOException {
         // the first stream of more than one frame is the sequence track; image items come as one-frame streams
         var streams = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1),
                 List.of("-v", "error", "-show_entries", "stream=index,nb_frames", "-of", "csv=p=0", file.toString())));

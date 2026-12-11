@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("decoding a chained Ogg stream read once")
 class ChainedStreamDecodeTest {
-    static byte[] chain() {
+    static byte[] chain() throws IOException {
         var output = new ByteArrayOutputStream();
         output.writeBytes(Fixtures.read(Fixtures.tone("ogg", 440, 44_100, 2, 0.8, List.of("-c:a", "libvorbis",
                 "-serial_offset", "100"))));

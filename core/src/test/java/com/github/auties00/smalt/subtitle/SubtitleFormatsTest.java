@@ -265,7 +265,7 @@ class SubtitleFormatsTest {
             return text.replaceAll("\\{[^}]*}", "").strip();
         }
 
-        static List<Cue> ffmpeg(java.nio.file.Path file, String charset) {
+        static List<Cue> ffmpeg(java.nio.file.Path file, String charset) throws IOException {
             var arguments = new ArrayList<String>(List.of("-v", "error"));
             if (charset != null) {
                 arguments.addAll(List.of("-sub_charenc", charset));

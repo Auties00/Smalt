@@ -7,6 +7,7 @@ import com.github.auties00.smalt.capture.internal.convert.PqEncoder;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -87,7 +88,7 @@ class HdrConverterTest {
 
     @Test
     @DisplayName("an 8-bit sRGB image is decoded with the sRGB transfer, white at scRGB 1.0, and encoded as zimg encodes it")
-    void srgbMatchesZimg() {
+    void srgbMatchesZimg() throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assumeFilter("zscale");
         var width = 32;

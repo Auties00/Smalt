@@ -37,12 +37,8 @@ class ApngTest {
     private static final int BLUE = 0xFFFF0000;
     private static final int YELLOW = 0xFF00FFFF;
 
-    private static byte[] philip(String id) {
-        try {
-            return Files.readAllBytes(Conformance.vector("apng-philip-" + id + ".png"));
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    private static byte[] philip(String id) throws IOException {
+        return Files.readAllBytes(Conformance.vector("apng-philip-" + id + ".png"));
     }
 
     /** One decoded frame: packed canvas copy and duration. */

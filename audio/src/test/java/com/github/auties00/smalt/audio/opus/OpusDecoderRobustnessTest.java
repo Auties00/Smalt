@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +38,7 @@ class OpusDecoderRobustnessTest {
                 .build();
     }
 
-    static List<Stream> sources() {
+    static List<Stream> sources() throws IOException {
         var sources = new ArrayList<Stream>();
         var directory = OpusVectors.directory();
         for (var vector : new int[]{1, 2, 5, 8, 10, 12}) {
@@ -98,7 +99,7 @@ class OpusDecoderRobustnessTest {
     @ParameterizedTest(name = "seed {0}")
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
     @DisplayName("decodes or rejects every mutated packet with a MediaException, quickly")
-    void mutations(int seed) {
+    void mutations(int seed) throws IOException {
         var random = new Random(seed);
         var sources = sources();
         assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
@@ -162,7 +163,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("mixes array and pull calls between packets, with the samples of one form")
-    void arraysAndPolls() {
+    void arraysAndPolls() throws IOException {
         var packets = OpusVectors.readBit(OpusVectors.directory().resolve("testvector02.bit")).subList(0, 40);
         var head = OpusHead.family0(1, 0, 48000).toBytes();
         try (var pulled = new OpusDecoder(track(head)); var mixed = new OpusDecoder(track(head))) {
@@ -208,7 +209,7 @@ class OpusDecoderRobustnessTest {
     @ValueSource(strings = {"xiph-opus-malformed-psycho1.opus", "xiph-opus-malformed-psycho3.opus",
             "xiph-opus-malformed-psycho4.opus"})
     @DisplayName("rejects the invalid packets of real malformed files with a MediaException and decodes the rest")
-    void malformedFiles(String name) {
+    void malformedFiles(String name) throws IOException {
         // psycho1 holds a CELT code 3 packet that breaks RFC 6716 condition R7, psycho3 a 60 ms SILK code 1 packet of
         // odd size (R3), psycho4 an 8-channel packet whose self-delimited streams disagree on their duration: libopus
         // returns OPUS_INVALID_PACKET for each, so the decoder must reject at least one packet

@@ -164,13 +164,14 @@ class Hevc3dConformanceTest {
      * picture by layer, in output order.
      */
     static Map<Integer, List<String>> decodePictures(byte[] stream, int ols, int threads,
-                                                     Map<Integer, MessageDigest> whole) {
+                                                     Map<Integer, MessageDigest> whole) throws Exception {
         return decodePictures(stream, ols, threads, whole, null, null);
     }
 
     static Map<Integer, List<String>> decodePictures(byte[] stream, int ols, int threads,
                                                      Map<Integer, MessageDigest> whole,
-                                                     Map<Integer, List<String>> expected, String name) {
+                                                     Map<Integer, List<String>> expected, String name)
+            throws Exception {
         var result = new TreeMap<Integer, List<String>>();
         var dumped = new TreeMap<Integer, Integer>();
         var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, ols, false);
@@ -239,23 +240,19 @@ class Hevc3dConformanceTest {
     /**
      * Writes the planes and the motion of a mismatching picture where the CI uploads them.
      */
-    static void dump(String name, byte[][] planes, HevcFrame frame) {
-        try {
-            var directory = java.nio.file.Path.of("target", "media-fixtures", "threeD");
-            java.nio.file.Files.createDirectories(directory);
-            try (var out = java.nio.file.Files.newOutputStream(directory.resolve(name + ".yuv"))) {
-                for (var plane : planes) {
-                    out.write(plane);
-                }
+    static void dump(String name, byte[][] planes, HevcFrame frame) throws IOException {
+        var directory = java.nio.file.Path.of("target", "media-fixtures", "threeD");
+        java.nio.file.Files.createDirectories(directory);
+        try (var out = java.nio.file.Files.newOutputStream(directory.resolve(name + ".yuv"))) {
+            for (var plane : planes) {
+                out.write(plane);
             }
-            var motion = java.nio.ByteBuffer.allocate(frame.mv0.length * 10).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            for (var i = 0; i < frame.mv0.length; i++) {
-                motion.putInt(frame.mv0[i]).putInt(frame.mv1[i]).put(frame.ref0[i]).put(frame.ref1[i]);
-            }
-            java.nio.file.Files.write(directory.resolve(name + ".mv"), motion.array());
-        } catch (IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
         }
+        var motion = java.nio.ByteBuffer.allocate(frame.mv0.length * 10).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (var i = 0; i < frame.mv0.length; i++) {
+            motion.putInt(frame.mv0[i]).putInt(frame.mv1[i]).put(frame.ref0[i]).put(frame.ref1[i]);
+        }
+        java.nio.file.Files.write(directory.resolve(name + ".mv"), motion.array());
     }
 
     /**
@@ -300,7 +297,7 @@ class Hevc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every picture of every layer matches the reference decoder")
-    void pictures(Vector vector) throws IOException {
+    void pictures(Vector vector) throws IOException, Exception {
         assertPictures(vector, 1);
     }
 
@@ -312,11 +309,11 @@ class Hevc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("threadedVectors")
     @DisplayName("decodes every layer bit-exactly on several threads")
-    void picturesThreaded(Vector vector) throws IOException {
+    void picturesThreaded(Vector vector) throws IOException, Exception {
         assertPictures(vector, 4);
     }
 
-    static void assertPictures(Vector vector, int threads) throws IOException {
+    static void assertPictures(Vector vector, int threads) throws IOException, Exception {
         var stream = stream(vector);
         var listed = !vector.key().equals("-");
         var layers = expectedLayers(vector);
@@ -372,7 +369,7 @@ class Hevc3dConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("the default output layer set decodes the base texture view alone")
-    void baseLayer(Vector vector) throws IOException {
+    void baseLayer(Vector vector) throws IOException, Exception {
         var stream = stream(vector);
         var whole = new TreeMap<Integer, MessageDigest>();
         var output = decodePictures(stream, 0, 1, whole);

@@ -28,7 +28,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,7 +66,7 @@ class HlsDiscontinuityDecodeTest {
 
     /** Encodes one clip as an HLS media playlist in a directory and returns the playlist text. */
     private static String encode(Path directory, String name, String size, int channels, String videoCodec,
-                                 boolean fragmented) {
+                                 boolean fragmented) throws IOException {
         Oracle.assumeEncoder(videoCodec);
         var arguments = new ArrayList<>(List.of("-v", "error", "-y",
                 "-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=10:duration=1.5",
@@ -89,21 +88,13 @@ class HlsDiscontinuityDecodeTest {
         var playlist = directory.resolve(name + ".m3u8");
         arguments.add(base + ".m3u8");
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), arguments);
-        try {
-            return Files.readString(playlist);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return Files.readString(playlist);
     }
 
-    private static Path write(Path directory, String name, String text) {
-        try {
-            var file = directory.resolve(name);
-            Files.writeString(file, text);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path write(Path directory, String name, String text) throws IOException {
+        var file = directory.resolve(name);
+        Files.writeString(file, text);
+        return file;
     }
 
     private static Read read(Path playlist) throws IOException, InterruptedException {
@@ -187,7 +178,7 @@ class HlsDiscontinuityDecodeTest {
     }
 
     /** Returns the presentation times ffprobe reads from a playlist's video packets, in microseconds from the first. */
-    private static List<Long> probedVideoTimes(Path playlist) {
+    private static List<Long> probedVideoTimes(Path playlist) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0",
                 playlist.toAbsolutePath().toString())), StandardCharsets.UTF_8);
@@ -232,11 +223,7 @@ class HlsDiscontinuityDecodeTest {
     void configurationChange(String segments) throws Exception {
         var fragmented = segments.equals("fmp4");
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("config-" + segments);
-        try {
-            Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(directory);
         var first = encode(directory, "a", "64x48", 2, "libx264", fragmented);
         var second = encode(directory, "b", "96x64", 1, "libx264", fragmented);
         var joined = write(directory, "joined.m3u8", HlsStitch.join(List.of(first, second), true, List.of()));
@@ -301,11 +288,7 @@ class HlsDiscontinuityDecodeTest {
     void codecChange(String segments) throws Exception {
         var fragmented = segments.equals("fmp4");
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("codec-" + segments);
-        try {
-            Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(directory);
         var first = encode(directory, "a", "64x48", 2, "libx264", fragmented);
         var second = encode(directory, "b", "64x48", 2, "libx265", fragmented);
         var joined = write(directory, "joined.m3u8", HlsStitch.join(List.of(first, second), true, List.of()));
@@ -333,11 +316,7 @@ class HlsDiscontinuityDecodeTest {
     @DisplayName("reads the sections' packets on one increasing timeline per track")
     void increasing() throws IOException, InterruptedException {
         var directory = Scratch.directory("hls-discontinuity-decode").resolve("increasing");
-        try {
-            Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(directory);
         var first = encode(directory, "a", "64x48", 2, "libx264", false);
         var joined = write(directory, "joined.m3u8", HlsStitch.join(List.of(first, first, first), true, List.of()));
         var actual = read(joined);

@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -114,7 +113,7 @@ class TiffRegionTest {
     }
 
     /** The behavior samples and the committed TIFF vectors. */
-    static Map<String, byte[]> resources() {
+    static Map<String, byte[]> resources() throws IOException {
         var files = new LinkedHashMap<String, byte[]>();
         for (var directory : List.of(Path.of("src", "test", "resources", "samples", "tiff"),
                 Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "image", "tiff"))) {
@@ -123,8 +122,6 @@ class TiffRegionTest {
                         || path.toString().endsWith(".tiff")).sorted().toList()) {
                     files.put(directory.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
         return files;
@@ -168,7 +165,7 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("a region of every behavior sample equals the crop of the whole page")
-    Stream<DynamicTest> behaviorSamples() {
+    Stream<DynamicTest> behaviorSamples() throws IOException {
         return cases(resources(), ImageDecoderOptions.defaults());
     }
 

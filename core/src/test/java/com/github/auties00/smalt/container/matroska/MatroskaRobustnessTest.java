@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.mp4.RemuxOptions;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +36,7 @@ class MatroskaRobustnessTest {
             (long) EbmlIds.VIDEO, (long) EbmlIds.AUDIO, (long) EbmlIds.CONTENT_ENCODINGS, (long) EbmlIds.CONTENT_ENCODING,
             (long) EbmlIds.CONTENT_COMPRESSION, (long) EbmlIds.EBML);
 
-    static List<byte[]> inputs() {
+    static List<byte[]> inputs() throws IOException {
         var inputs = new ArrayList<byte[]>();
         inputs.add(Fixtures.read(MatroskaDemuxerTest.h264Aac("mkv", true)));
         inputs.add(Fixtures.read(Fixtures.ffmpeg("webm", MatroskaDemuxerTest.both(0.6),
@@ -106,7 +107,7 @@ class MatroskaRobustnessTest {
 
     @Test
     @DisplayName("demuxes and remuxes mutated files without hanging or leaking unchecked exceptions")
-    void mutations() {
+    void mutations() throws IOException {
         var seed = 0x5EED_1001L;
         var total = new java.util.TreeMap<String, Integer>();
         for (var input : inputs()) {

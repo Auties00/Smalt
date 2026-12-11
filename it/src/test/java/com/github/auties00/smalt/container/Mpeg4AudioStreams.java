@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.testkit.Conformance;
+import java.io.IOException;
 import org.junit.jupiter.api.Assertions;
 
 import java.nio.file.Path;
@@ -28,9 +30,9 @@ public final class Mpeg4AudioStreams {
      * @param name the file name, for example {@code al_sbr_i_44_1.mp4}
      * @return the file
      */
-    public static Path file(String name) {
+    public static Path file(String name) throws IOException {
         for (var set : SETS) {
-            var member = MEMBERS.computeIfAbsent(set, Mpeg4AudioStreams::index).get(name);
+            var member = Caches.get(MEMBERS, set, Mpeg4AudioStreams::index).get(name);
             if (member != null) {
                 return Conformance.archive(set).member(member);
             }
@@ -38,7 +40,7 @@ public final class Mpeg4AudioStreams {
         return Assertions.fail(name + " is not a member of " + SETS);
     }
 
-    private static Map<String, String> index(String set) {
+    private static Map<String, String> index(String set) throws IOException {
         var result = new HashMap<String, String>();
         for (var member : Conformance.archive(set).members()) {
             result.put(member.substring(member.lastIndexOf('/') + 1), member);

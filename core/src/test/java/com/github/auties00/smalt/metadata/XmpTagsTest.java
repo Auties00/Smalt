@@ -47,7 +47,7 @@ class XmpTagsTest {
         }
     }
 
-    static Stream<Arguments> containers() {
+    static Stream<Arguments> containers() throws IOException {
         return Stream.of(
                 new Case("mp4", TagFixtures.video("mp4", List.of("-c:v", "mpeg4", "-c:a", "aac")), "uuid", null),
                 new Case("mov", TagFixtures.video("mov", List.of("-c:v", "mpeg4", "-c:a", "aac")), "XMP_", null),
@@ -78,7 +78,7 @@ class XmpTagsTest {
      * Returns whether ExifTool reads a value in a file's XMP packet. ExifTool reads no XMP in AIFF files: it reports
      * the {@code APPL} chunk as application data, which must then be the {@code XMP } signature and the packet.
      */
-    static boolean exiftoolReads(Path file, String value) {
+    static boolean exiftoolReads(Path file, String value) throws IOException {
         var exif = PhoneMetadataTest.exiftool(file);
         if (file.toString().endsWith(".aiff")) {
             return exif.entrySet().stream().anyMatch(entry -> entry.getKey().endsWith(":ApplicationData")

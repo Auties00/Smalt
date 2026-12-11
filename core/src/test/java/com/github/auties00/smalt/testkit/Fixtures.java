@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.testkit;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,26 +39,23 @@ public final class Fixtures {
      * @param outputOptions the codec and muxer arguments applied to the output
      * @return the cached fixture
      */
-    public static Path ffmpeg(String extension, List<String> inputOptions, List<String> outputOptions) {
+    public static Path ffmpeg(String extension, List<String> inputOptions, List<String> outputOptions)
+            throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var key = String.join("\u0000", inputOptions) + "\u0001" + String.join("\u0000", outputOptions) + "\u0001" + extension;
         var target = CACHE.resolve(hash(key) + "." + extension);
         if (Files.isRegularFile(target)) {
             return target;
         }
-        try {
-            Files.createDirectories(CACHE);
-            var temporary = Files.createTempFile(CACHE, "fixture-", "." + extension);
-            var arguments = new ArrayList<String>(List.of("-v", "error", "-y"));
-            arguments.addAll(inputOptions);
-            arguments.addAll(outputOptions);
-            arguments.add(temporary.toString());
-            Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), arguments);
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            return target;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(CACHE);
+        var temporary = Files.createTempFile(CACHE, "fixture-", "." + extension);
+        var arguments = new ArrayList<String>(List.of("-v", "error", "-y"));
+        arguments.addAll(inputOptions);
+        arguments.addAll(outputOptions);
+        arguments.add(temporary.toString());
+        Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), arguments);
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        return target;
     }
 
     /**
@@ -70,7 +66,8 @@ public final class Fixtures {
      * @param height        the height in pixels
      * @param outputOptions the encoder options, for example {@code -pix_fmt rgba}
      */
-    public static Path testImage(String extension, int width, int height, List<String> outputOptions) {
+    public static Path testImage(String extension, int width, int height, List<String> outputOptions)
+            throws IOException {
         var options = new ArrayList<>(List.of("-frames:v", "1", "-update", "1"));
         options.addAll(outputOptions);
         return ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height + ":rate=1"), options);
@@ -85,7 +82,8 @@ public final class Fixtures {
      * @param seconds       the duration in seconds
      * @param outputOptions the codec options
      */
-    public static Path testVideo(String extension, int width, int height, double seconds, List<String> outputOptions) {
+    public static Path testVideo(String extension, int width, int height, double seconds, List<String> outputOptions)
+            throws IOException {
         return ffmpeg(extension, List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height + ":rate=30:duration=" + seconds,
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=" + seconds), outputOptions);
@@ -102,7 +100,7 @@ public final class Fixtures {
      * @param outputOptions the codec options
      */
     public static Path tone(String extension, int frequency, int sampleRate, int channels, double seconds,
-                            List<String> outputOptions) {
+                            List<String> outputOptions) throws IOException {
         var options = new ArrayList<>(List.of("-ac", Integer.toString(channels)));
         options.addAll(outputOptions);
         return ffmpeg(extension, List.of("-f", "lavfi", "-i",
@@ -112,12 +110,8 @@ public final class Fixtures {
     /**
      * Returns the bytes of a fixture.
      */
-    public static byte[] read(Path fixture) {
-        try {
-            return Files.readAllBytes(fixture);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public static byte[] read(Path fixture) throws IOException {
+        return Files.readAllBytes(fixture);
     }
 
     private static String hash(String key) {

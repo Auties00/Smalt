@@ -12,7 +12,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -54,24 +53,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class GifConformanceTest {
     private static final String PREFIX = "gif-pygif-";
 
-    static List<String> tests() {
+    static List<String> tests() throws IOException {
         return text(PREFIX + "TESTS").lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
     }
 
-    private static String text(String name) {
-        try {
-            return Files.readString(Conformance.vector(name), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static String text(String name) throws IOException {
+        return Files.readString(Conformance.vector(name), StandardCharsets.UTF_8);
     }
 
-    private static byte[] bytes(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(PREFIX + name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] bytes(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(PREFIX + name));
     }
 
     /** Parses an INI-style {@code .conf} file into its sections. */
@@ -97,7 +88,7 @@ class GifConformanceTest {
 
     @Test
     @DisplayName("lists every test of the suite")
-    void listsSuite() {
+    void listsSuite() throws IOException {
         var tests = tests();
         assertEquals(84, tests.size());
         for (var test : tests) {
@@ -155,7 +146,10 @@ class GifConformanceTest {
                 }
             }
         });
-        var expected = frameNames.stream().map(name -> bytes(conf.get(name).get("pixels"))).toList();
+        var expected = new ArrayList<byte[]>();
+        for (var name : frameNames) {
+            expected.add(bytes(conf.get(name).get("pixels")));
+        }
         assertTrue(frames.size() >= expected.size(), "at least " + expected.size() + " frames, got " + frames.size());
         assertSameFrame(expected.getLast(), frames.getLast(), width, test + ": the last frame");
         if (frames.size() == expected.size()) {

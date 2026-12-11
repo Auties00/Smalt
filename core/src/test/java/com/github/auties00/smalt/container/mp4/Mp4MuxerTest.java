@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.io.MediaSink;
@@ -18,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,9 +39,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Mp4Muxer")
 class Mp4MuxerTest {
-    static final Path OUTPUT = Scratch.directory("mp4-muxer-out");
+    private static Path output;
 
-    record RemuxCase(String name, java.util.function.Supplier<Path> file) {
+    static synchronized Path output() throws IOException {
+        if (output == null) {
+            output = Scratch.directory("mp4-muxer-out");
+        }
+        return output;
+    }
+
+    record RemuxCase(String name, Throwing.Supplier<Path> file) {
         @Override
         public String toString() {
             return name;
@@ -74,18 +81,14 @@ class Mp4MuxerTest {
         return cases;
     }
 
-    static Path output(String name) {
-        try {
-            Files.createDirectories(OUTPUT);
-            return OUTPUT.resolve(name.replaceAll("[^A-Za-z0-9]+", "-") + ".mp4");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path output(String name) throws IOException {
+        Files.createDirectories(output());
+        return output().resolve(name.replaceAll("[^A-Za-z0-9]+", "-") + ".mp4");
     }
 
     /** Demuxes a file and muxes every track into a new file. */
     static Path remux(Path input, String name, Mp4MuxerOptions options, Consumer<Mp4Muxer> configure)
-            throws InterruptedException {
+            throws IOException, InterruptedException {
         var target = output(name);
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source);
              var channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -100,14 +103,12 @@ class Mp4MuxerTest {
                 muxer.writePacket(packet);
             }
             muxer.finish();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return target;
     }
 
     /** Asserts that two files probe to the same packets and stream timing. */
-    static void assertSameProbe(Path expected, Path actual) {
+    static void assertSameProbe(Path expected, Path actual) throws IOException {
         var want = ContainerProbe.probe(expected);
         var got = ContainerProbe.probe(actual);
         assertEquals(want.streams().size(), got.streams().size(), "stream count");
@@ -137,7 +138,7 @@ class Mp4MuxerTest {
         }
     }
 
-    static boolean hasBox(Path file, String type) {
+    static boolean hasBox(Path file, String type) throws IOException {
         var data = Fixtures.read(file);
         var needle = type.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         outer:
@@ -161,7 +162,7 @@ class Mp4MuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("remuxCases")
     @DisplayName("fast-start remux probes identically and decodes cleanly")
-    void fastStart(RemuxCase fixture) throws IOException, InterruptedException {
+    void fastStart(RemuxCase fixture) throws IOException, Exception, InterruptedException {
         var input = fixture.file().get();
         var output = remux(input, fixture.name() + "-faststart", Mp4MuxerOptions.mp4(), muxer -> {
         });
@@ -173,7 +174,7 @@ class Mp4MuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("remuxCases")
     @DisplayName("progressive remux probes identically with moov after mdat")
-    void progressive(RemuxCase fixture) throws IOException, InterruptedException {
+    void progressive(RemuxCase fixture) throws IOException, Exception, InterruptedException {
         var input = fixture.file().get();
         var output = remux(input, fixture.name() + "-progressive", Mp4MuxerOptions.mp4().toBuilder().fastStart(false)
                 .build(), muxer -> {
@@ -187,7 +188,7 @@ class Mp4MuxerTest {
     class Layout {
         @Test
         @DisplayName("writes 64-bit chunk offsets and mdat size when forced")
-        void co64() throws InterruptedException {
+        void co64() throws IOException, InterruptedException {
             var input = Mp4Fixtures.h264Aac(true, List.of(), "mp4");
             for (var fast : List.of(true, false)) {
                 var output = remux(input, "co64-" + fast, Mp4MuxerOptions.mp4().toBuilder().fastStart(fast)
@@ -201,7 +202,7 @@ class Mp4MuxerTest {
 
         @Test
         @DisplayName("declares the M4A brand for audio files")
-        void m4aBrand() throws InterruptedException {
+        void m4aBrand() throws IOException, InterruptedException {
             var input = Fixtures.ffmpeg("m4a", Mp4Fixtures.audio(44100, 1.2), List.of("-c:a", "aac", "-ac", "2"));
             var output = remux(input, "m4a-brand", Mp4MuxerOptions.m4a(), muxer -> {
             });
@@ -235,7 +236,7 @@ class Mp4MuxerTest {
             var input = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=2"),
                     List.of("-vf", "noise=alls=100:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0"));
             assertTrue(Files.size(input) > MdatSpool.MEMORY_LIMIT, "fixture exceeds the in-memory spool");
-            var directory = Files.createDirectories(OUTPUT.resolve("spool"));
+            var directory = Files.createDirectories(output().resolve("spool"));
             var output = remux(input, "spill", Mp4MuxerOptions.mp4().toBuilder().temporaryDirectory(directory)
                     .build(), muxer -> {
             });

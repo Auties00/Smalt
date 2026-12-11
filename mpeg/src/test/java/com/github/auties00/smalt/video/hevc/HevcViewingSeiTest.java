@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.hevc;
 import com.github.auties00.smalt.internal.sei.ViewingSeiCases;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +21,7 @@ class HevcViewingSeiTest {
         return HevcSeiTest.decode(stream, HevcDecoderOptions.defaults(), new ArrayList<>());
     }
 
-    private static byte[] stream(int frames, String parameters) {
+    private static byte[] stream(int frames, String parameters) throws IOException {
         return Fixtures.read(HevcSeiTest.x265("64x64", frames, "yuv420p", parameters));
     }
 

@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -55,23 +54,19 @@ class Mp4CompressedMovieTest {
     private static final Map<String, String> COMPRESSED = Map.of("moov", "!mov", "moof", "!mof", "sidx", "!six",
             "ssix", "!ssx");
 
-    private static byte[] original() {
+    private static byte[] original() throws IOException {
         return Fixtures.read(Mp4Fixtures.h264Aac(true, List.of(), "mp4"));
     }
 
     /** A fragmented file whose track fragments state explicit base data offsets (ffmpeg's default). */
-    private static byte[] explicitFragments() {
+    private static byte[] explicitFragments() throws IOException {
         var file = Fixtures.read(Mp4Fixtures.h264Aac(true, List.of("-movflags", "frag_keyframe+empty_moov"), "mp4"));
         assertTrue(explicitBaseOffsets(file), "the fixture states explicit base data offsets");
         return file;
     }
 
-    private static byte[] sample(String name) {
-        try {
-            return Files.readAllBytes(SAMPLES.resolve(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] sample(String name) throws IOException {
+        return Files.readAllBytes(SAMPLES.resolve(name));
     }
 
     /** Returns the offset, size and type of every top-level box. */
@@ -96,12 +91,10 @@ class Mp4CompressedMovieTest {
         throw new AssertionError("no " + type + " box");
     }
 
-    private static byte[] gzip(byte[] data, int from, int length) {
+    private static byte[] gzip(byte[] data, int from, int length) throws IOException {
         var out = new ByteArrayOutputStream();
         try (var zip = new GZIPOutputStream(out)) {
             zip.write(data, from, length);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return out.toByteArray();
     }
@@ -115,7 +108,7 @@ class Mp4CompressedMovieTest {
      * Replaces every top-level box of the given types by its compressed form; the offsets the file stores keep
      * counting in the original file, which is the file with those boxes uncompressed.
      */
-    private static byte[] compress(byte[] file, Set<String> types) {
+    private static byte[] compress(byte[] file, Set<String> types) throws IOException {
         var out = new ByteArrayOutputStream();
         for (var box : boxes(file)) {
             var offset = (int) box[0];
@@ -237,7 +230,7 @@ class Mp4CompressedMovieTest {
     }
 
     private interface Fixture {
-        byte[] bytes();
+        byte[] bytes() throws IOException;
     }
 
     @ParameterizedTest(name = "{0}")
@@ -368,7 +361,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"moov", "moof", "sidx"})
     @DisplayName("a damaged gzip stream is malformed")
-    void damaged(String type) {
+    void damaged(String type) throws IOException {
         var file = type.equals("sidx") ? insertAfterMovie(explicitFragments(), box("sidx", new byte[64]))
                 : type.equals("moof") ? explicitFragments() : original();
         var box = find(file, type);
@@ -388,7 +381,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"moov", "moof"})
     @DisplayName("a box that decompresses past the byte limit exceeds it")
-    void limit(String type) {
+    void limit(String type) throws IOException {
         // a quarter megabyte of zeros compresses into a few hundred bytes
         var file = type.equals("moof") ? explicitFragments() : original();
         var box = find(file, type);

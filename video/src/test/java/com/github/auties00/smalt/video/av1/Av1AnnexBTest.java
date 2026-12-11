@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -53,7 +52,7 @@ class Av1AnnexBTest {
             return name;
         }
 
-        byte[] stream() {
+        byte[] stream() throws IOException {
             try (var input = Av1AnnexBTest.class.getResourceAsStream("annexb/" + name)) {
                 if (input == null) {
                     throw new IllegalStateException("missing vector " + name);
@@ -61,13 +60,11 @@ class Av1AnnexBTest {
                 var data = input.readAllBytes();
                 assertEquals(streamSha256, sha256(data), name + " stream");
                 return data;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
     }
 
-    static Stream<Vector> encoded() {
+    static Stream<Vector> encoded() throws IOException {
         try (var input = Av1AnnexBTest.class.getResourceAsStream("annexb/annexb.tsv")) {
             var vectors = new ArrayList<Vector>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -78,8 +75,6 @@ class Av1AnnexBTest {
                 vectors.add(new Vector(columns[0], Integer.parseInt(columns[1]), columns[2], columns[3]));
             }
             return vectors.stream();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

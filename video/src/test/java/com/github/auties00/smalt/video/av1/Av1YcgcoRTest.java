@@ -25,7 +25,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -75,17 +74,15 @@ class Av1YcgcoRTest {
             return full ? ColorRange.FULL : ColorRange.LIMITED;
         }
 
-        byte[] file(String extension) {
+        byte[] file(String extension) throws IOException {
             var file = name + extension;
             try (var input = Av1YcgcoRTest.class.getResourceAsStream("ycgcor/" + file)) {
                 if (input == null) {
                     throw new IllegalStateException("missing vector " + file);
                 }
                 var data = input.readAllBytes();
-                assertEquals(PINS.get(file), sha256(data), file);
+                assertEquals(pins().get(file), sha256(data), file);
                 return data;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
         }
     }
@@ -100,7 +97,14 @@ class Av1YcgcoRTest {
             new Vector("re10-full-420", MatrixCoefficients.YCGCO_RE, 10, "420", true, false, 3),
             new Vector("ro10-limited-422", MatrixCoefficients.YCGCO_RO, 10, "422", false, false, 2));
 
-    private static final Map<String, String> PINS = pins();
+    private static Map<String, String> pins;
+
+    private static synchronized Map<String, String> pins() throws IOException {
+        if (pins == null) {
+            pins = readPins();
+        }
+        return pins;
+    }
 
     static Stream<Vector> vectors() {
         return VECTORS.stream();
@@ -495,14 +499,12 @@ class Av1YcgcoRTest {
     }
 
     /** {@return a stream of the super-resolution fixtures of this package} */
-    private static byte[] superres(String name) {
+    private static byte[] superres(String name) throws IOException {
         try (var input = Av1YcgcoRTest.class.getResourceAsStream("superres/" + name)) {
             if (input == null) {
                 throw new IllegalStateException("missing vector " + name);
             }
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -530,7 +532,7 @@ class Av1YcgcoRTest {
         }
     }
 
-    private static Map<String, String> pins() {
+    private static Map<String, String> readPins() throws IOException {
         try (var input = Av1YcgcoRTest.class.getResourceAsStream("ycgcor/ycgcor.tsv")) {
             var pins = new java.util.HashMap<String, String>();
             for (var line : new String(input.readAllBytes(), StandardCharsets.US_ASCII).split("\n")) {
@@ -541,8 +543,6 @@ class Av1YcgcoRTest {
                 pins.put(columns[0], columns[2]);
             }
             return pins;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

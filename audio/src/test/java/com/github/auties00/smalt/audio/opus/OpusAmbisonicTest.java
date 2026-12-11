@@ -294,11 +294,7 @@ class OpusAmbisonicTest {
                 if (Oracle.find(Oracle.Tool.FFPROBE).isPresent()) {
                     var path = com.github.auties00.smalt.testkit.Scratch.directory("opus-ambisonic-writer")
                             .resolve(container + "-" + codec + "-" + layout.channels() + "." + container.extension());
-                    try {
-                        java.nio.file.Files.write(path, file);
-                    } catch (java.io.IOException exception) {
-                        throw new java.io.UncheckedIOException(exception);
-                    }
+                    java.nio.file.Files.write(path, file);
                     var name = layout.channels() == 6 ? "ambisonic 1+stereo" : "ambisonic 1";
                     var probe = Oracle.probe(path);
                     assertTrue(probe.contains("\"channel_layout\": \"" + name + "\""), container + " " + codec

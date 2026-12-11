@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.flac;
 
 import com.github.auties00.smalt.testkit.Conformance;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -21,7 +22,7 @@ public final class FlacConformanceCorpus {
     /** One corpus file. */
     public record Vector(String group, String number) {
         /** Returns the hosted copy. */
-        public Path file() {
+        public Path file() throws IOException {
             return Conformance.vector(PREFIX + group + "-" + number + ".flac");
         }
 
@@ -32,7 +33,7 @@ public final class FlacConformanceCorpus {
     }
 
     /** Returns every corpus file, by group and number. */
-    public static List<Vector> all() {
+    public static List<Vector> all() throws IOException {
         return Conformance.vectors(PREFIX).stream().map(name -> {
             var stem = name.substring(PREFIX.length(), name.length() - ".flac".length());
             var separator = stem.lastIndexOf('-');
@@ -41,7 +42,7 @@ public final class FlacConformanceCorpus {
     }
 
     /** Returns the hosted copy of one corpus file. */
-    public static Path vector(String group, String number) {
+    public static Path vector(String group, String number) throws IOException {
         return new Vector(group, number).file();
     }
 }

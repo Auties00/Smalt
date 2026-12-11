@@ -28,7 +28,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -58,11 +57,9 @@ class DolbyVisionContainerTest {
 
     private static final DolbyVision P5 = DolbyVision.of(5, 1, 0);
 
-    private static byte[] sample(String name) {
+    private static byte[] sample(String name) throws IOException {
         try (var in = DolbyVisionContainerTest.class.getResourceAsStream("/samples/" + name)) {
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -89,7 +86,7 @@ class DolbyVisionContainerTest {
     }
 
     /** Returns the DOVI configuration ffprobe reports for the first video stream, as "profile.level.compatibility". */
-    private static String probedConfiguration(Path file) {
+    private static String probedConfiguration(Path file) throws IOException {
         var json = HdrFixtures.ffprobe(file, "-show_streams", "-select_streams", "v:0");
         assertTrue(json.contains("\"side_data_type\": \"DOVI configuration record\""), json);
         assertEquals(1, field(json, "rpu_present_flag"), json);

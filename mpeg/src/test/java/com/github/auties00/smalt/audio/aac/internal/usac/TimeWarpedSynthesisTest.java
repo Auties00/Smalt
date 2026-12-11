@@ -9,7 +9,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -48,15 +47,13 @@ class TimeWarpedSynthesisTest {
         return state;
     }
 
-    static float[] reference(String name) {
+    static float[] reference(String name) throws IOException {
         try (var input = TimeWarpedSynthesisTest.class.getResourceAsStream(name)) {
             assertNotNull(input, name);
             var bytes = input.readAllBytes();
             var samples = new float[bytes.length / 4];
             ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(samples);
             return samples;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -74,7 +71,7 @@ class TimeWarpedSynthesisTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @CsvSource({"1024, 12345", "768, 777"})
     @DisplayName("matches the reference software over random sequences, shapes and warps")
-    void matchesReference(int length, int seed) {
+    void matchesReference(int length, int seed) throws IOException {
         var expected = reference("tw-" + length + ".f32");
         var frames = expected.length / length;
         assertEquals(16, frames);
@@ -156,7 +153,7 @@ class TimeWarpedSynthesisTest {
     @ParameterizedTest(name = "{0}-sample frames")
     @CsvSource({"1024, 2026", "768, 1108"})
     @DisplayName("matches the reference software across transitions to and from linear prediction domain frames")
-    void matchesReferenceAcrossLpdTransitions(int length, int seed) {
+    void matchesReferenceAcrossLpdTransitions(int length, int seed) throws IOException {
         var expected = reference("tw-lpd-" + length + ".f32");
         var synthesis = new TimeWarpedSynthesis(length);
         var channel = new TimeWarpedSynthesis.State(length);
@@ -287,12 +284,10 @@ class TimeWarpedSynthesisTest {
         }
     }
 
-    static byte[] bytes(String name) {
+    static byte[] bytes(String name) throws IOException {
         try (var input = TimeWarpedSynthesisTest.class.getResourceAsStream(name)) {
             assertNotNull(input, name);
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 }

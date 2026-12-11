@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -20,11 +21,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * lost speech.
  */
 class OpusDnnApiTest {
-    private static List<byte[]> dredPackets() {
+    private static List<byte[]> dredPackets() throws IOException {
         return OpusDnnGoldenTest.packets("e_dred48");
     }
 
-    private static byte[] firstDredPacket(int after) {
+    private static byte[] firstDredPacket(int after) throws IOException {
         var packets = dredPackets();
         for (var i = after; i < packets.size(); i++) {
             var packet = packets.get(i);
@@ -91,7 +92,7 @@ class OpusDnnApiTest {
     class Redundancy {
         @Test
         @DisplayName("finds no redundancy in a packet without the extension")
-        void none() {
+        void none() throws IOException {
             var packet = OpusDnnGoldenTest.packets("e_plain16").get(20);
             assertFalse(OpusPackets.hasDred(packet, 0, packet.length));
             var dred = new OpusDred();
@@ -103,7 +104,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("parses the redundancy of a packet and caps it to the span asked for")
-        void parse() {
+        void parse() throws IOException {
             var packet = firstDredPacket(100);
             var dred = new OpusDred();
             var full = dred.parse(packet, 0, packet.length, 48000, 48000);
@@ -125,7 +126,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("rejects empty, invalid and out-of-range arguments")
-        void rejects() {
+        void rejects() throws IOException {
             var dred = new OpusDred();
             var packet = firstDredPacket(0);
             assertThrows(IllegalArgumentException.class, () -> dred.parse(packet, 0, 0, 960, 48000));
@@ -139,7 +140,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("needs a decoder of complexity 5 or more that decodes one stream")
-        void decoderState() {
+        void decoderState() throws IOException {
             var dred = new OpusDred();
             var packet = firstDredPacket(100);
             dred.parse(packet, 0, packet.length, 48000, 48000);
@@ -163,7 +164,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("a reset decoder keeps its complexity and decodes like a new one")
-        void resetKeepsNeuralMode() {
+        void resetKeepsNeuralMode() throws IOException {
             var packets = dredPackets();
             var options = OpusDecoderOptions.of(48000, 1).toBuilder().complexity(7).build();
             var used = new OpusDecoder(options);
@@ -200,7 +201,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("conceals with the deep PLC alone when the holder is empty")
-        void emptyHolder() {
+        void emptyHolder() throws IOException {
             var packets = dredPackets();
             var a = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(5).build());
             var b = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(5).build());
@@ -218,7 +219,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("survives corrupted redundancy with finite output")
-        void corrupt() {
+        void corrupt() throws IOException {
             var random = new Random(42);
             var source = firstDredPacket(200);
             var decoder = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(5).build());
@@ -251,7 +252,7 @@ class OpusDnnApiTest {
     class Extensions {
         @Test
         @DisplayName("survive merging and splitting, renumbered to their frames")
-        void mergeSplit() {
+        void mergeSplit() throws IOException {
             var packets = dredPackets();
             var index = 0;
             for (var i = 101; i < packets.size(); i++) {
@@ -341,7 +342,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("rebuilds bursts of lost speech closer to the lossless decode than the classic concealment")
-        void dredBeatsClassicConcealment() {
+        void dredBeatsClassicConcealment() throws IOException {
             var packets = dredPackets();
             var reference = decode(packets, 0, 0);
             var classic = decode(packets, 0, 1);

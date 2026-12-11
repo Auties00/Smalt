@@ -19,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,18 +47,14 @@ class HevcSeiTest {
             List.of(new SeiWriter.Interval(0, 127, 40, 6, 6), new SeiWriter.Interval(128, 255, 90, 12, 3)),
             List.of(new SeiWriter.Interval(0, 127, 80, 3, 12), new SeiWriter.Interval(128, 255, 30, 10, 10)));
 
-    static Path x265(String size, int frames, String pixelFormat, String parameters) {
+    static Path x265(String size, int frames, String pixelFormat, String parameters) throws IOException {
         return Fixtures.ffmpeg("hevc", List.of("-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=25"),
                 List.of("-vf", "noise=alls=30:allf=t,format=" + pixelFormat, "-frames:v", Integer.toString(frames),
                         "-c:v", "libx265", "-x265-params", "log-level=error:" + parameters, "-f", "hevc"));
     }
 
-    static Path write(String name, byte[] data) {
-        try {
-            return Files.write(Scratch.directory("hevc-sei").resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, byte[] data) throws IOException {
+        return Files.write(Scratch.directory("hevc-sei").resolve(name), data);
     }
 
     static byte[] grainSei(int persistence) {
@@ -92,7 +87,7 @@ class HevcSeiTest {
         }
     }
 
-    static byte[] ffmpegDecode(Path stream) {
+    static byte[] ffmpegDecode(Path stream) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-i", stream.toString(),
                 "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
     }
@@ -210,7 +205,7 @@ class HevcSeiTest {
     }
 
     /** Returns the pictures of a stream, numbered in decoding order, in their output order according to ffprobe. */
-    static List<Integer> displayOrder(byte[] stream) {
+    static List<Integer> displayOrder(byte[] stream) throws IOException {
         var probe = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_frames", "-show_entries", "frame=pkt_pos", "-of", "csv=p=0",
                 write("order.hevc", stream).toString())), StandardCharsets.UTF_8);

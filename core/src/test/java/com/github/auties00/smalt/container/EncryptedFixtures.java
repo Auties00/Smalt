@@ -122,7 +122,8 @@ public final class EncryptedFixtures {
      * @param extra input options placed before the input, for example the demuxer options of a playlist
      * @return the hexadecimal MD5 of each packet, by stream index
      */
-    public static Map<Integer, List<String>> ffmpegPacketHashes(Path file, byte[] key, List<String> extra) {
+    public static Map<Integer, List<String>> ffmpegPacketHashes(Path file, byte[] key, List<String> extra)
+            throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var arguments = new ArrayList<>(List.of("-v", "error"));
         if (key != null) {

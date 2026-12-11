@@ -134,7 +134,7 @@ class JpegDifferentialTest {
     }
 
     /** Returns the luma plane libjpeg-turbo's djpeg decodes, with its accurate integer IDCT, from a file. */
-    static byte[] djpegLuma(Path file) {
+    static byte[] djpegLuma(Path file) throws IOException {
         var pgm = Oracle.run(Oracle.Tool.DJPEG, Duration.ofMinutes(1), List.of("-dct", "int", "-grayscale", "-pnm",
                 file.toAbsolutePath().toString()));
         var position = 0;

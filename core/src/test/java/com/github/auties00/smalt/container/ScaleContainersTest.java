@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -63,12 +62,12 @@ class ScaleContainersTest {
     /** The number of frames past the default {@link MediaLimits#maxFrames()}. */
     private static final int MANY = 1_100_000;
 
-    private static Path cache(String name) {
+    private static Path cache(String name) throws IOException {
         return Conformance.cache("scale").resolve(name);
     }
 
     /** Runs ffprobe, counting every packet, for the streams and the format of a file. */
-    private static Map<String, String> ffprobe(Path file, String... extra) {
+    private static Map<String, String> ffprobe(Path file, String... extra) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var arguments = new ArrayList<>(List.of("-v", "error", "-count_packets", "-show_entries",
                 "stream=index,codec_name,nb_read_packets:format=size,duration,nb_streams,nb_programs", "-of", "flat"));
@@ -180,12 +179,8 @@ class ScaleContainersTest {
         }
     }
 
-    private static void delete(Path file) {
-        try {
-            Files.deleteIfExists(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static void delete(Path file) throws IOException {
+        Files.deleteIfExists(file);
     }
 
     private static String fourCc(SparseMedia media, long position) {
@@ -420,8 +415,6 @@ class ScaleContainersTest {
             try {
                 Files.write(file, data);
                 assertEquals(Integer.toString(count), ffprobe(file).get("streams.stream.0.nb_read_packets"), name);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             } finally {
                 delete(file);
             }
@@ -484,8 +477,6 @@ class ScaleContainersTest {
                 for (var index = 0; index < 64; index++) {
                     assertEquals("20", probe.get("streams.stream." + index + ".nb_read_packets"), name + " " + index);
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             } finally {
                 delete(file);
             }

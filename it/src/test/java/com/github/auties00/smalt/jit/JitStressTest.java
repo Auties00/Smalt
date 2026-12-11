@@ -4,6 +4,7 @@ import com.github.auties00.smalt.testkit.ChildJvm;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -113,7 +114,7 @@ class JitStressTest {
         }
     }
 
-    private static String x264Stream() {
+    private static String x264Stream() throws IOException {
         return Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p", "-t", "2",
@@ -121,7 +122,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String x264InterlacedStream() {
+    private static String x264InterlacedStream() throws IOException {
         return Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p", "-t", "2",
@@ -130,7 +131,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String x264HighBitDepthStream() {
+    private static String x264HighBitDepthStream() throws IOException {
         return Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p10le", "-t", "2",
@@ -138,7 +139,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String x264Chroma422Stream() {
+    private static String x264Chroma422Stream() throws IOException {
         return Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv422p", "-t", "2",
@@ -147,7 +148,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String x265Stream() {
+    private static String x265Stream() throws IOException {
         return Fixtures.ffmpeg("hevc", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p", "-t", "2",
@@ -156,7 +157,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String libvpxStream() {
+    private static String libvpxStream() throws IOException {
         return Fixtures.ffmpeg("ivf", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p", "-t", "2",
@@ -164,7 +165,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String libaomStream() {
+    private static String libaomStream() throws IOException {
         return Fixtures.ffmpeg("ivf", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p", "-t", "2",
@@ -173,7 +174,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String libvpxVp9Stream() {
+    private static String libvpxVp9Stream() throws IOException {
         return Fixtures.ffmpeg("ivf", List.of("-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=30",
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"),
                 List.of("-filter_complex", "[0][1]blend=all_mode=average,format=yuv420p", "-t", "2",
@@ -182,7 +183,7 @@ class JitStressTest {
                 .toAbsolutePath().toString();
     }
 
-    private static String lameStream() {
+    private static String lameStream() throws IOException {
         return Fixtures.ffmpeg("mp3", List.of("-f", "lavfi", "-i", "aevalsrc=exprs='0.25*sin(2*PI*(220+55*floor(mod(t*2\\,4)))*t)"
                                 + "*exp(-4*mod(t\\,0.5))+0.15*sin(2*PI*(330+110*floor(mod(t*3\\,5)))*t)|0.2*sin(2*PI*(277+55"
                                 + "*floor(mod(t*2\\,4)))*t)+0.1*sin(2*PI*550*t)*exp(-8*mod(t\\,0.25))':s=44100:d=10",

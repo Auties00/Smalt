@@ -24,7 +24,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -214,7 +213,7 @@ class HeAacEncoderTest {
         return best;
     }
 
-    Path adts(String name, Encoded encoded, AacEncoderOptions options) throws InterruptedException {
+    Path adts(String name, Encoded encoded, AacEncoderOptions options) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new AdtsMuxer(sink)) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(options.sampleRate()))
@@ -224,12 +223,10 @@ class HeAacEncoderTest {
             }
             muxer.finish();
             return Files.write(directory.resolve(name + ".aac"), sink.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    Path mp4(String name, Encoded encoded, AacEncoderOptions options) throws InterruptedException {
+    Path mp4(String name, Encoded encoded, AacEncoderOptions options) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.m4a())) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(options.sampleRate()))
@@ -240,8 +237,6 @@ class HeAacEncoderTest {
             }
             muxer.finish();
             return Files.write(directory.resolve(name + ".m4a"), sink.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

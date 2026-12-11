@@ -30,7 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -1086,7 +1085,7 @@ class TiffMetadataTest {
      * outputs are compared. Nothing is checked when the libtiff tools are not installed, so that
      * the callers' other checks still run.
      */
-    static void assertLibtiffAgrees(byte[] original, byte[] edited) {
+    static void assertLibtiffAgrees(byte[] original, byte[] edited) throws IOException {
         if (Oracle.find("tiffinfo").isEmpty() || Oracle.find("tiffdump").isEmpty() || Oracle.find("tiffcp").isEmpty()) {
             return;
         }
@@ -1108,7 +1107,7 @@ class TiffMetadataTest {
         }
     }
 
-    private static List<String> libtiffErrors(byte[] tiff) {
+    private static List<String> libtiffErrors(byte[] tiff) throws IOException {
         var file = MetadataSupport.save("libtiff-check.tif", tiff);
         var output = run("tiffinfo", List.of("-D", file.toString()));
         var dump = run("tiffdump", List.of(file.toString()));
@@ -1122,21 +1121,19 @@ class TiffMetadataTest {
         return result;
     }
 
-    private static byte[] tiffcp(byte[] tiff) {
+    private static byte[] tiffcp(byte[] tiff) throws IOException {
         var input = MetadataSupport.save("tiffcp-in.tif", tiff);
-        var output = MetadataSupport.DIRECTORY.resolve("tiffcp-out.tif").toAbsolutePath();
+        var output = MetadataSupport.directory().resolve("tiffcp-out.tif").toAbsolutePath();
         try {
             Files.deleteIfExists(output);
             run("tiffcp", List.of("-c", "none", "-p", "contig", input.toString(), output.toString()));
             return Files.exists(output) ? Files.readAllBytes(output) : null;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (AssertionError exception) {
             return null;
         }
     }
 
-    private static String run(String tool, List<String> arguments) {
+    private static String run(String tool, List<String> arguments) throws IOException {
         var command = new ArrayList<String>();
         command.add(Oracle.find(tool).orElseThrow().toString());
         command.addAll(arguments);
@@ -1152,8 +1149,6 @@ class TiffMetadataTest {
                 throw new AssertionError(tool + " timed out");
             }
             return out.toString(StandardCharsets.ISO_8859_1);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);

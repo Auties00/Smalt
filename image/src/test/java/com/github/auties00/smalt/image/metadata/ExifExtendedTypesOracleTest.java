@@ -10,7 +10,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,14 +36,10 @@ class ExifExtendedTypesOracleTest {
     static final String UNICODE = "Caffè 日本 📷";
 
     /** Runs exiftool with arguments passed through a UTF-8 argument file. */
-    static String exiftoolArgs(String name, List<String> arguments) {
-        var file = MetadataSupport.DIRECTORY.resolve(name + ".args");
-        try {
-            Files.createDirectories(MetadataSupport.DIRECTORY);
-            Files.writeString(file, String.join("\n", arguments) + "\n", StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static String exiftoolArgs(String name, List<String> arguments) throws IOException {
+        var file = MetadataSupport.directory().resolve(name + ".args");
+        Files.createDirectories(MetadataSupport.directory());
+        Files.writeString(file, String.join("\n", arguments) + "\n", StandardCharsets.UTF_8);
         return MetadataSupport.exiftool(List.of("-charset", "filename=utf8", "-@", file.toString()));
     }
 
@@ -64,7 +59,7 @@ class ExifExtendedTypesOracleTest {
                 && !warning.contains("Short directory size for IFD1")).toList();
     }
 
-    static byte[] withUtf8Artist(byte[] jpeg) {
+    static byte[] withUtf8Artist(byte[] jpeg) throws IOException {
         var file = MetadataSupport.save("utf8-artist.jpg", jpeg);
         exiftoolArgs("utf8-artist", List.of("-overwrite_original", "-charset", "exif=utf8", "-EXIF:Artist=" + UNICODE,
                 "-EXIF:Make=SmaltCam", file.toString()));

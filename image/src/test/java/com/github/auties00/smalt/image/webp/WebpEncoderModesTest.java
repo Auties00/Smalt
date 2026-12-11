@@ -49,7 +49,7 @@ class WebpEncoderModesTest {
             }
 
             @Override
-            Path file() {
+            Path file() throws IOException {
                 return png("modes-noise", picture());
             }
         },
@@ -60,32 +60,32 @@ class WebpEncoderModesTest {
             }
 
             @Override
-            Path file() {
+            Path file() throws IOException {
                 return png("modes-noise-alpha", picture());
             }
         },
         OPAQUE(WebpLosslessEncoderTest.Source.OPAQUE.width, WebpLosslessEncoderTest.Source.OPAQUE.height) {
             @Override
-            Path file() {
+            Path file() throws IOException {
                 return WebpLosslessEncoderTest.Source.OPAQUE.png();
             }
         },
         ALPHA(WebpLosslessEncoderTest.Source.ALPHA.width, WebpLosslessEncoderTest.Source.ALPHA.height) {
             @Override
-            Path file() {
+            Path file() throws IOException {
                 return WebpLosslessEncoderTest.Source.ALPHA.png();
             }
         },
         PALETTE(WebpLosslessEncoderTest.Source.PALETTE.width, WebpLosslessEncoderTest.Source.PALETTE.height) {
             @Override
-            Path file() {
+            Path file() throws IOException {
                 return WebpLosslessEncoderTest.Source.PALETTE.png();
             }
         },
         // 1200 macroblocks: the multi-threaded token loop and the parallel loop filter search
         LARGE(640, 480) {
             @Override
-            Path file() {
+            Path file() throws IOException {
                 return Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=1"),
                         List.of("-frames:v", "1", "-vf", "format=rgba"));
             }
@@ -99,15 +99,15 @@ class WebpEncoderModesTest {
             this.height = height;
         }
 
-        abstract Path file();
+        abstract Path file() throws IOException;
 
-        RgbaPicture picture() {
+        RgbaPicture picture() throws IOException {
             return RgbaPicture.of(width, height, width * 4, Oracle.decodeVideo(file(), "rgba", 1), true);
         }
     }
 
     /** Writes a picture as a PNG for cwebp, which reads PAM files only where it is built without WIC. */
-    static Path png(String name, RgbaPicture picture) {
+    static Path png(String name, RgbaPicture picture) throws IOException {
         return WebpTestSupport.scratch(name + ".png", com.github.auties00.smalt.image.png.PngEncoder.encode(picture));
     }
 
@@ -167,7 +167,7 @@ class WebpEncoderModesTest {
         return (file[25 + (index >> 3)] >> (index & 7)) & 1;
     }
 
-    static byte[] cwebp(Path input, String flags) {
+    static byte[] cwebp(Path input, String flags) throws IOException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var out = WebpTestSupport.scratchPath("modes-" + WebpTestSupport.SCRATCH_COUNTER.incrementAndGet() + ".webp");
         var arguments = new ArrayList<>(List.of("-quiet"));
@@ -177,12 +177,12 @@ class WebpEncoderModesTest {
         return WebpTestSupport.readFile(out);
     }
 
-    static void assertSameAsCwebp(Image image, String flags, WebpEncoderOptions options) {
+    static void assertSameAsCwebp(Image image, String flags, WebpEncoderOptions options) throws IOException {
         assertSameAsCwebp(image.toString(), image.file(), image.picture(), flags, options);
     }
 
     static void assertSameAsCwebp(String name, Path input, RgbaPicture picture, String flags,
-                                  WebpEncoderOptions options) {
+                                  WebpEncoderOptions options) throws IOException {
         var expected = cwebp(input, flags);
         var actual = WebpEncoder.encode(picture, options);
         var length = Math.min(expected.length, actual.length);
@@ -256,14 +256,14 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "cwebp {0}")
         @MethodSource("com.github.auties00.smalt.image.webp.WebpEncoderModesTest#lossyModes")
         @DisplayName("write cwebp's bytes for an opaque picture")
-        void opaque(String flags, WebpEncoderOptions options) {
+        void opaque(String flags, WebpEncoderOptions options) throws IOException {
             assertSameAsCwebp(Image.OPAQUE, flags, options);
         }
 
         @ParameterizedTest(name = "cwebp {0}")
         @MethodSource("com.github.auties00.smalt.image.webp.WebpEncoderModesTest#lossyModes")
         @DisplayName("write cwebp's bytes, VP8X and ALPH included, for a picture with alpha")
-        void alpha(String flags, WebpEncoderOptions options) {
+        void alpha(String flags, WebpEncoderOptions options) throws IOException {
             assertSameAsCwebp(Image.ALPHA, flags, options);
         }
 
@@ -282,7 +282,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "cwebp {0}")
         @MethodSource("largeModes")
         @DisplayName("write cwebp's bytes on a picture large enough for the multi-threaded loops")
-        void large(String flags, WebpEncoderOptions options) {
+        void large(String flags, WebpEncoderOptions options) throws IOException {
             assertSameAsCwebp(Image.LARGE, flags, options);
         }
 
@@ -317,7 +317,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("ignore sharp conversion and dithering for pictures already in the lossy layout")
-        void yuvInput() {
+        void yuvInput() throws IOException {
             var yuv = YuvConverter.fromRgba(WebpTestSupport.tightRgba(Image.OPAQUE.picture()), Image.OPAQUE.width * 4,
                     Image.OPAQUE.width, Image.OPAQUE.height, false, MediaLimits.DEFAULT);
             var plain = WebpEncoder.encode(yuv, WebpEncoderOptions.defaults());
@@ -327,7 +327,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("change the bytes for every lossy knob, so none of them is ignored")
-        void knobsMatter() {
+        void knobsMatter() throws IOException {
             var picture = Image.OPAQUE.picture();
             var base = WebpEncoder.encode(picture, WebpEncoderOptions.defaults());
             var variants = List.of(
@@ -421,7 +421,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0} dB, method {1}")
         @MethodSource("targets")
         @DisplayName("converges to the target, measured on the unfiltered Y'CbCr")
-        void converges(int target, int method) {
+        void converges(int target, int method) throws IOException {
             var picture = Image.OPAQUE.picture();
             var source = YuvConverter.fromRgba(WebpTestSupport.tightRgba(picture), picture.width() * 4, picture.width(),
                     picture.height(), false, MediaLimits.DEFAULT);
@@ -442,7 +442,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("grows the file as the target rises")
-        void monotonic() {
+        void monotonic() throws IOException {
             var picture = Image.OPAQUE.picture();
             var previous = 0;
             for (var target : new int[]{30, 34, 38, 42, 46}) {
@@ -454,7 +454,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("passes without a target refine the probabilities and keep the quality")
-        void passesWithoutTarget() {
+        void passesWithoutTarget() throws IOException {
             var picture = Image.OPAQUE.picture();
             var one = WebpEncoder.encode(picture, WebpEncoderOptions.defaults());
             var three = WebpEncoder.encode(picture, WebpEncoderOptions.builder().passes(3).build());
@@ -491,7 +491,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0} cwebp {1}")
         @MethodSource("nearLosslessModes")
         @DisplayName("writes cwebp's bytes")
-        void sameAsCwebp(Image image, String flags, WebpEncoderOptions options) {
+        void sameAsCwebp(Image image, String flags, WebpEncoderOptions options) throws IOException {
             assertSameAsCwebp(image, flags, options);
         }
 
@@ -578,7 +578,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("level 100 is plain lossless coding and level 0 shrinks a noisy picture")
-        void levels() {
+        void levels() throws IOException {
             var picture = Image.OPAQUE.picture();
             var lossless = WebpEncoder.encode(picture, WebpEncoderOptions.lossless());
             assertArrayEquals(lossless, WebpEncoder.encode(picture, WebpEncoderOptions.lossless().toBuilder()
@@ -591,7 +591,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("lossy coding ignores the near-lossless level")
-        void lossyIgnores() {
+        void lossyIgnores() throws IOException {
             var picture = Image.OPAQUE.picture();
             assertArrayEquals(WebpEncoder.encode(picture, WebpEncoderOptions.defaults()),
                     WebpEncoder.encode(picture, WebpEncoderOptions.builder().nearLossless(20).build()));

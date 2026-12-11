@@ -176,7 +176,7 @@ class TranscodeTargetsTest {
      * Returns the display indices, at 30 frames per second, of the key frames ffprobe reports in the
      * first video stream.
      */
-    static TreeSet<Integer> probeKeyframes(Path file) {
+    static TreeSet<Integer> probeKeyframes(Path file) throws IOException {
         var csv = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error", "-select_streams",
                 "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", file.toString())), StandardCharsets.UTF_8);
         var result = new TreeSet<Integer>();

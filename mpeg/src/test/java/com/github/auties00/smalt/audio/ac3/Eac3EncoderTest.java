@@ -21,7 +21,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -57,14 +56,10 @@ class Eac3EncoderTest {
         return packets;
     }
 
-    private Path write(String name, byte[] data) {
-        try {
-            var path = directory.resolve(name);
-            Files.write(path, data);
-            return path;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        var path = directory.resolve(name);
+        Files.write(path, data);
+        return path;
     }
 
     @Nested
@@ -578,7 +573,7 @@ class Eac3EncoderTest {
      * its channels ({@code 7.1(FL+FR+...)}, or the names alone), while a standard one is only named (ffmpeg 8 names
      * the channels of map 0x0014 {@code 5.1.4}) and is looked up in {@code ffmpeg -layouts}.
      */
-    static List<Speaker> ffmpegSpeakers(String probe) {
+    static List<Speaker> ffmpegSpeakers(String probe) throws IOException {
         var matcher = Pattern.compile("\"channel_layout\": \"([^\"]*)\"").matcher(probe);
         assertTrue(matcher.find(), probe);
         var layout = matcher.group(1);

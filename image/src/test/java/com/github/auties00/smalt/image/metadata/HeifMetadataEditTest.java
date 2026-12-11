@@ -438,7 +438,7 @@ class HeifMetadataEditTest {
     @Nested
     @DisplayName("ffmpeg and exiftool")
     class Oracles {
-        static byte[] avif(boolean animated) {
+        static byte[] avif(boolean animated) throws IOException {
             Oracle.assumeEncoder("libaom-av1");
             if (animated) {
                 return Fixtures.read(Fixtures.testVideo("avif", 64, 64, 0.2,
@@ -455,7 +455,7 @@ class HeifMetadataEditTest {
         }
 
         /** Decodes the frames of the track, the second video stream ffmpeg exposes after the primary item. */
-        static byte[] track(java.nio.file.Path file) {
+        static byte[] track(java.nio.file.Path file) throws IOException {
             return Oracle.run(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1), List.of("-v", "error", "-i",
                     file.toString(), "-map", "0:v:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"));
         }

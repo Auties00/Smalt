@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.testkit.Oracle;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +51,7 @@ record MediaProbe(List<StreamInfo> streams) {
      * @param file the file
      * @return the description
      */
-    static MediaProbe of(Path file) {
+    static MediaProbe of(Path file) throws IOException {
         var text = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), List.of("-v", "error",
                 "-show_entries", "stream=index,codec_type,codec_name,start_time,duration,width,height,sample_rate,channels:stream_side_data=rotation",
                 "-of", "compact=p=0", file.toString())), StandardCharsets.UTF_8);
@@ -123,7 +124,7 @@ record MediaProbe(List<StreamInfo> streams) {
      * @param index the stream index
      * @return the frame count
      */
-    private static long countFrames(Path file, int index) {
+    private static long countFrames(Path file, int index) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), List.of("-v", "error",
                 "-count_frames", "-select_streams", Integer.toString(index), "-show_entries", "stream=nb_read_frames",
                 "-of", "csv=p=0", file.toString())), StandardCharsets.UTF_8).trim();
@@ -138,7 +139,7 @@ record MediaProbe(List<StreamInfo> streams) {
      * @param channels the channel count
      * @return the sample count
      */
-    private static long countSamples(Path file, int index, int channels) {
+    private static long countSamples(Path file, int index, int channels) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:" + index, "-f", "f32le", "-"));
         return raw.length / 4L / Math.max(1, channels);
@@ -150,7 +151,7 @@ record MediaProbe(List<StreamInfo> streams) {
      * @param file the file
      * @return the samples
      */
-    static float[] monoSamples(Path file) {
+    static float[] monoSamples(Path file) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:a:0", "-ac", "1", "-f", "f32le", "-"));
         var samples = new float[raw.length / 4];

@@ -134,7 +134,7 @@ final class AvifReference {
     /**
      * Decodes one AV1 temporal unit with ffmpeg.
      */
-    static Planes decode(byte[] payload, int width, int height, ChromaFormat format, int depth) {
+    static Planes decode(byte[] payload, int width, int height, ChromaFormat format, int depth) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), ivf(payload, width, height),
                 List.of("-v", "error", "-f", "ivf", "-i", "pipe:0", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt",
                         pixelFormat(format, depth), "-"));
@@ -161,7 +161,7 @@ final class AvifReference {
     /**
      * Returns whether ffprobe reports an AV1 temporal unit as limited range.
      */
-    static boolean isLimitedRange(byte[] payload, int width, int height) {
+    static boolean isLimitedRange(byte[] payload, int width, int height) throws IOException {
         var report = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), ivf(payload, width, height),
                 List.of("-v", "error", "-f", "ivf", "-i", "pipe:0", "-show_entries", "stream=color_range", "-of", "csv=p=0")));
         return report.trim().equals("tv") || report.trim().equals("unknown");

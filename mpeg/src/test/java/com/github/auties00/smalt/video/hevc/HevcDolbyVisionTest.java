@@ -34,7 +34,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -66,7 +65,7 @@ class HevcDolbyVisionTest {
     private record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    private static Stream read(String name) throws InterruptedException {
+    private static Stream read(String name) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(SAMPLES.resolve(name))))) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packets = new ArrayList<Packet>();
@@ -74,8 +73,6 @@ class HevcDolbyVisionTest {
                 packets.add(packet);
             }
             return new Stream(track, packets);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -270,7 +267,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("is refused by the decoder itself at its first RPU when only the bitstream declares it")
-        void inBand() throws InterruptedException {
+        void inBand() throws IOException, InterruptedException {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var plain = stream.track().toBuilder().noDolbyVision().build();
             try (var decoder = new HevcDecoder(plain)) {

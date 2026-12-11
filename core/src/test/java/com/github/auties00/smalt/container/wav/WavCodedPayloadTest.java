@@ -174,7 +174,7 @@ class WavCodedPayloadTest {
         return packets.stream().map(ProbedPacket::of).toList();
     }
 
-    static Path tone(String extension, int rate, int channels, double seconds, String... options) {
+    static Path tone(String extension, int rate, int channels, double seconds, String... options) throws IOException {
         return Fixtures.tone(extension, 440, rate, channels, seconds, List.of(options));
     }
 
@@ -186,11 +186,11 @@ class WavCodedPayloadTest {
     @Nested
     @DisplayName("IEC 61937 bursts")
     class Iec61937 {
-        static Path raw(String codec) {
+        static Path raw(String codec) throws IOException {
             return tone(codec, 48000, 2, 1.5, "-c:a", codec, "-b:a", "192k");
         }
 
-        static byte[] spdif(Path raw) {
+        static byte[] spdif(Path raw) throws IOException {
             return Fixtures.read(Fixtures.ffmpeg("spdif", List.of("-i", raw.toString()), List.of("-c", "copy", "-f", "spdif")));
         }
 
@@ -308,13 +308,14 @@ class WavCodedPayloadTest {
     @Nested
     @DisplayName("IEC 61937 bursts of MPEG audio and AAC")
     class Iec61937Families {
-        static Path encode(String extension, int rate, String layout, double seconds, String... options) {
+        static Path encode(String extension, int rate, String layout, double seconds, String... options)
+                throws IOException {
             var source = "aevalsrc=exprs=0.4*sin(2*PI*440*t)+0.1*sin(2*PI*1500*t)+0.05*(random(0)-0.5):c=" + layout
                     + ":s=" + rate + ":d=" + seconds;
             return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", source), List.of(options));
         }
 
-        static byte[] spdif(Path raw, String... options) {
+        static byte[] spdif(Path raw, String... options) throws IOException {
             var output = new ArrayList<>(List.of("-c", "copy", "-f", "spdif"));
             output.addAll(List.of(options));
             return Fixtures.read(Fixtures.ffmpeg("spdif", List.of("-i", raw.toString()), output));
@@ -513,7 +514,7 @@ class WavCodedPayloadTest {
             }
         }
 
-        static Path dts(String layout) {
+        static Path dts(String layout) throws IOException {
             return encode("dts", 48000, layout, 1.5, "-strict", "-2", "-c:a", "dca");
         }
 
@@ -593,7 +594,7 @@ class WavCodedPayloadTest {
     @Nested
     @DisplayName("DTS frames")
     class DtsFrames {
-        static byte[] remuxed(Path raw) {
+        static byte[] remuxed(Path raw) throws IOException {
             return Fixtures.read(Fixtures.ffmpeg("wav", List.of("-i", raw.toString()), List.of("-c", "copy")));
         }
 
@@ -842,7 +843,7 @@ class WavCodedPayloadTest {
     @Nested
     @DisplayName("AAC")
     class Aac {
-        static byte[] adts() {
+        static byte[] adts() throws IOException {
             return Fixtures.read(tone("aac", 44100, 2, 1.0, "-c:a", "aac", "-b:a", "96k"));
         }
 
@@ -883,7 +884,7 @@ class WavCodedPayloadTest {
                     "a LOAS frame without a StreamMuxConfig");
         }
 
-        static byte[] latm(int channels, double seconds) {
+        static byte[] latm(int channels, double seconds) throws IOException {
             return Fixtures.read(tone("latm", 44100, channels, seconds, "-c:a", "aac", "-b:a", "96k"));
         }
 
@@ -976,7 +977,8 @@ class WavCodedPayloadTest {
         }
 
         /** Encodes the source with ffmpeg's AAC encoder; WAVE and ADTS outputs of one encode hold the same blocks. */
-        static byte[] encode(String extension, String profile, int rate, int channels, String bitrate, String extra) {
+        static byte[] encode(String extension, String profile, int rate, int channels, String bitrate, String extra)
+                throws IOException {
             var options = new ArrayList<>(List.of("-strict", "-2", "-c:a", "aac", "-profile:a", profile, "-b:a", bitrate));
             if (!extra.isBlank()) {
                 options.addAll(List.of(extra.trim().split(" ")));
@@ -985,7 +987,7 @@ class WavCodedPayloadTest {
                     options));
         }
 
-        static byte[] stereo(String extension) {
+        static byte[] stereo(String extension) throws IOException {
             return encode(extension, "aac_low", 44100, 2, "128k", "");
         }
 
@@ -1397,7 +1399,7 @@ class WavCodedPayloadTest {
                     .build();
         }
 
-        static Path ogg() {
+        static Path ogg() throws IOException {
             return tone("opus", 48000, 2, 1.3, "-c:a", "libopus", "-b:a", "48k", "-frame_duration", "20");
         }
 

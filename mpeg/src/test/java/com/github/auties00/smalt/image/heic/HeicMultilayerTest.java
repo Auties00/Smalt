@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -299,7 +298,7 @@ class HeicMultilayerTest {
 
         @Test
         @DisplayName("damaged files built around layered items fail only with media exceptions")
-        void damaged() {
+        void damaged() throws IOException {
             var unit = HevcAccessUnit.first(stream("shvc-2x-ld.hevc"));
             var builder = heic();
             var base = baseItem(builder, unit, 64, 48);
@@ -416,15 +415,13 @@ class HeicMultilayerTest {
         }
     }
 
-    private static byte[] stream(String name) {
+    private static byte[] stream(String name) throws IOException {
         try (var input = HeicMultilayerTest.class.getResourceAsStream(VECTORS + name)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static String expectedMd5(String name, int layer) {
+    private static String expectedMd5(String name, int layer) throws IOException {
         var table = new String(stream("multilayer.tsv"), StandardCharsets.US_ASCII);
         for (var line : table.split("\n")) {
             var columns = line.strip().split("\t");

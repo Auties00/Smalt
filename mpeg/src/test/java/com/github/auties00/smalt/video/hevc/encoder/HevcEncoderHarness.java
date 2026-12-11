@@ -19,7 +19,6 @@ import com.github.auties00.smalt.video.hevc.HevcDecoderOptions;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -35,7 +34,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * (which checks the decoded picture hashes the streams carry) and with ffmpeg, and sample comparisons.
  */
 final class HevcEncoderHarness {
-    private static final Path WORK = Scratch.directory("hevcenc-work");
+    private static Path work;
+
+    private static synchronized Path work() throws IOException {
+        if (work == null) {
+            work = Scratch.directory("hevcenc-work");
+        }
+        return work;
+    }
 
     private HevcEncoderHarness() {
         throw new AssertionError();
@@ -343,22 +349,18 @@ final class HevcEncoderHarness {
     }
 
     /** Writes a file of the work directory. */
-    static Path write(String name, byte[] data) {
-        try {
-            Files.createDirectories(WORK);
-            var file = WORK.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, byte[] data) throws IOException {
+        Files.createDirectories(work());
+        var file = work().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /**
      * Decodes an Annex B stream with ffmpeg's HEVC decoder, which checks the MD5 decoded picture hashes, and fails
      * on any decoder message.
      */
-    static byte[] ffmpeg(String name, byte[] annexB, String pixelFormat) {
+    static byte[] ffmpeg(String name, byte[] annexB, String pixelFormat) throws IOException {
         return ffmpeg(name, annexB, pixelFormat, List.of());
     }
 
@@ -367,11 +369,12 @@ final class HevcEncoderHarness {
      * substreams of a slice in parallel from the slice header's entry points, checks the MD5 decoded picture
      * hashes, and fails on any decoder message.
      */
-    static byte[] ffmpegWavefront(String name, byte[] annexB, String pixelFormat) {
+    static byte[] ffmpegWavefront(String name, byte[] annexB, String pixelFormat) throws IOException {
         return ffmpeg(name, annexB, pixelFormat, List.of("-threads", "4", "-thread_type", "slice"));
     }
 
-    private static byte[] ffmpeg(String name, byte[] annexB, String pixelFormat, List<String> decoderOptions) {
+    private static byte[] ffmpeg(String name, byte[] annexB, String pixelFormat, List<String> decoderOptions)
+            throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = write(name + ".hevc", annexB);
         var arguments = new ArrayList<>(List.of("-v", "error", "-err_detect", "crccheck+explode"));

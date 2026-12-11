@@ -23,7 +23,6 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -51,7 +50,7 @@ class JpegLosslessTest {
         }
     }
 
-    static List<Fixture> fixtures() {
+    static List<Fixture> fixtures() throws IOException {
         var fixtures = new ArrayList<Fixture>();
         try (var reader = new BufferedReader(new InputStreamReader(
                 JpegLosslessTest.class.getResourceAsStream(BASE + "lossless-md5.csv"), StandardCharsets.US_ASCII))) {
@@ -64,21 +63,17 @@ class JpegLosslessTest {
                 fixtures.add(new Fixture(f[0], Integer.parseInt(f[1]), Integer.parseInt(f[2]),
                         JpegColorSpace.valueOf(f[3]), Integer.parseInt(f[4]), f[8]));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return fixtures;
     }
 
-    static List<Fixture> wideFixtures() {
+    static List<Fixture> wideFixtures() throws IOException {
         return fixtures().stream().filter(fixture -> fixture.precision() > 8).toList();
     }
 
-    static byte[] resource(String file) {
+    static byte[] resource(String file) throws IOException {
         try (var input = JpegLosslessTest.class.getResourceAsStream(BASE + "lossless/" + file)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -314,7 +309,7 @@ class JpegLosslessTest {
         @ParameterizedTest(name = "precision {0}")
         @ValueSource(ints = {0, 1, 17})
         @DisplayName("a precision outside 2 to 16 is malformed")
-        void precision(int precision) {
+        void precision(int precision) throws IOException {
             var jpeg = resource("61x43-gray-p8-psv1.jpg");
             jpeg[indexOf(jpeg, 0xC3) + 4] = (byte) precision;
             assertThrows(MediaException.Malformed.class, () -> decode(jpeg, WIDE));
@@ -322,7 +317,7 @@ class JpegLosslessTest {
 
         @Test
         @DisplayName("the coefficient path rejects lossless frames")
-        void dctOnly() {
+        void dctOnly() throws IOException {
             var jpeg = resource("61x43-gray-p8-psv1.jpg");
             var reader = new JpegReader(jpeg, 0, jpeg.length, com.github.auties00.smalt.MediaLimits.DEFAULT);
             assertEquals("jpeg lossless", assertThrows(MediaException.Unsupported.Feature.class,

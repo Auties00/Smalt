@@ -5,7 +5,6 @@ import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,19 +38,19 @@ final class PngOracles {
         return Files.isRegularFile(IMAGE_IO_DUMP) && ProcessHandle.current().info().command().isPresent();
     }
 
-    static Path file(String what, byte[] png) {
+    static Path file(String what, byte[] png) throws IOException {
         return RasterTesting.write("oracle-" + FILES.incrementAndGet() + "-" + what.replaceAll("[^A-Za-z0-9]", "_")
                 + ".png", png);
     }
 
     /** Returns the chunk lines libpng reports, warnings included as {@code warning ...} lines. */
-    static List<String> libpngInfo(byte[] png) {
+    static List<String> libpngInfo(byte[] png) throws IOException {
         var out = Oracle.run(LIBPNG, Duration.ofMinutes(1), null, List.of("info", file("info", png).toString()));
         return new String(out, StandardCharsets.US_ASCII).lines().toList();
     }
 
     /** Returns libpng's RGBA expansion: 8-bit samples, or big-endian 16-bit samples for 16-bit images. */
-    static byte[] libpngPixels(byte[] png) {
+    static byte[] libpngPixels(byte[] png) throws IOException {
         return Oracle.run(LIBPNG, Duration.ofMinutes(1), null, List.of("pixels", file("pixels", png).toString()));
     }
 
@@ -65,7 +64,7 @@ final class PngOracles {
     }
 
     /** Reads PNG datastreams with ImageIO in one JVM. */
-    static List<ImageIoResult> imageIo(List<byte[]> pngs) {
+    static List<ImageIoResult> imageIo(List<byte[]> pngs) throws IOException {
         var paths = new ArrayList<Path>();
         for (var png : pngs) {
             paths.add(file("imageio", png).toAbsolutePath());
@@ -93,8 +92,6 @@ final class PngOracles {
                         Files.readAllBytes(Path.of(path + ".imageio.rgba16"))));
             }
             return results;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
@@ -102,7 +99,7 @@ final class PngOracles {
     }
 
     /** Returns ffmpeg's decode of a datastream in a raw pixel format, such as rgba or rgba64le. */
-    static byte[] ffmpeg(byte[] png, String pixelFormat) {
+    static byte[] ffmpeg(byte[] png, String pixelFormat) throws IOException {
         return RasterTesting.ffmpegFrames(file("ffmpeg", png), pixelFormat);
     }
 }

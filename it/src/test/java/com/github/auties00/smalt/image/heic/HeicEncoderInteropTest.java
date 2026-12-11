@@ -20,7 +20,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -42,7 +41,14 @@ class HeicEncoderInteropTest {
     /** The readers' RGB conversion differs from Smalt's in rounding and chroma upsampling. */
     private static final Tolerance RGB = Tolerance.psnr(32);
 
-    private static final Path DIRECTORY = Scratch.directory("heic-interop");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("heic-interop");
+        }
+        return directory;
+    }
 
     /** The encoder outputs the readers are given. */
     enum Sample {
@@ -82,7 +88,7 @@ class HeicEncoderInteropTest {
                     options.build());
         }
 
-        Path save() {
+        Path save() throws IOException {
             return HeicEncoderInteropTest.save(name().toLowerCase(Locale.ROOT) + ".heic", encode());
         }
     }
@@ -121,12 +127,8 @@ class HeicEncoderInteropTest {
         return Rgba16Picture.of(width, height, width * 4, pixels, alpha);
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            return Files.write(DIRECTORY.resolve(name), data);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        return Files.write(directory().resolve(name), data);
     }
 
     /** Returns the tight 8-bit RGBA samples of a picture. */
@@ -174,8 +176,8 @@ class HeicEncoderInteropTest {
         }
 
         /** Decodes a HEIC file to a PNG file with libheif's decoder, failing on a non-zero exit. */
-        private static Path decode(Path input) {
-            var png = DIRECTORY.resolve(input.getFileName() + "-libheif.png");
+        private static Path decode(Path input) throws IOException {
+            var png = directory().resolve(input.getFileName() + "-libheif.png");
             var result = Oracle.execute(decoder(), Duration.ofMinutes(1), null, List.of(input.toString(),
                     png.toString()));
             assertEquals(0, result.exitCode(), result.stderr());
@@ -256,7 +258,7 @@ class HeicEncoderInteropTest {
             var os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             Skip.unless(os.startsWith("mac"), "platform:macos", "sips is part of macOS");
             var path = sample.save();
-            var png = DIRECTORY.resolve(sample.name().toLowerCase(Locale.ROOT) + "-sips.png");
+            var png = directory().resolve(sample.name().toLowerCase(Locale.ROOT) + "-sips.png");
             var result = Oracle.execute(Path.of("/usr/bin/sips"), Duration.ofMinutes(1), null, List.of("-s", "format",
                     "png", path.toString(), "--out", png.toString()));
             assertEquals(0, result.exitCode(), result.stderr());

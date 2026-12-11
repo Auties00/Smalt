@@ -27,7 +27,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -135,11 +134,9 @@ class MjpegDecoderTest {
         assertNull(new MjpegDecoder().track());
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var input = MjpegDecoderTest.class.getResourceAsStream(name)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

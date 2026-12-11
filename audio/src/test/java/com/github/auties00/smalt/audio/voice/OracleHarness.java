@@ -3,7 +3,6 @@ package com.github.auties00.smalt.audio.voice;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -51,7 +50,7 @@ final class OracleHarness {
                 || options.levelControl().map(LevelControlOptions::inputVolumeController).orElse(false);
     }
 
-    static Result run(VoiceProcessorOptions options, RateScenarios.Streams streams) {
+    static Result run(VoiceProcessorOptions options, RateScenarios.Streams streams) throws IOException {
         var result = run(options, streams, false);
         if (result.maxDifference() != 0 || result.statisticsMismatches() != 0 || result.levelMismatches() != 0) {
             return run(options, streams, true);
@@ -59,7 +58,8 @@ final class OracleHarness {
         return result;
     }
 
-    private static Result run(VoiceProcessorOptions options, RateScenarios.Streams streams, boolean interpreted) {
+    private static Result run(VoiceProcessorOptions options, RateScenarios.Streams streams, boolean interpreted)
+            throws IOException {
         var mobile = options.echoCancellation() == EchoCancellation.MOBILE;
         var analog = needsAnalogLevel(options);
         var delay = mobile ? MOBILE_DELAY_MS : 0;
@@ -203,7 +203,7 @@ final class OracleHarness {
     /**
      * Reads a golden digest file: one {@code key digest} pair per line, {@code #} comments.
      */
-    static Map<String, String> loadGoldens(String resource) {
+    static Map<String, String> loadGoldens(String resource) throws IOException {
         var goldens = new LinkedHashMap<String, String>();
         try (var in = OracleHarness.class.getResourceAsStream(resource)) {
             if (in == null) {
@@ -218,8 +218,6 @@ final class OracleHarness {
                 var separator = line.lastIndexOf(' ');
                 goldens.put(line.substring(0, separator), line.substring(separator + 1));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return goldens;
     }

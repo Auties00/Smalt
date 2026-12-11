@@ -451,7 +451,7 @@ public final class ThirdPartyDemux {
      * @param file the file
      * @return the side data fields, by stream index
      */
-    public static Map<Integer, Map<String, String>> sideData(Path file) {
+    public static Map<Integer, Map<String, String>> sideData(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "stream=index:stream_side_data", "-of", "flat", file.toString())),

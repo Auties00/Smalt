@@ -6,6 +6,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
 import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderSpeed;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,7 +30,7 @@ class StreamPropertiesTest {
         return matcher.find() ? matcher.group(1).trim() : null;
     }
 
-    private static String probe(EncoderHarness.Encoded encoded, String name) {
+    private static String probe(EncoderHarness.Encoded encoded, String name) throws IOException {
         var file = EncoderHarness.write(name + ".264", encoded.annexB());
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error", "-print_format",
                 "json", "-show_streams", "-show_frames", "-f", "h264", file.toString())));

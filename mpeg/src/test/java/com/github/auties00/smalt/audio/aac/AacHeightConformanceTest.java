@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Tolerance;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -27,12 +28,12 @@ class AacHeightConformanceTest {
     private static final List<String> CHANNELS = List.of("f00:FRONT_CENTER", "f01:FRONT_LEFT", "f02:FRONT_RIGHT",
             "b00:BACK_LEFT", "b01:BACK_RIGHT", "l00:LOW_FREQUENCY", "fh01:TOP_FRONT_LEFT", "fh02:TOP_FRONT_RIGHT");
 
-    private static Path member(Conformance.Archive archive, String name) {
+    private static Path member(Conformance.Archive archive, String name) throws IOException {
         return archive.member(archive.members().stream().filter(path -> path.endsWith("/" + name)).findFirst()
                 .orElseThrow(() -> new AssertionError(name + " is not in " + archive.name())));
     }
 
-    private static AacTestSupport.Stream stream(String name) {
+    private static AacTestSupport.Stream stream(String name) throws IOException {
         return AacTestSupport.parseMp4(Fixtures.read(member(Conformance.archive("mpeg4audio-aac-height-streams"), name + ".mp4")));
     }
 

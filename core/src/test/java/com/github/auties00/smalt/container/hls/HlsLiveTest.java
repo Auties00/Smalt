@@ -41,6 +41,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -674,25 +675,25 @@ class HlsLiveTest {
         }
 
         @Test
-        @DisplayName("fail with an I/O error, the thread still interrupted, when the wait for a reload is interrupted")
+        @DisplayName("propagate the InterruptedException of the wait for a reload")
         void interrupted() throws IOException, InterruptedException {
             var recording = record(PackagingOptions.hls().toBuilder().presentation(PackagingOptions.Presentation.LIVE)
                     .windowSegments(1000).build());
             var playlist = recording.mediaPlaylists().getFirst();
             var server = new Server(recording.files(), recording.versions(), 0, 1);
+            var interrupt = new InterruptedException();
             HlsDemuxerOptions.Sleeper interrupting = duration -> {
-                throw new InterruptedException();
+                throw interrupt;
             };
             try (var demuxer = HlsDemuxer.open(playlist, DemuxerOptions.builder().dataReferences(server).build(),
                     HlsDemuxerOptions.builder().followLive(true).liveFromFirstSegment(true).sleeper(interrupting)
                             .build())) {
-                var failure = assertThrows(IOException.class, () -> {
+                var failure = assertThrows(InterruptedException.class, () -> {
                     while (demuxer.read() != null) {
                         // read until the first reload
                     }
                 });
-                assertTrue(failure.getCause() instanceof java.io.InterruptedIOException);
-                assertTrue(Thread.interrupted(), "the interrupt is kept");
+                assertSame(interrupt, failure, "neither wrapped nor replaced");
             }
         }
     }

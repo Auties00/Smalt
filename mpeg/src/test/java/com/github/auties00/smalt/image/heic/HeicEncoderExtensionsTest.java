@@ -39,7 +39,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -68,7 +67,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HeicEncoderExtensionsTest {
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
-    private static final Path DIRECTORY = Scratch.directory("heic-encoder-extensions");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("heic-encoder-extensions");
+        }
+        return directory;
+    }
 
     /** The codecs, chroma formats and depths of the format matrix. */
     static Stream<Arguments> formats() {
@@ -139,7 +145,7 @@ class HeicEncoderExtensionsTest {
      * Decodes a 4:4:4 stream of the identity matrix, which ffmpeg outputs as planar G, B and R, the planes of the
      * stream, rather than converting it to Y'CbCr.
      */
-    static Planes gbr(String demuxer, byte[] stream, int width, int height, int depth) {
+    static Planes gbr(String demuxer, byte[] stream, int width, int height, int depth) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), stream, List.of("-v", "error", "-f", demuxer,
                 "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", depth == 8 ? "gbrp" : "gbrp" + depth + "le", "-"));
         var bytes = depth == 8 ? 1 : 2;
@@ -156,12 +162,8 @@ class HeicEncoderExtensionsTest {
         return new Planes(width, height, ChromaFormat.YUV444, depth, planes);
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            return Files.write(DIRECTORY.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        return Files.write(directory().resolve(name), data);
     }
 
     /** Returns a 12-bit planar picture of a chroma format holding noise over a gradient. */

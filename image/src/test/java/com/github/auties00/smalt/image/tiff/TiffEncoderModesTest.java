@@ -202,7 +202,7 @@ class TiffEncoderModesTest {
     }
 
     /** The RGBA libtiff's TIFFReadRGBAImage produces, or a failure when it cannot read the file. */
-    static byte[] libtiffRgba(byte[] file) {
+    static byte[] libtiffRgba(byte[] file) throws IOException {
         var rgba = LibTiff.rgba(file);
         assertNotNull(rgba, "libtiff cannot read the file");
         return rgba;
@@ -212,7 +212,7 @@ class TiffEncoderModesTest {
      * The raw samples libtiff decompresses (tiffcp to uncompressed data, keeping the planar
      * configuration and the tiles, in the host byte order), strip or tile after strip or tile.
      */
-    static byte[] libtiffSamples(byte[] file) {
+    static byte[] libtiffSamples(byte[] file) throws IOException {
         var plain = LibTiff.tiffcp(file, List.of("-c", "none"));
         var out = new ByteArrayOutputStream();
         for (var chunk : chunks(plain)) {

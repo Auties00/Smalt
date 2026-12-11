@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.matroska;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.DemuxAssertions;
@@ -32,13 +33,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.zip.Deflater;
 
 import static com.github.auties00.smalt.container.matroska.EbmlWriter.binary;
@@ -63,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MatroskaDemuxer")
 class MatroskaDemuxerTest {
-    record Case(String name, Supplier<Path> file) {
+    record Case(String name, Throwing.Supplier<Path> file) {
         @Override
         public String toString() {
             return name;
@@ -83,7 +82,7 @@ class MatroskaDemuxerTest {
         return List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=" + rate + ":duration=" + seconds);
     }
 
-    static Path h264Aac(String extension, boolean bFrames) {
+    static Path h264Aac(String extension, boolean bFrames) throws IOException {
         return Fixtures.ffmpeg(extension, both(2), List.of("-c:v", "libx264", "-preset", "veryfast", "-g", "15",
                 "-bf", bFrames ? "3" : "0", "-c:a", "aac"));
     }
@@ -433,15 +432,11 @@ class MatroskaDemuxerTest {
         return frames;
     }
 
-    static Path write(String name, byte[] data) {
-        try {
-            var directory = Files.createDirectories(Path.of("target", "matroska-handmade"));
-            var path = directory.resolve(name + ".mka");
-            Files.write(path, data);
-            return path;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, byte[] data) throws IOException {
+        var directory = Files.createDirectories(Path.of("target", "matroska-handmade"));
+        var path = directory.resolve(name + ".mka");
+        Files.write(path, data);
+        return path;
     }
 
     @Nested
@@ -523,7 +518,7 @@ class MatroskaDemuxerTest {
     @Nested
     @DisplayName("content encodings")
     class Encodings {
-        static List<byte[]> mp3Frames() {
+        static List<byte[]> mp3Frames() throws IOException {
             var mp3 = Fixtures.read(Fixtures.ffmpeg("mp3", audio(44100, 0.5), List.of("-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0",
                     "-id3v2_version", "0")));
             var frames = new ArrayList<byte[]>();
@@ -684,7 +679,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("rejects a damaged bzlib or LZO1X frame as malformed")
-        void damagedFrames() {
+        void damagedFrames() throws IOException {
             for (var algorithm : new int[]{1, 2}) {
                 var vector = CompressVectors.named(algorithm == 1 ? "bzip2" : "lzo", algorithm == 1 ? "frame-00.bz2"
                         : "frame-00.lzo");

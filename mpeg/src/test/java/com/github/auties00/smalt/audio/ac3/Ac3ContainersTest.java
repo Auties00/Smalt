@@ -27,7 +27,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,17 +48,13 @@ class Ac3ContainersTest {
     @TempDir
     Path directory;
 
-    private Path write(String name, byte[] data) {
-        try {
-            var path = directory.resolve(name);
-            Files.write(path, data);
-            return path;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        var path = directory.resolve(name);
+        Files.write(path, data);
+        return path;
     }
 
-    private static byte[] read(Path path) {
+    private static byte[] read(Path path) throws IOException {
         return Ac3TestSupport.read(path);
     }
 
@@ -176,20 +171,16 @@ class Ac3ContainersTest {
     }
 
     /** Returns num_dep_sub of the first independent substream of the dec3 box of an MP4 file (ETSI TS 102 366 F.6). */
-    static int dependentSubstreams(Path file) {
-        try {
-            var bytes = Files.readAllBytes(file);
-            for (var i = 4; i + 9 < bytes.length; i++) {
-                if (bytes[i] == 'd' && bytes[i + 1] == 'e' && bytes[i + 2] == 'c' && bytes[i + 3] == '3') {
-                    // data_rate(13) num_ind_sub(3), fscod(2) bsid(5) reserved(1) asvc(1) bsmod(3) acmod(3)
-                    // lfeon(1), reserved(3) num_dep_sub(4) ...
-                    return (bytes[i + 8] >> 1) & 0xF;
-                }
+    static int dependentSubstreams(Path file) throws IOException {
+        var bytes = Files.readAllBytes(file);
+        for (var i = 4; i + 9 < bytes.length; i++) {
+            if (bytes[i] == 'd' && bytes[i + 1] == 'e' && bytes[i + 2] == 'c' && bytes[i + 3] == '3') {
+                // data_rate(13) num_ind_sub(3), fscod(2) bsid(5) reserved(1) asvc(1) bsmod(3) acmod(3)
+                // lfeon(1), reserved(3) num_dep_sub(4) ...
+                return (bytes[i + 8] >> 1) & 0xF;
             }
-            throw new AssertionError("no dec3 box in " + file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
+        throw new AssertionError("no dec3 box in " + file);
     }
 
     @Nested

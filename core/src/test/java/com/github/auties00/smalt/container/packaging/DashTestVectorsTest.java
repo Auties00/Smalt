@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -149,7 +148,7 @@ class DashTestVectorsTest {
     }
 
     /** Writes the initialization segment and the first eight media segments of a representation into one file. */
-    private Path join(String presentation, String representation) {
+    private Path join(String presentation, String representation) throws IOException {
         var archive = Conformance.archive("dash-livesim-" + presentation + "-" + representation);
         var members = archive.members();
         var init = members.stream().filter(member -> member.contains("/init.")).findFirst().orElseThrow();
@@ -157,17 +156,13 @@ class DashTestVectorsTest {
                 .sorted(Comparator.comparingInt(DashTestVectorsTest::number)).toList();
         assertEquals(8, media.size(), "media segments " + media);
         var out = new ByteArrayOutputStream();
-        try {
-            out.write(Files.readAllBytes(archive.member(init)));
-            for (var member : media) {
-                out.write(Files.readAllBytes(archive.member(member)));
-            }
-            var file = work.resolve(presentation + "-" + representation + ".mp4");
-            Files.write(file, out.toByteArray());
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        out.write(Files.readAllBytes(archive.member(init)));
+        for (var member : media) {
+            out.write(Files.readAllBytes(archive.member(member)));
         }
+        var file = work.resolve(presentation + "-" + representation + ".mp4");
+        Files.write(file, out.toByteArray());
+        return file;
     }
 
     private static int number(String member) {

@@ -41,7 +41,7 @@ class AacConformanceTest {
     /** The largest sample of the 24-bit reference waveforms. */
     static final double FULL_SCALE = 1 - Math.pow(2, -23);
 
-    static Path file(String name) {
+    static Path file(String name) throws IOException {
         return Mpeg4AudioVectors.file(name);
     }
 

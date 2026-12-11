@@ -13,7 +13,6 @@ import com.github.auties00.smalt.video.VideoFrame;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -30,7 +29,14 @@ import static org.junit.jupiter.api.Assertions.fail;
  * Annex B conversion and strict ffmpeg decoding.
  */
 final class EncoderHarness {
-    private static final Path WORK = Scratch.directory("h264enc-work");
+    private static Path work;
+
+    private static synchronized Path work() throws IOException {
+        if (work == null) {
+            work = Scratch.directory("h264enc-work");
+        }
+        return work;
+    }
 
     private EncoderHarness() {
         throw new AssertionError();
@@ -101,28 +107,20 @@ final class EncoderHarness {
     }
 
     /** Returns a file of the work directory, creating the directory. */
-    static Path workFile(String name) {
-        try {
-            Files.createDirectories(WORK);
-            return WORK.resolve(name);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path workFile(String name) throws IOException {
+        Files.createDirectories(work());
+        return work().resolve(name);
     }
 
-    static Path write(String name, byte[] data) {
-        try {
-            Files.createDirectories(WORK);
-            var file = WORK.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, byte[] data) throws IOException {
+        Files.createDirectories(work());
+        var file = work().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /** Decodes an Annex B stream with ffmpeg, failing on any decoder message. */
-    static byte[] decodeStrict(Path file) {
+    static byte[] decodeStrict(Path file) throws IOException {
         return decodeStrict(file, List.of());
     }
 
@@ -130,7 +128,7 @@ final class EncoderHarness {
      * Decodes an Annex B stream with ffmpeg, failing on any decoder message, with extra global options before
      * the input, such as {@link #EXACT_DECODING}.
      */
-    static byte[] decodeStrict(Path file, List<String> options) {
+    static byte[] decodeStrict(Path file, List<String> options) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var executable = Oracle.find(Oracle.Tool.FFMPEG).orElseThrow();
         var command = new ArrayList<>(List.of(executable.toString(), "-v", "warning"));
@@ -160,8 +158,6 @@ final class EncoderHarness {
                 fail("ffmpeg reported problems decoding " + file + " (exit " + process.exitValue() + "):\n" + messages);
             }
             return output;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
@@ -169,7 +165,7 @@ final class EncoderHarness {
     }
 
     /** Returns the first value of every syntax element ffmpeg's trace_headers filter reports for a stream. */
-    static java.util.Map<String, Long> traceHeaders(Path file) {
+    static java.util.Map<String, Long> traceHeaders(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var executable = Oracle.find(Oracle.Tool.FFMPEG).orElseThrow();
         var command = List.of(executable.toString(), "-v", "trace", "-f", "h264", "-i", file.toString(), "-c", "copy",
@@ -188,8 +184,6 @@ final class EncoderHarness {
                 }
             }
             return values;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
@@ -207,7 +201,7 @@ final class EncoderHarness {
     static final List<String> EXACT_DECODING = List.of("-cpuflags", "0");
 
     /** Asserts that ffmpeg decodes the stream to exactly the encoder's reconstruction. */
-    static void assertBitExact(String name, Encoded encoded) {
+    static void assertBitExact(String name, Encoded encoded) throws IOException {
         assertBitExact(name, encoded, List.of());
     }
 
@@ -215,7 +209,7 @@ final class EncoderHarness {
      * Asserts that ffmpeg, run with extra global options, decodes the stream to exactly the encoder's
      * reconstruction.
      */
-    static void assertBitExact(String name, Encoded encoded, List<String> options) {
+    static void assertBitExact(String name, Encoded encoded, List<String> options) throws IOException {
         var file = write(name + ".264", encoded.annexB());
         var decoded = decodeStrict(file, options);
         var frameSize = encoded.reconstructions().getFirst().length;

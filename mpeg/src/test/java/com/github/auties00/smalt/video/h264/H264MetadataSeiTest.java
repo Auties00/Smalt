@@ -17,6 +17,7 @@ import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
 import com.github.auties00.smalt.video.h264.encoder.H264FieldCoding;
 import com.github.auties00.smalt.video.h264.encoder.H264PacketFormat;
 import com.github.auties00.smalt.video.h264.encoder.H264Profile;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,7 +43,7 @@ class H264MetadataSeiTest {
         return H264SeiTest.decode(stream, H264DecoderOptions.defaults(), new ArrayList<>());
     }
 
-    private static byte[] stream(int frames, String parameters) {
+    private static byte[] stream(int frames, String parameters) throws IOException {
         return Fixtures.read(H264SeiTest.x264("64x64", frames, List.of("-x264-params", parameters)));
     }
 

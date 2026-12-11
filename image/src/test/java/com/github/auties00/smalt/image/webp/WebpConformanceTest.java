@@ -31,13 +31,13 @@ class WebpConformanceTest {
         return IntStream.range(0, 16).mapToObj(i -> "lossless_vec_2_" + i + ".webp");
     }
 
-    static Stream<String> pamListed() {
+    static Stream<String> pamListed() throws IOException {
         var list = LibwebpTestData.md5List();
         return list.keySet().stream().filter(name -> name.endsWith(".webp.pam"))
                 .map(name -> name.substring(0, name.length() - 4)).sorted();
     }
 
-    static Stream<String> pgmListed() {
+    static Stream<String> pgmListed() throws IOException {
         var list = LibwebpTestData.md5List();
         return list.keySet().stream().filter(name -> name.endsWith(".webp.pgm"))
                 .map(name -> name.substring(0, name.length() - 4)).sorted();

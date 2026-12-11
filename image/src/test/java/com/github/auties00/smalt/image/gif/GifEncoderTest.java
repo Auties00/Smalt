@@ -119,7 +119,7 @@ class GifEncoderTest {
         return picture instanceof RgbaPicture rgba ? rgba : ImageOps.toRgba(picture);
     }
 
-    static List<RgbaPicture> video(int width, int height, int count) {
+    static List<RgbaPicture> video(int width, int height, int count) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-f", "lavfi", "-i",
                 "testsrc2=size=" + width + "x" + height + ":rate=15", "-frames:v", Integer.toString(count),
                 "-f", "rawvideo", "-pix_fmt", "rgba", "-"));
@@ -135,7 +135,7 @@ class GifEncoderTest {
         return frames;
     }
 
-    static void assertFfmpegAgrees(byte[] gif, List<Frame> smalt, int width, String name) {
+    static void assertFfmpegAgrees(byte[] gif, List<Frame> smalt, int width, String name) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = RasterTesting.write(name + ".gif", gif);
         Oracle.assertDecodesCleanly(file);

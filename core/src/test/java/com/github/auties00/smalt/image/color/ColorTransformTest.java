@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.TransferCharacteristics;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -67,7 +68,7 @@ class ColorTransformTest {
                 "compact-icc-sRGB-v4.icc, compact-icc-sGrey-v4.icc"
         })
         @DisplayName("matrix/TRC transforms match the floating-point pipeline within 16 units")
-        void matrixShaperAccuracy(String source, String target) {
+        void matrixShaperAccuracy(String source, String target) throws IOException {
             var from = TestProfiles.profile(source);
             var to = TestProfiles.profile(target);
             var transform = ColorTransform.create(from, to);
@@ -103,7 +104,7 @@ class ColorTransformTest {
                 "skia-icc-misc-Coated_FOGRA39_CMYK.icc, compact-icc-sRGB-v4.icc, 2"
         })
         @DisplayName("agree with the 8-bit transforms and are at least as close to the pipeline")
-        void consistentWithEightBit(String source, String target, int tolerance) {
+        void consistentWithEightBit(String source, String target, int tolerance) throws IOException {
             var from = TestProfiles.profile(source);
             var to = TestProfiles.profile(target);
             var transform = ColorTransform.create(from, to);
@@ -217,7 +218,7 @@ class ColorTransformTest {
     class Intents {
         @Test
         @DisplayName("a lookup-table profile honors its intents and black point compensation")
-        void differ() {
+        void differ() throws IOException {
             var cmyk = TestProfiles.profile("skia-icc-misc-Coated_FOGRA39_CMYK.icc");
             var input = TestProfiles.inputs(ProfileColorSpace.CMYK);
             var pixels = input.length / 4;

@@ -27,7 +27,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -63,12 +62,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("H.264 Extended profile")
 class H264ExtendedProfileTest {
-    private static final Map<String, List<String>> GOLDEN = loadGolden();
+    private static Map<String, List<String>> golden;
+
+    private static synchronized Map<String, List<String>> golden() throws IOException {
+        if (golden == null) {
+            golden = loadGolden();
+        }
+        return golden;
+    }
 
     private static final Throwing.Consumer<VideoFrame> NONE = frame -> {
     };
 
-    private static Map<String, List<String>> loadGolden() {
+    private static Map<String, List<String>> loadGolden() throws IOException {
         try (var input = H264ExtendedProfileTest.class.getResourceAsStream("extended/frames.tsv")) {
             assertNotNull(input, "extended/frames.tsv");
             var result = new LinkedHashMap<String, List<String>>();
@@ -82,13 +88,11 @@ class H264ExtendedProfileTest {
                 frames.add(parts[2]);
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Stream<String> streams() {
-        return GOLDEN.keySet().stream();
+    static Stream<String> streams() throws IOException {
+        return golden().keySet().stream();
     }
 
     /** The streams without B pictures, whose frames a low-delay decoder outputs as they are decoded. */
@@ -97,16 +101,14 @@ class H264ExtendedProfileTest {
                 "si-model-cip");
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var input = H264ExtendedProfileTest.class.getResourceAsStream("extended/" + name + ".264")) {
             assertNotNull(input, name);
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static List<List<byte[]>> units(String name) {
+    static List<List<byte[]>> units(String name) throws IOException {
         return H264TestStreams.accessUnits(H264TestStreams.nalUnits(resource(name)));
     }
 
@@ -168,8 +170,8 @@ class H264ExtendedProfileTest {
         return nal[0] & 0x1F;
     }
 
-    static void assertGolden(String name, List<String> actual) {
-        var expected = GOLDEN.get(name);
+    static void assertGolden(String name, List<String> actual) throws IOException {
+        var expected = golden().get(name);
         assertEquals(expected.size(), actual.size(), "frame count of " + name);
         for (var i = 0; i < expected.size(); i++) {
             assertEquals(expected.get(i), actual.get(i), name + ": frame " + i);
@@ -240,7 +242,7 @@ class H264ExtendedProfileTest {
         void lowDelay(String name) throws Exception {
             // without bitstream_restriction an Extended sequence may reorder, so output waits for the
             // reordering limit, while every picture is still finished before its decode call returns
-            var expected = GOLDEN.get(name);
+            var expected = golden().get(name);
             var frames = new ArrayList<Reported>();
             TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                     new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
@@ -294,7 +296,7 @@ class H264ExtendedProfileTest {
                 doubled.add(copy);
             }
             var frames = reported(annexBUnits(doubled), null);
-            assertEquals(GOLDEN.get("dp-slices"), frames.stream().map(Reported::hash).toList());
+            assertEquals(golden().get("dp-slices"), frames.stream().map(Reported::hash).toList());
             assertTrue(frames.stream().noneMatch(Reported::damaged));
         }
 
@@ -337,7 +339,7 @@ class H264ExtendedProfileTest {
                 TolerantDecoding.finish(decoder, sink);
                 keyframeNeeded[0] = decoder.keyframeNeeded();
             }
-            assertEquals(GOLDEN.get("dp-slices"), frames.stream().map(Reported::hash).toList());
+            assertEquals(golden().get("dp-slices"), frames.stream().map(Reported::hash).toList());
             assertTrue(frames.stream().noneMatch(Reported::damaged));
             assertFalse(keyframeNeeded[0]);
         }
@@ -384,7 +386,7 @@ class H264ExtendedProfileTest {
         private void assertDamagedFrom(List<List<byte[]>> units, int lost) throws Exception {
             var keyframeNeeded = new boolean[1];
             var frames = reported(annexBUnits(units), keyframeNeeded);
-            var expected = GOLDEN.get("dp-cip");
+            var expected = golden().get("dp-cip");
             assertEquals(expected.size(), frames.size(), "frame count");
             for (var i = 0; i < lost; i++) {
                 assertEquals(expected.get(i), frames.get(i).hash(), "frame " + i + " before the loss");
@@ -794,8 +796,8 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("are reported as decodable by the stream information of an Extended sequence")
-        void streamInfo() {
-            for (var name : GOLDEN.keySet()) {
+        void streamInfo() throws IOException {
+            for (var name : golden().keySet()) {
                 var nals = H264TestStreams.nalUnits(resource(name));
                 var sps = nals.stream().filter(nal -> type(nal) == 7).findFirst().orElseThrow();
                 var info = H264StreamInfo.probe(sps);
@@ -858,7 +860,7 @@ class H264ExtendedProfileTest {
             var files = List.of(mux(name, ContainerFormat.MP4, Mp4Muxer::new),
                     mux(name, ContainerFormat.MATROSKA, MatroskaMuxer::new),
                     mux(name, ContainerFormat.MPEG_TS, TsMuxer::new));
-            var accessUnits = GOLDEN.get(name).size();
+            var accessUnits = golden().get(name).size();
             for (var file : files) {
                 var packets = 0;
                 try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {

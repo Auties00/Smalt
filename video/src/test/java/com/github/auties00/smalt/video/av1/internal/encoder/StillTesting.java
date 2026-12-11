@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Assertions;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.SplittableRandom;
@@ -61,7 +60,7 @@ public final class StillTesting {
     }
 
     /** Reads a frame of the hosted foreman CIF clip as 4:2:0 planes; a missing clip fails the test. */
-    public static Planes foreman(int frame) {
+    public static Planes foreman(int frame) throws IOException {
         var file = Conformance.clips().resolve("foreman.yuv");
         if (!Files.isRegularFile(file)) {
             Assertions.fail("clip foreman.yuv is missing from " + Conformance.clips());
@@ -81,8 +80,6 @@ public final class StillTesting {
                 v[i] = (short) (bytes[y.length + u.length + i] & 0xFF);
             }
             return new Planes(352, 288, SequenceHeader.LAYOUT_I420, 8, new short[][]{y, u, v}, new int[]{352, 176, 176});
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 

@@ -47,18 +47,18 @@ class SeekTest {
     private static final long[] TARGETS = {-500_000, 0, 1, 480_000, 1_333_333, 2_500_000, 4_040_000, 5_900_000,
             7_000_000};
 
-    static Path video(String extension, List<String> options) {
+    static Path video(String extension, List<String> options) throws IOException {
         var output = new ArrayList<>(options);
         output.add("-shortest");
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", VIDEO, "-f", "lavfi", "-i", AUDIO), output);
     }
 
-    static Path audio(String extension, List<String> options) {
+    static Path audio(String extension, List<String> options) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", AUDIO), options);
     }
 
     /** Concatenates three two-second Ogg links (Opus, Vorbis, Opus) into a chained file. */
-    static Path chainedOgg() {
+    static Path chainedOgg() throws IOException {
         var output = new java.io.ByteArrayOutputStream();
         var parts = List.of(List.of("-c:a", "libopus", "-f", "ogg", "-serial_offset", "1"),
                 List.of("-c:a", "libvorbis", "-serial_offset", "2"), List.of("-c:a", "libopus", "-f", "ogg", "-serial_offset", "3"));
@@ -67,17 +67,13 @@ class SeekTest {
             options.addAll(parts.get(index));
             output.writeBytes(Fixtures.read(audio("ogg", options)));
         }
-        try {
-            var file = Path.of("target", "media-fixtures", "chained-seek.ogg");
-            java.nio.file.Files.createDirectories(file.getParent());
-            java.nio.file.Files.write(file, output.toByteArray());
-            return file;
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+        var file = Path.of("target", "media-fixtures", "chained-seek.ogg");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.write(file, output.toByteArray());
+        return file;
     }
 
-    static Stream<Arguments> containers() {
+    static Stream<Arguments> containers() throws IOException {
         return Stream.of(
                 Arguments.of("mp4 h264 b-frames + aac", video("mp4", List.of("-c:v", "libx264", "-g", "25", "-bf", "2",
                         "-c:a", "aac"))),
@@ -301,7 +297,7 @@ class SeekTest {
         }
     }
 
-    static Stream<Arguments> audioFiles() {
+    static Stream<Arguments> audioFiles() throws IOException {
         return Stream.of(
                 Arguments.of("wav", audio("wav", List.of("-c:a", "pcm_s16le")), 0.0),
                 Arguments.of("flac", audio("flac", List.of("-c:a", "flac")), 0.0),

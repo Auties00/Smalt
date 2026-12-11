@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.transcode;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -16,7 +17,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,7 +43,7 @@ class TranscodeMatrixTest {
      * @param seconds the presentation duration
      * @param animated whether the fixture is an animated image, whose frames are coded again in every output
      */
-    record Input(String name, Supplier<Path> file, Codec video, Codec audio, int frames, double seconds,
+    record Input(String name, Throwing.Supplier<Path> file, Codec video, Codec audio, int frames, double seconds,
             boolean animated) {
         @Override
         public String toString() {

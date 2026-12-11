@@ -3,6 +3,7 @@ package com.github.auties00.smalt.testkit.subtitle;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -26,7 +27,7 @@ public final class FfmpegPackets {
      * @return the packets, in order, of track 0 with a duration of 1
      * @throws IllegalStateException if ffmpeg copies out other data than its packets hold
      */
-    public static List<Packet> read(Path file) {
+    public static List<Packet> read(Path file) throws IOException {
         var listing = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), List.of("-v", "error",
                 "-select_streams", "0", "-show_entries", "packet=pts,size", "-of", "csv=p=0", file.toString())),
                 StandardCharsets.US_ASCII);

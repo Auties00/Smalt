@@ -6,6 +6,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +48,7 @@ class HevcRobustnessTest {
             return name;
         }
 
-        byte[] bytes() {
+        byte[] bytes() throws IOException {
             return Fixtures.read(Fixtures.ffmpeg("hevc", List.of("-f", "lavfi", "-i", "testsrc2=size=128x96:rate=25"),
                     List.of("-frames:v", "12", "-pix_fmt", pixelFormat, "-c:v", "libx265", "-x265-params",
                             "log-level=error:keyint=6:" + params, "-f", "hevc")));
@@ -290,7 +291,7 @@ class HevcRobustnessTest {
 
     @Test
     @DisplayName("rejects corrupt length prefixes and configuration records with MediaException only")
-    void lengthPrefixes() {
+    void lengthPrefixes() throws IOException {
         var bytes = sources().findFirst().orElseThrow().bytes();
         var nals = HevcTestStreams.nalUnits(bytes);
         var config = HevcTestStreams.hvcC(nals.stream().filter(nal -> HevcTestStreams.type(nal) >= 32 && HevcTestStreams.type(nal) <= 34).toList());

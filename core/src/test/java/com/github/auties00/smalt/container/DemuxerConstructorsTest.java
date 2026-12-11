@@ -55,7 +55,7 @@ class DemuxerConstructorsTest {
         }
     }
 
-    private static byte[] tone(String extension, List<String> options) {
+    private static byte[] tone(String extension, List<String> options) throws IOException {
         return Fixtures.read(Fixtures.tone(extension, 440, 48_000, 2, 0.3, options));
     }
 

@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -86,14 +85,12 @@ class RegionDecodeTest {
         return files;
     }
 
-    static Map<String, byte[]> samples(String directory) {
+    static Map<String, byte[]> samples(String directory) throws IOException {
         var files = new LinkedHashMap<String, byte[]>();
         try (var list = Files.list(Path.of("src", "test", "resources", "samples", directory))) {
             for (var file : list.sorted().toList()) {
                 files.put(directory + "/" + file.getFileName(), Files.readAllBytes(file));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return files;
     }
@@ -123,7 +120,7 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a WebP image equals the crop of the whole image")
-    Stream<DynamicTest> webpRegions() {
+    Stream<DynamicTest> webpRegions() throws IOException {
         var files = webp();
         files.putAll(samples("webp"));
         return cases(files, WebpDecoder::decode, optionSets());
@@ -196,7 +193,7 @@ class RegionDecodeTest {
                 .flatMap(stream -> stream);
     }
 
-    static Map<String, byte[]> jxl() {
+    static Map<String, byte[]> jxl() throws IOException {
         var files = new LinkedHashMap<String, byte[]>();
         var directory = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "image", "jxl",
                 "features");
@@ -204,8 +201,6 @@ class RegionDecodeTest {
             for (var file : list.filter(path -> path.toString().endsWith(".jxl")).sorted().limit(4).toList()) {
                 files.put("jxl/" + file.getFileName(), Files.readAllBytes(file));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return files;
     }

@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Helpers shared by the HEVC tests: Annex B splitting, packaging into length-prefixed access units
@@ -322,7 +321,7 @@ final class HevcTestStreams {
     }
 
     /** Decodes a whole Annex B stream with an engine, which it closes; a picture is valid while the consumer runs. */
-    static void run(HevcDecoderEngine engine, byte[] stream, Consumer<HevcFrame> output) {
+    static void run(HevcDecoderEngine engine, byte[] stream, Throwing.Consumer<HevcFrame> output) throws Exception {
         try {
             for (var nal : nalUnits(stream)) {
                 engine.decodeNal(nal, 0, nal.length);
@@ -335,7 +334,7 @@ final class HevcTestStreams {
         }
     }
 
-    private static void drain(HevcDecoderEngine engine, Consumer<HevcFrame> output) {
+    private static void drain(HevcDecoderEngine engine, Throwing.Consumer<HevcFrame> output) throws Exception {
         for (var frame = engine.next(); frame != null; frame = engine.next()) {
             output.accept(frame);
         }

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +47,7 @@ public final class Conformance {
     private static final Map<String, Path> VERIFIED = new ConcurrentHashMap<>();
 
     /** The sets opened by this JVM. */
-    private static final Map<String, Archive> ARCHIVES = new ConcurrentHashMap<>();
+    private static final Map<String, Archive> ARCHIVES = new java.util.HashMap<>();
 
     private Conformance() {
         throw new AssertionError();
@@ -79,13 +78,9 @@ public final class Conformance {
      * @param name the subdirectory, for example {@code "raw-oracle"}
      * @return the directory
      */
-    public static Path cache(String name) {
+    public static Path cache(String name) throws IOException {
         var directory = CACHE.resolve(name);
-        try {
-            Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(directory);
         return directory;
     }
 
@@ -104,12 +99,12 @@ public final class Conformance {
      * @param name the vector name, the second column of the manifest
      * @return the file
      */
-    public static Path vector(String name) {
+    public static Path vector(String name) throws IOException {
         var verified = VERIFIED.get(name);
         if (verified != null) {
             return verified;
         }
-        var row = Manifest.VECTORS.get(name);
+        var row = Manifest.vectors().get(name);
         if (row == null) {
             Assertions.fail("vector " + name + " is not listed in " + Manifest.VECTORS_FILE);
         }
@@ -117,13 +112,9 @@ public final class Conformance {
         if (!Files.isRegularFile(file)) {
             Assertions.fail("vector " + name + " is missing from " + ROOT.resolve("vectors") + missingHint());
         }
-        try {
-            var actual = sha256(file);
-            if (!actual.equals(row.sha256())) {
-                Assertions.fail("SHA-256 mismatch for " + file + ": expected " + row.sha256() + ", got " + actual);
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        var actual = sha256(file);
+        if (!actual.equals(row.sha256())) {
+            Assertions.fail("SHA-256 mismatch for " + file + ": expected " + row.sha256() + ", got " + actual);
         }
         VERIFIED.put(name, file);
         return file;
@@ -135,8 +126,8 @@ public final class Conformance {
      * @param name the vector name
      * @return whether the manifest lists it
      */
-    public static boolean listed(String name) {
-        return Manifest.VECTORS.containsKey(name);
+    public static boolean listed(String name) throws IOException {
+        return Manifest.vectors().containsKey(name);
     }
 
     /**
@@ -145,8 +136,8 @@ public final class Conformance {
      * @param prefix the name prefix
      * @return the names
      */
-    public static List<String> vectors(String prefix) {
-        return Manifest.VECTORS.keySet().stream().filter(name -> name.startsWith(prefix)).sorted().toList();
+    public static List<String> vectors(String prefix) throws IOException {
+        return Manifest.vectors().keySet().stream().filter(name -> name.startsWith(prefix)).sorted().toList();
     }
 
     private static String missingHint() {
@@ -186,8 +177,15 @@ public final class Conformance {
      * @param set the set name, the second column of the manifest
      * @return the set
      */
-    public static Archive archive(String set) {
-        return ARCHIVES.computeIfAbsent(set, Archive::open);
+    public static Archive archive(String set) throws IOException {
+        synchronized (ARCHIVES) {
+            var archive = ARCHIVES.get(set);
+            if (archive == null) {
+                archive = Archive.open(set);
+                ARCHIVES.put(set, archive);
+            }
+            return archive;
+        }
     }
 
     /** A row of {@code vectors.tsv}. */
@@ -202,8 +200,23 @@ public final class Conformance {
     private static final class Manifest {
         static final Path VECTORS_FILE = locate("vectors.tsv");
         static final Path ARCHIVES_FILE = VECTORS_FILE.resolveSibling("archives.tsv");
-        static final Map<String, VectorRow> VECTORS = loadVectors();
-        static final Map<String, ArchiveRow> ARCHIVES = loadArchives();
+        private static Map<String, VectorRow> vectors;
+
+        static synchronized Map<String, VectorRow> vectors() throws IOException {
+            if (vectors == null) {
+                vectors = loadVectors();
+            }
+            return vectors;
+        }
+
+        private static Map<String, ArchiveRow> archives;
+
+        static synchronized Map<String, ArchiveRow> archives() throws IOException {
+            if (archives == null) {
+                archives = loadArchives();
+            }
+            return archives;
+        }
 
         private static Path locate(String name) {
             for (var directory = Path.of("").toAbsolutePath(); directory != null; directory = directory.getParent()) {
@@ -215,24 +228,20 @@ public final class Conformance {
             throw new IllegalStateException("tools/testdata/" + name + " not found above " + Path.of("").toAbsolutePath());
         }
 
-        private static List<String[]> rows(Path file, int columns) {
-            try {
-                return Files.readAllLines(file).stream()
-                        .filter(line -> !line.isBlank() && !line.startsWith("#"))
-                        .map(line -> line.split("\t", -1))
-                        .peek(fields -> {
-                            if (fields.length != columns) {
-                                throw new IllegalStateException(file + ": expected " + columns + " columns: "
-                                        + String.join("\t", fields));
-                            }
-                        })
-                        .toList();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        private static List<String[]> rows(Path file, int columns) throws IOException {
+            return Files.readAllLines(file).stream()
+                    .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                    .map(line -> line.split("\t", -1))
+                    .peek(fields -> {
+                        if (fields.length != columns) {
+                            throw new IllegalStateException(file + ": expected " + columns + " columns: "
+                                    + String.join("\t", fields));
+                        }
+                    })
+                    .toList();
         }
 
-        private static Map<String, VectorRow> loadVectors() {
+        private static Map<String, VectorRow> loadVectors() throws IOException {
             var result = new java.util.HashMap<String, VectorRow>();
             for (var fields : rows(VECTORS_FILE, 5)) {
                 result.put(fields[1], new VectorRow(fields[0], Long.parseLong(fields[2]), fields[3], fields[4]));
@@ -240,7 +249,7 @@ public final class Conformance {
             return Collections.unmodifiableMap(result);
         }
 
-        private static Map<String, ArchiveRow> loadArchives() {
+        private static Map<String, ArchiveRow> loadArchives() throws IOException {
             var result = new java.util.HashMap<String, ArchiveRow>();
             for (var fields : rows(ARCHIVES_FILE, 7)) {
                 result.put(fields[1], new ArchiveRow(fields[0], fields[3], fields[4]));
@@ -264,8 +273,8 @@ public final class Conformance {
             this.entries = entries;
         }
 
-        private static Archive open(String set) {
-            var row = Manifest.ARCHIVES.get(set);
+        private static Archive open(String set) throws IOException {
+            var row = Manifest.archives().get(set);
             if (row == null) {
                 Assertions.fail("archive set " + set + " is not listed in " + Manifest.ARCHIVES_FILE);
             }
@@ -290,8 +299,6 @@ public final class Conformance {
                 }
                 return new Archive(set, ROOT.resolve("archives").resolve(id(row.source())),
                         Collections.unmodifiableMap(entries));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             } catch (NoSuchAlgorithmException exception) {
                 throw new IllegalStateException(exception);
             }
@@ -346,23 +353,19 @@ public final class Conformance {
          * @param member the member path, one of {@link #members()}
          * @return the file
          */
-        public Path member(String member) {
+        public Path member(String member) throws IOException {
             var entry = entries.get(member);
             if (entry == null) {
                 throw new IllegalArgumentException(member + " is not a member of the archive set " + name);
             }
             var file = root.resolve(storage(member));
-            try {
-                if (!Files.isRegularFile(file)) {
-                    Assertions.fail("member " + member + " of the archive set " + name + " is missing: " + file
-                            + missingHint());
-                }
-                if (Files.size(file) != entry[0] || crc32(file) != entry[1]) {
-                    Assertions.fail("member " + member + " of the archive set " + name
-                            + " differs from the size or CRC-32 of its index: " + file);
-                }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+            if (!Files.isRegularFile(file)) {
+                Assertions.fail("member " + member + " of the archive set " + name + " is missing: " + file
+                        + missingHint());
+            }
+            if (Files.size(file) != entry[0] || crc32(file) != entry[1]) {
+                Assertions.fail("member " + member + " of the archive set " + name
+                        + " differs from the size or CRC-32 of its index: " + file);
             }
             return file;
         }

@@ -128,7 +128,7 @@ public final class Av1EncTesting {
     }
 
     /** Decodes an IVF file with ffmpeg's libaom decoder to raw 4:2:0 frames, failing on any error. */
-    public static byte[] ffmpegDecode(Path ivf) {
+    public static byte[] ffmpegDecode(Path ivf) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-xerror",
                 "-c:v", "libaom-av1", "-i", ivf.toString(), "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
     }

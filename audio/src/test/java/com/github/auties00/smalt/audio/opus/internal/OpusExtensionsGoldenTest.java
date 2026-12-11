@@ -5,7 +5,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.stream.Stream;
@@ -24,13 +23,11 @@ class OpusExtensionsGoldenTest {
     private static final long FNV_OFFSET = 0xcbf29ce484222325L;
     private static final long FNV_PRIME = 0x100000001b3L;
 
-    static Stream<String> goldens() {
+    static Stream<String> goldens() throws IOException {
         try (var in = OpusExtensionsGoldenTest.class.getResourceAsStream("ext-goldens.txt")) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines()
                     .filter(line -> !line.isBlank())
                     .toList().stream();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

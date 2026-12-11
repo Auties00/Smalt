@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.compress;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 @DisplayName("LZO1X decoder")
 class Lzo1xDecoderTest {
-    static List<CompressVectors.Vector> vectors() {
+    static List<CompressVectors.Vector> vectors() throws IOException {
         return CompressVectors.of("lzo");
     }
 
@@ -68,7 +69,7 @@ class Lzo1xDecoderTest {
 
     @Test
     @DisplayName("decodes a stream inside a larger array and ignores bytes after the end")
-    void range() {
+    void range() throws IOException {
         var vector = CompressVectors.named("lzo", "text.lzo");
         var padded = new byte[vector.stream().length + 20];
         System.arraycopy(vector.stream(), 0, padded, 5, vector.stream().length);
@@ -78,7 +79,7 @@ class Lzo1xDecoderTest {
 
     @Test
     @DisplayName("raises LimitExceeded when the content outgrows the allocation limit")
-    void limit() {
+    void limit() throws IOException {
         var vector = CompressVectors.named("lzo", "zeros.lzo");
         var limits = MediaLimits.builder().maxBytes(100_000).build();
         assertThrows(MediaException.LimitExceeded.class,
@@ -100,7 +101,7 @@ class Lzo1xDecoderTest {
 
     @Test
     @DisplayName("fails damaged and random input only with a MediaException")
-    void damaged() {
+    void damaged() throws IOException {
         var random = new Random(5);
         var limits = MediaLimits.builder().maxBytes(4 << 20).build();
         for (var vector : vectors()) {

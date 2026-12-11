@@ -91,7 +91,7 @@ class CafTest {
     }
 
     /** Decodes a file with ffmpeg and checks it against the decode of another, sample for sample. */
-    static void assertSameDecode(Path expected, String name, byte[] actual) {
+    static void assertSameDecode(Path expected, String name, byte[] actual) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = MuxSupport.save(name, actual);
         Oracle.assertFfmpegDecodes(file);
@@ -722,7 +722,7 @@ class CafTest {
     }
 
     /** Checks that the demuxer returns the packets ffprobe reads from a file of packets of variable size. */
-    static void assertFfprobePackets(Path file, ContainerProbe.Demuxed demuxed) {
+    static void assertFfprobePackets(Path file, ContainerProbe.Demuxed demuxed) throws IOException {
         var expected = ContainerProbe.packetData(file);
         assertEquals(expected.size(), demuxed.order().size(), "packet count");
         for (var index = 0; index < expected.size(); index++) {
@@ -769,11 +769,7 @@ class CafTest {
             }
             // the packet table header (Apple CAF specification): valid frames, priming frames, remainder frames
             byte[] bytes;
-            try {
-                bytes = java.nio.file.Files.readAllBytes(file);
-            } catch (java.io.IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+            bytes = java.nio.file.Files.readAllBytes(file);
             var pakt = indexOf(bytes, "pakt".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
             var table = java.nio.ByteBuffer.wrap(bytes, pakt + 12, 24);
             table.getLong();

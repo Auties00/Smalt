@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -224,13 +223,9 @@ final class Mp4TimedMetadataTest {
     /**
      * Returns the boxes of the first track of a file whose first sample entry has a type.
      */
-    static TrackBoxes trackBoxes(Path file, String format) {
+    static TrackBoxes trackBoxes(Path file, String format) throws IOException {
         byte[] data;
-        try {
-            data = Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        data = Files.readAllBytes(file);
         var moov = find(data, 0, data.length, List.of("moov"));
         var moovEnd = moov + (int) u32(data, moov);
         for (var trak = moov + 8; trak + 8 <= moovEnd; trak += (int) u32(data, trak)) {
@@ -286,11 +281,7 @@ final class Mp4TimedMetadataTest {
     static Path mux(String name, Throwing.Function<MediaSink, ? extends Muxer> factory, Track track, List<Packet> packets)
             throws Exception {
         var target = Scratch.directory("mp4-data").resolve(name);
-        try {
-            Files.createDirectories(target.getParent());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(target.getParent());
         try (var sink = MediaSink.of(target); var muxer = factory.apply(sink)) {
             muxer.addTrack(track);
             for (var element : packets) {

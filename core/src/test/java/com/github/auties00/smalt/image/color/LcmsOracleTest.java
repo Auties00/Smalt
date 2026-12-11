@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.color;
 
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * point compensation.
  */
 class LcmsOracleTest {
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException {
         return TestProfiles.table("cases.tsv").stream().map(row -> Arguments.of(row[0], row[1], row[2], row[3], row[4]));
     }
 
@@ -34,7 +35,7 @@ class LcmsOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Little CMS within one code value")
-    void matchesLittleCms(String name, String source, String target, String intent, String bpc) {
+    void matchesLittleCms(String name, String source, String target, String intent, String bpc) throws IOException {
         var from = TestProfiles.profile(source);
         var to = TestProfiles.profile(target);
         var transform = ColorTransform.create(from, to, options(intent, bpc));

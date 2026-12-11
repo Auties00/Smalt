@@ -3,7 +3,6 @@ package com.github.auties00.smalt.testkit.io;
 import org.opentest4j.AssertionFailedError;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -32,16 +31,14 @@ public final class BehaviorSamples {
      *
      * @param directory the samples directory, for example {@code src/test/resources/samples}
      * @return the relative paths
-     * @throws UncheckedIOException if the directory cannot be listed
+     * @throws IOException if the directory cannot be listed
      */
-    public static List<String> list(Path directory) {
+    public static List<String> list(Path directory) throws IOException {
         try (var files = Files.walk(directory)) {
             return files.filter(Files::isRegularFile)
                     .map(file -> directory.relativize(file).toString().replace('\\', '/'))
                     .sorted()
                     .toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException("cannot list " + directory, exception);
         }
     }
 
@@ -52,7 +49,7 @@ public final class BehaviorSamples {
      * @param directory the samples directory, inside the repository
      * @throws AssertionFailedError if a sample is unlisted, missing or differs from its row
      */
-    public static void assertPinned(Path directory) {
+    public static void assertPinned(Path directory) throws IOException {
         var absolute = directory.toAbsolutePath().normalize();
         var root = absolute;
         while (root != null && !Files.isRegularFile(root.resolve(MANIFEST))) {
@@ -63,18 +60,14 @@ public final class BehaviorSamples {
         }
         var prefix = root.relativize(absolute).toString().replace('\\', '/') + "/";
         var rows = new TreeMap<String, String[]>();
-        try {
-            for (var line : Files.readAllLines(root.resolve(MANIFEST))) {
-                if (line.isBlank() || line.startsWith("#")) {
-                    continue;
-                }
-                var columns = line.split("\t");
-                if (columns[0].startsWith(prefix)) {
-                    rows.put(columns[0].substring(prefix.length()), columns);
-                }
+        for (var line : Files.readAllLines(root.resolve(MANIFEST))) {
+            if (line.isBlank() || line.startsWith("#")) {
+                continue;
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException("cannot read " + MANIFEST, exception);
+            var columns = line.split("\t");
+            if (columns[0].startsWith(prefix)) {
+                rows.put(columns[0].substring(prefix.length()), columns);
+            }
         }
         var problems = new StringBuilder();
         for (var sample : list(directory)) {
@@ -84,11 +77,7 @@ public final class BehaviorSamples {
                 continue;
             }
             byte[] data;
-            try {
-                data = Files.readAllBytes(directory.resolve(sample));
-            } catch (IOException exception) {
-                throw new UncheckedIOException("cannot read " + sample, exception);
-            }
+            data = Files.readAllBytes(directory.resolve(sample));
             var hash = sha256(data);
             if (data.length != Long.parseLong(row[1]) || !hash.equals(row[2])) {
                 problems.append("\n  ").append(sample).append(" is ").append(data.length).append(" bytes, ")

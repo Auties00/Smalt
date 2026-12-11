@@ -10,7 +10,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -53,7 +52,7 @@ class PillowOracleTest {
         }
     }
 
-    static List<Case> cases() {
+    static List<Case> cases() throws IOException {
         var cases = new ArrayList<Case>();
         for (var fields : rows("cases.tsv")) {
             cases.add(new Case(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]));
@@ -61,7 +60,7 @@ class PillowOracleTest {
         return cases;
     }
 
-    static List<Stat> stats() {
+    static List<Stat> stats() throws IOException {
         var stats = new ArrayList<Stat>();
         for (var fields : rows("stats.tsv")) {
             stats.add(new Stat(fields[0], fields[1].equals("mask"), Integer.parseInt(fields[2]), fields));
@@ -69,7 +68,7 @@ class PillowOracleTest {
         return stats;
     }
 
-    private static List<String[]> rows(String name) {
+    private static List<String[]> rows(String name) throws IOException {
         var rows = new ArrayList<String[]>();
         for (var line : new String(resource(name), StandardCharsets.UTF_8).split("\n")) {
             if (!line.isBlank() && !line.startsWith("#")) {
@@ -79,18 +78,16 @@ class PillowOracleTest {
         return rows;
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var stream = PillowOracleTest.class.getResourceAsStream(ROOT + name)) {
             if (stream == null) {
                 throw new IllegalStateException("missing resource " + name);
             }
             return stream.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static RgbaPicture input(String name) {
+    static RgbaPicture input(String name) throws IOException {
         var raw = resource(name + ".bin");
         var alpha = name.equals("rgba") || name.equals("posta");
         var channels = alpha ? 4 : 3;
@@ -106,7 +103,7 @@ class PillowOracleTest {
         return picture;
     }
 
-    static Channel8Picture mask() {
+    static Channel8Picture mask() throws IOException {
         return Channel8Picture.of(WIDTH, HEIGHT, WIDTH, resource("mask.bin"), PixelLayout.GRAY);
     }
 
@@ -135,7 +132,7 @@ class PillowOracleTest {
         return cells;
     }
 
-    private static Picture run(Case test, RgbaPicture input) {
+    private static Picture run(Case test, RgbaPicture input) throws IOException {
         var p = test.parameters().isEmpty() ? new String[0] : test.parameters().split(" ");
         var background = input.hasAlpha() ? 0 : 0xFF000000;
         return switch (test.operation()) {
@@ -211,7 +208,7 @@ class PillowOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches Pillow")
-    void matches(Case test) {
+    void matches(Case test) throws IOException {
         var input = input(test.input());
         if (test.mode().equals("HIST")) {
             histogram(test, input);
@@ -270,7 +267,7 @@ class PillowOracleTest {
         }
     }
 
-    private static void histogram(Case test, RgbaPicture input) {
+    private static void histogram(Case test, RgbaPicture input) throws IOException {
         var histogram = ImageOps.histogram(input, test.parameters().equals("mask") ? mask() : null);
         var raw = ByteBuffer.wrap(resource(test.name() + ".bin")).order(ByteOrder.LITTLE_ENDIAN);
         var expected = new long[raw.remaining() / 4];
@@ -288,7 +285,7 @@ class PillowOracleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("stats")
     @DisplayName("matches ImageStat")
-    void statistics(Stat stat) {
+    void statistics(Stat stat) throws IOException {
         var histogram = ImageOps.histogram(input(stat.input()), stat.masked() ? mask() : null);
         var actual = histogram.statistics(stat.band());
         var f = stat.fields();

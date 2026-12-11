@@ -38,7 +38,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,7 +62,14 @@ class ImageTranscodeMetadataTest {
     static final int WIDTH = 96;
     static final int HEIGHT = 64;
 
-    static final Path DIRECTORY = Scratch.directory("transcode-metadata");
+    private static Path directory;
+
+    static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("transcode-metadata");
+        }
+        return directory;
+    }
 
     /**
      * A transcode input and how it was made.
@@ -426,7 +432,7 @@ class ImageTranscodeMetadataTest {
             var shown = ImageOps.toRgba(decode(output, false).picture());
             var decoded = decodeSource(source);
             var stored = decoded.picture();
-            var profile = Files.write(DIRECTORY.resolve(source.name().replace(' ', '-') + ".icc"),
+            var profile = Files.write(directory().resolve(source.name().replace(' ', '-') + ".icc"),
                     source.profile().toByteArray());
             var input = new StringBuilder();
             var channels = source.profile().channels();
@@ -485,27 +491,23 @@ class ImageTranscodeMetadataTest {
         return Stream.of(Target.JPEG, Target.PNG, Target.WEBP, Target.TIFF, Target.AVIF);
     }
 
-    static Map<String, String> exiftoolRead(byte[] file, String name, Target target) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var path = DIRECTORY.resolve(name + "-" + target + "." + target.format.name().toLowerCase());
-            Files.write(path, file);
-            var output = new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1),
-                    List.of("-a", "-G1", "-s", "-n", "-charset", "UTF8", path.toString())), StandardCharsets.UTF_8);
-            var result = new LinkedHashMap<String, String>();
-            for (var line : output.split("\\R")) {
-                var groupEnd = line.indexOf(']');
-                var colon = line.indexOf(':', Math.max(groupEnd, 0));
-                if (!line.startsWith("[") || groupEnd < 0 || colon < 0) {
-                    continue;
-                }
-                result.putIfAbsent(line.substring(1, groupEnd).trim() + ":" + line.substring(groupEnd + 1, colon).trim(),
-                        line.substring(colon + 1).trim());
+    static Map<String, String> exiftoolRead(byte[] file, String name, Target target) throws IOException {
+        Files.createDirectories(directory());
+        var path = directory().resolve(name + "-" + target + "." + target.format.name().toLowerCase());
+        Files.write(path, file);
+        var output = new String(Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1),
+                List.of("-a", "-G1", "-s", "-n", "-charset", "UTF8", path.toString())), StandardCharsets.UTF_8);
+        var result = new LinkedHashMap<String, String>();
+        for (var line : output.split("\\R")) {
+            var groupEnd = line.indexOf(']');
+            var colon = line.indexOf(':', Math.max(groupEnd, 0));
+            if (!line.startsWith("[") || groupEnd < 0 || colon < 0) {
+                continue;
             }
-            return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            result.putIfAbsent(line.substring(1, groupEnd).trim() + ":" + line.substring(groupEnd + 1, colon).trim(),
+                    line.substring(colon + 1).trim());
         }
+        return result;
     }
 
     /**

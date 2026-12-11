@@ -267,7 +267,7 @@ class TiffGeoTiffTest {
     }
 
     /** Runs tiffdump, returning the entries of each directory. */
-    private static List<List<DumpEntry>> dump(byte[] file) {
+    private static List<List<DumpEntry>> dump(byte[] file) throws IOException {
         var output = new String(LibTiff.run("tiffdump", List.of("-m", "4096", LibTiff.write("dump.tif", file).toString())),
                 StandardCharsets.ISO_8859_1);
         var directories = new ArrayList<List<DumpEntry>>();

@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -54,33 +53,36 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and the coefficient-level checks of the extensions are in {@link JpegTransformEditsTest}.
  */
 class JpegTransformsTest {
-    private static final Path SCRATCH = scratch();
+    private static Path scratch;
 
-    private static Path scratch() {
-        try {
-            return Files.createTempDirectory("smalt-jpegtran");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+    private static synchronized Path scratch() throws IOException {
+        if (scratch == null) {
+            scratch = createScratch();
         }
+        return scratch;
+    }
+
+    private static Path createScratch() throws IOException {
+        return Files.createTempDirectory("smalt-jpegtran");
     }
 
     private static Optional<Path> tool(String name) {
         return Oracle.find(name);
     }
 
-    static byte[] run(String name, List<String> arguments, byte[] input) {
+    static byte[] run(String name, List<String> arguments, byte[] input) throws IOException {
         var executable = tool(name);
         Oracle.assume(name);
         try {
-            var in = Files.createTempFile(SCRATCH, "in", ".bin");
-            var out = Files.createTempFile(SCRATCH, "out", ".bin");
+            var in = Files.createTempFile(scratch(), "in", ".bin");
+            var out = Files.createTempFile(scratch(), "out", ".bin");
             Files.write(in, input);
             var command = new ArrayList<String>();
             command.add(executable.get().toString());
             var drops = new ArrayList<Path>();
             for (var argument : arguments) {
                 if (argument.startsWith("drop:") || argument.endsWith(".jpg")) {
-                    var drop = Files.createTempFile(SCRATCH, "drop", ".jpg");
+                    var drop = Files.createTempFile(scratch(), "drop", ".jpg");
                     Files.write(drop, JpegtranSwitches.dropImage(argument));
                     drops.add(drop);
                     command.add(drop.toString());
@@ -107,8 +109,6 @@ class JpegTransformsTest {
                 Files.delete(drop);
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AssertionError(exception);
@@ -165,11 +165,9 @@ class JpegTransformsTest {
             "227x149-yuv411-baseline.jpg", "227x149-yuv420-arithmetic-rst3.jpg", "227x149-rgb-progressive.jpg",
             "33x65-monochrome-baseline.jpg", "64x48-yuv444-baseline-q100.jpg", "64x48-yuv420-progressive-q100.jpg");
 
-    static byte[] twelveBit(String name) {
+    static byte[] twelveBit(String name) throws IOException {
         try (var input = JpegTransformsTest.class.getResourceAsStream("cjpeg12/" + name)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -305,11 +303,11 @@ class JpegTransformsTest {
         return list.stream();
     }
 
-    static JpegTransformOptions options(List<String> switches) {
+    static JpegTransformOptions options(List<String> switches) throws IOException {
         return JpegtranSwitches.options(switches);
     }
 
-    static Stream<Arguments> recordedTwelveBit() {
+    static Stream<Arguments> recordedTwelveBit() throws IOException {
         var list = new ArrayList<Arguments>();
         try (var input = JpegTransformsTest.class.getResourceAsStream("jpegtran12-md5.csv")) {
             for (var line : new String(input.readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII).split("\n")) {
@@ -319,8 +317,6 @@ class JpegTransformsTest {
                 var fields = line.strip().split(";");
                 list.add(Arguments.of(fields[0] + " " + fields[1], fields[0], List.of(fields[1].split(" ")), fields[2]));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return list.stream();
     }
@@ -457,7 +453,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("a crop outside the image or a grayscale conversion of RGB is rejected")
-        void rejects() {
+        void rejects() throws IOException {
             var source = encode(32, 32, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> JpegTransforms.crop(MediaSource.of(source), new Region(30, 0, 8, 8)));
             assertThrows(IllegalArgumentException.class, () -> new Region(-1, 0, 8, 8));

@@ -19,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -182,8 +181,6 @@ class AacConcealmentTest {
                     "/com/github/auties00/smalt/mpeg/fuzz/MpegFuzzTestInputs/aac/valid-usac-fd-stereo.bin")) {
                 assertTrue(input != null, "missing USAC seed");
                 seed = input.readAllBytes();
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             var parsed = FuzzPackets.parse(seed, FuzzPackets.AUDIO_FIELDS);
             var rate = parsed.header().unsigned(1, 3);

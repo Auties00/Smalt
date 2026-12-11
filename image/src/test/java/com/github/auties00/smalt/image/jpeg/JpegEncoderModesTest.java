@@ -30,7 +30,6 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -64,7 +63,7 @@ class JpegEncoderModesTest {
         }
     }
 
-    static List<Case> cjpegCases() {
+    static List<Case> cjpegCases() throws IOException {
         var cases = new ArrayList<Case>();
         for (var line : lines("encoder/cjpeg-cases.tsv")) {
             var fields = line.split("\t");
@@ -73,11 +72,11 @@ class JpegEncoderModesTest {
         return cases;
     }
 
-    static List<String> turbojpegCases() {
+    static List<String> turbojpegCases() throws IOException {
         return lines("encoder/turbojpeg-md5.csv");
     }
 
-    private static List<String> lines(String resource) {
+    private static List<String> lines(String resource) throws IOException {
         var result = new ArrayList<String>();
         try (var reader = new BufferedReader(new InputStreamReader(open(resource), StandardCharsets.US_ASCII))) {
             String line;
@@ -86,8 +85,6 @@ class JpegEncoderModesTest {
                     result.add(line);
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return result;
     }
@@ -100,15 +97,13 @@ class JpegEncoderModesTest {
         return stream;
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var stream = open("encoder/" + name)) {
             return stream.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static byte[] file(String name) {
+    private static byte[] file(String name) throws IOException {
         return switch (name) {
             case "test1.icc" -> JpegTestVectors.test1Icc();
             case "test.scan" -> JpegTestVectors.testScan();
@@ -116,7 +111,7 @@ class JpegEncoderModesTest {
         };
     }
 
-    private static byte[] image(String name) {
+    private static byte[] image(String name) throws IOException {
         return switch (name) {
             case "testorig.ppm" -> JpegTestVectors.testorigPpm();
             case "testorig.pgm" -> JpegTestVectors.testorigPgm();
@@ -174,7 +169,7 @@ class JpegEncoderModesTest {
         return new Pnm(width, height, pnm.channels(), pnm.maxval(), samples);
     }
 
-    static Pnm pnm(String input) {
+    static Pnm pnm(String input) throws IOException {
         var at = input.indexOf('@');
         var pnm = readPnm(image(at < 0 ? input : input.substring(0, at)));
         if (at >= 0) {
@@ -251,7 +246,7 @@ class JpegEncoderModesTest {
     /**
      * Maps cjpeg's switches onto the options that ask for the same file.
      */
-    static JpegEncoderOptions options(String args, Pnm input) {
+    static JpegEncoderOptions options(String args, Pnm input) throws IOException {
         var builder = JpegEncoderOptions.builder().optimizeHuffman(false);
         var tokens = args.split(" ");
         var baseline = false;
@@ -374,7 +369,7 @@ class JpegEncoderModesTest {
         return scans;
     }
 
-    static byte[] encode(Case c) {
+    static byte[] encode(Case c) throws IOException {
         var pnm = pnm(c.input());
         var picture = INPUTS.computeIfAbsent(c.input(), _ -> picture(pnm));
         return JpegEncoder.encode(picture, options(c.args(), pnm));
@@ -383,7 +378,7 @@ class JpegEncoderModesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cjpegCases")
     @DisplayName("matches the recorded cjpeg output byte for byte")
-    void matchesRecordedCjpeg(Case c) {
+    void matchesRecordedCjpeg(Case c) throws IOException {
         assertEquals(c.md5(), md5(encode(c)), c.args());
     }
 
@@ -483,7 +478,7 @@ class JpegEncoderModesTest {
         return (smooth + detail) & 0xFFFF;
     }
 
-    static List<Arguments> turbojpeg() {
+    static List<Arguments> turbojpeg() throws IOException {
         return turbojpegCases().stream().map(line -> Arguments.of(line.split(",")[0], line)).toList();
     }
 

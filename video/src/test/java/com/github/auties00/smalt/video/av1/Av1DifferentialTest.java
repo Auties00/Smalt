@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,7 +56,7 @@ class Av1DifferentialTest {
         }
     }
 
-    private static List<String> foreman(int frames, String filter) {
+    private static List<String> foreman(int frames, String filter) throws IOException {
         var input = new ArrayList<>(List.of("-i", Conformance.vector("foreman_cif.y4m").toString(),
                 "-frames:v", Integer.toString(frames)));
         if (filter != null) {
@@ -72,7 +71,7 @@ class Av1DifferentialTest {
         return output;
     }
 
-    static Stream<Case> eightBit() {
+    static Stream<Case> eightBit() throws IOException {
         return Stream.of(
                 new Case("realtime cpu-used 8", "ivf", foreman(30, null),
                         aom("-usage", "realtime", "-cpu-used", "8", "-b:v", "300k", "-g", "15"), "yuv420p"),
@@ -110,7 +109,7 @@ class Av1DifferentialTest {
                                 "deltaq-mode=1:delta-lf-mode=1"), "yuv420p"));
     }
 
-    static Stream<Case> highBitDepth() {
+    static Stream<Case> highBitDepth() throws IOException {
         return Stream.of(
                 new Case("10-bit realtime", "ivf", foreman(20, "format=yuv420p10le"),
                         aom("-usage", "realtime", "-cpu-used", "8", "-b:v", "400k"), "yuv420p10le"),
@@ -128,7 +127,7 @@ class Av1DifferentialTest {
                         aom("-cpu-used", "6", "-crf", "30", "-denoise-noise-level", "20"), "yuv444p12le"));
     }
 
-    static Stream<Case> otherEncoders() {
+    static Stream<Case> otherEncoders() throws IOException {
         return Stream.of(
                 new Case("rav1e speed 10", "ivf", foreman(12, null),
                         List.of("-c:v", "librav1e", "-speed", "10", "-qp", "100"), "yuv420p"),
@@ -159,8 +158,6 @@ class Av1DifferentialTest {
                     write(out, picture.v(), picture.uvStride(), picture.chromaWidth(), picture.chromaHeight());
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return out.toByteArray();
     }
@@ -174,7 +171,7 @@ class Av1DifferentialTest {
     /**
      * Decodes a file with the internal decoder into 16-bit little-endian planar frames.
      */
-    private static byte[] decodeHighBitDepth(Path file) throws InterruptedException {
+    private static byte[] decodeHighBitDepth(Path file) throws IOException, InterruptedException {
         var out = new ByteArrayOutputStream();
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
@@ -198,8 +195,6 @@ class Av1DifferentialTest {
                     p.release();
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return out.toByteArray();
     }
@@ -262,8 +257,6 @@ class Av1DifferentialTest {
                 }
                 Codecs.finish(decoder, sink);
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return out.toByteArray();
     }
@@ -271,7 +264,7 @@ class Av1DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("highBitDepth")
     @DisplayName("10-bit and 12-bit libaom streams decode exactly like ffmpeg on the 16-bit planes")
-    void highBitDepth(Case c) throws InterruptedException {
+    void highBitDepth(Case c) throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg(c.extension(), c.input(), c.output());
         var expected = Oracle.decodeVideo(file, c.pixelFormat(), 0);
         assertSame(expected, decodeHighBitDepth(file), c.name());
@@ -297,7 +290,7 @@ class Av1DifferentialTest {
         }
     }
 
-    private static boolean usesSuperResolution(Path file) throws InterruptedException {
+    private static boolean usesSuperResolution(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var context = new Av1Context(MediaLimits.DEFAULT);
@@ -312,12 +305,10 @@ class Av1DifferentialTest {
                 }
             }
             return found;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static Optional<Path> findFfmpegWith(String encoder) {
+    private static Optional<Path> findFfmpegWith(String encoder) throws IOException {
         var path = System.getenv("PATH");
         if (path == null) {
             return Optional.empty();
@@ -338,7 +329,7 @@ class Av1DifferentialTest {
         return Optional.empty();
     }
 
-    private static String run(Path ffmpeg, List<String> arguments) {
+    private static String run(Path ffmpeg, List<String> arguments) throws IOException {
         try {
             var command = new ArrayList<String>();
             command.add(ffmpeg.toString());
@@ -353,15 +344,13 @@ class Av1DifferentialTest {
                 throw new IllegalStateException("ffmpeg failed: " + new String(output, StandardCharsets.UTF_8));
             }
             return new String(output, StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
         }
     }
 
-    private static Path encodeWith(Path ffmpeg, Case c) {
+    private static Path encodeWith(Path ffmpeg, Case c) throws IOException {
         try {
             var key = String.join(" ", c.input()) + "|" + String.join(" ", c.output());
             var hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -380,8 +369,6 @@ class Av1DifferentialTest {
             run(ffmpeg, arguments);
             Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             return target;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (java.security.NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }

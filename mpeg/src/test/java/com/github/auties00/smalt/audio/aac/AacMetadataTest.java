@@ -24,7 +24,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -192,27 +191,27 @@ class AacMetadataTest {
     /**
      * Returns the in-band payloads of an ISO/IEC 23003-4 conformance bit stream of the 2-channel 48 kHz noise.
      */
-    static List<InBandFrames.Payload> conformancePayloads(String item) {
-        var bits = Fixtures.read(DRC_ARCHIVE.member(DRC_MEMBERS.get("bs-v1-" + item + "-uniDrc.bs")));
+    static List<InBandFrames.Payload> conformancePayloads(String item) throws IOException {
+        var bits = Fixtures.read(drcMember("bs-v1-" + item + "-uniDrc.bs"));
         return InBandFrames.split(bits, RATE, 2, 1024);
     }
 
     /**
      * Returns the 2-channel 48 kHz noise of the ISO/IEC 23003-4 conformance.
      */
-    static float[][] conformanceAudio() {
-        return AacTestSupport.readWav(Fixtures.read(DRC_ARCHIVE.member(DRC_MEMBERS.get(
-                "audio-2ch-48000fs-16bit-noise.wav"))));
+    static float[][] conformanceAudio() throws IOException {
+        return AacTestSupport.readWav(Fixtures.read(drcMember("audio-2ch-48000fs-16bit-noise.wav")));
     }
 
-    static final Conformance.Archive DRC_ARCHIVE = Conformance.archive("iso-23003-4-drc");
-
-    static final Map<String, String> DRC_MEMBERS = new HashMap<>();
-
-    static {
-        for (var member : DRC_ARCHIVE.members()) {
-            DRC_MEMBERS.put(member.substring(member.lastIndexOf('/') + 1), member);
+    /** Returns the path of a member of the DRC archive set, by file name. */
+    static Path drcMember(String fileName) throws IOException {
+        var archive = Conformance.archive("iso-23003-4-drc");
+        for (var member : archive.members()) {
+            if (member.substring(member.lastIndexOf('/') + 1).equals(fileName)) {
+                return archive.member(member);
+            }
         }
+        return archive.member(fileName);
     }
 
     static Decoded decode(Stream stream, AacDecoderOptions options) throws Exception {
@@ -221,21 +220,13 @@ class AacMetadataTest {
         }
     }
 
-    static Stream vectorStream(String name) {
-        try {
-            return AacTestSupport.parseRaw(Files.readAllBytes(Conformance.vector(name + ".raw")),
-                    Files.readString(Conformance.vector(name + ".meta"), StandardCharsets.US_ASCII));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Stream vectorStream(String name) throws IOException {
+        return AacTestSupport.parseRaw(Files.readAllBytes(Conformance.vector(name + ".raw")),
+                Files.readString(Conformance.vector(name + ".meta"), StandardCharsets.US_ASCII));
     }
 
-    static float[][] vectorWav(String name) {
-        try {
-            return AacTestSupport.readWav(Files.readAllBytes(Conformance.vector(name)));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static float[][] vectorWav(String name) throws IOException {
+        return AacTestSupport.readWav(Files.readAllBytes(Conformance.vector(name)));
     }
 
     /**

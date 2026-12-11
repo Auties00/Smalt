@@ -21,7 +21,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,7 +172,7 @@ class FuzzSeedWriter {
     }
 
     /** Writes a seed of the frames of an IVF resource, as they are, with the size of its header. */
-    private static void ivfSeed(String method, String name, int options, String resource) {
+    private static void ivfSeed(String method, String name, int options, String resource) throws IOException {
         var data = resource(resource);
         var width = (data[12] & 0xFF) | (data[13] & 0xFF) << 8;
         var height = (data[14] & 0xFF) | (data[15] & 0xFF) << 8;
@@ -234,7 +233,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the AV1 film grain table and first pass statistics targets")
-    void av1EncoderSeeds() {
+    void av1EncoderSeeds() throws IOException {
         write(VideoFuzzTest.class, "av1FilmGrainTable", "valid-table.txt",
                 GRAIN_TABLE.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         write(VideoFuzzTest.class, "av1FilmGrainTable", "valid-constant-luma.txt", ("filmgrn1\n"
@@ -278,11 +277,9 @@ class FuzzSeedWriter {
         return out.array();
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var input = FuzzSeedWriter.class.getResourceAsStream(name)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -293,7 +290,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the AVIF gain map target: AVIF files with a tmap item that Smalt writes")
-    void gainMaps() {
+    void gainMaps() throws IOException {
         var base = com.github.auties00.smalt.image.RgbaPicture.allocate(24, 16, false);
         var bright = com.github.auties00.smalt.image.Rgba16Picture.allocate(24, 16, false);
         for (var i = 0; i < 24 * 16; i++) {

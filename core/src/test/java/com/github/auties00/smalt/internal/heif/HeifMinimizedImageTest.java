@@ -36,7 +36,7 @@ class HeifMinimizedImageTest {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
     }
 
-    private static byte[] vector(String name) {
+    private static byte[] vector(String name) throws IOException {
         return Fixtures.read(Conformance.vector(name));
     }
 
@@ -194,7 +194,7 @@ class HeifMinimizedImageTest {
 
     @Test
     @DisplayName("reject a mini box its chunks do not fill, one that names no coding, and one outside a mif3 file")
-    void rejected() {
+    void rejected() throws IOException {
         var data = vector("heif-libheif-simple_osm_tile_alpha.avif");
         var padded = new byte[data.length + 1];
         System.arraycopy(data, 0, padded, 0, data.length);

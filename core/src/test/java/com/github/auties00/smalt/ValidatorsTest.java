@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -239,15 +238,11 @@ class ValidatorsTest {
         throw new AssertionError("no child 0x" + Integer.toHexString(id));
     }
 
-    private static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(OUTPUT);
-            var file = OUTPUT.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(OUTPUT);
+        var file = OUTPUT.resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     @Nested
@@ -530,18 +525,14 @@ class ValidatorsTest {
     /** Writes the segments of a segmenting muxer into a directory and returns their descriptions in order. */
     private static List<Segment> segments(Path directory, Function<com.github.auties00.smalt.container.SegmentSink,
             Muxer> factory, String mediaExtension) throws IOException, InterruptedException {
-        try {
-            if (Files.isDirectory(directory)) {
-                try (var files = Files.list(directory)) {
-                    for (var file : files.toList()) {
-                        Files.delete(file);
-                    }
+        if (Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                for (var file : files.toList()) {
+                    Files.delete(file);
                 }
             }
-            Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
+        Files.createDirectories(directory);
         var written = new ArrayList<Segment>();
         write(factory.apply(segment -> {
             written.add(segment);
@@ -552,21 +543,13 @@ class ValidatorsTest {
         return written;
     }
 
-    private static String text(Path file) {
-        try {
-            return Files.readString(file, StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static String text(Path file) throws IOException {
+        return Files.readString(file, StandardCharsets.UTF_8);
     }
 
-    private static Path writeText(Path file, String text) {
-        try {
-            Files.writeString(file, text, StandardCharsets.UTF_8);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path writeText(Path file, String text) throws IOException {
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+        return file;
     }
 
     @Nested
@@ -614,7 +597,8 @@ class ValidatorsTest {
             Validators.assertValidHls(presentation(OUTPUT.resolve("hls-ts"), false));
         }
 
-        private void assertRejects(Path master, String file, String from, String to, String expected) {
+        private void assertRejects(Path master, String file, String from, String to, String expected)
+                throws IOException {
             var target = master.resolveSibling(file);
             var original = text(target);
             var pattern = java.util.regex.Pattern.compile(from);
@@ -648,11 +632,7 @@ class ValidatorsTest {
             var master = presentation(OUTPUT.resolve("hls-timeline"), true);
             var segment = master.resolveSibling("seg-2.m4s");
             byte[] data;
-            try {
-                data = Files.readAllBytes(segment);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            data = Files.readAllBytes(segment);
             var tfdt = box(data, "moof", "traf", "tfdt");
             var at = tfdt.payload() + (data[(int) tfdt.payload()] == 1 ? 8 : 4);
             put32(data, at, get32(data, at) + 1024);
@@ -678,11 +658,7 @@ class ValidatorsTest {
                     continue;
                 }
                 byte[] data;
-                try {
-                    data = Files.readAllBytes(directory.resolve("seg-" + segment.sequenceNumber() + ".m4s"));
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                data = Files.readAllBytes(directory.resolve("seg-" + segment.sequenceNumber() + ".m4s"));
                 var tracks = IsoBmffValidator.validate(read(directory.resolve("init.mp4")), new Findings(""),
                         IsoBmffValidator.Kind.INIT_SEGMENT, Map.of()).tracks();
                 var fragment = IsoBmffValidator.validate(data, new Findings(""), IsoBmffValidator.Kind.MEDIA_SEGMENT,
@@ -714,12 +690,8 @@ class ValidatorsTest {
             return writeText(directory.resolve("manifest.mpd"), mpd);
         }
 
-        private static byte[] read(Path file) {
-            try {
-                return Files.readAllBytes(file);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        private static byte[] read(Path file) throws IOException {
+            return Files.readAllBytes(file);
         }
 
         @Test
@@ -745,11 +717,7 @@ class ValidatorsTest {
                     presentation(OUTPUT.resolve("dash-bandwidth"), "1000", "mp4a.40.2", 0)));
             assertTrue(bandwidth.getMessage().contains("after their presentation ends"), bandwidth.getMessage());
             var manifest = presentation(OUTPUT.resolve("dash-missing"), null, "mp4a.40.2", 0);
-            try {
-                Files.delete(manifest.resolveSibling("seg-2.m4s"));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            Files.delete(manifest.resolveSibling("seg-2.m4s"));
             var missing = assertThrows(AssertionFailedError.class, () -> Validators.assertValidDash(manifest));
             assertTrue(missing.getMessage().contains("does not exist"), missing.getMessage());
         }
@@ -761,16 +729,12 @@ class ValidatorsTest {
         /** Writes one of the test kit's packaged presentations into a fresh directory and returns its manifest. */
         private Path presentation(String name, String directory) throws IOException, InterruptedException {
             var target = OUTPUT.resolve(directory);
-            try {
-                if (Files.isDirectory(target)) {
-                    try (var stale = Files.list(target)) {
-                        for (var file : stale.toList()) {
-                            Files.delete(file);
-                        }
+            if (Files.isDirectory(target)) {
+                try (var stale = Files.list(target)) {
+                    for (var file : stale.toList()) {
+                        Files.delete(file);
                     }
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             return PresentationSamples.write(PresentationSamples.of(name, Long.MAX_VALUE), target);
         }
@@ -786,7 +750,7 @@ class ValidatorsTest {
             assertTrue(error.getMessage().contains(expected), error.getMessage());
         }
 
-        private void replace(Path file, String from, String to) {
+        private void replace(Path file, String from, String to) throws IOException {
             var original = text(file);
             assertTrue(original.contains(from), from + " in " + original);
             writeText(file, original.replace(from, to));
@@ -814,8 +778,6 @@ class ValidatorsTest {
                 for (var file : segments.filter(path -> path.toString().endsWith(".vtt")).toList()) {
                     replace(file, "MPEGTS:63000", "MPEGTS:0");
                 }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             }
             assertRejected(shifted, "first appears in the segment");
             var dropped = presentation("hls-ts", "streaming-vtt-repeat");

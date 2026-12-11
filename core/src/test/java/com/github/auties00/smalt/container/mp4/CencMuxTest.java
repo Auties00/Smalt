@@ -77,7 +77,7 @@ class CencMuxTest {
         return output;
     }
 
-    private static Path clip(String codec, String options) {
+    private static Path clip(String codec, String options) throws IOException {
         var arguments = new ArrayList<>(List.of("-c:v", codec));
         arguments.addAll(List.of(options.trim().split(" ")));
         arguments.addAll(List.of("-c:a", "aac", "-b:a", "96k"));

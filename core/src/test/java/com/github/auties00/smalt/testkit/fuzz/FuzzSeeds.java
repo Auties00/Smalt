@@ -11,7 +11,6 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -70,16 +69,12 @@ public final class FuzzSeeds {
      * @param name the file name of the seed
      * @param data the seed
      */
-    public static void write(String fuzzClass, String method, String name, byte[] data) {
-        try {
-            var root = System.getProperty("smalt.fuzz.seedRoot");
-            var directory = root == null || root.isBlank() ? directory(fuzzClass, method)
-                    : Path.of(root).resolve(directory(fuzzClass, method));
-            Files.createDirectories(directory);
-            Files.write(directory.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public static void write(String fuzzClass, String method, String name, byte[] data) throws IOException {
+        var root = System.getProperty("smalt.fuzz.seedRoot");
+        var directory = root == null || root.isBlank() ? directory(fuzzClass, method)
+                : Path.of(root).resolve(directory(fuzzClass, method));
+        Files.createDirectories(directory);
+        Files.write(directory.resolve(name), data);
     }
 
     /**
@@ -90,7 +85,7 @@ public final class FuzzSeeds {
      * @param name the file name of the seed
      * @param data the seed
      */
-    public static void write(Class<?> fuzzClass, String method, String name, byte[] data) {
+    public static void write(Class<?> fuzzClass, String method, String name, byte[] data) throws IOException {
         write(fuzzClass.getName(), method, name, data);
     }
 
@@ -102,7 +97,7 @@ public final class FuzzSeeds {
      * @param name the file name of the seed
      * @param file the file to copy
      */
-    public static void copy(Class<?> fuzzClass, String method, String name, Path file) {
+    public static void copy(Class<?> fuzzClass, String method, String name, Path file) throws IOException {
         write(fuzzClass, method, name, Fixtures.read(file));
     }
 
@@ -112,7 +107,7 @@ public final class FuzzSeeds {
      * @param name the name of the vector in the manifest
      * @return the file
      */
-    public static Path vector(String name) {
+    public static Path vector(String name) throws IOException {
         return Conformance.vector(name);
     }
 
@@ -163,7 +158,7 @@ public final class FuzzSeeds {
      * @param outputs the output arguments, to which the bit-exact flags are added
      * @return the file, cached under {@code target/media-fixtures}
      */
-    public static Path ffmpeg(String extension, List<String> inputs, String... outputs) {
+    public static Path ffmpeg(String extension, List<String> inputs, String... outputs) throws IOException {
         var arguments = new ArrayList<>(List.of(outputs));
         arguments.addAll(List.of("-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact"));
         return Fixtures.ffmpeg(extension, inputs, arguments);

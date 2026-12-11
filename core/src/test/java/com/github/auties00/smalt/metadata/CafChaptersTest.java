@@ -98,7 +98,7 @@ class CafChaptersTest {
     }
 
     /** Returns the ffmpeg file with chunks inserted before its {@code data} chunk. */
-    private static byte[] with(byte[]... chunks) {
+    private static byte[] with(byte[]... chunks) throws IOException {
         var file = Fixtures.read(CafTagsTest.bare("pcm_s16le"));
         var position = 8;
         while (!new String(file, position, 4, StandardCharsets.US_ASCII).equals("data")) {

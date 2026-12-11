@@ -7,7 +7,6 @@ import com.github.auties00.smalt.testkit.image.RasterTesting;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,7 +44,7 @@ public final class LibTiff {
     }
 
     /** Runs a tool, returning its standard output, or null when it exits with an error. */
-    static byte[] tryRun(String tool, List<String> arguments) {
+    static byte[] tryRun(String tool, List<String> arguments) throws IOException {
         var command = new ArrayList<String>();
         command.add(find(tool).orElseThrow().toString());
         command.addAll(arguments);
@@ -61,15 +60,13 @@ public final class LibTiff {
                 throw new IllegalStateException(tool + " timed out: " + command);
             }
             return process.exitValue() == 0 ? out.toByteArray() : null;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
         }
     }
 
-    static byte[] run(String tool, List<String> arguments) {
+    static byte[] run(String tool, List<String> arguments) throws IOException {
         var output = tryRun(tool, arguments);
         if (output == null) {
             throw new AssertionError(tool + " failed: " + arguments);
@@ -78,30 +75,22 @@ public final class LibTiff {
     }
 
     /** Returns a fresh file path under target/tiff-tests. */
-    static Path temp(String name) {
+    static Path temp(String name) throws IOException {
         return Scratch.directory("tiff-tests").resolve(COUNTER.incrementAndGet() + "-" + name).toAbsolutePath();
     }
 
-    static Path write(String name, byte[] data) {
+    static Path write(String name, byte[] data) throws IOException {
         var path = temp(name);
-        try {
-            Files.write(path, data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.write(path, data);
         return path;
     }
 
-    static byte[] read(Path path) {
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path path) throws IOException {
+        return Files.readAllBytes(path);
     }
 
     /** Transcodes a TIFF with tiffcp, returning the output file. */
-    static byte[] tiffcp(byte[] input, List<String> options) {
+    static byte[] tiffcp(byte[] input, List<String> options) throws IOException {
         var in = write("in.tif", input);
         var out = temp("out.tif");
         var arguments = new ArrayList<>(options);
@@ -112,7 +101,8 @@ public final class LibTiff {
     }
 
     /** Builds a TIFF from raw samples with raw2tiff. */
-    static byte[] raw2tiff(byte[] raw, int width, int height, int bands, String type, String photometric, List<String> extra) {
+    static byte[] raw2tiff(byte[] raw, int width, int height, int bands, String type, String photometric, List<String> extra)
+            throws IOException {
         var in = write("in.raw", raw);
         var out = temp("raw.tif");
         var arguments = new ArrayList<>(List.of("-w", String.valueOf(width), "-l", String.valueOf(height),
@@ -128,7 +118,7 @@ public final class LibTiff {
      * Decodes a TIFF with libtiff's TIFFReadRGBAImage (tiff2rgba) to top-down RGBA, alpha
      * premultiplied as libtiff produces it, or returns null when libtiff cannot read the image.
      */
-    static byte[] rgba(byte[] tiff) {
+    static byte[] rgba(byte[] tiff) throws IOException {
         var in = write("rgba-in.tif", tiff);
         var out = temp("rgba-out.tif");
         if (tryRun("tiff2rgba", List.of("-c", "none", in.toString(), out.toString())) == null || !Files.exists(out)) {
@@ -165,14 +155,14 @@ public final class LibTiff {
         return out;
     }
 
-    public static Map<String, byte[]> pics() {
+    public static Map<String, byte[]> pics() throws IOException {
         if (pics == null) {
             pics = RasterTesting.untarGz(Conformance.vector(PICS_ARCHIVE));
         }
         return pics;
     }
 
-    public static Map<String, byte[]> sources() {
+    public static Map<String, byte[]> sources() throws IOException {
         if (sources == null) {
             sources = RasterTesting.untarGz(Conformance.vector(SOURCE_ARCHIVE));
         }

@@ -9,7 +9,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.SplittableRandom;
@@ -82,7 +81,7 @@ class IccRobustnessTest {
             "skia-icc-color.org-sRGB_ICC_v4_Appearance.icc", "skia-icc-mobile-Display_P3_LUT.icc",
             "skia-icc-srgb_lab_pcs.icc", "skia-icc-misc-MartiMaria_browsertest_A2B.icc", "skia-icc-color.org-sRGB2014.icc"})
     @DisplayName("mutated profiles fail only with MediaException")
-    void mutations(String name) {
+    void mutations(String name) throws IOException {
         var original = TestProfiles.bytes(name);
         var random = new SplittableRandom(name.hashCode());
         for (var round = 0; round < 120; round++) {
@@ -120,13 +119,9 @@ class IccRobustnessTest {
             "skia-icc-fuzz-zero_a.icc", "skia-icc-fuzz-zero_g.icc", "iccdev-calcUnderStack_if.icc",
             "iccdev-v5dspobs-cat8lab.icc", "iccdev-poc-1581-gbd-zero-pcs-channels.icc"})
     @DisplayName("hostile profiles of Skia's fuzz corpus and iccDEV fail only with MediaException, in bounded time")
-    void hostile(String name) {
+    void hostile(String name) throws IOException {
         byte[] data;
-        try {
-            data = Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        data = Files.readAllBytes(Conformance.vector(name));
         assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             try {
                 exercise(data);

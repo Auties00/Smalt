@@ -62,7 +62,7 @@ class EditingCodecsTest {
     }
 
     /** Returns the size and MD5 of every packet of the first video stream, as ffmpeg's framemd5 muxer lists them. */
-    private static List<String> ffmpegPackets(Path file) {
+    private static List<String> ffmpegPackets(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i",
                 file.toString(), "-map", "0:v:0", "-c", "copy", "-f", "framemd5", "-")), StandardCharsets.US_ASCII);
         var packets = new ArrayList<String>();

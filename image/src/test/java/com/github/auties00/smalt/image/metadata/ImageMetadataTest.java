@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.metadata;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -27,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -53,12 +53,12 @@ class ImageMetadataTest {
                 "-XMP-photoshop:City=Milano", "-ICC_Profile<=" + icc);
     }
 
-    static Path displayP3() {
+    static Path displayP3() throws IOException {
         return MetadataSupport.save("display-p3.icc", ColorProfile.displayP3().toByteArray());
     }
 
     /** A format under test: its fixture, how to extract its pixel data, and what exiftool writes. */
-    record Case(String name, Supplier<byte[]> image, Function<byte[], byte[]> pixels, List<String> extraTags,
+    record Case(String name, Throwing.Supplier<byte[]> image, Function<byte[], byte[]> pixels, List<String> extraTags,
                 boolean exif, boolean icc, boolean iptc) {
         @Override
         public String toString() {
@@ -66,7 +66,7 @@ class ImageMetadataTest {
         }
     }
 
-    static Stream<Arguments> formats() {
+    static Stream<Arguments> formats() throws IOException {
         return Stream.of(
                 new Case("jpeg", MetadataSupport::jpeg, MetadataSupport::jpegScan,
                         List.of("-IPTC:City=Milano", "-IPTC:Keywords=church", "-IPTC:Caption-Abstract=Caption", "-Comment=hello",
@@ -80,7 +80,7 @@ class ImageMetadataTest {
         ).map(Arguments::of);
     }
 
-    static byte[] rich(Case format) {
+    static byte[] rich(Case format) throws IOException, Exception {
         var tags = new ArrayList<>(richTags(displayP3()));
         if (!format.exif()) {
             tags.removeIf(tag -> tag.startsWith("-EXIF") || tag.startsWith("-GPS"));
@@ -103,7 +103,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("reads what exiftool wrote")
-        void readsExiftool(Case format) throws IOException, InterruptedException {
+        void readsExiftool(Case format) throws IOException, Exception, InterruptedException {
             var image = rich(format);
             var metadata = ImageMetadata.read(image);
             var exif = metadata.exif().orElseThrow();
@@ -143,7 +143,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("strips the location and nothing else, keeping the pixels byte-identical")
-        void stripLocation(Case format) throws IOException, InterruptedException {
+        void stripLocation(Case format) throws IOException, Exception, InterruptedException {
             var image = rich(format);
             var edited = ImageMetadataEditor.stripLocation(image);
             assertArrayEquals(format.pixels().apply(image), format.pixels().apply(edited));
@@ -165,7 +165,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("strips everything but the color profile, keeping the pixels byte-identical")
-        void stripAll(Case format) throws IOException, InterruptedException {
+        void stripAll(Case format) throws IOException, Exception, InterruptedException {
             var image = rich(format);
             var edited = ImageMetadataEditor.stripAll(image);
             assertArrayEquals(format.pixels().apply(image), format.pixels().apply(edited));
@@ -187,7 +187,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("adds metadata to a bare file that exiftool and ffmpeg then read")
-        void addToBare(Case format) throws IOException, InterruptedException {
+        void addToBare(Case format) throws IOException, Exception, InterruptedException {
             var image = format.image().get();
             var exif = ExifData.EMPTY.with(ExifData.Directory.IFD0, 0x013B, new ExifValue.Ascii("Grace"))
                     .withOrientation(Orientation.ROTATE_180);
@@ -217,7 +217,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("changes the orientation in EXIF and XMP")
-        void orientation(Case format) throws IOException, InterruptedException {
+        void orientation(Case format) throws IOException, Exception, InterruptedException {
             var image = MetadataSupport.exiftoolWrite("oriented." + extension(format), format.image().get(),
                     List.of("-EXIF:Orientation#=6", "-XMP-tiff:Orientation#=6"));
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
@@ -231,7 +231,7 @@ class ImageMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.ImageMetadataTest#formats")
         @DisplayName("keeps every byte when the edit changes nothing")
-        void identity(Case format) throws IOException, InterruptedException {
+        void identity(Case format) throws IOException, Exception, InterruptedException {
             var image = rich(format);
             assertSame(image, ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll()));
             assertArrayEquals(image, ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()

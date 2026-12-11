@@ -44,7 +44,7 @@ class TsAllProgramsTest {
      * An H.264 video and two MPEG audio tones that ffmpeg writes as two programs sharing the video: program 1 the
      * video and the 440 Hz tone, program 2 the video and the 880 Hz tone.
      */
-    static Path sharedVideo() {
+    static Path sharedVideo() throws IOException {
         return Fixtures.ffmpeg("ts", List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=3",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3",

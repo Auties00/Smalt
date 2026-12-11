@@ -65,14 +65,14 @@ class CafSpeechLosslessTest {
     }
 
     /** Asserts that ffmpeg decodes a file written by the muxer exactly as it decodes the file's source. */
-    static void assertSameDecode(Path source, String name, byte[] written) {
+    static void assertSameDecode(Path source, String name, byte[] written) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = MuxSupport.save(name, written);
         Oracle.assertFfmpegDecodes(file);
         assertArrayEquals(Oracle.decodeAudio(source), Oracle.decodeAudio(file), name + " decodes as its source");
     }
 
-    static Stream<Arguments> ffmpegFiles() {
+    static Stream<Arguments> ffmpegFiles() throws IOException {
         var amr = Conformance.vector("mpegff-male_amr122.3gp").toString();
         return Stream.of(
                 Arguments.of(Codec.AMR_NB, "samr", 0, 160, List.of("-i", amr, "-vn")));

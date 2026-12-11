@@ -7,6 +7,7 @@ import com.github.auties00.smalt.video.BarData;
 import com.github.auties00.smalt.video.PanScan;
 import com.github.auties00.smalt.video.VideoFrame;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -248,7 +249,7 @@ public final class MetadataSeiCases {
      * @param scratch writes a stream to a scratch file for ffprobe
      * @param decode decodes a stream into its frames
      */
-    public static void outputOrderMatchesFfprobe(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
+    public static void outputOrderMatchesFfprobe(boolean hevc, byte[] clean, Throwing.Function<byte[], Path> scratch,
                                                  Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         var stream = SeiWriter.insert(clean, hevc, true, picture -> List.of(SeiWriter.nal(hevc, List.<Object[]>of(
                 message(4, afd(picture % 16)), message(4, hdr10Plus(100 + picture, 1, false))))));
@@ -292,7 +293,7 @@ public final class MetadataSeiCases {
      * @param scratch writes a stream to a scratch file for ffprobe
      * @param decode decodes a stream into its frames
      */
-    public static void timecodesMatchFfprobe(boolean hevc, byte[] clean, Function<byte[], Path> scratch,
+    public static void timecodesMatchFfprobe(boolean hevc, byte[] clean, Throwing.Function<byte[], Path> scratch,
                                              Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
         List<List<Clock>> clocks = List.of(
                 List.of(Clock.full(0, false, 5, 7, 8, 9)),
@@ -385,7 +386,7 @@ public final class MetadataSeiCases {
      * Returns, for each frame ffprobe outputs, its side data entries as {@code "<side data type>.<key>"} to the
      * value.
      */
-    public static List<Map<String, String>> probe(Path file) {
+    public static List<Map<String, String>> probe(Path file) throws IOException {
         return probe(file, 0);
     }
 
@@ -397,7 +398,7 @@ public final class MetadataSeiCases {
      * @param video the index of the stream among the file's video streams
      * @return the entries of each frame
      */
-    public static List<Map<String, String>> probe(Path file, int video) {
+    public static List<Map<String, String>> probe(Path file, int video) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:" + video, "-show_frames", "-show_entries", "frame=pkt_pos:frame_side_data",
                 "-of", "flat", file.toString())), StandardCharsets.UTF_8);
@@ -430,7 +431,7 @@ public final class MetadataSeiCases {
     }
 
     /** Returns the SMPTE 12-1 time codes ffprobe reports for each frame, as text. */
-    public static List<List<String>> probeTimecodes(Path file) {
+    public static List<List<String>> probeTimecodes(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_frames", "-show_entries", "frame=pkt_pos:frame_side_data",
                 file.toString())), StandardCharsets.UTF_8);

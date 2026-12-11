@@ -119,7 +119,7 @@ class ApngEncoderTest {
         return frames;
     }
 
-    static void assertFfmpegAgrees(byte[] png, List<byte[]> smalt, int width, String name) {
+    static void assertFfmpegAgrees(byte[] png, List<byte[]> smalt, int width, String name) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = RasterTesting.write(name + ".apng", png);
         Oracle.assertDecodesCleanly(file);

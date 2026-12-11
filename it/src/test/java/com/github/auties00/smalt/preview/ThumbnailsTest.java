@@ -34,11 +34,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ThumbnailsTest {
     private static final String VIDEO = "testsrc2=size=320x240:rate=25:duration=4";
 
-    static Path video(String extension, List<String> options) {
+    static Path video(String extension, List<String> options) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", VIDEO), options);
     }
 
-    static Stream<Arguments> videos() {
+    static Stream<Arguments> videos() throws IOException {
         return Stream.of(
                 Arguments.of("mp4 h264 b-frames", video("mp4", List.of("-c:v", "libx264", "-g", "25", "-bf", "2",
                         "-pix_fmt", "yuv420p"))),
@@ -52,7 +52,7 @@ class ThumbnailsTest {
      * Decodes ffmpeg's frame at a time, scaled, to packed RGBA; full chroma interpolation keeps
      * swscale's 4:2:0 shortcut from dominating the comparison.
      */
-    static byte[] reference(Path file, long micros, int width, int height) {
+    static byte[] reference(Path file, long micros, int width, int height) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var arguments = new ArrayList<>(List.of("-v", "error"));
         if (micros >= 0) {
@@ -123,7 +123,7 @@ class ThumbnailsTest {
         assertArrayEquals(new long[]{480_000, 1_480_000, 2_480_000, 3_480_000}, times);
     }
 
-    static Stream<Arguments> matroskaVideos() {
+    static Stream<Arguments> matroskaVideos() throws IOException {
         return Stream.of(
                 Arguments.of("mkv h264", video("mkv", List.of("-c:v", "libx264", "-g", "25", "-bf", "2", "-pix_fmt", "yuv420p"))),
                 Arguments.of("webm vp9", video("webm", List.of("-c:v", "libvpx-vp9", "-g", "25", "-deadline", "realtime",
@@ -333,7 +333,7 @@ class ThumbnailsTest {
         assertTrue(quality > 25, "PSNR " + quality);
     }
 
-    static Stream<Arguments> animations() {
+    static Stream<Arguments> animations() throws IOException {
         var input = List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=1");
         return Stream.of(
                 Arguments.of("gif", Fixtures.ffmpeg("gif", input, List.of())),

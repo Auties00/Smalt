@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("WAV cart, acid, DISP and dbmd chunks")
 class WavBroadcastChunksTest {
-    private static byte[] plain() {
+    private static byte[] plain() throws IOException {
         return Fixtures.read(Fixtures.tone("wav", 440, 48000, 1, 0.2, List.of("-c:a", "pcm_s16le")));
     }
 
@@ -164,7 +164,7 @@ class WavBroadcastChunksTest {
             Map.entry("disp", "Sound scheme"),
             Map.entry("dbmd:version", "1.0.0.6"), Map.entry("dbmd:segment", "8 1F00102030FF; 9 010203"));
 
-    private static byte[] tagged() {
+    private static byte[] tagged() throws IOException {
         return insert(plain(), chunk("cart", cart()), chunk("acid", acid()), chunk("DISP", disp()),
                 chunk("dbmd", dbmd()));
     }

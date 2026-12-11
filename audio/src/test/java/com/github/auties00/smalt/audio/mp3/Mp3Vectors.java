@@ -37,16 +37,12 @@ final class Mp3Vectors {
     }
 
     /** Returns the hosted copy of a minimp3 vector, by its file name in the repository. */
-    static Path vector(String name) {
+    static Path vector(String name) throws IOException {
         return Conformance.vector("minimp3-" + ALIASES.getOrDefault(name, name));
     }
 
-    static byte[] read(Path path) {
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    static byte[] read(Path path) throws IOException {
+        return Files.readAllBytes(path);
     }
 
     /** Decodes a whole stream through the demuxer and decoder, untrimmed. */

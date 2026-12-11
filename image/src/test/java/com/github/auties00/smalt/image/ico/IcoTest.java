@@ -253,12 +253,8 @@ class IcoTest {
         }
     }
 
-    private static byte[] readAll(java.nio.file.Path path) {
-        try {
-            return java.nio.file.Files.readAllBytes(path);
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    private static byte[] readAll(java.nio.file.Path path) throws IOException {
+        return java.nio.file.Files.readAllBytes(path);
     }
 
     @Nested
@@ -367,7 +363,7 @@ class IcoTest {
         }
 
         /** {@return ImageMagick's decode of a one-entry icon or cursor file as 8-bit RGBA} */
-        static byte[] magick(byte[] file, String extension) {
+        static byte[] magick(byte[] file, String extension) throws IOException {
             var path = ImageMagick.write(extension, file);
             return ImageMagick.run(path.toString(), "-depth", "8", "rgba:-");
         }
@@ -541,12 +537,8 @@ class IcoTest {
     @Nested
     @DisplayName("external icons and cursors")
     class External {
-        private static byte[] read(String name) {
-            try {
-                return java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(name));
-            } catch (java.io.IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+        private static byte[] read(String name) throws IOException {
+            return java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(name));
         }
 
         private static int u16(byte[] data, int at) {
@@ -557,14 +549,14 @@ class IcoTest {
             return u16(data, at) | u16(data, at + 2) << 16;
         }
 
-        private static byte[] ffmpeg(byte[] file, int stream) {
+        private static byte[] ffmpeg(byte[] file, int stream) throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = RasterTesting.write("external-" + stream + ".ico", file);
             return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i", path.toString(),
                     "-map", "0:" + stream, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"));
         }
 
-        private static byte[] ffmpegPng(byte[] png) {
+        private static byte[] ffmpegPng(byte[] png) throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var path = RasterTesting.write("external-entry.png", png);
             return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i", path.toString(),
@@ -688,7 +680,7 @@ class IcoTest {
         @ValueSource(strings = {"ico-pillow-decompression_bomb.ico", "ico-pillow-no_cursors.cur",
                 "ico-pillow-mask_1.cur", "ico-pillow-mask_L.cur"})
         @DisplayName("reject a bitmap far larger than its entry, an entry its directory cuts short and no entries")
-        void rejects(String name) {
+        void rejects(String name) throws IOException {
             // decompression_bomb.ico declares a 65535x32767 bitmap in a 198-byte file; no_cursors.cur has no entry;
             // the directories of mask_1.cur and mask_L.cur give their bitmaps 8 bytes, less than the bitmap header,
             // which ffmpeg's demuxer refuses too

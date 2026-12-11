@@ -10,7 +10,6 @@ import java.awt.font.FontRenderContext;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,27 +27,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class SubtitleFontOracleTest {
     static final String TEXT = "#TOoBCHeloxAgjQ&@%";
 
-    static byte[] testFont() {
+    static byte[] testFont() throws IOException {
         try (var stream = SubtitleFontOracleTest.class.getResourceAsStream(
                 "/com/github/auties00/smalt/subtitle/smalt-test.ttf")) {
             return stream.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static List<byte[]> fonts() {
+    static List<byte[]> fonts() throws IOException {
         var fonts = new ArrayList<byte[]>();
         fonts.add(testFont());
         for (var candidate : List.of("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                 "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf")) {
             var path = Path.of(candidate);
             if (Files.isRegularFile(path)) {
-                try {
-                    fonts.add(Files.readAllBytes(path));
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                fonts.add(Files.readAllBytes(path));
                 break;
             }
         }
@@ -98,7 +91,7 @@ class SubtitleFontOracleTest {
 
     @TestFactory
     @DisplayName("matches the advances and the ink of every glyph")
-    Stream<DynamicTest> glyphs() {
+    Stream<DynamicTest> glyphs() throws IOException {
         var tests = new ArrayList<DynamicTest>();
         var fonts = fonts();
         for (var index = 0; index < fonts.size(); index++) {

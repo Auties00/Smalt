@@ -87,7 +87,7 @@ class AvifEncoderCompositionTest {
         return out;
     }
 
-    private static YuvPicture foreman(int frame) {
+    private static YuvPicture foreman(int frame) throws IOException {
         return (YuvPicture) picture(StillTesting.foreman(frame), ColorInfo.JPEG);
     }
 
@@ -158,7 +158,7 @@ class AvifEncoderCompositionTest {
         }
     }
 
-    private static String heifInfo(Path file) {
+    private static String heifInfo(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.HEIF_INFO);
         return Oracle.runMerged(Oracle.Tool.HEIF_INFO, TIMEOUT, List.of(file.toString()));
     }

@@ -29,7 +29,6 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -65,10 +64,6 @@ class DesktopFuzzTest {
                 throw rejection(name, exception);
             } catch (IllegalArgumentException exception) {
                 throw new MediaException.Malformed(name + " rejected the input: " + exception.getMessage(), exception);
-            } catch (RuntimeException | Error exception) {
-                throw exception;
-            } catch (Exception exception) {
-                throw new UncheckedIOException(new IOException(exception));
             }
         });
     }

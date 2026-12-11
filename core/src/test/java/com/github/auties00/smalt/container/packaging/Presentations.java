@@ -20,7 +20,6 @@ import com.github.auties00.smalt.track.TrackKind;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -84,12 +83,12 @@ final class Presentations {
     }
 
     /** Returns an H.264 and AAC encode of 6 seconds with a key frame every {@code gop} frames at 30 frames per second. */
-    static Path video(String size, String rate, int gop) {
+    static Path video(String size, String rate, int gop) throws IOException {
         return video(size, rate, gop, 6);
     }
 
     /** Returns an H.264 and AAC encode with a key frame every {@code gop} frames at 30 frames per second. */
-    static Path video(String size, String rate, int gop, int seconds) {
+    static Path video(String size, String rate, int gop, int seconds) throws IOException {
         return Fixtures.ffmpeg("mp4", List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=30:duration=" + seconds,
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=" + seconds),
@@ -99,41 +98,33 @@ final class Presentations {
     }
 
     /** Returns an AAC tone of 6 seconds tagged with an ISO 639-2 language. */
-    static Path audio(int frequency, String language) {
+    static Path audio(int frequency, String language) throws IOException {
         return Fixtures.ffmpeg("m4a", List.of("-f", "lavfi", "-i", "sine=frequency=" + frequency
                         + ":sample_rate=48000:duration=6"),
                 List.of("-c:a", "aac", "-ac", "2", "-b:a", "64k", "-metadata:s:a:0", "language=" + language));
     }
 
     /** Writes a text file into the scratch directory of the packaging tests. */
-    static Path text(String name, String content) {
+    static Path text(String name, String content) throws IOException {
         return Scratch.share(Scratch.directory("packaging-inputs").resolve(name),
                 content.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Returns an empty directory of the scratch area. */
-    static Path directory(String name) {
+    static Path directory(String name) throws IOException {
         var directory = Scratch.directory("packaging-output").resolve(name);
         deleteAll(directory);
-        try {
-            return Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return Files.createDirectories(directory);
     }
 
     /** Deletes the files of a directory. */
-    static void deleteAll(Path directory) {
-        try {
-            if (Files.isDirectory(directory)) {
-                try (var files = Files.list(directory)) {
-                    for (var file : files.toList()) {
-                        Files.delete(file);
-                    }
+    static void deleteAll(Path directory) throws IOException {
+        if (Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                for (var file : files.toList()) {
+                    Files.delete(file);
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -310,17 +301,13 @@ final class Presentations {
     }
 
     /** Reads a file as text. */
-    static String text(Path file) {
+    static String text(Path file) throws IOException {
         return new String(read(file), StandardCharsets.UTF_8);
     }
 
     /** Reads a file. */
-    static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /**
@@ -341,7 +328,7 @@ final class Presentations {
      * Subtitles are decoded and encoded again as WebVTT, as the null muxer has no default subtitle encoder: from
      * ffmpeg 8.0 the HLS demuxer exposes a WebVTT rendition as a stream of its own.
      */
-    static String ffmpeg(Path manifest) {
+    static String ffmpeg(Path manifest) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var arguments = new ArrayList<>(List.of("-hide_banner", "-nostdin", "-v", "warning", "-xerror"));
         arguments.addAll(input(manifest));
@@ -351,7 +338,7 @@ final class Presentations {
     }
 
     /** Returns the codec names of the streams ffprobe finds in a playlist or manifest. */
-    static List<String> probe(Path manifest) {
+    static List<String> probe(Path manifest) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var arguments = new ArrayList<>(List.of("-v", "error", "-show_entries", "stream=codec_name", "-of",
                 "csv=p=0"));
@@ -368,7 +355,7 @@ final class Presentations {
     }
 
     /** Returns the number of packets ffprobe reads from a file. */
-    static int packets(Path file) {
+    static int packets(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var arguments = new ArrayList<>(List.of("-v", "error", "-show_entries", "packet=pts", "-of", "csv=p=0"));
         arguments.addAll(input(file));
@@ -435,22 +422,23 @@ final class Presentations {
                 }
 
                 @Override
-                public void close() throws IOException {
-                    sink.close();
+                public void finish() throws IOException, InterruptedException {
+                    sink.finish();
                     versions.computeIfAbsent(name, ignored -> new ArrayList<>()).add(bytes.toByteArray());
                     observer.accept(name, bytes.toByteArray());
+                }
+
+                @Override
+                public void close() throws IOException {
+                    sink.close();
                 }
             };
         }
 
         @Override
-        public void delete(String name) {
+        public void delete(String name) throws IOException {
             deleted.add(name);
-            try {
-                Files.deleteIfExists(directory.resolve(name));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            Files.deleteIfExists(directory.resolve(name));
         }
 
         /** {@return the versions of a text file, decoded} */

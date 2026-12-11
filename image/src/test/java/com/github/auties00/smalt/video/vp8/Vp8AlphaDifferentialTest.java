@@ -59,7 +59,7 @@ class Vp8AlphaDifferentialTest {
     /** An alpha plane decoded from the alpha frame of another picture would be far below this. */
     private static final Tolerance PAIRED = Tolerance.psnr(30);
 
-    private static Path ffmpegClip(int width, int height, int frames, List<String> options) {
+    private static Path ffmpegClip(int width, int height, int frames, List<String> options) throws IOException {
         Oracle.assumeEncoder("libvpx");
         var output = new ArrayList<>(List.of("-c:v", "libvpx", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0"));
         output.addAll(options);

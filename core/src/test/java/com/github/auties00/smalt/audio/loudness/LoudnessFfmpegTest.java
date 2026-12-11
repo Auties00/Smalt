@@ -11,7 +11,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -129,7 +128,7 @@ class LoudnessFfmpegTest {
         return value.equals("-inf") ? Double.NEGATIVE_INFINITY : Double.parseDouble(value);
     }
 
-    private static String run(List<String> arguments) {
+    private static String run(List<String> arguments) throws IOException {
         var command = new ArrayList<String>();
         command.add(Oracle.find(Oracle.Tool.FFMPEG).orElseThrow().toString());
         command.addAll(arguments);
@@ -144,8 +143,6 @@ class LoudnessFfmpegTest {
                 throw new IllegalStateException("ffmpeg failed: " + out.toString(StandardCharsets.UTF_8));
             }
             return out.toString(StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);

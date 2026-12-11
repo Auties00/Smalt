@@ -2,6 +2,7 @@ package com.github.auties00.smalt.testkit.image;
 
 import com.github.auties00.smalt.testkit.Fixtures;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -19,7 +20,7 @@ public final class RasterBenchmarkInputs {
         throw new AssertionError();
     }
 
-    public static Path png(String kind) {
+    public static Path png(String kind) throws IOException {
         var size = "s=4000x3000";
         var noise = kind.endsWith("noise") ? ",noise=alls=6:allf=u" : "";
         if (kind.startsWith("rgba")) {
@@ -33,7 +34,7 @@ public final class RasterBenchmarkInputs {
     }
 
     /** A 300-frame 480x270 animated GIF with a per-frame palette and transparency-optimized frames. */
-    public static Path gif() {
+    public static Path gif() throws IOException {
         return Fixtures.ffmpeg("gif",
                 List.of("-f", "lavfi", "-i", "testsrc2=size=480x270:rate=30:duration=10"),
                 List.of("-filter_complex", "[0]split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer",

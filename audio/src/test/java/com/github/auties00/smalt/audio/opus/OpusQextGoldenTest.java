@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.audio.opus;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -377,8 +379,8 @@ class OpusQextGoldenTest {
     }
 
     /** Returns one of the deterministic inputs ({@code gen.py}'s {@code hf} and {@code hfspeech}). */
-    private static short[] input(String name) {
-        return INPUTS.computeIfAbsent(name, key -> {
+    private static short[] input(String name) throws IOException {
+        return Caches.get(INPUTS, name, key -> {
             var speech = key.startsWith("hfspeech");
             var parts = key.substring(speech ? "hfspeech".length() : "hf".length()).split("_");
             return highBand(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
@@ -387,7 +389,7 @@ class OpusQextGoldenTest {
     }
 
     /** Mirrors {@code gen.py}'s {@code high_band}. */
-    private static short[] highBand(int rate, int channels, int seconds, int vector, int mask) {
+    private static short[] highBand(int rate, int channels, int seconds, int vector, int mask) throws IOException {
         var src = OpusVectors.readPcm16(OpusVectors.directory().resolve(String.format("testvector%02d.dec", vector)));
         var n = src.length / 2;
         var frames = seconds * rate;

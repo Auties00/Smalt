@@ -38,7 +38,7 @@ class TiffYCbCrTest {
 
     private static final double[] BT601 = {0.299, 0.587, 0.114};
 
-    private static byte[] vector(String name) {
+    private static byte[] vector(String name) throws IOException {
         return TiffJpeg12Test.resource("/com/github/auties00/smalt/image/tiff/ycbcr/" + name);
     }
 

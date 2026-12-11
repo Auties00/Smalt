@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.amr;
 import com.github.auties00.smalt.audio.amr.internal.nb.NbEncoder;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -115,11 +116,7 @@ class AmrVadOptionTest {
         return packets.stream().map(packet -> Arrays.toString(packet.data())).toList();
     }
 
-    private static Path write(Path directory, byte[] file) {
-        try {
-            return java.nio.file.Files.write(directory.resolve("vad2.amr"), file);
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    private static Path write(Path directory, byte[] file) throws IOException {
+        return java.nio.file.Files.write(directory.resolve("vad2.amr"), file);
     }
 }

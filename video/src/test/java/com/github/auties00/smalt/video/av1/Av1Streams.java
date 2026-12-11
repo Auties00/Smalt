@@ -13,7 +13,6 @@ import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -58,27 +57,19 @@ final class Av1Streams {
     }
 
     /** Returns the bytes of a conformance vector listed in {@code tools/testdata/vectors.tsv}. */
-    static byte[] vector(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] vector(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
     /** Returns the per-frame MD5 references of a libaom test vector. */
-    static List<String> referenceMd5(String name) {
-        try {
-            var md5 = new ArrayList<String>();
-            for (var line : Files.readAllLines(Conformance.vector(name + ".md5"))) {
-                if (!line.isBlank()) {
-                    md5.add(line.strip().split("[ \t]+")[0]);
-                }
+    static List<String> referenceMd5(String name) throws IOException {
+        var md5 = new ArrayList<String>();
+        for (var line : Files.readAllLines(Conformance.vector(name + ".md5"))) {
+            if (!line.isBlank()) {
+                md5.add(line.strip().split("[ \t]+")[0]);
             }
-            return md5;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
+        return md5;
     }
 
     /** Returns a track of codec AV1 without a codec configuration. */

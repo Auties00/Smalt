@@ -426,7 +426,7 @@ class AvifDerivedTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"libavif-sofa_grid1x5_420_dimg_repeat.avif",
             "libavif-color_grid_alpha_grid_tile_shared_in_dimg.avif"})
     @DisplayName("libavif's grids that reuse an item are rejected as malformed")
-    void libavifReusedItems(String vector) {
+    void libavifReusedItems(String vector) throws IOException {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         assertThrows(MediaException.Malformed.class, () -> AvifDecoder.decode(MediaSource.of(data)));
     }

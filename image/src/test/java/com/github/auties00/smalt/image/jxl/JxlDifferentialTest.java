@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,13 +49,9 @@ class JxlDifferentialTest {
 
     static final Path SCRATCH = Path.of("target", "jxl-scratch");
 
-    static Path scratch(String name) {
-        try {
-            Files.createDirectories(SCRATCH);
-            return SCRATCH.resolve(name);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path scratch(String name) throws IOException {
+        Files.createDirectories(SCRATCH);
+        return SCRATCH.resolve(name);
     }
 
     /** A synthetic picture with gradients, hard edges, fine texture and, optionally, alpha. */
@@ -85,12 +80,8 @@ class JxlDifferentialTest {
         return out;
     }
 
-    static RgbaPicture decodePng(Path file) throws InterruptedException {
-        try {
-            return (RgbaPicture) Images.decode(MediaSource.of(Files.readAllBytes(file))).picture();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static RgbaPicture decodePng(Path file) throws IOException, InterruptedException {
+        return (RgbaPicture) Images.decode(MediaSource.of(Files.readAllBytes(file))).picture();
     }
 
     @Nested
@@ -99,7 +90,7 @@ class JxlDifferentialTest {
         @ParameterizedTest(name = "cjxl {0}")
         @ValueSource(strings = {"-d 0 -e 1", "-d 0 -e 3", "-d 0 -e 7", "-d 0 -e 9", "-d 0 -e 7 --progressive"})
         @DisplayName("lossless files decode exactly like djxl")
-        void lossless(String flags) throws InterruptedException {
+        void lossless(String flags) throws IOException, InterruptedException {
             compare(flags, LOSSLESS);
         }
 
@@ -109,11 +100,11 @@ class JxlDifferentialTest {
                 "-d 1 --photon_noise_iso=6400", "-d 1 --faster_decoding=4", "-d 1.5 -e 7 --group_order=1",
                 "-d 1 -m 1", "-d 2 -m 1 -e 7"})
         @DisplayName("lossy VarDCT and modular files decode within one level of djxl")
-        void lossy(String flags) throws InterruptedException {
+        void lossy(String flags) throws IOException, InterruptedException {
             compare(flags, LOSSY);
         }
 
-        void compare(String flags, Tolerance tolerance) throws InterruptedException {
+        void compare(String flags, Tolerance tolerance) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJXL);
             Oracle.assume(Oracle.Tool.DJXL);
             for (var alpha : List.of(false, true)) {
@@ -122,22 +113,14 @@ class JxlDifferentialTest {
                 var png = scratch("src-" + tag + ".png");
                 var jxl = scratch("enc-" + tag + ".jxl");
                 var reference = scratch("ref-" + tag + ".png");
-                try {
-                    Files.write(png, Images.encode(source, ImageFormat.PNG));
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                Files.write(png, Images.encode(source, ImageFormat.PNG));
                 var arguments = new ArrayList<>(List.of(png.toString(), jxl.toString(), "--quiet"));
                 arguments.addAll(List.of(flags.split(" ")));
                 Oracle.run(Oracle.Tool.CJXL, Duration.ofMinutes(2), arguments);
                 Oracle.run(Oracle.Tool.DJXL, Duration.ofMinutes(2), List.of(jxl.toString(), reference.toString(), "--quiet"));
                 var expected = tight(decodePng(reference));
                 byte[] actual;
-                try {
-                    actual = tight((RgbaPicture) JxlDecoder.decode(MediaSource.of(Files.readAllBytes(jxl))).picture());
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                actual = tight((RgbaPicture) JxlDecoder.decode(MediaSource.of(Files.readAllBytes(jxl))).picture());
                 tolerance.assertWithin(flags + (alpha ? " with alpha" : ""), expected, actual);
             }
         }

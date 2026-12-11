@@ -195,7 +195,7 @@ class HeicRegionTest {
 
     @TestFactory
     @DisplayName("a region of a grid of x265 images, with alpha, equals the crop of the whole image")
-    Stream<DynamicTest> hevc() {
+    Stream<DynamicTest> hevc() throws IOException {
         var files = new LinkedHashMap<String, byte[]>();
         for (var format : List.of("yuv420p", "yuv420p10le", "gray")) {
             var builder = HeicStructureTest.heic();

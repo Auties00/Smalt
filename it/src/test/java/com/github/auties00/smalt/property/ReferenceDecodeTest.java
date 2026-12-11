@@ -29,7 +29,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -226,11 +225,7 @@ class ReferenceDecodeTest {
     // Each packet is one frame of the component-interleaved 4:2:0 layout, which is ffmpeg's yuv420p byte for byte.
     private static Path write(Codec codec, Reference reference, Streams.Encoded stream) throws Exception {
         var directory = Path.of("target", "reference-decode");
-        try {
-            Files.createDirectories(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(directory);
         var file = directory.resolve(codec.name().toLowerCase(Locale.ROOT) + "." + reference.container());
         try (var sink = MediaSink.of(file); var muxer = reference.muxer().apply(sink)) {
             muxer.addTrack(stream.track());
@@ -340,7 +335,7 @@ class ReferenceDecodeTest {
         }
     }
 
-    private static byte[] ffmpegVideo(Path file, Reference reference, String pixelFormat) {
+    private static byte[] ffmpegVideo(Path file, Reference reference, String pixelFormat) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(reference.inputOptions());
         arguments.addAll(List.of("-c:v", reference.decoder(), "-i", file.toAbsolutePath().toString(), "-map", "0:v:0",
@@ -379,7 +374,7 @@ class ReferenceDecodeTest {
         return new Samples(all, channels);
     }
 
-    private static float[] ffmpegAudio(Path file, Reference reference, int channels) {
+    private static float[] ffmpegAudio(Path file, Reference reference, int channels) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(reference.inputOptions());
         arguments.addAll(List.of("-c:a", reference.decoder(), "-i", file.toAbsolutePath().toString(), "-map", "0:a:0",

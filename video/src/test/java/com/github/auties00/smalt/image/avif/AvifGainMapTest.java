@@ -34,7 +34,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Optional;
@@ -55,12 +54,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("AVIF gain maps")
 class AvifGainMapTest {
-    static byte[] vector(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector("libavif-" + name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] vector(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector("libavif-" + name));
     }
 
     static RgbaPicture sdr(int width, int height) {

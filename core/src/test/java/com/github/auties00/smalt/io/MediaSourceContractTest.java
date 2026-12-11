@@ -57,10 +57,10 @@ class MediaSourceContractTest {
     }
 
     @Test
-    @DisplayName("reports the end of the source as malformed input")
+    @DisplayName("reports the end of the source as EOFException")
     void endOfSource() {
         var source = returning(-1, new AtomicInteger());
-        assertThrows(MediaException.Malformed.class, () -> source.readFully(0, new byte[10], 0, 10));
+        assertThrows(java.io.EOFException.class, () -> source.readFully(0, new byte[10], 0, 10));
     }
 
     @Test

@@ -129,7 +129,7 @@ public final class EncoderReport {
     }
 
     private static void runX264(Path input, int width, int height, int frames, int fps, String preset,
-                                String profile, int kbps, int threads, boolean cq) {
+                                String profile, int kbps, int threads, boolean cq) throws IOException {
         var out = EncoderHarness.workFile("x264-" + preset + "-" + kbps + ".264");
         var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-benchmark", "-threads", Integer.toString(threads),
                 "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", width + "x" + height, "-r", Integer.toString(fps),
@@ -158,7 +158,7 @@ public final class EncoderReport {
     }
 
     /** Returns the overall PSNR (6:1:1 plane weighting over the whole sequence) and the mean luma SSIM. */
-    static double[] measure(Path source, Path coded, int width, int height, int fps, int frames) {
+    static double[] measure(Path source, Path coded, int width, int height, int fps, int frames) throws IOException {
         var decoded = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(30), List.of("-v", "error", "-f", "h264", "-i",
                 coded.toString(), "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
         byte[] original;

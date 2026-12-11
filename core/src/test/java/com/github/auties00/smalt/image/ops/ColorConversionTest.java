@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Quality;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -665,7 +666,7 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1} {2}")
         @MethodSource("cases")
         @DisplayName("RGBA to Y'CbCr is within 2 of ffmpeg's accurate conversion")
-        void forward(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) {
+        void forward(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) throws IOException {
             // swscale maps an odd-sized chroma plane with a ratio slightly off 2:1, so subsampled
             // layouts are compared on even sizes; odd sizes are covered by the exact references
             var width = format == ChromaFormat.YUV444 ? 97 : 96;
@@ -686,7 +687,7 @@ class ColorConversionTest {
         @ParameterizedTest(name = "{0} {1} {2}")
         @MethodSource("cases")
         @DisplayName("Y'CbCr to RGBA is within 2 of ffmpeg's accurate conversion with bilinear chroma")
-        void inverse(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) {
+        void inverse(MatrixCoefficients matrix, ColorRange range, ChromaFormat format) throws IOException {
             var width = format == ChromaFormat.YUV444 ? 97 : 96;
             var height = format == ChromaFormat.YUV444 ? 61 : 60;
             var yuv = ImageOps.toYuv(Pictures.patternRgba(width, height, false), format, color(matrix, range));
@@ -704,7 +705,7 @@ class ColorConversionTest {
 
         @Test
         @DisplayName("identity (GBR) planes match ffmpeg's gbrp layout exactly")
-        void identity() {
+        void identity() throws IOException {
             var rgba = Pictures.patternRgba(33, 17, false);
             var raw = Pictures.ffmpeg(Pictures.tight(rgba), "rgba", 33, 17, "null", "gbrp");
             var ours = ImageOps.toYuv(rgba, ChromaFormat.YUV444, color(MatrixCoefficients.IDENTITY, ColorRange.FULL));

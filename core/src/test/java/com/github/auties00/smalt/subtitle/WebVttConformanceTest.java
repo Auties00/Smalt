@@ -13,7 +13,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -38,12 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("WebVTT parsing (web-platform-tests)")
 class WebVttConformanceTest {
-    private static String read(String name) {
-        try {
-            return Files.readString(Conformance.vector(name), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static String read(String name) throws IOException {
+        return Files.readString(Conformance.vector(name), StandardCharsets.UTF_8);
     }
 
     private static List<SubtitleCue> parse(String text) throws IOException, InterruptedException {
@@ -51,7 +46,7 @@ class WebVttConformanceTest {
                 SubtitleReaderOptions.builder().sourceMarkup().build());
     }
 
-    static List<String> files() {
+    static List<String> files() throws IOException {
         return Conformance.vectors("wpt-webvtt-").stream().filter(name -> name.endsWith(".test")).toList();
     }
 
@@ -218,14 +213,10 @@ class WebVttConformanceTest {
             "wpt-webvtt-signature-missing.vtt", "wpt-webvtt-signature-null.vtt", "wpt-webvtt-signature-partial.vtt",
             "wpt-webvtt-signature-two-boms.vtt", "wpt-webvtt-signature-websrt.vtt"})
     @DisplayName("rejects every file of the invalid signature test (signature-invalid.html)")
-    void invalidSignature(String name) {
+    void invalidSignature(String name) throws IOException {
         assertTrue(read("wpt-webvtt-signature-invalid.html").contains(name.substring("wpt-webvtt-".length())));
         byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        bytes = Files.readAllBytes(Conformance.vector(name));
         // the test loads each file as a text track, which is parsed as WebVTT whatever it holds
         assertThrows(MediaException.class, () -> new WebVttDemuxer(MediaSource.of(bytes)), name);
     }
@@ -252,7 +243,7 @@ class WebVttConformanceTest {
     }
 
     /** Returns the script and the resolved file of a parsing test. */
-    private static String[] test(String name) {
+    private static String[] test(String name) throws IOException {
         var test = read(name);
         var separator = test.indexOf("\n===\n");
         return new String[]{test.substring(0, separator), resolveCodes(test.substring(separator + 5))};
@@ -296,7 +287,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("parses the regions of header-regions.html, whose cues give the expected region as JSON")
-    void headerRegions() {
+    void headerRegions() throws IOException {
         var html = read("wpt-webvtt-header-regions.html");
         var defaults = new HashMap<String, String>();
         var entry = Pattern.compile("\\n\\s*(\\w+): ([0-9.]+|'')").matcher(html.substring(html.indexOf("regionDefaults"),
@@ -331,7 +322,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("parses the regions of regions-edge-case.html")
-    void regionsEdgeCase() {
+    void regionsEdgeCase() throws IOException {
         var html = read("wpt-webvtt-regions-edge-case.html");
         var regions = cueRegions(read("wpt-webvtt-regions-edge-case.vtt"));
         var checked = 0;
@@ -351,7 +342,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("parses the region identifiers, lines and scroll of regions-id, regions-lines and regions-scroll")
-    void regionSettings() {
+    void regionSettings() throws IOException {
         var id = test("wpt-webvtt-regions-id.test");
         var idRegions = cueRegions(id[1]);
         var lines = Pattern.compile("assert_equals\\(region(\\d)\\.lines, (\\d+)\\)").matcher(id[0]);
@@ -389,7 +380,7 @@ class WebVttConformanceTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"regionanchor", "viewportanchor"})
     @DisplayName("parses the anchors of regions-regionanchor and regions-viewportanchor")
-    void regionAnchors(String setting) {
+    void regionAnchors(String setting) throws IOException {
         var region = setting.equals("regionanchor");
         var property = region ? "regionAnchor" : "viewportAnchor";
         var test = test("wpt-webvtt-regions-" + setting + ".test");
@@ -411,7 +402,7 @@ class WebVttConformanceTest {
 
     @Test
     @DisplayName("assigns the regions of settings-region and regions-old to their cues")
-    void cueRegionSettings() {
+    void cueRegionSettings() throws IOException {
         var test = test("wpt-webvtt-settings-region.test");
         var regions = cueRegions(test[1]);
         // valid_regions names the regions of the first two cues (and null); the loop after it expects no region

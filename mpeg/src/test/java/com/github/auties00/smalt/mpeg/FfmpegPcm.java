@@ -5,7 +5,6 @@ import com.github.auties00.smalt.testkit.Oracle;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -36,16 +35,12 @@ public final class FfmpegPcm implements AutoCloseable {
      * @param inputArguments ffmpeg arguments placed before {@code -i}
      * @return the samples, positioned at the first
      */
-    public static FfmpegPcm decode(Path input, Path output, List<String> inputArguments) {
+    public static FfmpegPcm decode(Path input, Path output, List<String> inputArguments) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error", "-y"));
         arguments.addAll(inputArguments);
         arguments.addAll(List.of("-i", input.toString(), "-map", "0:a:0", "-f", "f32le", output.toString()));
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(10), arguments);
-        try {
-            return new FfmpegPcm(output);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return new FfmpegPcm(output);
     }
 
     /**
@@ -61,23 +56,15 @@ public final class FfmpegPcm implements AutoCloseable {
      * Reads the next sample.
      *
      * @return the sample
-     * @throws UncheckedIOException if every sample was read
+     * @throws IOException if every sample was read
      */
-    public float next() {
-        try {
-            return Float.intBitsToFloat(Integer.reverseBytes(input.readInt()));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public float next() throws IOException {
+        return Float.intBitsToFloat(Integer.reverseBytes(input.readInt()));
     }
 
     @Override
-    public void close() {
-        try {
-            input.close();
-            Files.deleteIfExists(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    public void close() throws IOException {
+        input.close();
+        Files.deleteIfExists(file);
     }
 }

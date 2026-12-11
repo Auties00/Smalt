@@ -43,7 +43,7 @@ class FlacDifferentialTest {
             return name;
         }
 
-        Path fixture() {
+        Path fixture() throws IOException {
             var output = new ArrayList<String>();
             output.addAll(List.of("-c:a", "flac"));
             switch (bits) {
@@ -117,7 +117,7 @@ class FlacDifferentialTest {
     }
 
     /** Decodes ffmpeg's view of a file as left-justified 32-bit samples. */
-    static int[] ffmpeg(Path file, String... inputOptions) {
+    static int[] ffmpeg(Path file, String... inputOptions) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(List.of(inputOptions));
         arguments.addAll(List.of("-i", file.toString(), "-f", "s32le", "-"));

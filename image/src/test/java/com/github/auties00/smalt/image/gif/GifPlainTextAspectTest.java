@@ -42,7 +42,7 @@ class GifPlainTextAspectTest {
                 .trailer().bytes();
     }
 
-    private static String exiftool(byte[] gif, String name, String tag) {
+    private static String exiftool(byte[] gif, String name, String tag) throws IOException {
         var file = RasterTesting.write(name, gif);
         var out = Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), List.of("-s3", "-GIF:" + tag,
                 file.toString()));

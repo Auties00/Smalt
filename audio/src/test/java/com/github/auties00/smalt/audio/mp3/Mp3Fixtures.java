@@ -2,6 +2,7 @@ package com.github.auties00.smalt.audio.mp3;
 
 import com.github.auties00.smalt.testkit.Fixtures;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,13 +24,14 @@ final class Mp3Fixtures {
         return List.of("-f", "lavfi", "-i", "aevalsrc=exprs=" + exprs + ":s=" + rate + ":d=" + seconds);
     }
 
-    static Path encode(String extension, int rate, int channels, double seconds, List<String> codec) {
+    static Path encode(String extension, int rate, int channels, double seconds, List<String> codec)
+            throws IOException {
         var output = new ArrayList<String>(List.of("-ar", Integer.toString(rate), "-ac", Integer.toString(channels)));
         output.addAll(codec);
         return Fixtures.ffmpeg(extension, signal(rate, channels, seconds), output);
     }
 
-    static Path lame(int rate, int channels, double seconds, String... options) {
+    static Path lame(int rate, int channels, double seconds, String... options) throws IOException {
         var codec = new ArrayList<String>(List.of("-c:a", "libmp3lame"));
         codec.addAll(List.of(options));
         return encode("mp3", rate, channels, seconds, codec);

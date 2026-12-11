@@ -32,7 +32,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -474,7 +473,7 @@ class Mp4InformativeBoxesTest {
     }
 
     /** Returns the crop ffprobe reads from the first video stream of a file. */
-    private static VideoCrop ffprobeCrop(Path file) {
+    private static VideoCrop ffprobeCrop(Path file) throws IOException {
         var crop = ffprobeSideData(file, "Frame Cropping");
         assertFalse(crop.isEmpty(), "ffprobe reads no crop");
         return new VideoCrop(Integer.parseInt(crop.get("crop_top")), Integer.parseInt(crop.get("crop_bottom")),
@@ -482,7 +481,7 @@ class Mp4InformativeBoxesTest {
     }
 
     /** Returns the side data of one type ffprobe reads from the first stream of a file. */
-    private static Map<String, String> ffprobeSideData(Path file, String type) {
+    private static Map<String, String> ffprobeSideData(Path file, String type) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         return ThirdPartyDemux.sideData(ThirdPartyDemux.sideData(file).get(0), type);
     }
@@ -495,13 +494,9 @@ class Mp4InformativeBoxesTest {
     }
 
     /** Reads the GPAC dump the conformance suite ships with a file. */
-    private static Object gpac(String name) {
+    private static Object gpac(String name) throws IOException {
         var dump = Conformance.vector(name.substring(0, name.lastIndexOf('.')) + "_gpac.json");
-        try {
-            return GpacDump.json(Files.readString(dump, StandardCharsets.UTF_8));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return GpacDump.json(Files.readString(dump, StandardCharsets.UTF_8));
     }
 
     /** Returns the objects under keys of a GPAC dump, at any depth, in document order. */
@@ -544,12 +539,8 @@ class Mp4InformativeBoxesTest {
     }
 
     /** Reads a file. */
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /**

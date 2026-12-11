@@ -2,11 +2,11 @@ package com.github.auties00.smalt.audio.ac3.internal;
 
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.testkit.Conformance;
+import java.util.zip.ZipException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,26 +35,20 @@ class DolbyStreamsTest {
     // frames of the kit streams the vector check reads, about 19 seconds
     private static final int FRAMES = 600;
 
-    private static Path kit() {
+    private static Path kit() throws IOException {
         return Conformance.vector("dolby-ddp-odk-1.4.1-audio.zip");
     }
 
-    private static byte[] entry(Path zip, String name) {
+    private static byte[] entry(Path zip, String name) throws IOException, ZipException {
         try (var file = new ZipFile(zip.toFile())) {
             try (var input = file.getInputStream(file.getEntry(name))) {
                 return input.readAllBytes();
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static byte[] ticket(String rate) {
-        try {
-            return Files.readAllBytes(Conformance.vector("ffmpeg-trac-10958-its-not-unusual-" + rate + ".ec3"));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] ticket(String rate) throws IOException {
+        return Files.readAllBytes(Conformance.vector("ffmpeg-trac-10958-its-not-unusual-" + rate + ".ec3"));
     }
 
     private static Object field(FrameDecoder decoder, String name) throws ReflectiveOperationException {
@@ -128,7 +122,7 @@ class DolbyStreamsTest {
 
     @Test
     @DisplayName("reads the vectors of every pointer as the tables print them, as Dolby's encoder codes them")
-    void vectorTables() throws ReflectiveOperationException {
+    void vectorTables() throws IOException, ReflectiveOperationException {
         var zip = kit();
         var test = entry(zip, "audio/ChID_voices_6ch_256kbps_ddp.ec3");
         var reference = decode(entry(zip, "audio/ChID_voices_6ch_640kbps_dd.ac3"), FRAMES + 1, new int[1]);
@@ -202,7 +196,7 @@ class DolbyStreamsTest {
 
     @Test
     @DisplayName("parses every frame of a Dolby stream coupled with enhanced coupling from mantissa 13")
-    void enhancedCouplingFrames() throws ReflectiveOperationException {
+    void enhancedCouplingFrames() throws IOException, ReflectiveOperationException {
         var stream = ticket(CODED);
         var decoder = new FrameDecoder(Ac3Kernels.scalar());
         var header = new FrameHeader();
@@ -227,7 +221,7 @@ class DolbyStreamsTest {
 
     @Test
     @DisplayName("rebuilds the enhanced coupling band close to an encode of the same song without it")
-    void enhancedCouplingBand() {
+    void enhancedCouplingBand() throws IOException {
         var invalid = new int[1];
         var coupled = decode(DitherClearing.clear(ticket(CODED)), 3745, invalid);
         var plain = decode(DitherClearing.clear(ticket(PLAIN)), 3745, invalid);

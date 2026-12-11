@@ -40,14 +40,13 @@ import static org.junit.jupiter.api.Assertions.fail;
 class FontConformanceTest {
     private static final Map<String, TrueTypeFont> FONTS = new HashMap<>();
 
-    static synchronized TrueTypeFont font(String name) {
-        return FONTS.computeIfAbsent(name, key -> {
-            try {
-                return TrueTypeFont.read(Files.readAllBytes(Conformance.vector(key)), MediaLimits.DEFAULT);
-            } catch (IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
-        });
+    static synchronized TrueTypeFont font(String name) throws IOException {
+        var font = FONTS.get(name);
+        if (font == null) {
+            font = TrueTypeFont.read(Files.readAllBytes(Conformance.vector(name)), MediaLimits.DEFAULT);
+            FONTS.put(name, font);
+        }
+        return font;
     }
 
     static List<String[]> rows(String vector) throws IOException {
@@ -140,7 +139,7 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("runs the arithmetic and storage operators as the Type 2 specification defines them")
-    void arithmetic() {
+    void arithmetic() throws IOException {
         var font = font("smalt-cff.otf");
         assertTrue(font.isPostScript());
         assertEquals("M 300 100 L 600 200 L 1300 200 L 1500 400 L 1600 0 Z", canonical(font.path(font.glyph('G'))));
@@ -148,7 +147,7 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("reads the names, weights and metrics of the fonts")
-    void names() {
+    void names() throws IOException {
         var regular = font("smalt-render-regular.ttf");
         assertEquals(List.of("Smalt Render"), regular.familyNames());
         assertEquals(List.of("Smalt Render Regular"), regular.fullNames());
@@ -185,7 +184,7 @@ class FontConformanceTest {
 
     @Test
     @DisplayName("reads the glyphs of variation sequences from cmap format 14 and HarfBuzz's ink extents")
-    void variationsAndExtents() {
+    void variationsAndExtents() throws IOException {
         var font = font("smalt-fallback.ttf");
         // A+VS1 is a default sequence, B+VS2 and a+VS17 map to other glyphs, the rest are not defined
         assertEquals(font.glyph('A'), font.variationGlyph('A', 0xFE00));
@@ -205,7 +204,7 @@ class FontConformanceTest {
         assertEquals(Math.round((float) box[3]), cffExtents[1]);
     }
 
-    private static void assertShapings(List<String[]> rows) {
+    private static void assertShapings(List<String[]> rows) throws IOException {
         var failures = new ArrayList<String>();
         for (var row : rows) {
             var font = font(row[0]);

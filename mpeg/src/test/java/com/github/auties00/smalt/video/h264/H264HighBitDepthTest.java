@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.util.zip.ZipException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -57,9 +57,16 @@ class H264HighBitDepthTest {
     /**
      * The expected frame hashes by stream name, in output order.
      */
-    private static final Map<String, List<String>> GOLDEN = loadGolden();
+    private static Map<String, List<String>> golden;
 
-    private static Map<String, List<String>> loadGolden() {
+    private static synchronized Map<String, List<String>> golden() throws IOException {
+        if (golden == null) {
+            golden = loadGolden();
+        }
+        return golden;
+    }
+
+    private static Map<String, List<String>> loadGolden() throws IOException {
         try (var input = H264HighBitDepthTest.class.getResourceAsStream("highdepth/frames.tsv")) {
             assertNotNull(input, "highdepth/frames.tsv");
             var result = new LinkedHashMap<String, List<String>>();
@@ -73,8 +80,6 @@ class H264HighBitDepthTest {
                 frames.add(parts[2]);
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -113,12 +118,10 @@ class H264HighBitDepthTest {
         return new Vector(name, "Professional_profiles", name + ".zip", name + ".264");
     }
 
-    static byte[] bitstream(Vector vector) {
+    static byte[] bitstream(Vector vector) throws IOException, ZipException {
         var archive = Conformance.vector("h264-" + vector.directory() + "-" + vector.archive());
         try (var zip = new ZipFile(archive.toFile())) {
             return zip.getInputStream(zip.getEntry(vector.entry())).readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -172,8 +175,8 @@ class H264HighBitDepthTest {
         return hashes;
     }
 
-    static void assertGolden(String name, List<String> actual) {
-        var expected = GOLDEN.get(name);
+    static void assertGolden(String name, List<String> actual) throws IOException {
+        var expected = golden().get(name);
         assertNotNull(expected, "no golden hashes for " + name);
         for (var i = 0; i < Math.min(expected.size(), actual.size()); i++) {
             if (!expected.get(i).equals(actual.get(i))) {
@@ -566,12 +569,10 @@ class H264HighBitDepthTest {
         }
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var input = H264HighBitDepthTest.class.getResourceAsStream("highdepth/" + name + ".264")) {
             assertNotNull(input, name);
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -602,7 +603,7 @@ class H264HighBitDepthTest {
      * @param parameters the {@code x264-params} list; a list naming weighted prediction gets a
      * fade-in, so the encoder signals weights and offsets
      */
-    static Path x264(String pixelFormat, String parameters) {
+    static Path x264(String pixelFormat, String parameters) throws IOException {
         return x264(pixelFormat, parameters, 192, 128);
     }
 
@@ -615,7 +616,7 @@ class H264HighBitDepthTest {
      * @param width the picture width, even
      * @param height the picture height, even
      */
-    static Path x264(String pixelFormat, String parameters, int width, int height) {
+    static Path x264(String pixelFormat, String parameters, int width, int height) throws IOException {
         // a fade gives the weighted prediction analysis weights and offsets to signal
         var filters = (parameters.contains("weight") ? "fade=in:0:12," : "") + "noise=alls=8:allf=t,format="
                 + pixelFormat;
@@ -666,7 +667,7 @@ class H264HighBitDepthTest {
     /**
      * Returns the frames of a reference decode by FFmpeg, as 16-bit little-endian planar data.
      */
-    static List<byte[]> oracleFrames(Path stream, String pixelFormat, int width, int height) {
+    static List<byte[]> oracleFrames(Path stream, String pixelFormat, int width, int height) throws IOException {
         var raw = Oracle.decodeVideo(stream, List.of("-f", "h264"), pixelFormat, 0);
         var size = 2 * (width * height + (pixelFormat.startsWith("gray") ? 0 : 2 * (width / 2) * (height / 2)));
         var frames = new ArrayList<byte[]>();

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.exception.MediaException;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class OpusRealtimeApiTest {
         return encoder;
     }
 
-    private static List<byte[]> encodeSpeech(OpusEncoder encoder, int frames, int frameSize) {
+    private static List<byte[]> encodeSpeech(OpusEncoder encoder, int frames, int frameSize) throws IOException {
         var speech = OpusCallGoldenTest.input("speech16k");
         var packets = new ArrayList<byte[]>();
         var packet = new byte[1500];
@@ -109,7 +110,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("codes 16-bit input exactly like the scaled float input")
-        void int16MatchesFloat() {
+        void int16MatchesFloat() throws IOException {
             var speech = OpusCallGoldenTest.input("speech16k");
             var a = callEncoder(10);
             var b = callEncoder(10);
@@ -133,7 +134,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("codes the first packet after a reset like a new encoder")
-        void reset() {
+        void reset() throws IOException {
             var warm = callEncoder(10);
             encodeSpeech(warm, 30, FRAME_60);
             warm.reset();
@@ -165,7 +166,7 @@ class OpusRealtimeApiTest {
     class Decoder {
         @Test
         @DisplayName("decodes a packet whole within its capacity and rejects a shorter capacity")
-        void capacity() {
+        void capacity() throws IOException {
             var packets = encodeSpeech(callEncoder(0), 5, FRAME_60);
             var decoder = new OpusDecoder(OpusDecoderOptions.of(RATE, 1));
             var out = new short[5760];
@@ -178,7 +179,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("rebuilds a lost 60 ms packet from the next packet's copy only at the lost packet's duration")
-        void fecDuration() {
+        void fecDuration() throws IOException {
             var packets = encodeSpeech(callEncoder(20), 12, FRAME_60);
             var lostIndex = 8;
             var next = packets.get(lostIndex + 1);
@@ -205,7 +206,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("recover rebuilds the lost packet and leaves the next packet to decode whole")
-        void decodeAndRecover() {
+        void decodeAndRecover() throws IOException {
             var packets = encodeSpeech(callEncoder(20), 12, FRAME_60);
             var lostIndex = 8;
             var next = packets.get(lostIndex + 1);
@@ -260,7 +261,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("conceals silence before any packet and after a reset")
-        void concealAfterReset() {
+        void concealAfterReset() throws IOException {
             var packets = encodeSpeech(callEncoder(0), 4, FRAME_60);
             var decoder = new OpusDecoder(OpusDecoderOptions.of(RATE, 1));
             var out = new short[FRAME_60];
@@ -292,7 +293,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("decodes the same samples through the 16-bit and the float entry points")
-        void int16MatchesFloat() {
+        void int16MatchesFloat() throws IOException {
             var packets = encodeSpeech(callEncoder(0), 20, FRAME_60);
             var a = new OpusDecoder(OpusDecoderOptions.of(RATE, 1));
             var b = new OpusDecoder(OpusDecoderOptions.of(RATE, 1));
@@ -335,7 +336,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("hasInbandFec finds the forward error correction data of lossy SILK packets")
-        void hasInbandFec() {
+        void hasInbandFec() throws IOException {
             var lossy = encodeSpeech(callEncoder(20), 10, FRAME_60);
             assertTrue(lossy.stream().skip(2).anyMatch(p -> OpusPackets.hasInbandFec(p, 0, p.length)));
             assertThrows(IllegalArgumentException.class, () -> OpusPackets.hasInbandFec(new byte[1], 0, 0));
@@ -343,7 +344,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("finds the in-band copy only once the encoder expects loss")
-        void lbrr() {
+        void lbrr() throws IOException {
             var quiet = encodeSpeech(callEncoder(0), 10, FRAME_60);
             var lossy = encodeSpeech(callEncoder(20), 10, FRAME_60);
             assertTrue(quiet.stream().noneMatch(p -> OpusPackets.hasInbandFec(p, 0, p.length)));
@@ -352,7 +353,7 @@ class OpusRealtimeApiTest {
 
         @Test
         @DisplayName("merges 20 ms packets into one and splits them back")
-        void mergeAndSplit() {
+        void mergeAndSplit() throws IOException {
             var packets = encodeSpeech(callEncoder(0), 3, 320);
             var merged = OpusPackets.merge(packets);
             assertEquals(3, OpusPackets.frames(merged, 0, merged.length));

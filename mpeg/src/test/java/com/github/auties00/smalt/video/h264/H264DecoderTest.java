@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class H264DecoderTest {
     private static final VideoTrack ANNEX_B = H264TestStreams.track(Optional.empty(), Optional.empty());
 
-    private static Path encode(String size, int frames, String pixelFormat, List<String> options) {
+    private static Path encode(String size, int frames, String pixelFormat, List<String> options) throws IOException {
         var output = new ArrayList<String>(List.of("-vf", "format=" + pixelFormat, "-frames:v", Integer.toString(frames),
                 "-c:v", "libx264"));
         output.addAll(options);
@@ -57,11 +58,11 @@ class H264DecoderTest {
         return Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=25"), output);
     }
 
-    private static Path standard() {
+    private static Path standard() throws IOException {
         return encode("176x144", 30, "yuv420p", List.of("-profile:v", "high", "-bf", "3", "-x264-params", "keyint=12:open-gop=1"));
     }
 
-    private static List<Packet> accessUnits(Path stream) {
+    private static List<Packet> accessUnits(Path stream) throws IOException {
         var payloads = new ArrayList<byte[]>();
         for (var unit : H264TestStreams.accessUnits(H264TestStreams.nalUnits(Fixtures.read(stream)))) {
             payloads.add(H264TestStreams.annexB(unit));
@@ -314,7 +315,7 @@ class H264DecoderTest {
     class Probing {
         @Test
         @DisplayName("probes an Annex B stream, an avcC record and a bare SPS alike")
-        void probe() {
+        void probe() throws IOException {
             var bytes = Fixtures.read(encode("1920x1080", 1, "yuv420p", List.of("-profile:v", "high")));
             var nals = H264TestStreams.nalUnits(bytes);
             var sps = nals.stream().filter(nal -> (nal[0] & 0x1F) == 7).findFirst().orElseThrow();
@@ -344,7 +345,7 @@ class H264DecoderTest {
         @ParameterizedTest(name = "{0} {1}")
         @CsvSource({"yuv444p, '', false", "yuv444p, -qp:0, true", "yuv420p, -qp:0, true", "yuv422p10le, -qp:0, true"})
         @DisplayName("reports 4:4:4 and lossless streams as supported by the decoder")
-        void chroma444AndLossless(String pixelFormat, String option, boolean bypass) {
+        void chroma444AndLossless(String pixelFormat, String option, boolean bypass) throws IOException {
             var options = option.isEmpty() ? List.<String>of() : List.of(option.split(":", 2));
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, pixelFormat, options)));
             assertEquals(pixelFormat.startsWith("yuv444") ? ChromaFormat.YUV444 : pixelFormat.startsWith("yuv422")
@@ -357,7 +358,7 @@ class H264DecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"yuv422p, 122, 8", "yuv422p10le, 122, 10"})
         @DisplayName("reports 4:2:2 streams as supported by the decoder")
-        void chroma422(String pixelFormat, int profile, int depth) {
+        void chroma422(String pixelFormat, int profile, int depth) throws IOException {
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, pixelFormat, List.of())));
             assertEquals(ChromaFormat.YUV422, info.chromaFormat());
             assertEquals(profile, info.profileIdc());
@@ -368,7 +369,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("reports 10-bit streams as supported by the decoder")
-        void highBitDepth() {
+        void highBitDepth() throws IOException {
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, "yuv420p10le", List.of())));
             assertEquals(110, info.profileIdc());
             assertEquals(10, info.bitDepthLuma());
@@ -378,7 +379,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("reports interlaced streams as supported by the decoder")
-        void interlaced() {
+        void interlaced() throws IOException {
             var info = H264StreamInfo.probe(Fixtures.read(encode("64x64", 1, "yuv420p",
                     List.of("-x264-params", "interlaced=1:tff=1"))));
             assertFalse(info.frameMbsOnly());
@@ -439,7 +440,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("raises LimitExceeded before allocating an oversized picture")
-        void limits() {
+        void limits() throws IOException {
             var packets = accessUnits(encode("352x288", 1, "yuv420p", List.of()));
             var small = MediaLimits.builder().maxDimension(256).maxPixels(1L << 20).maxFrames(1000).maxChannels(8)
                     .maxBytes(1L << 30).build();

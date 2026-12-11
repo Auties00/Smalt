@@ -4,7 +4,6 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,7 +37,14 @@ import java.util.regex.Pattern;
  */
 public final class Validators {
     /** The directory of this fork that files given as bytes are written to for the reference validators. */
-    private static final Path DIRECTORY = Scratch.directory("validated");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("validated");
+        }
+        return directory;
+    }
 
     /** The container formats this class validates. */
     public enum Format {
@@ -181,7 +187,7 @@ public final class Validators {
      * @param file the file
      * @return the format
      */
-    public static Format assertValid(Path file) {
+    public static Format assertValid(Path file) throws IOException {
         var data = read(file);
         var format = sniff(data);
         switch (format) {
@@ -207,7 +213,7 @@ public final class Validators {
      * @param data the file
      * @return the format
      */
-    public static Format assertValid(String name, byte[] data) {
+    public static Format assertValid(String name, byte[] data) throws IOException {
         var format = sniff(data);
         if (format == Format.OTHER) {
             return format;
@@ -221,7 +227,7 @@ public final class Validators {
      * @param file the file
      * @return what validation learned of the file
      */
-    public static IsoBmffValidator.Movie assertValidIsoBmff(Path file) {
+    public static IsoBmffValidator.Movie assertValidIsoBmff(Path file) throws IOException {
         return isoBmff(file, read(file));
     }
 
@@ -230,7 +236,7 @@ public final class Validators {
      *
      * @param file the file
      */
-    public static void assertValidMatroska(Path file) {
+    public static void assertValidMatroska(Path file) throws IOException {
         matroska(file, read(file));
     }
 
@@ -240,7 +246,7 @@ public final class Validators {
      * @param file the file
      * @return what validation learned of the stream
      */
-    public static TsValidator.Summary assertValidTs(Path file) {
+    public static TsValidator.Summary assertValidTs(Path file) throws IOException {
         return transportStream(file, read(file));
     }
 
@@ -321,7 +327,7 @@ public final class Validators {
         findings.assertNone("the DASH validator");
     }
 
-    private static IsoBmffValidator.Movie isoBmff(Path file, byte[] data) {
+    private static IsoBmffValidator.Movie isoBmff(Path file, byte[] data) throws IOException {
         var findings = new Findings(file.toString());
         var movie = IsoBmffValidator.validate(data, findings, IsoBmffValidator.Kind.FILE, Map.of());
         findings.assertNone("the ISOBMFF validator");
@@ -331,7 +337,7 @@ public final class Validators {
         return movie;
     }
 
-    private static void matroska(Path file, byte[] data) {
+    private static void matroska(Path file, byte[] data) throws IOException {
         var findings = new Findings(file.toString());
         var summary = MatroskaValidator.validate(data, findings);
         findings.assertNone("the Matroska validator");
@@ -347,7 +353,7 @@ public final class Validators {
         return summary;
     }
 
-    private static TsValidator.Summary transportStream(Path file, byte[] data) {
+    private static TsValidator.Summary transportStream(Path file, byte[] data) throws IOException {
         var findings = new Findings(file.toString());
         var summary = TsValidator.validate(data, findings);
         findings.assertNone("the transport stream validator");
@@ -383,7 +389,7 @@ public final class Validators {
      *
      * @param file the file
      */
-    public static void mp4Box(Path file) {
+    public static void mp4Box(Path file) throws IOException {
         var data = read(file);
         var boxes = IsoBmff.parse(data, new Findings(file.toString()));
         var result = Oracle.execute(Oracle.Tool.MP4BOX, Duration.ofMinutes(2), null,
@@ -517,7 +523,7 @@ public final class Validators {
      *                     without Cues (RFC 9559 recommends Cues for seeking, MatroskaValidator requires them with
      *                     media)
      */
-    public static void mkvalidator(Path file, boolean live, boolean withoutMedia) {
+    public static void mkvalidator(Path file, boolean live, boolean withoutMedia) throws IOException {
         var arguments = new ArrayList<String>();
         if (live) {
             arguments.add("--live");
@@ -546,13 +552,9 @@ public final class Validators {
             // a crash says nothing of the file, which MatroskaValidator has accepted; the report keeps a small file
             // for a reproduction
             var report = "[mkvalidator] crashed (exit " + result.exitCode() + ") on " + file + ": " + output.strip();
-            try {
-                if (Files.size(file) <= 65536) {
-                    report += "\n[mkvalidator] base64 " + java.util.Base64.getEncoder()
-                            .encodeToString(Files.readAllBytes(file));
-                }
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+            if (Files.size(file) <= 65536) {
+                report += "\n[mkvalidator] base64 " + java.util.Base64.getEncoder()
+                        .encodeToString(Files.readAllBytes(file));
             }
             System.out.println(report);
             return;
@@ -572,14 +574,10 @@ public final class Validators {
      *
      * @param file the stream
      */
-    public static void tsduck(Path file) {
+    public static void tsduck(Path file) throws IOException {
         Path report;
-        try {
-            Files.createDirectories(DIRECTORY);
-            report = Files.createTempFile(DIRECTORY, "tsanalyze-", ".txt");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.createDirectories(directory());
+        report = Files.createTempFile(directory(), "tsanalyze-", ".txt");
         try {
             var result = Oracle.execute(Oracle.Tool.TSP, Duration.ofMinutes(2), null, List.of("-I", "file",
                     file.toAbsolutePath().toString(), "-P", "analyze", "--normalized", "-o",
@@ -624,8 +622,6 @@ public final class Validators {
                 org.junit.jupiter.api.Assertions.fail("TSDuck's analyze plugin rejects " + file + ": "
                         + String.join(", ", problems));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } finally {
             try {
                 Files.deleteIfExists(report);
@@ -645,22 +641,14 @@ public final class Validators {
         return null;
     }
 
-    private static Path save(String name, byte[] data) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var file = DIRECTORY.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path save(String name, byte[] data) throws IOException {
+        Files.createDirectories(directory());
+        var file = directory().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
-    private static byte[] read(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 }

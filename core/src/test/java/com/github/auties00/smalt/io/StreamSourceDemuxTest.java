@@ -37,14 +37,14 @@ class StreamSourceDemuxTest {
 
     private static final String NOISE = "anoisesrc=color=pink:amplitude=0.4:sample_rate=48000:duration=";
 
-    static Path video(String extension, double seconds, List<String> options) {
+    static Path video(String extension, double seconds, List<String> options) throws IOException {
         var output = new ArrayList<>(options);
         output.add("-shortest");
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", VIDEO + seconds, "-f", "lavfi", "-i",
                 NOISE + seconds), output);
     }
 
-    static Path audio(String extension, double seconds, List<String> options) {
+    static Path audio(String extension, double seconds, List<String> options) throws IOException {
         var output = new ArrayList<>(List.of("-ac", "2"));
         output.addAll(options);
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", NOISE + seconds), output);
@@ -85,7 +85,7 @@ class StreamSourceDemuxTest {
         return all;
     }
 
-    static Path fixture(String extension, List<String> options, double seconds) {
+    static Path fixture(String extension, List<String> options, double seconds) throws IOException {
         var isVideo = !List.of("mp3", "aac", "ogg", "opus", "flac", "wav", "aiff", "amr", "mka").contains(extension);
         return isVideo ? video(extension, seconds, options) : audio(extension, seconds, options);
     }

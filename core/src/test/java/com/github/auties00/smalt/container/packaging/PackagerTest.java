@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,15 +52,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PackagerTest {
     private static final Path OUTPUT = Path.of("target", "packaging-output");
 
-    private static Path high() {
+    private static Path high() throws IOException {
         return encode("320x240", "400k");
     }
 
-    private static Path low() {
+    private static Path low() throws IOException {
         return encode("160x120", "150k");
     }
 
-    private static Path encode(String size, String rate) {
+    private static Path encode(String size, String rate) throws IOException {
         return Fixtures.ffmpeg("mp4", List.of(
                 "-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=30:duration=7",
                 "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=7"),
@@ -103,38 +102,26 @@ class PackagerTest {
         }
     }
 
-    private static void deleteAll(Path directory) {
-        try {
-            if (Files.isDirectory(directory)) {
-                try (var files = Files.list(directory)) {
-                    for (var file : files.toList()) {
-                        Files.delete(file);
-                    }
+    private static void deleteAll(Path directory) throws IOException {
+        if (Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                for (var file : files.toList()) {
+                    Files.delete(file);
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static String text(Path file) {
-        try {
-            return Files.readString(file, StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static String text(Path file) throws IOException {
+        return Files.readString(file, StandardCharsets.UTF_8);
     }
 
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] bytes(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Runs ffmpeg on a playlist or manifest and returns what it printed at warning level, and the frame counts. */
-    private static String ffmpeg(Path manifest) {
+    private static String ffmpeg(Path manifest) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var command = List.of(Oracle.find(Oracle.Tool.FFMPEG).orElseThrow().toString(), "-hide_banner", "-nostdin", "-v", "warning",
                 "-xerror", "-i", manifest.toAbsolutePath().toString().replace('\\', '/'), "-map", "0", "-f", "null", "-");
@@ -147,8 +134,6 @@ class PackagerTest {
             var text = output.toString(StandardCharsets.UTF_8);
             assertEquals(0, process.exitValue(), "ffmpeg failed:\n" + text);
             return text;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AssertionError(exception);
@@ -156,7 +141,7 @@ class PackagerTest {
     }
 
     /** Counts the frames of each stream ffprobe reads through a playlist or manifest. */
-    private static Map<String, Integer> frames(Path manifest) {
+    private static Map<String, Integer> frames(Path manifest) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, java.time.Duration.ofMinutes(5), List.of("-v", "error",
                 "-count_frames", "-show_entries", "stream=codec_name,nb_read_frames", "-of", "csv=p=0",

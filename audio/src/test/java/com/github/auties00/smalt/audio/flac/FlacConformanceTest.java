@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -28,15 +29,15 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@link MediaException.Malformed}.
  */
 class FlacConformanceTest {
-    static List<FlacConformanceCorpus.Vector> corpus() {
+    static List<FlacConformanceCorpus.Vector> corpus() throws IOException {
         return FlacConformanceCorpus.all();
     }
 
-    static Stream<FlacConformanceCorpus.Vector> valid() {
+    static Stream<FlacConformanceCorpus.Vector> valid() throws IOException {
         return corpus().stream().filter(vector -> !vector.group().equals("faulty"));
     }
 
-    static Stream<FlacConformanceCorpus.Vector> faulty() {
+    static Stream<FlacConformanceCorpus.Vector> faulty() throws IOException {
         return corpus().stream().filter(vector -> vector.group().equals("faulty"));
     }
 
@@ -125,7 +126,7 @@ class FlacConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("faulty")
     @DisplayName("faulty files are rejected as malformed")
-    void faultyFiles(FlacConformanceCorpus.Vector vector) {
+    void faultyFiles(FlacConformanceCorpus.Vector vector) throws IOException {
         var file = vector.file();
         assertThrows(MediaException.Malformed.class, () -> decode(file));
     }

@@ -38,7 +38,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,7 +65,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Tags, cover art and chapters through a transcode")
 class TranscodeTagsTest {
-    private static final Path DIRECTORY = Scratch.directory("transcode-tags");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("transcode-tags");
+        }
+        return directory;
+    }
 
     /**
      * The chapters of the tagged inputs, which last three seconds.
@@ -96,7 +102,7 @@ class TranscodeTagsTest {
             this.options = options;
         }
 
-        byte[] untagged() {
+        byte[] untagged() throws IOException {
             if (this == AMR) {
                 Oracle.assumeEncoder("libopencore_amrnb");
             }
@@ -111,14 +117,14 @@ class TranscodeTagsTest {
         }
     }
 
-    static byte[] cover() {
+    static byte[] cover() throws IOException {
         return Fixtures.read(Fixtures.testImage("png", 32, 24, List.of()));
     }
 
     /**
      * Tags with multiple values, non-Latin text, a key outside the shared vocabulary, a cover and chapters.
      */
-    static MediaTags sample() {
+    static MediaTags sample() throws IOException {
         return MediaTags.builder()
                 .set(StandardTag.TITLE, "Input Title è中")
                 .set(StandardTag.ARTIST, "First Artist", "Second Artist")
@@ -137,17 +143,13 @@ class TranscodeTagsTest {
         return sink.toByteArray();
     }
 
-    static Path save(String name, byte[] data) {
-        try {
-            var file = DIRECTORY.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path save(String name, byte[] data) throws IOException {
+        var file = directory().resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
-    static Map<String, String> ffprobe(Path file) {
+    static Map<String, String> ffprobe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_format", "-show_streams", "-show_chapters", "-of", "flat", file.toString())), StandardCharsets.UTF_8);
@@ -211,7 +213,7 @@ class TranscodeTagsTest {
     /**
      * Returns the bytes of the first attached picture of a file, as ffmpeg extracts them.
      */
-    static byte[] ffmpegCover(Path file) {
+    static byte[] ffmpegCover(Path file) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:v:0", "-c", "copy", "-f", "image2pipe", "-"));
     }
@@ -720,14 +722,14 @@ class TranscodeTagsTest {
         @Test
         @DisplayName("writes the rendition's tags into CMAF initialization segments")
         void cmaf() throws IOException, InterruptedException {
-            var directory = Files.createDirectories(DIRECTORY.resolve("package-cmaf"));
+            var directory = Files.createDirectories(directory().resolve("package-cmaf"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(Input.M4A.tagged()))), PackageOutput.directory(directory),
                     PackagingOptions.dash());
             var init = Files.readAllBytes(directory.resolve("r0_audio_init.mp4"));
             var read = TagEditor.read(MediaSource.of(init));
             assertEquals(sample().get(StandardTag.TITLE), read.get(StandardTag.TITLE));
             assertArrayEquals(cover(), read.pictures().getFirst().data());
-            var dropped = Files.createDirectories(DIRECTORY.resolve("package-cmaf-dropped"));
+            var dropped = Files.createDirectories(directory().resolve("package-cmaf-dropped"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(Input.M4A.tagged()))), PackageOutput.directory(dropped),
                     PackagingOptions.dash().toBuilder().noTags().build());
             var none = TagEditor.read(MediaSource.of(Files.readAllBytes(dropped.resolve("r0_audio_init.mp4"))));
@@ -739,7 +741,7 @@ class TranscodeTagsTest {
         @DisplayName("writes the track names into transport stream segments")
         void transportStream() throws IOException, InterruptedException {
             var input = namedAac();
-            var directory = Files.createDirectories(DIRECTORY.resolve("package-ts"));
+            var directory = Files.createDirectories(directory().resolve("package-ts"));
             Packager.pack(List.of(Rendition.of(MediaSource.of(input))), PackageOutput.directory(directory),
                     PackagingOptions.hls());
             var segment = Files.readAllBytes(directory.resolve("r0_00001.ts"));
@@ -779,15 +781,15 @@ class TranscodeTagsTest {
     @Nested
     @DisplayName("ffmpeg-tagged inputs")
     class FfmpegInputs {
-        static Path metadata() {
-            return Scratch.share(DIRECTORY.resolve("ffmetadata.txt"), (";FFMETADATA1\ntitle=Oracle Title\n"
+        static Path metadata() throws IOException {
+            return Scratch.share(directory().resolve("ffmetadata.txt"), (";FFMETADATA1\ntitle=Oracle Title\n"
                     + "artist=Oracle Artist\nalbum=Oracle Album\ngenre=Rock\ntrack=4/10\ncomment=oracle comment\n"
                     + "\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1200\ntitle=First\n"
                     + "\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1200\nEND=3000\ntitle=Second\n")
                     .getBytes(StandardCharsets.UTF_8));
         }
 
-        static Path tagged(String extension, List<String> codec) {
+        static Path tagged(String extension, List<String> codec) throws IOException {
             var cover = Fixtures.testImage("png", 32, 24, List.of());
             // Matroska stores the cover as an attachment, which ffmpeg exposes as an attached picture when reading
             var output = new ArrayList<>(extension.equals("mkv")
@@ -839,7 +841,7 @@ class TranscodeTagsTest {
     @DisplayName("the default file conversion keeps the tags")
     void files() throws Exception {
         var input = save("files-input.mp3", Input.MP3.tagged());
-        var output = DIRECTORY.resolve("files-output.mka");
+        var output = directory().resolve("files-output.mka");
         Files.deleteIfExists(output);
         Transcoder.transcode(input, output);
         var read = TagEditor.read(output);

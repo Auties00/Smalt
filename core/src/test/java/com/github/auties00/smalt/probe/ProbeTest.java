@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,7 +45,7 @@ class ProbeTest {
     private static final String AUDIO = "sine=frequency=440:sample_rate=48000:duration=2";
 
     /** Runs ffprobe and returns its flat output as a map. */
-    static Map<String, String> ffprobe(Path file) {
+    static Map<String, String> ffprobe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error", "-show_format",
                 "-show_streams", "-show_chapters", "-of", "flat", file.toString())), StandardCharsets.UTF_8);
@@ -65,37 +64,33 @@ class ProbeTest {
         return result;
     }
 
-    static Path chaptersFile() {
-        try {
-            var file = Path.of("target", "media-fixtures", "probe-chapters.txt");
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, ";FFMETADATA1\ntitle=Probe Title\nartist=Probe Artist\nalbum=Probe Album\ngenre=Test\n"
-                    + "\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=800\ntitle=Intro\n"
-                    + "\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=800\nEND=2000\ntitle=Middle\n");
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path chaptersFile() throws IOException {
+        var file = Path.of("target", "media-fixtures", "probe-chapters.txt");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, ";FFMETADATA1\ntitle=Probe Title\nartist=Probe Artist\nalbum=Probe Album\ngenre=Test\n"
+                + "\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=800\ntitle=Intro\n"
+                + "\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=800\nEND=2000\ntitle=Middle\n");
+        return file;
     }
 
-    static Path cover() {
+    static Path cover() throws IOException {
         return Fixtures.testImage("png", 64, 48, List.of());
     }
 
-    static Path video(String extension, List<String> options) {
+    static Path video(String extension, List<String> options) throws IOException {
         var output = new ArrayList<>(options);
         output.add("-shortest");
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", VIDEO, "-f", "lavfi", "-i", AUDIO), output);
     }
 
-    static Path audio(String extension, List<String> options) {
+    static Path audio(String extension, List<String> options) throws IOException {
         var input = new ArrayList<>(List.of("-f", "lavfi", "-i", AUDIO, "-i", chaptersFile().toString()));
         var output = new ArrayList<>(List.of("-map", "0:a", "-map_metadata", "1", "-map_chapters", "1"));
         output.addAll(options);
         return Fixtures.ffmpeg(extension, input, output);
     }
 
-    static Path withCover(String extension, List<String> options) {
+    static Path withCover(String extension, List<String> options) throws IOException {
         var input = new ArrayList<>(List.of("-f", "lavfi", "-i", AUDIO, "-i", cover().toString()));
         var output = new ArrayList<>(List.of("-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic",
                 "-metadata", "title=Covered"));
@@ -104,12 +99,12 @@ class ProbeTest {
     }
 
     /** Remuxes a file while marking its video stream rotated, which lavfi inputs cannot carry. */
-    static Path rotated(String extension, Path source, int degrees) {
+    static Path rotated(String extension, Path source, int degrees) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-display_rotation", Integer.toString(degrees), "-i", source.toString()),
                 List.of("-c", "copy"));
     }
 
-    static Stream<Arguments> containers() {
+    static Stream<Arguments> containers() throws IOException {
         var h264 = video("mp4", List.of("-c:v", "libx264", "-profile:v", "high", "-level", "3.1", "-bf", "2", "-c:a", "aac"));
         return Stream.of(
                 Arguments.of("mp4 h264 high + aac", h264),
@@ -362,7 +357,7 @@ class ProbeTest {
         }
     }
 
-    static Stream<Arguments> images() {
+    static Stream<Arguments> images() throws IOException {
         return Stream.of(
                 Arguments.of("png rgba", Fixtures.testImage("png", 120, 90, List.of("-pix_fmt", "rgba")), 8, true, 1),
                 Arguments.of("png gray16", Fixtures.testImage("png", 120, 90, List.of("-pix_fmt", "gray16be")), 16, false, 1),

@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DisplayName("MPEG-TS subtitle dispositions")
 class TsDispositionTest {
     /** Returns the PIDs ffprobe gives the hearing-impaired disposition, and those it does not. */
-    private static Map<Integer, Boolean> ffprobeHearingImpaired(Path file) {
+    private static Map<Integer, Boolean> ffprobeHearingImpaired(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_entries", "stream=id:stream_disposition=hearing_impaired", "-of", "csv=p=0", file.toString())),
                 StandardCharsets.UTF_8);

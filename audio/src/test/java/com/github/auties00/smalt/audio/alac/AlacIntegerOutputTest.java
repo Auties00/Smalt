@@ -27,7 +27,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -129,12 +128,8 @@ class AlacIntegerOutputTest {
         return new Caf(Objects.requireNonNull(cookie, "kuki"), packets, validFrames);
     }
 
-    private static Caf caf(Vector vector) {
-        try {
-            return readCaf(resource("apple/" + vector.file()));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Caf caf(Vector vector) throws IOException {
+        return readCaf(resource("apple/" + vector.file()));
     }
 
     private static AudioTrack track(Vector vector, byte[] cookie) {

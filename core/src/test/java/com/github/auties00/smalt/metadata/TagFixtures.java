@@ -7,7 +7,6 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,7 +31,7 @@ final class TagFixtures {
     }
 
     /** Writes an ffmetadata file with common tags and two chapters. */
-    static Path metadataFile() {
+    static Path metadataFile() throws IOException {
         return Scratch.share(Path.of("target", "media-fixtures", "tags-metadata.txt"),
                 (";FFMETADATA1\ntitle=Fixture Title\nartist=Fixture Artist\nalbum=Fixture Album\n"
                         + "genre=Rock\ndate=2021\ntrack=3/12\ncomment=fixture comment\n"
@@ -41,12 +40,12 @@ final class TagFixtures {
                         .getBytes(StandardCharsets.UTF_8));
     }
 
-    static Path cover() {
+    static Path cover() throws IOException {
         return Fixtures.testImage("png", 64, 48, List.of());
     }
 
     /** An audio file with the metadata file's tags and chapters. */
-    static Path audio(String extension, List<String> options) {
+    static Path audio(String extension, List<String> options) throws IOException {
         var input = new ArrayList<>(List.of("-f", "lavfi", "-i", AUDIO, "-i", metadataFile().toString()));
         var output = new ArrayList<>(List.of("-map", "0:a", "-map_metadata", "1", "-map_chapters", "1"));
         output.addAll(options);
@@ -54,7 +53,7 @@ final class TagFixtures {
     }
 
     /** An audio file with a cover picture. */
-    static Path audioWithCover(String extension, List<String> options) {
+    static Path audioWithCover(String extension, List<String> options) throws IOException {
         var input = new ArrayList<>(List.of("-f", "lavfi", "-i", AUDIO, "-i", cover().toString()));
         var output = new ArrayList<>(List.of("-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic",
                 "-metadata", "title=Covered", "-metadata", "artist=Cover Artist"));
@@ -63,7 +62,7 @@ final class TagFixtures {
     }
 
     /** A video file with audio and the metadata file's tags. */
-    static Path video(String extension, List<String> options) {
+    static Path video(String extension, List<String> options) throws IOException {
         var input = new ArrayList<>(List.of("-f", "lavfi", "-i", VIDEO, "-f", "lavfi", "-i", AUDIO, "-i",
                 metadataFile().toString()));
         var output = new ArrayList<>(List.of("-map", "0:v", "-map", "1:a", "-map_metadata", "2", "-map_chapters", "2",
@@ -73,18 +72,14 @@ final class TagFixtures {
     }
 
     /** Copies a fixture into a temporary file a test may modify. */
-    static Path copy(Path fixture, Path directory) {
-        try {
-            var target = directory.resolve("edit-" + fixture.getFileName());
-            Files.copy(fixture, target, StandardCopyOption.REPLACE_EXISTING);
-            return target;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path copy(Path fixture, Path directory) throws IOException {
+        var target = directory.resolve("edit-" + fixture.getFileName());
+        Files.copy(fixture, target, StandardCopyOption.REPLACE_EXISTING);
+        return target;
     }
 
     /** Runs ffprobe and returns its flat output as a map. */
-    static Map<String, String> ffprobe(Path file) {
+    static Map<String, String> ffprobe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error", "-show_format",
                 "-show_streams", "-show_chapters", "-of", "flat", file.toString())), StandardCharsets.UTF_8);
@@ -104,7 +99,7 @@ final class TagFixtures {
     }
 
     /** Returns the format-level tags ffprobe reports, keys in lower case, completed by the first stream's (Ogg). */
-    static Map<String, String> ffprobeTags(Path file) {
+    static Map<String, String> ffprobeTags(Path file) throws IOException {
         var result = new HashMap<String, String>();
         var probe = ffprobe(file);
         for (var entry : probe.entrySet()) {
@@ -121,7 +116,7 @@ final class TagFixtures {
     }
 
     /** Returns the tags ffprobe reports for one stream, keys in lower case. */
-    static Map<String, String> ffprobeStreamTags(Path file, int stream) {
+    static Map<String, String> ffprobeStreamTags(Path file, int stream) throws IOException {
         var result = new HashMap<String, String>();
         var prefix = "streams.stream." + stream + ".tags.";
         for (var entry : ffprobe(file).entrySet()) {
@@ -133,7 +128,7 @@ final class TagFixtures {
     }
 
     /** Returns the chapters ffprobe reports. */
-    static List<Chapter> ffprobeChapters(Path file) {
+    static List<Chapter> ffprobeChapters(Path file) throws IOException {
         var probe = ffprobe(file);
         var result = new ArrayList<Chapter>();
         for (var index = 0; probe.containsKey("chapters.chapter." + index + ".start_time"); index++) {
@@ -145,7 +140,7 @@ final class TagFixtures {
     }
 
     /** Returns the number of attached-picture streams ffprobe reports. */
-    static int ffprobeAttachedPictures(Path file) {
+    static int ffprobeAttachedPictures(Path file) throws IOException {
         var probe = ffprobe(file);
         var count = 0;
         for (var index = 0; probe.containsKey("streams.stream." + index + ".index"); index++) {
@@ -161,19 +156,19 @@ final class TagFixtures {
     }
 
     /** Returns the hashes ffmpeg computes over the packets of every audio and video stream, copied unchanged. */
-    static String packetHash(Path file) {
+    static String packetHash(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         return new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:a?", "-map", "0:V?", "-c", "copy", "-f", "streamhash", "-hash", "md5", "-")),
                 StandardCharsets.US_ASCII).strip();
     }
 
-    static AttachedPicture picture(AttachedPicture.Type type, String description) {
+    static AttachedPicture picture(AttachedPicture.Type type, String description) throws IOException {
         return AttachedPicture.of(type, "image/png", description, Fixtures.read(cover()));
     }
 
     /** Tags that exercise every standard field, multiple values, non-Latin text, a custom key, a picture and chapters. */
-    static MediaTags sample() {
+    static MediaTags sample() throws IOException {
         return MediaTags.builder()
                 .set(StandardTag.TITLE, "Edited Title \u00E8\u4E2D")
                 .set(StandardTag.ARTIST, "First Artist", "Second Artist")

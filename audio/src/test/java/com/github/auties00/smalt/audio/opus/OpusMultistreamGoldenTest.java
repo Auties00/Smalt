@@ -1,9 +1,11 @@
 package com.github.auties00.smalt.audio.opus;
 
+import com.github.auties00.smalt.testkit.Caches;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamDecoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
 import com.github.auties00.smalt.testkit.Codecs;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -421,16 +423,16 @@ class OpusMultistreamGoldenTest {
     }
 
     /** Returns one of the deterministic inputs, as interleaved 16-bit samples in Vorbis order. */
-    static short[] input(String name) {
-        return INPUTS.computeIfAbsent(name, OpusMultistreamGoldenTest::build);
+    static short[] input(String name) throws IOException {
+        return Caches.get(INPUTS, name, OpusMultistreamGoldenTest::build);
     }
 
-    private static short[] vector(int n) {
-        return VECTORS.computeIfAbsent(n, k -> OpusVectors.readPcm16(
+    private static short[] vector(int n) throws IOException {
+        return Caches.get(VECTORS, n, k -> OpusVectors.readPcm16(
                 OpusVectors.directory().resolve(String.format("testvector%02d.dec", k))));
     }
 
-    private static short[] build(String name) {
+    private static short[] build(String name) throws IOException {
         if (name.startsWith("amb")) {
             // Channel c: vector 07, 11 or 03, side (c / 3) % 2, 24000 c frames later, divided by 1 + isqrt(c).
             var parts = name.substring("amb".length()).split("_");

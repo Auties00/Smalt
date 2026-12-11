@@ -354,7 +354,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("ImageIO reads every format and interlacing with the source samples and the declared chunks")
-    void imageIo() {
+    void imageIo() throws IOException {
         Skip.unless(PngOracles.hasImageIo(), "env:jvm", "no JVM to run ImageIO in");
         var pngs = new ArrayList<byte[]>();
         var pictures = new ArrayList<Picture>();

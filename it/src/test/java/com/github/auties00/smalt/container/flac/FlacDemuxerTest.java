@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * and mutated input.
  */
 class FlacDemuxerTest {
-    static Path fixture(int rate, int channels, List<String> options) {
+    static Path fixture(int rate, int channels, List<String> options) throws IOException {
         var exprs = new ArrayList<String>();
         for (var c = 0; c < channels; c++) {
             exprs.add("0.6*sin(2*PI*" + (220 + 110 * c) + "*t)+0.3*(random(" + c + ")-0.5)");
@@ -54,7 +54,7 @@ class FlacDemuxerTest {
                 + ":s=" + rate + ":d=2"), output);
     }
 
-    static Path standard() {
+    static Path standard() throws IOException {
         return fixture(44100, 2, List.of("-metadata", "title=Smalt test", "-metadata", "artist=Media"));
     }
 
@@ -318,7 +318,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("enforces the allocation limit on metadata blocks")
-        void limits() {
+        void limits() throws IOException {
             var file = Fixtures.read(standard());
             var tight = MediaLimits.builder().maxDimension(16).maxPixels(256).maxFrames(16).maxChannels(8).maxBytes(100)
                     .build();
@@ -332,7 +332,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("rejects frames of STREAMINFO's format that break its bounds")
-        void streamInfoBounds() {
+        void streamInfoBounds() throws IOException {
             var file = Fixtures.read(fixture(44100, 1, List.of("-frame_size", "1024")));
             // STREAMINFO body starts at 8: max block size at 10..11, max frame size at 15..17
             var smallMaxBlock = file.clone();
@@ -408,7 +408,7 @@ class FlacDemuxerTest {
 
     @Test
     @DisplayName("mutated files decode or fail with a MediaException, never hang or leak")
-    void robustness() {
+    void robustness() throws IOException {
         var inputs = List.of(
                 Fixtures.read(standard()),
                 Fixtures.read(fixture(48000, 2, List.of("-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-frame_size", "576"))),

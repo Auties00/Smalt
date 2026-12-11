@@ -11,7 +11,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +47,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AmrDtxReceptionTest {
     private static final byte NO_DATA = 0x7C;
 
-    private static final Map<String, String> PINNED = pinned();
+    private static Map<String, String> pinned;
+
+    private static synchronized Map<String, String> pinned() throws IOException {
+        if (pinned == null) {
+            pinned = readPinned();
+        }
+        return pinned;
+    }
 
     // with the reference decoders on PATH, -Dsmalt.amr.record=<file> writes the digests of dtx-reception.tsv there
     private static final String RECORD = System.getProperty("smalt.amr.record");
@@ -113,25 +119,21 @@ class AmrDtxReceptionTest {
                 return;
             }
         }
-        var pinned = PINNED.get(mode + "\t" + damage);
+        var pinned = pinned().get(mode + "\t" + damage);
         assertNotNull(pinned, "no pinned digest for " + mode + " " + damage);
         assertEquals(pinned, sha256(actual), mode + " " + damage + " (" + tool + " on PATH compares the samples)");
     }
 
     @Test
     @DisplayName("pins a digest for every case")
-    void complete() {
-        assertEquals(cases().count(), PINNED.size());
+    void complete() throws IOException {
+        assertEquals(cases().count(), pinned().size());
     }
 
-    private static void record(String row) {
+    private static void record(String row) throws IOException {
         synchronized (RECORD_LOCK) {
-            try {
-                Files.writeString(Path.of(RECORD), row + "\n", StandardCharsets.US_ASCII,
-                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            Files.writeString(Path.of(RECORD), row + "\n", StandardCharsets.US_ASCII,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         }
     }
 
@@ -139,22 +141,18 @@ class AmrDtxReceptionTest {
         return codec == Codec.AMR_WB ? "smalt-amrwb-ref" : "smalt-amrnb-ref";
     }
 
-    private short[] referenceDecode(Codec codec, byte[] file) {
-        try {
-            var input = Files.createTempFile(directory, "damaged-", ".amr");
-            Files.write(input, file);
-            var output = Path.of(input + ".raw");
-            var arguments = new ArrayList<String>();
-            if (codec == Codec.AMR_WB) {
-                arguments.add("-mime");
-            }
-            arguments.add(input.toString());
-            arguments.add(output.toString());
-            Oracle.run(tool(codec), Duration.ofMinutes(2), null, arguments);
-            return AmrTestSupport.words(Files.readAllBytes(output));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+    private short[] referenceDecode(Codec codec, byte[] file) throws IOException {
+        var input = Files.createTempFile(directory, "damaged-", ".amr");
+        Files.write(input, file);
+        var output = Path.of(input + ".raw");
+        var arguments = new ArrayList<String>();
+        if (codec == Codec.AMR_WB) {
+            arguments.add("-mime");
         }
+        arguments.add(input.toString());
+        arguments.add(output.toString());
+        Oracle.run(tool(codec), Duration.ofMinutes(2), null, arguments);
+        return AmrTestSupport.words(Files.readAllBytes(output));
     }
 
     /**
@@ -300,7 +298,7 @@ class AmrDtxReceptionTest {
         }
     }
 
-    private static Map<String, String> pinned() {
+    private static Map<String, String> readPinned() throws IOException {
         var rows = new HashMap<String, String>();
         try (var input = AmrDtxReceptionTest.class.getResourceAsStream("dtx-reception.tsv")) {
             if (input == null) {
@@ -313,8 +311,6 @@ class AmrDtxReceptionTest {
                 var columns = line.strip().split("\t");
                 rows.put(columns[0] + "\t" + columns[1], columns[2]);
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return rows;
     }

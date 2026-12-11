@@ -275,7 +275,7 @@ class AiffDemuxerTest {
 
     @Test
     @DisplayName("resists hundreds of random mutations")
-    void mutations() {
+    void mutations() throws IOException {
         var inputs = List.of(
                 Fixtures.read(Fixtures.tone("aiff", 440, 8000, 2, 0.2, List.of("-c:a", "pcm_s16be"))),
                 Fixtures.read(Fixtures.tone("aiff", 440, 8000, 1, 0.1, List.of("-c:a", "pcm_f32be"))));

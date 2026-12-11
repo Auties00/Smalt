@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.provider.Arguments;
@@ -28,7 +29,7 @@ class WavMuxerFormsTest {
     }
 
     /** Returns the bytes of the data chunk as ffmpeg copies them out of a file. */
-    private static byte[] ffmpegCopy(String name, byte[] file, String format) {
+    private static byte[] ffmpegCopy(String name, byte[] file, String format) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var path = MuxSupport.save(name, file);
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i", path.toString(),

@@ -3,7 +3,6 @@ package com.github.auties00.smalt.image.heic;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -18,19 +17,15 @@ final class HeicVectors {
     private HeicVectors() {
     }
 
-    static Path nokia(String name) {
+    static Path nokia(String name) throws IOException {
         return Conformance.vector("heic-nokia-" + name);
     }
 
-    static Path pillow(String path) {
+    static Path pillow(String path) throws IOException {
         return Conformance.vector("heic-pillow-" + path.replace('/', '-'));
     }
 
-    static byte[] read(Path path) {
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path path) throws IOException {
+        return Files.readAllBytes(path);
     }
 }

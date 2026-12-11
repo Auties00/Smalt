@@ -85,13 +85,13 @@ class SphericalVideoContainersTest {
         return MuxSupport.toMemory(tracks, packets, factory);
     }
 
-    private static String ffprobe(Path file) {
+    private static String ffprobe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         return new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-show_streams", "-select_streams", "v", "-of", "json", file.toString())), StandardCharsets.UTF_8);
     }
 
-    private static Path ffmpegCopy(Path input, String name) {
+    private static Path ffmpegCopy(Path input, String name) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var output = input.resolveSibling(name);
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-y", "-i", input.toString(),
@@ -296,11 +296,7 @@ class SphericalVideoContainersTest {
             // ffmpeg 7.1 reports the vexu one, ours the pose of the prhd box (16.16 degrees: yaw, pitch, roll)
             assertEquals(0.0, Double.parseDouble(mapping.get("yaw")));
             byte[] bytes;
-            try {
-                bytes = java.nio.file.Files.readAllBytes(file);
-            } catch (java.io.IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+            bytes = java.nio.file.Files.readAllBytes(file);
             var prhd = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).indexOf("prhd");
             var pose = java.nio.ByteBuffer.wrap(bytes, prhd + 8, 12);
             assertEquals(pose.getInt() / 65536.0, spherical.yaw(), 1e-6);

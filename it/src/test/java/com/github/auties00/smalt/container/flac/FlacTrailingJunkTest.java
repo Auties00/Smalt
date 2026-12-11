@@ -43,7 +43,7 @@ class FlacTrailingJunkTest {
     @ParameterizedTest(name = "flip at end - {0}")
     @ValueSource(ints = {3, 40, 200})
     @DisplayName("still rejects a last frame whose own bytes are damaged")
-    void damage(int fromEnd) {
+    void damage(int fromEnd) throws IOException {
         var data = Fixtures.read(Fixtures.tone("flac", 440, 44100, 2, 0.5, List.of("-c:a", "flac")));
         data[data.length - fromEnd] ^= 0x5A;
         assertThrows(MediaException.Malformed.class, () -> decode(data));

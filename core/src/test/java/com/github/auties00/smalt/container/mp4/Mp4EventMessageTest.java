@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,15 +47,11 @@ class Mp4EventMessageTest {
     private record DumpedEvent(long presentationMicros, String scheme, long id, long durationMillis, String value) {
     }
 
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] bytes(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
-    private static byte[] join(String... vectors) {
+    private static byte[] join(String... vectors) throws IOException {
         var out = new ByteArrayOutputStream();
         for (var vector : vectors) {
             out.writeBytes(bytes(Conformance.vector(vector)));
@@ -73,7 +68,7 @@ class Mp4EventMessageTest {
         }
     }
 
-    private static List<EventMessage> streamedEvents(byte[] file) throws InterruptedException {
+    private static List<EventMessage> streamedEvents(byte[] file) throws IOException, InterruptedException {
         try (var stream = new ByteArrayInputStream(file); var source = MediaSource.of(stream, file.length);
              var demuxer = new Mp4Demuxer(source)) {
             var packets = 0;
@@ -82,13 +77,11 @@ class Mp4EventMessageTest {
             }
             assertTrue(packets > 0, "the streamed file has packets");
             return demuxer.eventMessages();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     /** Reads the metadata entries Media3 reports for a stream, from its playback dump. */
-    private static List<DumpedEvent> dumped(String dump) {
+    private static List<DumpedEvent> dumped(String dump) throws IOException {
         var text = new String(bytes(Conformance.vector(dump)), StandardCharsets.UTF_8);
         var matcher = Pattern.compile("presentationTimeUs = (\\d+)\\R\\s+entry\\[0] = EMSG: scheme=(.*?), id=(\\d+), "
                 + "durationMs=(\\d+), value=(.*)").matcher(text);
@@ -264,7 +257,7 @@ class Mp4EventMessageTest {
     }
 
     /** Returns an ffmpeg-made H.264 encode of 4 seconds at 30 frames per second, a key frame every half second. */
-    private static Path encode() {
+    private static Path encode() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=4"),
                 List.of("-c:v", "libx264", "-g", "15", "-keyint_min", "15", "-sc_threshold", "0", "-bf", "2"));
     }

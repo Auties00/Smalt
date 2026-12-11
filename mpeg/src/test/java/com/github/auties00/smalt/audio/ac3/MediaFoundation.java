@@ -4,7 +4,6 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -76,28 +75,25 @@ final class MediaFoundation {
      * @param scale the dynamic range scale factors, from 0 to 100
      * @return the decode, aligned with Smalt's
      */
-    static Decoded decode(Path driver, Path input, Path directory, int channels, int mode, int scale) {
-        try {
-            var output = Files.createTempFile(directory, "mf", ".f32");
-            var arguments = new ArrayList<>(List.of(input.toString(), output.toString(),
-                    channels < 0 ? "-" : Integer.toString(channels), Integer.toString(mode), Integer.toString(scale),
-                    Integer.toString(scale)));
-            var result = Oracle.execute(driver, Duration.ofMinutes(5), null, arguments);
-            var stdout = new String(result.stdout(), StandardCharsets.US_ASCII).trim().split("\\s+");
-            if (result.exitCode() != 0 || stdout.length < 4) {
-                throw new AssertionError("Media Foundation could not decode " + input + ": " + result.stderr());
-            }
-            var count = Integer.parseInt(stdout[0]);
-            var mask = Integer.parseInt(stdout[2]);
-            var raw = Files.readAllBytes(output);
-            var all = new float[raw.length / 4];
-            ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(all);
-            var aligned = new float[Math.max(0, all.length - LEAD * count)];
-            System.arraycopy(all, LEAD * count, aligned, 0, aligned.length);
-            return new Decoded(aligned, count, mask);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+    static Decoded decode(Path driver, Path input, Path directory, int channels, int mode, int scale)
+            throws IOException {
+        var output = Files.createTempFile(directory, "mf", ".f32");
+        var arguments = new ArrayList<>(List.of(input.toString(), output.toString(),
+                channels < 0 ? "-" : Integer.toString(channels), Integer.toString(mode), Integer.toString(scale),
+                Integer.toString(scale)));
+        var result = Oracle.execute(driver, Duration.ofMinutes(5), null, arguments);
+        var stdout = new String(result.stdout(), StandardCharsets.US_ASCII).trim().split("\\s+");
+        if (result.exitCode() != 0 || stdout.length < 4) {
+            throw new AssertionError("Media Foundation could not decode " + input + ": " + result.stderr());
         }
+        var count = Integer.parseInt(stdout[0]);
+        var mask = Integer.parseInt(stdout[2]);
+        var raw = Files.readAllBytes(output);
+        var all = new float[raw.length / 4];
+        ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(all);
+        var aligned = new float[Math.max(0, all.length - LEAD * count)];
+        System.arraycopy(all, LEAD * count, aligned, 0, aligned.length);
+        return new Decoded(aligned, count, mask);
     }
 
     /**
@@ -108,12 +104,8 @@ final class MediaFoundation {
      * @param data the bytes
      * @return the file
      */
-    static Path write(Path directory, String name, byte[] data) {
-        try {
-            return Files.write(directory.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(Path directory, String name, byte[] data) throws IOException {
+        return Files.write(directory.resolve(name), data);
     }
 
     /**

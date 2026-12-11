@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -414,7 +413,7 @@ class H264AuxiliaryAlphaTest {
         }
     }
 
-    static List<Assembled> assembled() {
+    static List<Assembled> assembled() throws IOException {
         var result = new ArrayList<Assembled>();
         for (var line : resourceText("streams.tsv").split("\n")) {
             if (line.isBlank() || line.startsWith("#")) {
@@ -426,7 +425,7 @@ class H264AuxiliaryAlphaTest {
         return result;
     }
 
-    static List<String[]> goldens(String name) {
+    static List<String[]> goldens(String name) throws IOException {
         var result = new ArrayList<String[]>();
         for (var line : resourceText("frames.tsv").split("\n")) {
             if (!line.isBlank() && !line.startsWith("#") && line.startsWith(name + "\t")) {
@@ -436,19 +435,17 @@ class H264AuxiliaryAlphaTest {
         return result;
     }
 
-    static String resourceText(String file) {
+    static String resourceText(String file) throws IOException {
         return new String(resource(file), StandardCharsets.UTF_8).replace("\r", "");
     }
 
-    static byte[] resource(String file) {
+    static byte[] resource(String file) throws IOException {
         try (var input = H264AuxiliaryAlphaTest.class.getResourceAsStream("auxiliary/" + file)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Stream<Arguments> assembledThreads() {
+    static Stream<Arguments> assembledThreads() throws IOException {
         return assembled().stream().flatMap(stream -> Stream.of(Arguments.of(stream, 1), Arguments.of(stream, 4)));
     }
 

@@ -15,7 +15,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,12 +33,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @DisplayName("PNG HDR metadata and eXIf of the Web Platform Tests")
 class PngHdrMetadataTest {
-    private static byte[] read(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] read(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
     /** {@return the data of the first chunk of a type, if any} */

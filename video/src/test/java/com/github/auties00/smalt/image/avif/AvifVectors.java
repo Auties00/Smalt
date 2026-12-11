@@ -3,7 +3,6 @@ package com.github.auties00.smalt.image.avif;
 import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -15,15 +14,11 @@ final class AvifVectors {
     private AvifVectors() {
     }
 
-    static Path path(String path) {
+    static Path path(String path) throws IOException {
         return Conformance.vector("avif-" + path.replace('/', '-'));
     }
 
-    static byte[] read(String path) {
-        try {
-            return Files.readAllBytes(path(path));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(String path) throws IOException {
+        return Files.readAllBytes(path(path));
     }
 }

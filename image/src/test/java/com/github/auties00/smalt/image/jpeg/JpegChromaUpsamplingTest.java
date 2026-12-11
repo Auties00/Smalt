@@ -13,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -67,12 +66,12 @@ class JpegChromaUpsamplingTest {
     }
 
     /** Returns the RGB samples libjpeg-turbo's djpeg decodes from a file, with its accurate integer IDCT. */
-    private static byte[] djpegRgb(java.nio.file.Path file, int width, int height) {
+    private static byte[] djpegRgb(java.nio.file.Path file, int width, int height) throws IOException {
         var ppm = Oracle.run(Oracle.Tool.DJPEG, Duration.ofMinutes(1), List.of("-dct", "int", "-pnm",
                 file.toAbsolutePath().toString()));
         var header = ("P6\n" + width + " " + height + "\n255\n").getBytes(StandardCharsets.US_ASCII);
         if (!Arrays.equals(header, Arrays.copyOf(ppm, header.length))) {
-            throw new UncheckedIOException(new IOException("unexpected djpeg header in " + file));
+            throw new IOException("unexpected djpeg header in " + file);
         }
         return Arrays.copyOfRange(ppm, header.length, ppm.length);
     }

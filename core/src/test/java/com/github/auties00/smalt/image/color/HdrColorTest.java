@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -148,11 +147,9 @@ class HdrColorTest {
         return out;
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (InputStream in = HdrColorTest.class.getResourceAsStream("hdr/" + name)) {
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -298,7 +295,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("convert gray and CMYK sources, and 8-bit input as its 16-bit widening")
-        void otherSources() {
+        void otherSources() throws IOException {
             var gray = ColorTransform.create(ColorProfile.grayGamma22(), pq2020());
             assertEquals(1, gray.inputChannels());
             assertEquals(3, gray.outputChannels());
@@ -760,7 +757,7 @@ class HdrColorTest {
 
         @Test
         @DisplayName("a HEIF or AVIF colr ICC profile with a PQ or HLG cicp tag describes high dynamic range")
-        void heif() {
+        void heif() throws IOException {
             var picture = com.github.auties00.smalt.image.RgbaPicture.allocate(2, 2, false);
             for (var bytes : List.of(resource("lcms-hlg.icc"), pq2020().toByteArray())) {
                 var profile = com.github.auties00.smalt.internal.heif.HeifPictures.colorProfile(bytes, picture)
@@ -868,7 +865,7 @@ class HdrColorTest {
             }
         }
 
-        static List<String> lcms(String command, Path profile) {
+        static List<String> lcms(String command, Path profile) throws IOException {
             var out = Oracle.run(LCMS, Duration.ofMinutes(1), null, List.of(command, profile.toAbsolutePath().toString()));
             return new String(out, StandardCharsets.US_ASCII).lines().toList();
         }

@@ -32,7 +32,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -160,21 +159,17 @@ class SampleAspectSignalingTest {
         }
     }
 
-    static Path write(String name, byte[] data) {
-        try {
-            var file = Scratch.directory("sample-aspect-signaling").resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(String name, byte[] data) throws IOException {
+        var file = Scratch.directory("sample-aspect-signaling").resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /**
      * Returns ffprobe's {@code sample_aspect_ratio} of the first video stream, read with an explicit input format
      * where one is given.
      */
-    static String probe(Path file, String format) {
+    static String probe(Path file, String format) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var arguments = new ArrayList<String>(List.of("-v", "error"));
         if (format != null) {

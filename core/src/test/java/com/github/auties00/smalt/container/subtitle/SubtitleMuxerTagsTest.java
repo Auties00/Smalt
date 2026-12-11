@@ -122,7 +122,7 @@ class SubtitleMuxerTagsTest {
             assertEquals(srt(original), srt(edited));
         }
 
-        static String srt(Path file) {
+        static String srt(Path file) throws IOException {
             return new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i",
                     file.toString(), "-f", "srt", "-")), StandardCharsets.UTF_8);
         }

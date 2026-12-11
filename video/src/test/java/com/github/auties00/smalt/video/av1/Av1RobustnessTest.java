@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -66,7 +65,7 @@ class Av1RobustnessTest {
         return VECTORS.stream().sorted();
     }
 
-    static Clip load(Path file) throws InterruptedException {
+    static Clip load(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(Files.readAllBytes(file));
              var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
@@ -75,12 +74,10 @@ class Av1RobustnessTest {
                 packets.add(packet);
             }
             return new Clip(track, packets);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static Clip vector(String name) throws InterruptedException {
+    static Clip vector(String name) throws IOException, InterruptedException {
         return load(Conformance.vector("av1-" + name));
     }
 
@@ -212,7 +209,7 @@ class Av1RobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("mutated, dropped, duplicated and emptied packets only throw media exceptions")
-    void mutants(String name) throws InterruptedException {
+    void mutants(String name) throws IOException, InterruptedException {
         var stream = vector(name);
         var random = new Random(name.hashCode());
         var outcomes = new TreeMap<String, Integer>();
@@ -248,7 +245,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("every truncation of a key frame temporal unit")
-    void truncations() throws InterruptedException {
+    void truncations() throws IOException, InterruptedException {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var first = stream.packets().getFirst().data();
         assertTimeoutPreemptively(Duration.ofSeconds(120), () -> {
@@ -263,7 +260,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("random bytes never decode into anything but media exceptions")
-    void noise() throws InterruptedException {
+    void noise() throws IOException, InterruptedException {
         var stream = vector("av1-1-b8-01-size-66x66.ivf");
         var random = new Random(11);
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -279,7 +276,7 @@ class Av1RobustnessTest {
 
     @Test
     @DisplayName("frames larger than the limits are rejected before allocation")
-    void limits() throws InterruptedException {
+    void limits() throws IOException, InterruptedException {
         var stream = vector("av1-1-b10-00-quantizer-10.ivf");
         var tight = MediaLimits.builder().maxDimension(256).maxPixels(1 << 20).maxFrames(1_000).maxChannels(4)
                 .maxBytes(1 << 26).build();
@@ -421,20 +418,16 @@ class Av1RobustnessTest {
      * libaom expects per frame in {@code .res} (or a {@code .res.<n>} variant): 0 for a frame that decodes, a
      * nonzero {@code aom_codec_err_t} for one that is rejected.
      */
-    static Stream<String> invalidFiles() {
+    static Stream<String> invalidFiles() throws IOException {
         return Conformance.vectors("av1-invalid-").stream().filter(name -> name.endsWith(".ivf"));
     }
 
     /** Returns the libaom per-frame results of an invalid file, read from its first listed result file. */
-    static List<Integer> results(String name) {
+    static List<Integer> results(String name) throws IOException {
         for (var suffix : List.of(".res", ".res.2", ".res.3", ".res.4")) {
             if (Conformance.listed(name + suffix)) {
-                try {
-                    return Files.readAllLines(Conformance.vector(name + suffix)).stream().map(String::strip)
-                            .filter(line -> !line.isEmpty()).map(Integer::valueOf).toList();
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
+                return Files.readAllLines(Conformance.vector(name + suffix)).stream().map(String::strip)
+                        .filter(line -> !line.isEmpty()).map(Integer::valueOf).toList();
             }
         }
         throw new AssertionError("no result file for " + name);
@@ -465,7 +458,7 @@ class Av1RobustnessTest {
      * dav1d's oss-fuzz reproducers (asan, msan and ubsan crashers of its single and multi-threaded fuzzers), fed as
      * dav1d's fuzzer feeds them: a 32-byte IVF file header, then frames of a 4-byte size and an 8-byte timestamp.
      */
-    static Stream<String> dav1dFuzzerInputs() {
+    static Stream<String> dav1dFuzzerInputs() throws IOException {
         return Conformance.vectors("dav1d-oss-fuzz-").stream().filter(name -> !name.endsWith("meson.build"));
     }
 

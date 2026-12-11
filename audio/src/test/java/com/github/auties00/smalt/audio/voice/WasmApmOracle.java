@@ -14,7 +14,6 @@ import com.dylibso.chicory.wasm.WasmModule;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.util.function.Function;
 
 /**
@@ -78,20 +77,23 @@ public final class WasmApmOracle implements AutoCloseable {
     private static final int F_POST_GAIN = 10;
     private static final int F_COUNT = 11;
 
-    private static final class Compiled {
-        static final WasmModule MODULE;
-        static final Function<Instance, Machine> MACHINE;
+    /** The oracle module, parsed and compiled on first use. */
+    private record Compiled(WasmModule module, Function<Instance, Machine> machine) {
+        private static Compiled compiled;
 
-        static {
-            try (var in = WasmApmOracle.class.getResourceAsStream("apm.wasm")) {
-                if (in == null) {
-                    throw new IllegalStateException("apm.wasm not found next to WasmApmOracle");
+        static synchronized Compiled get() throws IOException {
+            if (compiled == null) {
+                WasmModule module;
+                try (var in = WasmApmOracle.class.getResourceAsStream("apm.wasm")) {
+                    if (in == null) {
+                        throw new IllegalStateException("apm.wasm not found next to WasmApmOracle");
+                    }
+                    module = Parser.parse(in);
                 }
-                MODULE = Parser.parse(in);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                compiled = new Compiled(module,
+                        MachineFactoryCompiler.builder(module).withInterpreterFallback(InterpreterFallback.FAIL).compile());
             }
-            MACHINE = MachineFactoryCompiler.builder(MODULE).withInterpreterFallback(InterpreterFallback.FAIL).compile();
+            return compiled;
         }
     }
 
@@ -104,18 +106,18 @@ public final class WasmApmOracle implements AutoCloseable {
         final Memory memory;
         private final ExportFunction malloc;
 
-        Module() {
+        Module() throws IOException {
             this(false);
         }
 
-        Module(boolean interpreted) {
+        Module(boolean interpreted) throws IOException {
             this.wasi = WasiPreview1.builder()
                     .withOptions(WasiOptions.builder().withStdout(OutputStream.nullOutputStream())
                             .withStderr(OutputStream.nullOutputStream()).build())
                     .build();
             var imports = ImportValues.builder().addFunction(wasi.toHostFunctions()).build();
-            var builder = Instance.builder(Compiled.MODULE).withImportValues(imports);
-            this.instance = interpreted ? builder.build() : builder.withMachineFactory(Compiled.MACHINE).build();
+            var builder = Instance.builder(Compiled.get().module()).withImportValues(imports);
+            this.instance = interpreted ? builder.build() : builder.withMachineFactory(Compiled.get().machine()).build();
             this.memory = instance.memory();
             instance.export("_initialize").apply();
             this.malloc = instance.export("malloc");
@@ -170,7 +172,7 @@ public final class WasmApmOracle implements AutoCloseable {
     /**
      * Creates an APM through the shim's {@code smalt_apm_create} with the given parameter arrays.
      */
-    WasmApmOracle(int[] ints, float[] floats, boolean interpreted) {
+    WasmApmOracle(int[] ints, float[] floats, boolean interpreted) throws IOException {
         this.module = new Module(interpreted);
         this.frames = ints[I_RATE] / 100;
         this.outputFrames = ints[I_OUTPUT_RATE] / 100;
@@ -203,12 +205,12 @@ public final class WasmApmOracle implements AutoCloseable {
     }
 
     /** Creates the oracle matching voice processor options. */
-    static WasmApmOracle of(VoiceProcessorOptions options) {
+    static WasmApmOracle of(VoiceProcessorOptions options) throws IOException {
         return of(options, false);
     }
 
     /** Creates the oracle matching voice processor options, run by Chicory's interpreter or compiled. */
-    static WasmApmOracle of(VoiceProcessorOptions options, boolean interpreted) {
+    static WasmApmOracle of(VoiceProcessorOptions options, boolean interpreted) throws IOException {
         var ints = new int[I_COUNT];
         var floats = new float[F_COUNT];
         ints[I_RATE] = options.captureSampleRate();
@@ -358,7 +360,7 @@ public final class WasmApmOracle implements AutoCloseable {
         private final int sourceFrames;
         private final int destinationFrames;
 
-        Resampler(int sourceFrames, int destinationFrames) {
+        Resampler(int sourceFrames, int destinationFrames) throws IOException {
             this.sourceFrames = sourceFrames;
             this.destinationFrames = destinationFrames;
             this.handle = (int) module.export("smalt_resampler_create").apply(sourceFrames, destinationFrames)[0];
@@ -389,7 +391,7 @@ public final class WasmApmOracle implements AutoCloseable {
         private final int bands;
         private final int frames;
 
-        Splitter(int numBands) {
+        Splitter(int numBands) throws IOException {
             this.frames = 160 * numBands;
             this.handle = (int) module.export("smalt_split_create").apply(numBands, frames)[0];
             this.data = module.malloc(4 * frames);
@@ -428,6 +430,14 @@ public final class WasmApmOracle implements AutoCloseable {
         private final Module module = new Module();
         private final ExportFunction function = module.export("smalt_libm");
 
+        /**
+         * Instantiates the oracle module.
+         *
+         * @throws IOException if the module cannot be read
+         */
+        public Libm() throws IOException {
+        }
+
         public double apply(int which, double x, double y) {
             var result = function.apply(which, Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(y));
             return Double.longBitsToDouble(result[0]);
@@ -449,7 +459,7 @@ public final class WasmApmOracle implements AutoCloseable {
         private final int out;
         private final ExportFunction process;
 
-        public AgcVad() {
+        public AgcVad() throws IOException {
             this.handle = (int) module.export("smalt_avad_create").apply()[0];
             this.audio = module.malloc(2 * 160);
             this.out = module.malloc(8 * 7);
@@ -487,7 +497,7 @@ public final class WasmApmOracle implements AutoCloseable {
         private final int frame;
         private final int frames;
 
-        Vad(int sampleRate) {
+        Vad(int sampleRate) throws IOException {
             this.frames = sampleRate / 100;
             this.handle = (int) module.export("smalt_vad_create").apply(sampleRate)[0];
             this.frame = module.malloc(4 * frames);

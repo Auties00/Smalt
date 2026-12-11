@@ -420,7 +420,7 @@ class AvifConformanceTest {
             "heif-libheif-clap_oversized_ispe_irot180.avif", "heif-libheif-clap_oversized_ispe_irot90.avif",
             "heif-libheif-clap_oversized_ispe_width.avif"})
     @DisplayName("fail with a media exception on libheif's oversized clean apertures of undecodable payloads")
-    void oversizedApertures(String vector) {
+    void oversizedApertures(String vector) throws IOException {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30),
                 () -> org.junit.jupiter.api.Assertions.assertThrows(MediaException.class,
@@ -429,7 +429,7 @@ class AvifConformanceTest {
 
     @Test
     @DisplayName("reject transformative properties that are not marked essential (MIAF), as libavif does")
-    void nonEssentialTransforms() {
+    void nonEssentialTransforms() throws IOException {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("libavif-clap_irot_imir_non_essential.avif"));
         org.junit.jupiter.api.Assertions.assertThrows(MediaException.Malformed.class,
                 () -> AvifDecoder.decode(MediaSource.of(data)));

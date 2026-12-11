@@ -339,7 +339,7 @@ final class SegmentedStream {
         /**
          * Receives the stream.
          *
-         * @param stream the stream
+         * @param stream the stream whose packaging is starting
          * @throws IOException if writing a file of the package fails
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.PixelLayout;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class FloatTransformTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"srgb,p3", "fogra,srgb", "srgb,swop", "sgrey,srgb", "mpe-rgb,srgb", "swop,fogra"})
     @DisplayName("floating-point outputs are the linked pipeline's values, which the 16-bit transform approximates")
-    void agreesWithSixteenBits(String names) {
+    void agreesWithSixteenBits(String names) throws IOException {
         var transform = ColorTransform.create(ProofingFixtures.profiles(names));
         var inputs = transform.inputChannels();
         var outputs = transform.outputChannels();
@@ -112,7 +113,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("ink values are fractions, 1.0 being full ink")
-    void inkFractions() {
+    void inkFractions() throws IOException {
         var transform = ColorTransform.create(ProofingFixtures.profile("swop"), ColorProfile.srgb());
         var in16 = new short[]{0, 0, 0, 0, (short) 0xFFFF, 0, 0, 0};
         var out16 = new short[6];
@@ -126,7 +127,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("named color indexes are the color numbers, rounded")
-    void namedIndexes() {
+    void namedIndexes() throws IOException {
         var transform = ColorTransform.create(List.of(ProofingFixtures.profile("named-cmyk"), ColorProfile.srgb()));
         var colors = transform.source().namedColors().size();
         var outputs = transform.outputChannels();
@@ -268,7 +269,7 @@ class FloatTransformTest {
 
     @Test
     @DisplayName("floating-point pictures convert in floating point and keep their extra channels")
-    void pictures() {
+    void pictures() throws IOException {
         var picture = ChannelFloatPicture.allocate(4, 2, PixelLayout.RGBA);
         var pixels = picture.pixels();
         for (var i = 0; i < 8; i++) {

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.color;
 
 import com.github.auties00.smalt.image.Chromaticity;
 import com.github.auties00.smalt.testkit.Tolerance;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -242,7 +243,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("a device link reproduces its transform on the grid points")
-    void deviceLink() {
+    void deviceLink() throws IOException {
         var transform = ColorTransform.create(ColorProfile.srgb(), ProofingFixtures.profile("fogra"));
         var link = ColorProfile.deviceLink(transform);
         assertEquals(ProfileClass.DEVICE_LINK, link.deviceClass());
@@ -279,7 +280,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("the device link of a proofing transform holds the simulation without the gamut alarm")
-    void proofingDeviceLink() {
+    void proofingDeviceLink() throws IOException {
         var srgb = ColorProfile.srgb();
         var fogra = ProofingFixtures.profile("fogra");
         var options = ColorTransformOptions.defaults();
@@ -302,7 +303,7 @@ class ProfileBuildingTest {
 
     @Test
     @DisplayName("the device link of a named color transform is a named color profile of its outputs")
-    void namedDeviceLink() {
+    void namedDeviceLink() throws IOException {
         var transform = ColorTransform.create(List.of(ProofingFixtures.profile("named-cmyk"), ColorProfile.srgb()));
         var link = ColorProfile.deviceLink(transform);
         assertEquals(ProfileClass.NAMED_COLOR, link.deviceClass());
@@ -331,7 +332,7 @@ class ProfileBuildingTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"srgb", "fogra", "mpe-rgb"})
         @DisplayName("are replaced without changing what the profile does")
-        void replaced(String name) throws NoSuchAlgorithmException {
+        void replaced(String name) throws IOException, NoSuchAlgorithmException {
             var profile = ProofingFixtures.profile(name);
             var renamed = profile.withDescription("Renamed").withCopyright("Copyright test");
             assertEquals("Renamed", renamed.description().orElseThrow());
@@ -381,7 +382,7 @@ class ProfileBuildingTest {
 
         @Test
         @DisplayName("of version 2 profiles hold ASCII only")
-        void asciiOnly() {
+        void asciiOnly() throws IOException {
             var fogra = ProofingFixtures.profile("fogra");
             var accented = "caf" + (char) 0xE9;
             assertThrows(IllegalArgumentException.class, () -> fogra.withDescription(accented));

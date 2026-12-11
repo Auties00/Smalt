@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
@@ -29,7 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -42,7 +42,6 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -65,18 +64,18 @@ class WavMuxerCodedTest {
     private static final byte[] DDPLUS_GUID = HexFormat.of().parseHex("af87fba7022dfb42a4d405cd93843bdd");
 
     /** A coded stream encoded by ffmpeg, the format tag its WAVE file declares and whether ffmpeg reads it back. */
-    record Source(String name, Supplier<Path> file, Codec codec, int tag, boolean ffmpegReads) {
+    record Source(String name, Throwing.Supplier<Path> file, Codec codec, int tag, boolean ffmpegReads) {
         @Override
         public String toString() {
             return name;
         }
     }
 
-    static Path tone(String extension, int rate, int channels, String... options) {
+    static Path tone(String extension, int rate, int channels, String... options) throws IOException {
         return Fixtures.tone(extension, 440, rate, channels, 1.0, List.of(options));
     }
 
-    static Supplier<Path> encoded(String encoder, String extension, int rate, int channels, String... options) {
+    static Throwing.Supplier<Path> encoded(String encoder, String extension, int rate, int channels, String... options) {
         return () -> {
             Oracle.assumeEncoder(encoder);
             var arguments = new ArrayList<>(List.of("-c:a", encoder));
@@ -348,7 +347,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("switches to RF64 with the sample count of the coded audio in ds64")
-        void rf64() throws IOException, InterruptedException {
+        void rf64() throws IOException, Exception, InterruptedException {
             var input = demux(Fixtures.read(encoded("libmp3lame", "mp3", 48000, 2, "-b:a", "128k").get()));
             var sink = MediaSink.memory();
             MuxSupport.mux(List.of(input.track()), input.packets(), new WavMuxer(sink, WavMuxerOptions.defaults(), 1000));
@@ -562,7 +561,7 @@ class WavMuxerCodedTest {
 
         @Test
         @DisplayName("rejects packets that do not start with a frame of the track's codec")
-        void packets() throws IOException, InterruptedException {
+        void packets() throws IOException, Exception, InterruptedException {
             var mp3 = demux(Fixtures.read(encoded("libmp3lame", "mp3", 48000, 2, "-b:a", "128k").get())).packets()
                     .getFirst().data().clone();
             // a Layer II frame header on an MP3 frame
@@ -594,18 +593,14 @@ class WavMuxerCodedTest {
             return Path.of(setting);
         }
 
-        static byte[] decode(Path driver, Path input) {
-            try {
-                var output = Files.createTempFile(Scratch.directory("mf-wav"), "mf", ".f32");
-                var result = Oracle.execute(driver, Duration.ofMinutes(2), null, List.of(input.toString(), output.toString()));
-                if (result.exitCode() != 0) {
-                    throw new AssertionError("Media Foundation could not decode " + input + ": "
-                            + result.stderr());
-                }
-                return Files.readAllBytes(output);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+        static byte[] decode(Path driver, Path input) throws IOException {
+            var output = Files.createTempFile(Scratch.directory("mf-wav"), "mf", ".f32");
+            var result = Oracle.execute(driver, Duration.ofMinutes(2), null, List.of(input.toString(), output.toString()));
+            if (result.exitCode() != 0) {
+                throw new AssertionError("Media Foundation could not decode " + input + ": "
+                        + result.stderr());
             }
+            return Files.readAllBytes(output);
         }
 
         static Stream<Arguments> streams() {
@@ -617,7 +612,7 @@ class WavMuxerCodedTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("streams")
         @DisplayName("decodes the WAVE file exactly as it decodes the frames of its data chunk as an elementary stream")
-        void decodes(String extension, Supplier<Path> file) throws Exception {
+        void decodes(String extension, Throwing.Supplier<Path> file) throws Exception {
             var driver = driver();
             var input = demux(Fixtures.read(file.get()));
             var bytes = mux(input);

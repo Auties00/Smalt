@@ -142,7 +142,7 @@ public final class AlphaClips {
      * Decodes a transparent WebM file with ffmpeg through a libvpx decoder ({@code libvpx} or {@code libvpx-vp9}),
      * the only ffmpeg decoders that read the alpha stream, into {@code yuva420p} frames.
      */
-    public static byte[] ffmpegYuva(Path file, String decoder) {
+    public static byte[] ffmpegYuva(Path file, String decoder) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-c:v", decoder, "-i",
                 file.toString(), "-f", "rawvideo", "-pix_fmt", "yuva420p", "-fps_mode", "passthrough", "-"));

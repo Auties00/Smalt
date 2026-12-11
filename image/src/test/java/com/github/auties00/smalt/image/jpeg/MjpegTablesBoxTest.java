@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -56,18 +55,16 @@ class MjpegTablesBoxTest {
     private static final Set<String> REJECTED = Set.of("q-no-box.mov", "q-payload.mov", "q-marker.mov",
             "q-bare-tables.mov", "q-length-zero.mov", "q-length-past.mov", "q-length-inside.mov", "q-empty.mov");
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var in = MjpegTablesBoxTest.class.getResourceAsStream(ROOT + name)) {
             if (in == null) {
                 throw new AssertionError("no fixture " + name);
             }
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static byte[] inflated(String name) throws DataFormatException {
+    private static byte[] inflated(String name) throws IOException, DataFormatException {
         var inflater = new Inflater();
         inflater.setInput(resource(name));
         var out = new ByteArrayOutputStream();
@@ -116,7 +113,7 @@ class MjpegTablesBoxTest {
         }
     }
 
-    static Stream<Row> rows() {
+    static Stream<Row> rows() throws IOException {
         return new String(resource("expected.tsv"), StandardCharsets.US_ASCII).lines()
                 .filter(line -> !line.startsWith("#") && !line.isBlank())
                 .map(line -> line.split("\t"))
@@ -125,7 +122,7 @@ class MjpegTablesBoxTest {
 
     @Test
     @DisplayName("the fixtures match their pinned hashes")
-    void pinned() throws NoSuchAlgorithmException {
+    void pinned() throws IOException, NoSuchAlgorithmException {
         var lines = new String(resource("SHA256SUMS"), StandardCharsets.US_ASCII).lines().toList();
         assertTrue(lines.size() > 30);
         for (var line : lines) {
@@ -361,7 +358,7 @@ class MjpegTablesBoxTest {
         @ParameterizedTest
         @ValueSource(strings = {"both-boxes.mov", "a-both-boxes.mov", "q-wide.mov"})
         @DisplayName("truncated files fail only with media exceptions")
-        void truncated(String name) {
+        void truncated(String name) throws IOException {
             var file = resource(name);
             for (var length = 0; length < file.length; length += 13) {
                 var cut = Arrays.copyOf(file, length);

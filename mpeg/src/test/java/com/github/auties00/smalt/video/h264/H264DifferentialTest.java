@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -98,7 +99,7 @@ class H264DifferentialTest {
         );
     }
 
-    static Path encode(Case c) {
+    static Path encode(Case c) throws IOException {
         var options = new ArrayList<String>(List.of("-filter_complex",
                 "[0][1]blend=all_mode=average,format=" + c.pixelFormat(), "-frames:v", Integer.toString(c.frames()),
                 "-c:v", "libx264"));
@@ -109,7 +110,7 @@ class H264DifferentialTest {
                 "-f", "lavfi", "-i", "mandelbrot=size=" + c.size() + ":rate=25"), options);
     }
 
-    static byte[] reference(Path stream, String pixelFormat) {
+    static byte[] reference(Path stream, String pixelFormat) throws IOException {
         // the decoder's own planar 4:2:0 format, so no range conversion applies to a full-range stream (ffmpeg
         // releases before 7 decode it as yuvj420p)
         var arguments = new ArrayList<>(List.of("-v", "error", "-i", stream.toString(), "-fps_mode", "passthrough",

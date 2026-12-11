@@ -52,7 +52,7 @@ class PngSuiteTest {
 
     private static Map<String, byte[]> suite;
 
-    static synchronized Map<String, byte[]> suite() {
+    static synchronized Map<String, byte[]> suite() throws IOException {
         if (suite == null) {
             suite = RasterTesting.untarGz(Conformance.vector(ARCHIVE));
         }
@@ -67,7 +67,7 @@ class PngSuiteTest {
         return Arrays.stream(NAMES.trim().split("\\s+")).filter(name -> name.startsWith("x"));
     }
 
-    static byte[] file(String name) {
+    static byte[] file(String name) throws IOException {
         var data = suite().get(name + ".png");
         assertNotNull(data, name + ".png is missing from the archive");
         return data;
@@ -149,7 +149,7 @@ class PngSuiteTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("corrupt")
     @DisplayName("rejects every corrupt image as malformed")
-    void rejectsCorrupt(String name) {
+    void rejectsCorrupt(String name) throws IOException {
         var data = file(name);
         assertThrows(MediaException.Malformed.class, () -> PngDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()));
     }

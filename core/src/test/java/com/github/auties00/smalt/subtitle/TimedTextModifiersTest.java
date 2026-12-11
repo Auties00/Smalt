@@ -6,6 +6,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -78,7 +79,7 @@ class TimedTextModifiersTest {
 
     @Test
     @DisplayName("scrolls text in from below the text box, reaching its place when the scroll delay begins")
-    void scrollIn() {
+    void scrollIn() throws IOException {
         var scrolled = cues(0x20, 500);
         assertEquals(1, scrolled.size());
         var normal = normal();
@@ -101,7 +102,7 @@ class TimedTextModifiersTest {
 
     @Test
     @DisplayName("scrolls text out downwards after the scroll delay, leaving the box at the end")
-    void scrollOutDown() {
+    void scrollOutDown() throws IOException {
         var scrolled = cues(0x40 | 2 << 7, 500);
         var normal = normal();
         for (var time : new int[]{0, 250, 500}) {
@@ -115,7 +116,7 @@ class TimedTextModifiersTest {
 
     @Test
     @DisplayName("scrolls marquee text in and out from right to left in one movement when there is no delay")
-    void marquee() {
+    void marquee() throws IOException {
         var scrolled = cues(0x60 | 1 << 7, 0);
         assertEquals(1, scrolled.size());
         assertTrue(drawn(scrolled, 0) == null, "outside the box at the start");
@@ -136,7 +137,7 @@ class TimedTextModifiersTest {
 
     @Test
     @DisplayName("scrolls text in and out with a delay as two cues, holding its place in between")
-    void scrollInOutWithDelay() {
+    void scrollInOutWithDelay() throws IOException {
         var scrolled = cues(0x60, 600);
         assertEquals(2, scrolled.size());
         var normal = normal();
@@ -175,20 +176,20 @@ class TimedTextModifiersTest {
     }
 
     /** The bounds of the test sample drawn without scrolling. */
-    private static int[] normal() {
+    private static int[] normal() throws IOException {
         var cues = decoder(0).decodeAll(packet(sample("Scrolled", textBox()), 0, 2000), SubtitleMarkup.ASS);
         // drawn with the size the scrolled cues set explicitly: the entry's 16 pixels
         var sized = cues.getFirst().withText(cues.getFirst().text().replaceFirst("}", "}{\\\\fs16}"));
         return drawn(List.of(sized), 1000);
     }
 
-    private static List<SubtitleBitmap> visible(List<SubtitleCue> cues, int millis) {
+    private static List<SubtitleBitmap> visible(List<SubtitleCue> cues, int millis) throws IOException {
         var renderer = SubtitleRenderer.create(SubtitleRendererTest.plain(), SubtitleMarkup.ASS);
         return renderer.render(cues, millis * 1000L, WIDTH, HEIGHT);
     }
 
     /** The bounds of the opaque text drawn at a time, or {@code null} when nothing is. */
-    private static int[] drawn(List<SubtitleCue> cues, long millis) {
+    private static int[] drawn(List<SubtitleCue> cues, long millis) throws IOException {
         var bitmaps = visible(cues, (int) millis);
         if (bitmaps.isEmpty()) {
             return null;

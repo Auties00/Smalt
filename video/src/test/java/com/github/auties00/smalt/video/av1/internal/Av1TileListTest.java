@@ -9,7 +9,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -35,7 +34,7 @@ class Av1TileListTest {
     record Vector(String name, int anchors, String tilesSha256) {
     }
 
-    static List<Vector> vectors() {
+    static List<Vector> vectors() throws IOException {
         var vectors = new ArrayList<Vector>();
         for (var line : new String(resource("lightfield.tsv"), StandardCharsets.US_ASCII).split("\n")) {
             if (line.isBlank() || line.startsWith("#")) {
@@ -50,7 +49,7 @@ class Av1TileListTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Av1Context.Threading.class)
     @DisplayName("the tiles match libaom's tile list decoder in every threading mode")
-    void threading(Av1Context.Threading threading) {
+    void threading(Av1Context.Threading threading) throws IOException {
         for (var vector : vectors()) {
             assertEquals(vector.tilesSha256(), decode(vector, threading), vector.name());
         }
@@ -58,7 +57,7 @@ class Av1TileListTest {
 
     @Test
     @DisplayName("tile lists decoded twice from the same anchor frames give the same tiles")
-    void repeatable() {
+    void repeatable() throws IOException {
         var vector = vectors().getFirst();
         var units = units(resource(vector.name()));
         var context = new Av1Context(MediaLimits.DEFAULT);
@@ -71,7 +70,7 @@ class Av1TileListTest {
 
     @Test
     @DisplayName("an intra camera frame header is rejected, the anchor frames are released on reset")
-    void cameraHeaderChecks() {
+    void cameraHeaderChecks() throws IOException {
         var vector = vectors().getFirst();
         var units = units(resource(vector.name()));
         var context = new Av1Context(MediaLimits.DEFAULT);
@@ -85,7 +84,7 @@ class Av1TileListTest {
         assertThrows(IllegalArgumentException.class, () -> context.anchorFrames(new Av1Picture[129]));
     }
 
-    private static String decode(Vector vector, Av1Context.Threading threading) {
+    private static String decode(Vector vector, Av1Context.Threading threading) throws IOException {
         var units = units(resource(vector.name()));
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.threading(threading);
@@ -184,11 +183,9 @@ class Av1TileListTest {
         return units;
     }
 
-    private static byte[] resource(String name) {
+    private static byte[] resource(String name) throws IOException {
         try (var input = Av1TileListTest.class.getResourceAsStream(BASE + name)) {
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

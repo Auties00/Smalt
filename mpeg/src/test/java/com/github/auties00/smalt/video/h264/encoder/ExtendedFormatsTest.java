@@ -194,7 +194,7 @@ class ExtendedFormatsTest {
 
     /** Decodes an Annex B stream with ffmpeg, failing on errors, into planes like {@link #planes}. */
     static List<short[][]> decodeFfmpeg(String name, byte[] stream, ChromaFormat format, int depth, int width,
-                                        int height) {
+                                        int height) throws IOException {
         return decodeFfmpeg(name, stream, format, depth, width, height, List.of());
     }
 
@@ -203,7 +203,7 @@ class ExtendedFormatsTest {
      * {@link EncoderHarness#EXACT_DECODING}, like {@link #decodeFfmpeg(String, byte[], ChromaFormat, int, int, int)}.
      */
     static List<short[][]> decodeFfmpeg(String name, byte[] stream, ChromaFormat format, int depth, int width,
-                                        int height, List<String> options) {
+                                        int height, List<String> options) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = EncoderHarness.write(name + ".264", stream);
         var arguments = new ArrayList<>(options);
@@ -1153,7 +1153,7 @@ class ExtendedFormatsTest {
                             ChromaFormat.YUV420, 10));
         }
 
-        private static List<Picture> source(String vector, int width, int height) {
+        private static List<Picture> source(String vector, int width, int height) throws IOException {
             return vector.endsWith(".yuv")
                     ? com.github.auties00.smalt.video.hevc.encoder.NaturalVideo.yuv420p10(vector, 3840, 1632, 4, 1600, 640, width,
                     height)

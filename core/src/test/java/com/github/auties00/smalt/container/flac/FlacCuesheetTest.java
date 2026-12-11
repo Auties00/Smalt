@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlacCuesheetTest {
     private static final int RATE = 44100;
 
-    private static byte[] flac() {
+    private static byte[] flac() throws IOException {
         return Fixtures.read(Fixtures.tone("flac", 440, RATE, 2, 10, List.of("-c:a", "flac", "-sample_fmt", "s16")));
     }
 
@@ -69,7 +69,7 @@ class FlacCuesheetTest {
         return sink.toByteArray();
     }
 
-    private static String metaflac(Path file, String... arguments) {
+    private static String metaflac(Path file, String... arguments) throws IOException {
         Oracle.assume("metaflac");
         var list = new ArrayList<>(List.of(arguments));
         list.add(file.toString());

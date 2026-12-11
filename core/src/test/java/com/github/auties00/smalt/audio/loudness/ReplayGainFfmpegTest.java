@@ -38,7 +38,7 @@ class ReplayGainFfmpegTest {
 
     private static final Duration TIMEOUT = Duration.ofMinutes(5);
 
-    private static double ffmpegIntegrated(List<String> input) {
+    private static double ffmpegIntegrated(List<String> input) throws IOException {
         var arguments = new java.util.ArrayList<>(List.of("-hide_banner", "-nostats"));
         arguments.addAll(input);
         arguments.addAll(List.of("-f", "null", "-"));
@@ -48,7 +48,7 @@ class ReplayGainFfmpegTest {
         return Double.parseDouble(matcher.group(1));
     }
 
-    private static String probedTag(Path file, String key) {
+    private static String probedTag(Path file, String key) throws IOException {
         var output = Oracle.runMerged(Oracle.Tool.FFPROBE, TIMEOUT, List.of("-v", "error", "-show_entries",
                 "format_tags", "-of", "default=noprint_wrappers=1", file.toString()));
         for (var line : output.split("\\R")) {

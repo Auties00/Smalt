@@ -603,17 +603,18 @@ public final class FlacDemuxer implements Demuxer {
             nextPts = frameSample(current);
             samplesRead = nextPts;
             hasFrame = true;
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
+            // a failed seek leaves the demuxer where it was
             moveBuffer(savedStart);
             frameStart = savedStart;
             current.copyFrom(savedHeader);
             nextPts = savedPts;
             samplesRead = savedRead;
             hasFrame = savedHasFrame;
-            if (exception instanceof MediaException media) {
-                throw media;
+            if (exception instanceof RuntimeException runtime && !(runtime instanceof MediaException)) {
+                throw new MediaException.Malformed("corrupt FLAC stream", runtime);
             }
-            throw new MediaException.Malformed("corrupt FLAC stream", exception);
+            throw exception;
         }
     }
 

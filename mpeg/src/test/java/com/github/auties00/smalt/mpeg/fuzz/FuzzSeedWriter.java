@@ -185,7 +185,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the USAC seeds of the AAC target that switch between the time-warped MDCT and the LPD coder")
-    void usacTimeWarped() {
+    void usacTimeWarped() throws IOException {
         // the synthetic streams of the transition tests, with warp contours and the bass postfilter
         for (var length : new int[]{1024, 768}) {
             var plan = new UsacTestStream.Plan(length, true, true, true, 11, UsacTestStream.TRANSITIONS);
@@ -291,7 +291,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC target for the encoder's formats, AVC, thumbnails, depth and gain maps")
-    void heicEncoderExtensions() {
+    void heicEncoderExtensions() throws IOException {
         var options = HeicEncoderOptions.ofQuality(30).toBuilder().speed(HevcEncoderSpeed.FASTEST).threads(1);
         write(MpegFuzzTest.class, "heic", "valid-encoder-avc-thumbnail.heic", HeicEncoder.encode(
                 gradient(40, 24, 0, true), options.codec(HeicCodec.AVC).thumbnails(16).build()));
@@ -403,7 +403,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC target for the uncompressed items of ISO/IEC 23001-17 extensions")
-    void heicUncompressed() {
+    void heicUncompressed() throws IOException {
         for (var seed : UnciSeeds.values()) {
             write(MpegFuzzTest.class, "heic", seed.fileName(), seed.file());
         }
@@ -523,7 +523,7 @@ class FuzzSeedWriter {
      * @param count the number of access units
      * @return the packets, the first holding the parameter sets
      */
-    private static List<FuzzPackets.Part> separatePlaneUnits(int count) {
+    private static List<FuzzPackets.Part> separatePlaneUnits(int count) throws IOException {
         var data = Fixtures.read(separatePlanes());
         var starts = new ArrayList<Integer>();
         for (var i = 0; i + 3 <= data.length; i++) {
@@ -559,7 +559,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the H.264 seeds of the Extended profile tools from the JM test streams")
-    void extended() {
+    void extended() throws IOException {
         extendedSeed("dp-slices", "valid-extended-partitions.bin", 3, 176, 144);
         extendedSeed("sp-switch", "valid-extended-switching-sp.bin", 4, 176, 144);
         extendedSeed("si-model", "valid-extended-si.bin", 2, 32, 32);
@@ -569,7 +569,7 @@ class FuzzSeedWriter {
      * Writes the first access units of a stream of the H.264 Extended profile test as a seed: slice data
      * partitions, switching SP slices and SI macroblocks.
      */
-    private static void extendedSeed(String stream, String name, int units, int width, int height) {
+    private static void extendedSeed(String stream, String name, int units, int width, int height) throws IOException {
         try {
             var file = Path.of(FuzzSeedWriter.class.getResource(
                     "/com/github/auties00/smalt/video/h264/extended/" + stream + ".264").toURI());
@@ -580,7 +580,7 @@ class FuzzSeedWriter {
         }
     }
 
-    private static byte[] resource(String path) {
+    private static byte[] resource(String path) throws IOException {
         try {
             return Fixtures.read(Path.of(FuzzSeedWriter.class.getResource(path).toURI()));
         } catch (URISyntaxException exception) {
@@ -617,7 +617,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the HEVC seeds of field coding and of a start at a recovery point")
-    void hevcRandomAccess() {
+    void hevcRandomAccess() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc",
                 "random");
         var fields = Fixtures.read(vectors.resolve("field-ld-bff-10.hevc"));
@@ -649,7 +649,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the layered H.264 target from the scalable, alpha and 3D-AVC test streams")
-    void h264Layers() {
+    void h264Layers() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "h264");
         for (var name : List.of("svc-cgs-temporal", "svc-mgs-keys", "svc-spatial")) {
             write(MpegFuzzTest.class, "h264Layers", "valid-" + name + ".bin", FuzzPackets.video(0, 0, 0, null,
@@ -688,7 +688,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the HEVC seeds of screen content coding and of separate color planes")
-    void hevcSccAndPlanes() {
+    void hevcSccAndPlanes() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc");
         write(MpegFuzzTest.class, "hevc", "valid-scc-annexb.bin", FuzzPackets.video(0, 192, 128, null,
                 accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-444-8.hevc")), 6)));
@@ -703,7 +703,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the multi-layer HEVC target (scalable, multiview, alpha and 3D) and a layered HEIC image")
-    void hevcLayers() {
+    void hevcLayers() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc",
                 "multilayer");
         // the options select an output layer set in bits 1 to 3 (7 for the last one); bit 0 asks for high bit depth
@@ -791,7 +791,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the H.264 and HEVC seeds of the film grain, frame packing and display orientation messages")
-    void displaySei() {
+    void displaySei() throws IOException {
         var h264 = Fixtures.read(ffmpeg("h264", video(64, 64, 4), "-c:v", "libx264", "-bf", "1", "-x264-params",
                 "frame-packing=3:colorprim=bt2020:transfer=bt2020-10:colormatrix=bt2020nc:"
                         + "alternative-transfer=arib-std-b67"));
@@ -817,7 +817,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes the H.264 and HEVC seeds of the HDR10+, active format, bar data, pan-scan, time code and"
             + " Dolby Vision metadata")
-    void metadataSei() {
+    void metadataSei() throws IOException {
         var h264 = Fixtures.read(ffmpeg("h264", video(64, 64, 4), "-c:v", "libx264", "-bf", "1", "-x264-params",
                 "pic-struct=1"));
         var annotated = SeiWriter.insert(h264, false, true, picture -> List.of(SeiWriter.nal(false, List.<Object[]>of(
@@ -916,7 +916,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC gain map target: an iPhone-style portrait with an Apple gain map")
-    void gainMaps() {
+    void gainMaps() throws IOException {
         var portrait = com.github.auties00.smalt.image.heic.HeicGainMapTest.portrait(32, 24,
                 com.github.auties00.smalt.image.heic.HeicGainMapTest.exif(1, 2, 3, 100));
         com.github.auties00.smalt.testkit.fuzz.FuzzSeeds.write(MpegFuzzTest.class, "heicGainMap", "valid-portrait.heic",

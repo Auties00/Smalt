@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.container.MuxSupport;
@@ -21,7 +22,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,7 +30,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("FragmentedMp4Muxer codec coverage")
 class FragmentedMp4CodecCoverageTest {
-    record Case(String name, Supplier<Path> fixture, Codec codec, String probeCodec) {
+    record Case(String name, Throwing.Supplier<Path> fixture, Codec codec, String probeCodec) {
         @Override
         public String toString() {
             return name;
@@ -80,7 +79,7 @@ class FragmentedMp4CodecCoverageTest {
         return out.toByteArray();
     }
 
-    static String decodedMd5(Path file, String map) {
+    static String decodedMd5(Path file, String map) throws IOException {
         // ffmpeg applies no edit list to a fragmented file, so both sides decode every sample
         var arguments = new ArrayList<>(List.of("-v", "error"));
         var name = file.getFileName().toString();
@@ -142,30 +141,26 @@ class FragmentedMp4CodecCoverageTest {
     @Nested
     @DisplayName("text subtitle tracks")
     class Text {
-        static Path subtitled(String extension, String codec) {
-            try {
-                var directory = Files.createDirectories(Path.of("target", "media-fixtures"));
-                var srt = directory.resolve("fragment-cues.srt");
-                Files.writeString(srt, """
-                        1
-                        00:00:00,200 --> 00:00:00,900
-                        First cue
+        static Path subtitled(String extension, String codec) throws IOException {
+            var directory = Files.createDirectories(Path.of("target", "media-fixtures"));
+            var srt = directory.resolve("fragment-cues.srt");
+            Files.writeString(srt, """
+                    1
+                    00:00:00,200 --> 00:00:00,900
+                    First cue
 
-                        2
-                        00:00:00,700 --> 00:00:01,600
-                        Overlapping cue
+                    2
+                    00:00:00,700 --> 00:00:01,600
+                    Overlapping cue
 
-                        3
-                        00:00:02,100 --> 00:00:02,800
-                        After a gap
-                        """, StandardCharsets.UTF_8);
-                var inputs = new ArrayList<>(Mp4Fixtures.video(160, 120, 3, 25));
-                inputs.addAll(List.of("-i", srt.toString()));
-                return Fixtures.ffmpeg(extension, inputs, List.of("-map", "0:v", "-map", "1:s", "-c:v", "libx264", "-g", "25",
-                        "-c:s", codec));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+                    3
+                    00:00:02,100 --> 00:00:02,800
+                    After a gap
+                    """, StandardCharsets.UTF_8);
+            var inputs = new ArrayList<>(Mp4Fixtures.video(160, 120, 3, 25));
+            inputs.addAll(List.of("-i", srt.toString()));
+            return Fixtures.ffmpeg(extension, inputs, List.of("-map", "0:v", "-map", "1:s", "-c:v", "libx264", "-g", "25",
+                    "-c:s", codec));
         }
 
         @ParameterizedTest(name = "{0}")

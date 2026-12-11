@@ -4,7 +4,6 @@ import com.github.auties00.smalt.testkit.ChildJvm;
 import org.junit.jupiter.api.DynamicTest;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.constantpool.ClassEntry;
@@ -184,7 +183,7 @@ public final class KernelGuard {
          *
          * @return the scenarios
          */
-        public static List<Scenario> pullRequest() {
+        public static List<Scenario> pullRequest() throws IOException {
             var scenarios = new ArrayList<>(List.of(tiered(), c2Only(), polluted(true), stress(1)));
             scenarios.addAll(widths());
             return List.copyOf(scenarios);
@@ -196,7 +195,7 @@ public final class KernelGuard {
          *
          * @return the scenarios
          */
-        public static List<Scenario> nightly() {
+        public static List<Scenario> nightly() throws IOException {
             var scenarios = new ArrayList<>(pullRequest());
             scenarios.add(polluted(false));
             for (var seed = 2; seed <= 6; seed++) {
@@ -212,7 +211,7 @@ public final class KernelGuard {
          *
          * @return the scenarios
          */
-        public static List<Scenario> widths() {
+        public static List<Scenario> widths() throws IOException {
             var flags = HostFlags.get();
             var scenarios = new ArrayList<Scenario>();
             var x86 = flags.containsKey("UseAVX");
@@ -237,7 +236,7 @@ public final class KernelGuard {
          * @param names the names
          * @return the scenarios
          */
-        public static List<Scenario> parse(String names) {
+        public static List<Scenario> parse(String names) throws IOException {
             var scenarios = new LinkedHashMap<String, Scenario>();
             for (var name : names.split(",")) {
                 var trimmed = name.strip();
@@ -339,7 +338,7 @@ public final class KernelGuard {
      * @param exclude the test classes to leave out (fixtures of the guard's own tests)
      * @return the guard
      */
-    public static KernelGuard ofModule(Predicate<String> exclude) {
+    public static KernelGuard ofModule(Predicate<String> exclude) throws IOException {
         return of(List.of(Path.of("target", "classes")), List.of(Path.of("target", "test-classes")), exclude,
                 testClassPath(), Path.of("target", "kernel-guard"), Settings.defaults());
     }
@@ -356,7 +355,7 @@ public final class KernelGuard {
      * @return the guard
      */
     public static KernelGuard of(List<Path> kernelRoots, List<Path> testRoots, Predicate<String> exclude,
-                                 String classPath, Path work, Settings settings) {
+                                 String classPath, Path work, Settings settings) throws IOException {
         return new KernelGuard(discover(kernelRoots, testRoots, exclude), classPath, work.toAbsolutePath(), settings);
     }
 
@@ -402,7 +401,7 @@ public final class KernelGuard {
      *
      * @return the tests
      */
-    public Stream<DynamicTest> tests() {
+    public Stream<DynamicTest> tests() throws IOException {
         var scenarios = Scenario.parse(System.getProperty("smalt.jit.scenarios", "pr"));
         var selected = only(System.getProperty("smalt.jit.families", ""));
         if (selected.families.isEmpty()) {
@@ -666,7 +665,8 @@ public final class KernelGuard {
     }
 
     /** Discovers the kernel families. */
-    private static List<Family> discover(List<Path> kernelRoots, List<Path> testRoots, Predicate<String> exclude) {
+    private static List<Family> discover(List<Path> kernelRoots, List<Path> testRoots, Predicate<String> exclude)
+            throws IOException {
         var mainModels = new HashMap<String, ClassModel>();
         for (var root : kernelRoots) {
             classes(root).forEach(model -> mainModels.put(model.thisClass().asInternalName(), model));
@@ -805,7 +805,7 @@ public final class KernelGuard {
      * @param families the families found under them
      * @return the binary names of the uncovered kernel classes
      */
-    public static Set<String> untested(List<Path> kernelRoots, List<Family> families) {
+    public static Set<String> untested(List<Path> kernelRoots, List<Family> families) throws IOException {
         var covered = new TreeSet<String>();
         families.forEach(family -> covered.addAll(family.kernels()));
         var models = new HashMap<String, ClassModel>();
@@ -991,7 +991,7 @@ public final class KernelGuard {
         return false;
     }
 
-    private static List<ClassModel> classes(Path root) {
+    private static List<ClassModel> classes(Path root) throws IOException {
         if (!Files.isDirectory(root)) {
             return List.of();
         }
@@ -1002,8 +1002,6 @@ public final class KernelGuard {
                 models.add(ClassFile.of().parse(Files.readAllBytes(file)));
             }
             return models;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -1114,7 +1112,7 @@ public final class KernelGuard {
     private static final class HostFlags {
         private static Map<String, String> flags;
 
-        static synchronized Map<String, String> get() {
+        static synchronized Map<String, String> get() throws IOException {
             if (flags != null) {
                 return flags;
             }
@@ -1134,8 +1132,6 @@ public final class KernelGuard {
                 }
                 flags = Map.copyOf(parsed);
                 return flags;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(exception);

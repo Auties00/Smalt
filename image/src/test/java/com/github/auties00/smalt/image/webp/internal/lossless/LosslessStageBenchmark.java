@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.webp.internal.lossless;
 
 import com.github.auties00.smalt.image.webp.bench.StickerFixtures;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -40,7 +41,7 @@ public class LosslessStageBenchmark {
     final EntropyMath.Stats stats = new EntropyMath.Stats();
 
     @Setup(Level.Trial)
-    public void setup() {
+    public void setup() throws IOException {
         var picture = StickerFixtures.still(input);
         argb = new int[512 * 512];
         for (var i = 0; i < argb.length; i++) {

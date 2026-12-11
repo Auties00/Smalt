@@ -533,7 +533,7 @@ class AvifStructureTest {
 
     @Test
     @DisplayName("libavif's security reproducer poc_b_506387278 decodes or fails with a media exception, in bounded time")
-    void securityReproducer() {
+    void securityReproducer() throws IOException {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector("libavif-poc_b_506387278.avif"));
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(30), () -> {
             try {

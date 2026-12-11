@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Oracle;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -169,7 +170,8 @@ final class Pictures {
     }
 
     /** Runs one raw frame through an ffmpeg filter graph and returns the raw output frame. */
-    static byte[] ffmpeg(byte[] input, String inputFormat, int width, int height, String filter, String outputFormat) {
+    static byte[] ffmpeg(byte[] input, String inputFormat, int width, int height, String filter, String outputFormat)
+            throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var arguments = new ArrayList<>(List.of("-v", "error", "-f", "rawvideo", "-pix_fmt", inputFormat,
                 "-s", width + "x" + height, "-i", "-", "-vf", filter, "-frames:v", "1",
@@ -178,7 +180,7 @@ final class Pictures {
     }
 
     /** Renders ffmpeg's testsrc2 pattern as one raw frame in the given pixel format. */
-    static byte[] testsrc(int width, int height, String pixelFormat) {
+    static byte[] testsrc(int width, int height, String pixelFormat) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         // testsrc2 renders even sizes only, so odd sizes are cropped from the next even size
         var evenWidth = (width + 1) & ~1;

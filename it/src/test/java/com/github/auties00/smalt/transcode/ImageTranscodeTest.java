@@ -32,16 +32,16 @@ import static org.junit.jupiter.api.Assertions.*;
  * byte budget, pass-through, and crops of EXIF-oriented pictures, checked against ffmpeg.
  */
 class ImageTranscodeTest {
-    static Path photo() {
+    static Path photo() throws IOException {
         return Fixtures.testImage("jpg", 1600, 1200, List.of("-q:v", "3"));
     }
 
-    static Path transparent() {
+    static Path transparent() throws IOException {
         return Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=300x200:rate=1"), List.of("-frames:v", "1",
                 "-vf", "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(X,150),255,64)'"));
     }
 
-    static Path animation(String extension, List<String> options) {
+    static Path animation(String extension, List<String> options) throws IOException {
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1"), options);
     }
 

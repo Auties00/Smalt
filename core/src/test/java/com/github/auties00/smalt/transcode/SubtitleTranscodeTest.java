@@ -63,7 +63,7 @@ class SubtitleTranscodeTest {
         return data;
     }
 
-    private static byte[] ffmpegSrt(Path input) {
+    private static byte[] ffmpegSrt(Path input) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1), List.of("-v", "error", "-xerror", "-i", input.toString(),
                 "-map", "0:s:0", "-f", "srt", "-"));
     }

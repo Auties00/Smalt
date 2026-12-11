@@ -189,7 +189,7 @@ class HeicAlphaDepthTest {
             var auxGrid = grid(builder, alphas, 2, 64, 64, essential(HeifBuilder.auxC("urn:mpeg:hevc:2015:auxid:1")));
             builder.reference("auxl", auxGrid, colorGrid).primary(colorGrid);
             var decoded = HeicDecoder.decode(MediaSource.of(builder.build()));
-            var assembled = stitched(alphas.stream().map(Coded::reference).toList(), 2, 32, 64, 64);
+            var assembled = stitched(HeicStructureTest.references(alphas), 2, 32, 64, 64);
             assertArrayEquals(resampled(assembled, 128, 128), alphaOf(decoded.picture()));
         }
     }
@@ -434,7 +434,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("raise only MediaException for truncated and mutated files with resampled alpha and RGBA grids")
-        void mutations() {
+        void mutations() throws IOException {
             var seeds = new ArrayList<byte[]>();
             var resampled = heic();
             var colorGrid = grid(resampled, tiles("yuv420p10le"), 2, 128, 128);
@@ -609,7 +609,7 @@ class HeicAlphaDepthTest {
     class Sequences {
         private static final String ALPHA_URN = "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha";
 
-        private static List<Coded> frames(String pixelFormat, int width, int height, int count) {
+        private static List<Coded> frames(String pixelFormat, int width, int height, int count) throws IOException {
             var out = new ArrayList<Coded>();
             for (var i = 0; i < count; i++) {
                 out.add(encode("crop=" + width + ":" + height + ":" + (i * 16) + ":" + (i * 8), width, height,

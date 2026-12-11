@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,12 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("DASH manifest features")
 class DashManifestFeaturesTest {
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] bytes(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     private static List<Packet> packets(DashDemuxer demuxer) throws IOException, InterruptedException {
@@ -116,7 +111,7 @@ class DashManifestFeaturesTest {
         }
 
         /** Returns the content keys Axinom publishes for the stream. */
-        private DecryptionKeys keys() {
+        private DecryptionKeys keys() throws IOException {
             var text = new String(bytes(Conformance.vector(
                     "axinom-ContentKeys-Axinom-Encoding-Dash-Hls-H264-protected-MultiKey.txt")),
                     StandardCharsets.UTF_8);
@@ -131,7 +126,7 @@ class DashManifestFeaturesTest {
         }
 
         /** The manifest cut to its first twelve seconds, the three segments of each representation hosted. */
-        private String manifest() {
+        private String manifest() throws IOException {
             var text = new String(bytes(Conformance.vector(STREAM + "manifest.mpd")), StandardCharsets.UTF_8);
             assertTrue(text.contains("mediaPresentationDuration=\"PT734.1666870117188S\""));
             return text.replace("mediaPresentationDuration=\"PT734.1666870117188S\"",
@@ -293,11 +288,7 @@ class DashManifestFeaturesTest {
                 out.writeBytes(bytes(Conformance.vector(WAVE + file.replace('/', '-'))));
             }
             var joined = Scratch.directory("dash-features").resolve("wave-chunked.mp4");
-            try {
-                Files.write(joined, out.toByteArray());
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            Files.write(joined, out.toByteArray());
             ThirdPartyDemux.assertMatchesFfprobe(joined, Mp4Demuxer::new, ThirdPartyDemux.Options.DEFAULT);
         }
 

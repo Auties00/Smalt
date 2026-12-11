@@ -91,7 +91,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XL and WebP container targets from the decoder seeds")
-    void entryPoints() {
+    void entryPoints() throws IOException {
         var seeds = FuzzSeeds.directory(ImageFuzzTest.class, "jxl").getParent();
         for (var seed : List.of("valid-grayscale.jxl", "valid-alpha-triangles.jxl", "valid-jpeg-reconstruction.jxl")) {
             copy(ImageFuzzTest.class, "jxlFloat", seed, seeds.resolve("jxl").resolve(seed));
@@ -218,7 +218,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the image decoder targets")
-    void images() {
+    void images() throws IOException {
         var still = video(16, 16, 1);
         copy(ImageFuzzTest.class, "jpeg", "valid-baseline-420.jpg", VECTORS.resolve("jpeg/cjpeg/33x65-yuv420-baseline.jpg"));
         copy(ImageFuzzTest.class, "jpeg", "valid-progressive-arithmetic-422.jpg",
@@ -283,7 +283,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the TIFF target for YCbCr data units, ink sets and the rarer sample layouts")
-    void tiffVariants() {
+    void tiffVariants() throws IOException {
         copy(ImageFuzzTest.class, "tiff", "valid-ycbcr22-lzw-predictor.tif", VECTORS.resolve("tiff/ycbcr/ycbcr22-8-lzw.tif"));
         copy(ImageFuzzTest.class, "tiff", "valid-inks5-icc.tif", VECTORS.resolve("tiff/inks/inks5-8.tif"));
         for (var file : TiffVariantSamples.files().entrySet()) {
@@ -381,7 +381,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XL, HEIF sequence and extended EXIF metadata layouts")
-    void extendedMetadata() {
+    void extendedMetadata() throws IOException {
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-big-endian.tiff",
                 MetadataSeeds.extendedExif(ByteOrder.BIG_ENDIAN));
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-little-endian.tiff",
@@ -410,7 +410,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the pixel density seeds, derived from the JPEG, PNG and BMP decoder seeds")
-    void densities() {
+    void densities() throws IOException {
         var jpeg = seed("jpeg", "valid-baseline-420.jpg");
         // the JFIF segment after SOI: units 1, 300 by 300 dots per inch
         jpeg[13] = 1;
@@ -439,7 +439,7 @@ class FuzzSeedWriter {
     }
 
     /** Returns a copy of a committed seed of an image target. */
-    private static byte[] seed(String target, String name) {
+    private static byte[] seed(String target, String name) throws IOException {
         return Fixtures.read(FuzzSeeds.directory(ImageFuzzTest.class, target).resolve(name));
     }
 
@@ -476,7 +476,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG gain map target: Ultra HDR files Smalt writes")
-    void gainMaps() {
+    void gainMaps() throws IOException {
         var base = seedPicture(24, 1);
         var hdr = com.github.auties00.smalt.image.ops.ImageOps.toSixteenBit(seedPicture(24, 2));
         var pq = com.github.auties00.smalt.image.color.ColorProfile.of(new com.github.auties00.smalt.image.ColorInfo(
@@ -500,7 +500,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XT high dynamic range decoder")
-    void jpegXt() {
+    void jpegXt() throws IOException {
         for (var name : List.of("jpegxt-b-gray.jpg", "jpegxt-b-default.jpg", "jpegxt-hdr-gray.jpg",
                 "jpegxt-hdr-default.jpg")) {
             copy(ImageFuzzTest.class, "jpegHdr", "valid-" + name.substring("jpegxt-".length()),
@@ -510,7 +510,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the PNG ancillary chunks, 16-bit APNG frames and GIF plain text and aspect ratio")
-    void ancillaryChunks() {
+    void ancillaryChunks() throws IOException {
         var png = new ByteArrayOutputStream();
         png.writeBytes(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
         pngChunk(png, "IHDR", new byte[]{0, 0, 0, 4, 0, 0, 0, 4, 8, 3, 0, 0, 0});

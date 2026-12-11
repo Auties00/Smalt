@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import java.io.IOException;
+import java.util.zip.ZipException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -438,7 +439,7 @@ class LoudnessMeterTest {
             }
         }
 
-        private static byte[] member(String name) {
+        private static byte[] member(String name) throws IOException, ZipException {
             try (var zip = new java.util.zip.ZipFile(com.github.auties00.smalt.testkit.Conformance.vector(
                     "ebu-loudness-test-setv05.zip").toFile())) {
                 var entry = zip.getEntry(name);
@@ -446,8 +447,6 @@ class LoudnessMeterTest {
                 try (var in = zip.getInputStream(entry)) {
                     return in.readAllBytes();
                 }
-            } catch (java.io.IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
             }
         }
 
@@ -555,13 +554,9 @@ class LoudnessMeterTest {
         }
 
         /** Reads a 16-bit little-endian PCM file of the ITU-T STL bs1770demo as planes of a layout. */
-        private static Signal stl(String vector, ChannelLayout layout) {
+        private static Signal stl(String vector, ChannelLayout layout) throws IOException {
             byte[] bytes;
-            try {
-                bytes = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(vector));
-            } catch (java.io.IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+            bytes = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(vector));
             var channels = layout.channels();
             var frames = bytes.length / 2 / channels;
             var planes = new float[channels][frames];
@@ -580,7 +575,7 @@ class LoudnessMeterTest {
                 "bs1770-stl-sine_noise_test.16LKFS.000L11.pcm, FIVE_ONE, -16.0",
                 "bs1770-stl-sine_noise_test.16LKFS.11L000.pcm, SURROUNDS_FIRST, -16.0"})
         @DisplayName("measures the ITU-T STL bs1770demo signals at the loudness the reference tool normalized them to")
-        void stl(String vector, String layout, double expected) {
+        void stl(String vector, String layout, double expected) throws IOException {
             // bs1770demo's 48 kHz 16-bit files: six channels whose weights its -conf string gives ('0' a front
             // channel, '1' a surround one weighted 1.41, 'L' the LFE, excluded)
             var channels = layout.equals("FIVE_ONE") ? ChannelLayout.SURROUND_5_1
@@ -594,7 +589,7 @@ class LoudnessMeterTest {
 
         @Test
         @DisplayName("moves the loudness of the STL ramp and noise by the gain the reference tool normalized them with")
-        void stlGains() {
+        void stlGains() throws IOException {
             // normalization is a gain: the gated loudness moves by it, measured between the files; the ramp normalized
             // by RMS measures louder than the one normalized by gated loudness, whose gate leaves its quiet start out
             var original = stl("bs1770-stl-sine_ramp.pcm", ChannelLayout.MONO);

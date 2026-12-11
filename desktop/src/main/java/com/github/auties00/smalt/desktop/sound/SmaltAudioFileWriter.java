@@ -302,7 +302,7 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
     /**
      * Commits a sink once the file is written.
      *
-     * @param sink the sink
+     * @param sink the file sink the audio was written to
      * @throws IOException if writing the sink fails, or the thread is interrupted while it waits for the sink
      * ({@link java.io.InterruptedIOException}, with the interrupt status restored)
      */

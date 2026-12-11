@@ -5,7 +5,6 @@ import org.junit.jupiter.api.DynamicNode;
 import org.junit.jupiter.api.DynamicTest;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -52,7 +51,7 @@ public final class FuzzRegressions {
      * @param fuzzClasses the classes declaring fuzz tests, each with a no-argument constructor
      * @return one container per fuzz test method
      */
-    public static Stream<DynamicNode> replay(Class<?>... fuzzClasses) {
+    public static Stream<DynamicNode> replay(Class<?>... fuzzClasses) throws IOException {
         return replay(Set.of(), fuzzClasses);
     }
 
@@ -64,7 +63,7 @@ public final class FuzzRegressions {
      * @param fuzzClasses the classes declaring fuzz tests, each with a no-argument constructor
      * @return one container per fuzz test method
      */
-    public static Stream<DynamicNode> replay(Set<String> partial, Class<?>... fuzzClasses) {
+    public static Stream<DynamicNode> replay(Set<String> partial, Class<?>... fuzzClasses) throws IOException {
         var nodes = new ArrayList<DynamicNode>();
         for (var fuzzClass : fuzzClasses) {
             var methods = Arrays.stream(fuzzClass.getDeclaredMethods())
@@ -101,7 +100,7 @@ public final class FuzzRegressions {
                 .anyMatch(annotation -> annotation.annotationType().getName().equals(FUZZ_TEST));
     }
 
-    private static Stream<DynamicNode> tests(Class<?> fuzzClass, Method method, boolean partial) {
+    private static Stream<DynamicNode> tests(Class<?> fuzzClass, Method method, boolean partial) throws IOException {
         var seeds = files(FuzzSeeds.directory(fuzzClass, method.getName()));
         var findings = files(Path.of("src", "test", "resources", DIRECTORY, fuzzClass.getSimpleName(), method.getName()));
         var tests = new ArrayList<DynamicNode>();
@@ -149,14 +148,12 @@ public final class FuzzRegressions {
         });
     }
 
-    private static List<Path> files(Path directory) {
+    private static List<Path> files(Path directory) throws IOException {
         if (!Files.isDirectory(directory)) {
             return List.of();
         }
         try (var stream = Files.list(directory)) {
             return stream.filter(Files::isRegularFile).sorted().toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 }

@@ -25,7 +25,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,7 +53,7 @@ class SampleAspectContainersTest {
      * A short H.264 clip; x264 signals square samples in its VUI, so ffmpeg's MP4 holds a 1:1
      * {@code pasp}.
      */
-    static Path base() {
+    static Path base() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.4"),
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
     }
@@ -62,7 +61,7 @@ class SampleAspectContainersTest {
     /**
      * A copy of the base clip in another container with ffmpeg's stream options.
      */
-    static Path remuxed(String extension, String... options) {
+    static Path remuxed(String extension, String... options) throws IOException {
         var output = new ArrayList<>(List.of("-c", "copy"));
         output.addAll(List.of(options));
         return Fixtures.ffmpeg(extension, List.of("-i", base().toString()), output);
@@ -134,7 +133,7 @@ class SampleAspectContainersTest {
     /**
      * Returns ffprobe's {@code sample_aspect_ratio} and {@code field_order} of the first video stream.
      */
-    static Map<String, String> probe(Path file) {
+    static Map<String, String> probe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var text = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-select_streams", "v:0", "-show_entries", "stream=sample_aspect_ratio,field_order", "-of",
@@ -149,12 +148,8 @@ class SampleAspectContainersTest {
         return fields;
     }
 
-    static Path write(Path directory, String name, byte[] bytes) {
-        try {
-            return Files.write(directory.resolve(name), bytes);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static Path write(Path directory, String name, byte[] bytes) throws IOException {
+        return Files.write(directory.resolve(name), bytes);
     }
 
     static String ffprobeRatio(Rational ratio) {
@@ -439,7 +434,7 @@ class SampleAspectContainersTest {
     @Nested
     @DisplayName("edited files")
     class Edited {
-        static byte[] patched(Path file, String box, int offset, byte... values) {
+        static byte[] patched(Path file, String box, int offset, byte... values) throws IOException {
             var bytes = Fixtures.read(file).clone();
             var at = indexOf(bytes, box.getBytes(StandardCharsets.US_ASCII));
             assertTrue(at > 0, box);

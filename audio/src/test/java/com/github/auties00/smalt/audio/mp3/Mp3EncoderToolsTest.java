@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -67,7 +66,7 @@ class Mp3EncoderToolsTest {
     }
 
     /** Checks that ffmpeg, when installed, decodes a stream as Smalt does. */
-    static void assertFfmpegAgrees(String name, byte[] stream, float[] ours) {
+    static void assertFfmpegAgrees(String name, byte[] stream, float[] ours) throws IOException {
         if (Oracle.find(Oracle.Tool.FFMPEG).isEmpty()) {
             return;
         }
@@ -125,11 +124,9 @@ class Mp3EncoderToolsTest {
     }
 
     /** Reads a hosted gzip-compressed 16-bit little-endian PCM file. */
-    static short[] readGzipPcm(String name) {
+    static short[] readGzipPcm(String name) throws IOException {
         try (var in = new GZIPInputStream(Conformance.open(Conformance.vector(name)))) {
             return Mp3Vectors.readPcm(in.readAllBytes());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

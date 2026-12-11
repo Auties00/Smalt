@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ops.QuantizeMethod;
 import com.github.auties00.smalt.image.png.ApngEncoder;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -52,7 +53,7 @@ public class GifEncoderBenchmark {
     private GifEncoderOptions options;
 
     /** Returns the raw RGBA frames, generating them with ffmpeg on first use. */
-    public static Path rawFrames() {
+    public static Path rawFrames() throws IOException {
         var clip = Conformance.clips().resolve("foreman.yuv");
         var input = Files.isRegularFile(clip)
                 ? List.of("-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", WIDTH + "x" + HEIGHT, "-i", clip.toString())

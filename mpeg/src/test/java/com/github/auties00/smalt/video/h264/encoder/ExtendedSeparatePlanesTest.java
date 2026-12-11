@@ -10,6 +10,7 @@ import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.H264StreamInfo;
 import com.github.auties00.smalt.video.h264.internal.H264Tables;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -380,7 +381,7 @@ class ExtendedSeparatePlanesTest {
 
     /** Decodes the three monochrome streams of a separate-plane stream with ffmpeg and compares each plane. */
     static void assertPlanesMatchFfmpeg(String name, byte[] stream, List<short[][]> expected, int depth, int width,
-                                        int height) {
+                                        int height) throws IOException {
         assertPlanesMatchFfmpeg(name, stream, expected, depth, width, height, List.of());
     }
 
@@ -389,7 +390,7 @@ class ExtendedSeparatePlanesTest {
      * compares each plane.
      */
     static void assertPlanesMatchFfmpeg(String name, byte[] stream, List<short[][]> expected, int depth, int width,
-                                        int height, List<String> options) {
+                                        int height, List<String> options) throws IOException {
         var tag = name.replaceAll("[^A-Za-z0-9]+", "-");
         for (var c = 0; c < 3; c++) {
             var mono = Split.plane(stream, c);

@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MP4 timecode tracks")
 class Mp4TimecodeTest {
-    private static Path video(String extension, String rate, List<String> extra) {
+    private static Path video(String extension, String rate, List<String> extra) throws IOException {
         var options = new ArrayList<>(List.of("-c:v", "mpeg4", "-q:v", "5"));
         options.addAll(extra);
         return Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", "testsrc=rate=" + rate + ":duration=1:size=64x48"),
@@ -59,7 +59,7 @@ class Mp4TimecodeTest {
         }
     }
 
-    private static List<String> probedTimecodes(Path file) {
+    private static List<String> probedTimecodes(Path file) throws IOException {
         var probe = new String(com.github.auties00.smalt.testkit.Oracle.run(com.github.auties00.smalt.testkit.Oracle.Tool.FFPROBE,
                 java.time.Duration.ofMinutes(1), List.of("-v", "error", "-show_entries",
                         "stream=codec_type,codec_tag_string:stream_tags=timecode", "-of", "compact", file.toString())),
@@ -256,7 +256,7 @@ class Mp4TimecodeTest {
             MuxSupport.assertSamePayloads(before, after, map);
         }
 
-        private static void assertProbed(String name, byte[] file, String text) {
+        private static void assertProbed(String name, byte[] file, String text) throws IOException {
             var streams = probedTimecodes(MuxSupport.save(name, file));
             assertTrue(streams.stream().anyMatch(line -> line.contains("codec_type=data") && line.contains("tmcd")
                     && line.endsWith("timecode=" + text)), streams.toString());
@@ -550,7 +550,7 @@ class Mp4TimecodeTest {
         }
 
         // replaces every top-level moof by a !mof box holding its gzip-compressed payload
-        private static byte[] compressFragments(byte[] file) {
+        private static byte[] compressFragments(byte[] file) throws IOException {
             var out = new ByteArrayOutputStream();
             var buffer = ByteBuffer.wrap(file);
             for (var at = 0; at + 8 <= file.length; ) {
@@ -559,8 +559,6 @@ class Mp4TimecodeTest {
                     var gzip = new ByteArrayOutputStream();
                     try (var stream = new java.util.zip.GZIPOutputStream(gzip)) {
                         stream.write(file, at + 8, size - 8);
-                    } catch (java.io.IOException exception) {
-                        throw new java.io.UncheckedIOException(exception);
                     }
                     out.writeBytes(ByteBuffer.allocate(8).putInt(8 + gzip.size())
                             .put("!mof".getBytes(StandardCharsets.ISO_8859_1)).array());
@@ -574,7 +572,7 @@ class Mp4TimecodeTest {
         }
 
         // replaces every top-level !mof box by the moof its payload decompresses to
-        private static byte[] decompressFragments(byte[] file) {
+        private static byte[] decompressFragments(byte[] file) throws IOException {
             var out = new ByteArrayOutputStream();
             var buffer = ByteBuffer.wrap(file);
             for (var at = 0; at + 8 <= file.length; ) {
@@ -583,8 +581,6 @@ class Mp4TimecodeTest {
                     byte[] payload;
                     try (var stream = new java.util.zip.GZIPInputStream(new ByteArrayInputStream(file, at + 8, size - 8))) {
                         payload = stream.readAllBytes();
-                    } catch (java.io.IOException exception) {
-                        throw new java.io.UncheckedIOException(exception);
                     }
                     out.writeBytes(ByteBuffer.allocate(8).putInt(8 + payload.length)
                             .put("moof".getBytes(StandardCharsets.ISO_8859_1)).array());

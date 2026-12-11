@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * CRC/garbage/truncation recovery, and mutation robustness.
  */
 class OggDemuxerTest {
-    static Path opus(int channels, int rate, double seconds, String... options) {
+    static Path opus(int channels, int rate, double seconds, String... options) throws IOException {
         var output = new ArrayList<>(List.of("-c:a", "libopus"));
         output.addAll(List.of(options));
         return Fixtures.tone("opus", 440, rate, channels, seconds, output);
     }
 
-    static Stream<Arguments> fixtures() {
+    static Stream<Arguments> fixtures() throws IOException {
         return Stream.of(
                 Arguments.of("opus mono 48k", opus(1, 48000, 1.013)),
                 Arguments.of("opus stereo 44.1k", opus(2, 44100, 2.5, "-b:a", "96k")),
@@ -168,11 +168,7 @@ class OggDemuxerTest {
             var comment = "x".repeat(150_000);
             // the command line cannot carry 150 kB, so the comment goes through an ffmetadata file
             var metadata = Path.of("target", "ogg-long-comment.ffmeta");
-            try {
-                java.nio.file.Files.writeString(metadata, ";FFMETADATA1\ncomment=" + comment + "\n");
-            } catch (java.io.IOException exception) {
-                throw new java.io.UncheckedIOException(exception);
-            }
+            java.nio.file.Files.writeString(metadata, ";FFMETADATA1\ncomment=" + comment + "\n");
             var file = Fixtures.ffmpeg("opus", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.5",
                     "-f", "ffmetadata", "-i", metadata.toString()), List.of("-map_metadata", "1", "-c:a", "libopus"));
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
@@ -368,7 +364,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("resists hundreds of random mutations")
-        void mutations() {
+        void mutations() throws IOException {
             var inputs = List.of(
                     Fixtures.read(opus(1, 48000, 0.3)),
                     Fixtures.read(Fixtures.tone("ogg", 440, 44100, 2, 0.3, List.of("-c:a", "libvorbis"))),
@@ -707,7 +703,7 @@ class OggDemuxerTest {
 
         @Test
         @DisplayName("resists random mutations of a file read through its last pages")
-        void mutations() {
+        void mutations() throws IOException {
             var inputs = List.of(Fixtures.read(opus(2, 48000, 20, "-b:a", "128k")));
             var stats = AudioMutations.assertRobust(inputs, 120, 0x0996L, Duration.ofSeconds(10), bytes -> {
                 try (var demuxer = new OggDemuxer(new CountingSource(bytes))) {

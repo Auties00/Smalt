@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -129,14 +128,10 @@ class Ac3EncoderTest {
         return 10 * Math.log10(signal / noise);
     }
 
-    private Path write(String name, byte[] data) {
-        try {
-            var path = directory.resolve(name);
-            Files.write(path, data);
-            return path;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        var path = directory.resolve(name);
+        Files.write(path, data);
+        return path;
     }
 
     @Nested

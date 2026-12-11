@@ -87,7 +87,7 @@ class TagVocabularyTest {
         return builder.build();
     }
 
-    static Stream<Arguments> containers() {
+    static Stream<Arguments> containers() throws IOException {
         var cases = new ArrayList<Case>();
         cases.add(new Case("mp3 id3v2.4", TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k")),
                 Family.ID3));
@@ -375,7 +375,7 @@ class TagVocabularyTest {
                 "the source stays an INFO ISRC entry");
     }
 
-    static byte[] plainMp3() {
+    static byte[] plainMp3() throws IOException {
         return Fixtures.read(Fixtures.ffmpeg("mp3", List.of("-f", "lavfi", "-i", "sine=duration=0.3"),
                 List.of("-c:a", "libmp3lame", "-write_xing", "0", "-id3v2_version", "0")));
     }

@@ -8,7 +8,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -46,7 +45,7 @@ class VorbisConformanceTest {
             this(name, nativeReference, true);
         }
 
-        Path file() {
+        Path file() throws IOException {
             return Conformance.vector(name.endsWith(".ogg") ? name : "vorbis-" + name + ".ogg");
         }
 
@@ -167,22 +166,18 @@ class VorbisConformanceTest {
         return vectors().filter(Vector::nativeReference);
     }
 
-    private static Path linkFile(Vector vector, int index, OggVorbis.Link link) {
+    private static Path linkFile(Vector vector, int index, OggVorbis.Link link) throws IOException {
         if (index == 0 && vector.name().startsWith("chain") == false) {
             return vector.file();
         }
-        try {
-            var directory = Path.of("target", "vorbis-links");
-            Files.createDirectories(directory);
-            var file = directory.resolve(vector.name() + "-" + index + ".ogg");
-            Files.write(file, link.file());
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        var directory = Path.of("target", "vorbis-links");
+        Files.createDirectories(directory);
+        var file = directory.resolve(vector.name() + "-" + index + ".ogg");
+        Files.write(file, link.file());
+        return file;
     }
 
-    private static short[] libvorbis(Path file) {
+    private static short[] libvorbis(Path file) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5),
                 List.of("-v", "error", "-c:a", "libvorbis", "-i", file.toString(), "-f", "s16le", "-"));
         var samples = new short[raw.length / 2];

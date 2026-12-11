@@ -49,7 +49,7 @@ class TsPcmTest {
     }
 
     /** Returns ffmpeg's decoding of a file as raw samples of a format. */
-    static byte[] ffmpegSamples(Path file, String format) {
+    static byte[] ffmpegSamples(Path file, String format) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-map", "0:a:0", "-f", format, "-"));
     }

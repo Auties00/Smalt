@@ -336,7 +336,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("JPEG: the JFIF resolution and unit")
-        void jpeg() {
+        void jpeg() throws IOException {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerCentimeter(40, 41)).build());
             var tags = MetadataSupport.exiftoolRead(jpeg, "density.jpg");
@@ -347,7 +347,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("PNG: the pHYs pixels per unit and unit")
-        void png() {
+        void png() throws IOException {
             var png = PngEncoder.encode(picture(), PngEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300, 150)).build());
             var tags = MetadataSupport.exiftoolRead(png, "density.png");

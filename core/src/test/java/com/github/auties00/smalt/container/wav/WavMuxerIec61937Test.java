@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.io.MediaSink;
@@ -31,7 +32,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -56,7 +56,7 @@ class WavMuxerIec61937Test {
      * An ffmpeg-encoded stream: the IEC 61937 data type of its bursts, the size of a burst, the sampling rate and
      * channel count of the burst stream, and whether ffprobe finds the bursts in a PCM WAVE file.
      */
-    record Source(String name, Supplier<Path> file, Codec codec, int type, int period, int rate, int channels,
+    record Source(String name, Throwing.Supplier<Path> file, Codec codec, int type, int period, int rate, int channels,
                   boolean ffprobeReads) {
         @Override
         public String toString() {
@@ -64,7 +64,7 @@ class WavMuxerIec61937Test {
         }
     }
 
-    static Supplier<Path> encoded(String extension, int rate, String layout, double noise, String... options) {
+    static Throwing.Supplier<Path> encoded(String extension, int rate, String layout, double noise, String... options) {
         return () -> {
             var source = "aevalsrc=exprs=0.4*sin(2*PI*440*t)+0.1*sin(2*PI*1500*t)+" + noise + "*(random(0)-0.5):c="
                     + layout + ":s=" + rate + ":d=1.3";
@@ -107,7 +107,7 @@ class WavMuxerIec61937Test {
         return mux(stream.track(), stream.packets(), options);
     }
 
-    static byte[] spdif(Path raw, String... options) {
+    static byte[] spdif(Path raw, String... options) throws IOException {
         var output = new ArrayList<>(List.of("-c", "copy", "-f", "spdif"));
         output.addAll(List.of(options));
         return Fixtures.read(Fixtures.ffmpeg("spdif", List.of("-i", raw.toString()), output));
@@ -278,7 +278,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("switches to RF64 with the frame count of the burst stream in ds64")
-        void rf64() throws IOException, InterruptedException {
+        void rf64() throws IOException, Exception, InterruptedException {
             var input = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var sink = MediaSink.memory();
             MuxSupport.mux(List.of(input.track()), input.packets(), new WavMuxer(sink, WavMuxerOptions.forIec61937(), 1000));
@@ -305,7 +305,7 @@ class WavMuxerIec61937Test {
     @Nested
     @DisplayName("E-AC-3 groups")
     class Eac3Groups {
-        static List<Packet> sixBlockFrames() throws IOException, InterruptedException {
+        static List<Packet> sixBlockFrames() throws IOException, Exception, InterruptedException {
             var stream = WavMuxerCodedTest.demux(Fixtures.read(encoded("mka", 48000, "stereo", 0.05, "-c:a", "eac3", "-b:a",
                     "96k").get()));
             return stream.packets();
@@ -518,7 +518,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("rejects packets that are not whole frames of the codec or do not fit a burst")
-        void packets() throws IOException, InterruptedException {
+        void packets() throws IOException, Exception, InterruptedException {
             var ac3 = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var frame = ac3.packets().getFirst().data();
             assertRejected(ac3.track(), Arrays.copyOf(frame, frame.length - 2));

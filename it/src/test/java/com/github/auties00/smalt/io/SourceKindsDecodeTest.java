@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -74,22 +73,22 @@ class SourceKindsDecodeTest {
         }
     }
 
-    static Fixture video(String name, String extension, String... options) {
+    static Fixture video(String name, String extension, String... options) throws IOException {
         var output = new ArrayList<>(List.of(options));
         output.add("-shortest");
         return new Fixture(name, false, Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", VIDEO, "-f", "lavfi",
                 "-i", AUDIO), output));
     }
 
-    static Fixture audio(String name, String extension, String... options) {
+    static Fixture audio(String name, String extension, String... options) throws IOException {
         return new Fixture(name, false, Fixtures.ffmpeg(extension, List.of("-f", "lavfi", "-i", AUDIO), List.of(options)));
     }
 
-    static Fixture image(String name, String extension, String... options) {
+    static Fixture image(String name, String extension, String... options) throws IOException {
         return new Fixture(name, true, Fixtures.testImage(extension, 160, 120, List.of(options)));
     }
 
-    static List<Fixture> fixtures() {
+    static List<Fixture> fixtures() throws IOException {
         var fixtures = new ArrayList<>(List.of(
                 video("mp4 h264 + aac, fast start", "mp4", "-c:v", "libx264", "-g", "12", "-bf", "2", "-c:a", "aac",
                         "-movflags", "+faststart"),
@@ -153,11 +152,7 @@ class SourceKindsDecodeTest {
                     return MediaSource.of(new ByteArrayInputStream(data), data.length);
                 }),
                 new Kind("Supplier", path -> MediaSource.of(() -> {
-                    try {
-                        return Files.newInputStream(path);
-                    } catch (IOException exception) {
-                        throw new UncheckedIOException(exception);
-                    }
+                    return Files.newInputStream(path);
                 }, size(path))),
                 new Kind("InputStream, 32 KiB budget", path -> {
                     var data = read(path);
@@ -167,35 +162,23 @@ class SourceKindsDecodeTest {
                 new Kind("InputStream, unknown length", path -> MediaSource.of(new ByteArrayInputStream(read(path)), -1)),
                 new Kind("Path", MediaSource::of),
                 new Kind("channel", path -> {
-                    try {
-                        var channel = Files.newByteChannel(path);
-                        CHANNELS.add(channel);
-                        return MediaSource.of(channel);
-                    } catch (IOException exception) {
-                        throw new UncheckedIOException(exception);
-                    }
+                    var channel = Files.newByteChannel(path);
+                    CHANNELS.add(channel);
+                    return MediaSource.of(channel);
                 }));
     }
 
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException {
         var kinds = kinds();
         return fixtures().stream().flatMap(fixture -> kinds.stream().map(kind -> Arguments.of(fixture, kind)));
     }
 
-    static byte[] read(Path path) {
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path path) throws IOException {
+        return Files.readAllBytes(path);
     }
 
-    static long size(Path path) {
-        try {
-            return Files.size(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static long size(Path path) throws IOException {
+        return Files.size(path);
     }
 
     static List<String> decode(Fixture fixture, Throwing.Function<Path, MediaSource> open)

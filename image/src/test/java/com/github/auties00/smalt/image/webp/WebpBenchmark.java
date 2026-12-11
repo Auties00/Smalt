@@ -51,7 +51,7 @@ public class WebpBenchmark {
         byte[] file;
 
         @Setup(Level.Trial)
-        public void setup() {
+        public void setup() throws IOException {
             file = switch (input) {
                 case "random" -> LibwebpTestData.read("lossless_big_random_alpha.webp");
                 default -> {
@@ -73,7 +73,7 @@ public class WebpBenchmark {
         byte[] alph;
 
         @Setup(Level.Trial)
-        public void setup() {
+        public void setup() throws IOException {
             var png = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=512x512"),
                     List.of("-frames:v", "1", "-vf", "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'"
                             + ":a='clip(400-hypot(X-256,Y-256)*2,0,255)'"));

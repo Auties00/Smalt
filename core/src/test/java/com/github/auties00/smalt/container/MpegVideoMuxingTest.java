@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MPEG-1 and MPEG-2 video muxing")
 class MpegVideoMuxingTest {
-    static Path source(String codec, List<String> options) {
+    static Path source(String codec, List<String> options) throws IOException {
         var output = new ArrayList<>(List.of("-c:v", codec, "-g", "6", "-bf", "2", "-q:v", "5"));
         output.addAll(options);
         // MP4, whose packets carry decoding timestamps, which the AVI muxer places frames by
@@ -58,7 +58,7 @@ class MpegVideoMuxingTest {
      * Decodes a file with ffmpeg, every decoded frame once, without the frames its constant rate output repeats to
      * fill gaps in the timestamps of a container.
      */
-    static byte[] decode(Path file, String pixelFormat) {
+    static byte[] decode(Path file, String pixelFormat) throws IOException {
         return Oracle.run(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(2), List.of("-v", "error", "-i",
                 file.toString(), "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt",
                 pixelFormat, "-"));

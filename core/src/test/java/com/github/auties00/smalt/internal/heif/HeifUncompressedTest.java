@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -437,7 +436,7 @@ class HeifUncompressedTest {
         private static final int WIDTH = 64;
         private static final int HEIGHT = 16;
 
-        private static byte[] source(String pixelFormat, List<String> codec) {
+        private static byte[] source(String pixelFormat, List<String> codec) throws IOException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var arguments = new java.util.ArrayList<>(List.of("-v", "error", "-f", "lavfi", "-i",
                     "testsrc2=size=" + WIDTH + "x" + HEIGHT + ":rate=1", "-frames:v", "1", "-pix_fmt", pixelFormat));
@@ -446,7 +445,7 @@ class HeifUncompressedTest {
             return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), arguments);
         }
 
-        private static byte[] convert(byte[] raw, String from, String to) {
+        private static byte[] convert(byte[] raw, String from, String to) throws IOException {
             return Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), raw, List.of("-v", "error", "-f", "rawvideo",
                     "-pix_fmt", from, "-s", WIDTH + "x" + HEIGHT, "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", to, "-"));
         }
@@ -779,11 +778,7 @@ class HeifUncompressedTest {
 
         private static HeifComponents read(String name) throws IOException, InterruptedException {
             byte[] bytes;
-            try {
-                bytes = Files.readAllBytes(Conformance.vector(name));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            bytes = Files.readAllBytes(Conformance.vector(name));
             var source = MediaSource.of(bytes);
             var file = HeifFile.parse(source, LIMITS);
             var item = file.primaryItem();
@@ -794,7 +789,7 @@ class HeifUncompressedTest {
         }
 
         /** The vectors of one layout, in every interleaving and tiling libheif publishes it in. */
-        private static List<String> variants(String layout) {
+        private static List<String> variants(String layout) throws IOException {
             var names = new ArrayList<String>();
             for (var interleaving : INTERLEAVINGS) {
                 for (var suffix : List.of("", "_tiled", "_tiled_row_tile_align")) {

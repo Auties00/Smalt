@@ -62,7 +62,7 @@ class AlacDecoderTest {
             };
         }
 
-        Path fixture() {
+        Path fixture() throws IOException {
             var output = new ArrayList<String>(List.of("-c:a", "alac"));
             if (bits == 16) {
                 output.addAll(List.of("-sample_fmt", "s16p"));
@@ -153,7 +153,7 @@ class AlacDecoderTest {
         return result;
     }
 
-    static int[] ffmpeg(Path file) {
+    static int[] ffmpeg(Path file) throws IOException {
         var raw = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), List.of("-v", "error", "-i", file.toString(),
                 "-f", "s32le", "-"));
         var samples = new int[raw.length / 4];

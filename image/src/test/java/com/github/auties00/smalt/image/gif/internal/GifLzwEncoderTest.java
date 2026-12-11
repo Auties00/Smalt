@@ -9,7 +9,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -148,7 +147,7 @@ class GifLzwEncoderTest {
         return named != null ? Path.of(named) : Oracle.find(Oracle.Tool.GIFENC).orElse(null);
     }
 
-    static byte[] giflib(Path driver, byte[] indices, int width, int height, int bits) {
+    static byte[] giflib(Path driver, byte[] indices, int width, int height, int bits) throws IOException {
         try {
             var directory = Files.createDirectories(Path.of("target", "lzw-tests"));
             var input = directory.resolve("in-" + Thread.currentThread().threadId() + ".raw");
@@ -162,8 +161,6 @@ class GifLzwEncoderTest {
             var gif = Files.readAllBytes(output);
             var start = 13 + 3 * (1 << bits) + 10;
             return Arrays.copyOfRange(gif, start, gif.length - 1);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(exception);
@@ -197,7 +194,7 @@ class GifLzwEncoderTest {
                 "0, 257, 129, 3, e6ced4545362ce05eea5242fb903850f912fa3feacad2cc6a968f80787654259"
         })
         @DisplayName("the image data matches giflib's pinned output")
-        void pinned(int kind, int width, int height, int bits, String expected) {
+        void pinned(int kind, int width, int height, int bits, String expected) throws IOException {
             var input = indices(kind, width * height, bits, width * 131L + height);
             var actual = encode(input, bits);
             var driver = driver();
@@ -210,7 +207,7 @@ class GifLzwEncoderTest {
 
         @Test
         @DisplayName("hundreds of random inputs match giflib live")
-        void live() {
+        void live() throws IOException {
             var driver = driver();
             Skip.unless(driver != null, "oracle:smalt-gifenc", "no smalt-gifenc and smalt.test.giflib is not set");
             var random = new Random(7);

@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.image.internal;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -60,7 +59,7 @@ public final class CompressionSamples {
     /**
      * Fails unless every file a {@code sha256sum}-style manifest lists has its pinned hash.
      */
-    public static void assertPinned(Path manifest, Path directory) {
+    public static void assertPinned(Path manifest, Path directory) throws IOException {
         try {
             var lines = Files.readAllLines(manifest);
             if (lines.isEmpty()) {
@@ -77,8 +76,6 @@ public final class CompressionSamples {
                     throw new AssertionError(name + " does not match its pin in " + manifest.getFileName());
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         } catch (NoSuchAlgorithmException exception) {
             throw new AssertionError(exception);
         }

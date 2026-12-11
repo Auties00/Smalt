@@ -247,7 +247,7 @@ class HttpMediaSourceTest {
             assertArrayEquals(Arrays.copyOfRange(data, data.length - 10, data.length), Arrays.copyOf(buffer, 10));
             assertThrows(IndexOutOfBoundsException.class, () -> source.read(-1, buffer, 0, 1));
             assertThrows(IndexOutOfBoundsException.class, () -> source.read(0, buffer, 90, 20));
-            assertThrows(MediaException.Malformed.class, () -> source.readFully(data.length - 5, buffer, 0, 10));
+            assertThrows(java.io.EOFException.class, () -> source.readFully(data.length - 5, buffer, 0, 10));
             assertTrue(LocalSource.isLocal(source, 0, data.length), "the probe holds the whole file");
             source.close();
             source.close();
@@ -452,10 +452,8 @@ class HttpMediaSourceTest {
             var options = FAST.toBuilder().streamOptions(StreamSourceOptions.memoryOnly().toBuilder()
                     .memoryBudget(64 << 10).build()).build();
             try (var source = MediaSource.of(server.uri("/budget.bin"), options)) {
-                var failure = assertThrows(IOException.class, () -> source.readFully(0, new byte[1 << 20], 0,
-                        1 << 20));
-                assertInstanceOf(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
-                        failure.getCause());
+                assertThrows(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
+                        () -> source.readFully(0, new byte[1 << 20], 0, 1 << 20));
             }
         }
     }

@@ -53,7 +53,7 @@ class OggVp8SkeletonChainTest {
     }
 
     /** Returns ffprobe's packets of a file in file order. */
-    static List<Probed> probe(Path file) {
+    static List<Probed> probe(Path file) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), List.of("-v", "error",
                 "-show_entries", "packet=stream_index,pts,flags,data_hash", "-show_data_hash", "CRC32", "-of",
@@ -105,7 +105,7 @@ class OggVp8SkeletonChainTest {
     @Nested
     @DisplayName("VP8")
     class Vp8 {
-        Path ffmpegVp8() {
+        Path ffmpegVp8() throws IOException {
             Oracle.assumeEncoder("libvpx");
             return Fixtures.ffmpeg("ogg", List.of("-f", "lavfi", "-i", "testsrc=size=96x64:rate=15:duration=3"),
                     List.of("-c:v", "libvpx", "-g", "10", "-b:v", "150k", "-auto-alt-ref", "0"));

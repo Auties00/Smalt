@@ -13,9 +13,10 @@ import java.util.Objects;
  * <p>Names are plain file names without directories, such as {@code master.m3u8} or
  * {@code r0_00001.ts}; manifests refer to the segments by those names, so the files must end up
  * side by side wherever they are served from. The packager writes each file in order, never
- * repositions it, and once it is written {@linkplain MediaSink#finish() finishes} and closes it; a file the packager
- * closes without finishing it, because packaging failed, is abandoned. The playlists and the manifest of an event or live presentation
- * are opened again for every update, and each update replaces the previous content.
+ * repositions it, and once it is written {@linkplain MediaSink#finish() finishes} and closes it;
+ * a file the packager closes without finishing it, because packaging failed, is abandoned. The
+ * playlists and the manifest of an event or live presentation are opened again for every update,
+ * and each update replaces the previous content.
  */
 @FunctionalInterface
 public interface PackageOutput {

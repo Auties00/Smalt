@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * grid, depth, orientation, color profile and metadata intact.
  */
 class AvifEncoderTest {
-    private static YuvPicture foreman() {
+    private static YuvPicture foreman() throws IOException {
         var planes = StillTesting.foreman(0);
         var y = new byte[352 * 288];
         var u = new byte[176 * 144];
@@ -66,7 +66,7 @@ class AvifEncoderTest {
                 .luma(y, 352).chroma(u, v, 176).build();
     }
 
-    private static RgbaPicture rgba(int width, int height, boolean alpha) {
+    private static RgbaPicture rgba(int width, int height, boolean alpha) throws IOException {
         var rgba = ImageOps.toRgba(foreman());
         var out = RgbaPicture.allocate(width, height, alpha);
         for (var y = 0; y < height; y++) {

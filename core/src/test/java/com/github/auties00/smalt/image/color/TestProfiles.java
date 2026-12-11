@@ -4,7 +4,6 @@ import com.github.auties00.smalt.testkit.Conformance;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -17,12 +16,12 @@ import java.util.Map;
  * sets of {@code tools/testdata/lcms-oracle.py}.
  */
 final class TestProfiles {
-    private static final Map<String, String[]> PROFILES = load();
+    private static Map<String, String[]> profiles;
 
     private TestProfiles() {
     }
 
-    static List<String[]> table(String resource) {
+    static List<String[]> table(String resource) throws IOException {
         try (InputStream in = TestProfiles.class.getResourceAsStream("lcms/" + resource)) {
             var rows = new ArrayList<String[]>();
             for (var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\r?\n")) {
@@ -31,43 +30,38 @@ final class TestProfiles {
                 }
             }
             return rows;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static Map<String, String[]> load() {
-        var map = new LinkedHashMap<String, String[]>();
-        for (var row : table("profiles.tsv")) {
-            map.put(row[0], row);
+    private static synchronized Map<String, String[]> profiles() throws IOException {
+        if (profiles == null) {
+            var map = new LinkedHashMap<String, String[]>();
+            for (var row : table("profiles.tsv")) {
+                map.put(row[0], row);
+            }
+            profiles = map;
         }
-        return map;
+        return profiles;
     }
 
-    static List<String> names() {
-        return List.copyOf(PROFILES.keySet());
+    static List<String> names() throws IOException {
+        return List.copyOf(profiles().keySet());
     }
 
-    static byte[] bytes(String name) {
-        if (!PROFILES.containsKey(name)) {
+    static byte[] bytes(String name) throws IOException {
+        if (!profiles().containsKey(name)) {
             throw new IllegalArgumentException(name + " is not in lcms/profiles.tsv");
         }
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
-    static ColorProfile profile(String name) {
+    static ColorProfile profile(String name) throws IOException {
         return ColorProfile.parse(bytes(name));
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (InputStream in = TestProfiles.class.getResourceAsStream("lcms/" + name)) {
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 

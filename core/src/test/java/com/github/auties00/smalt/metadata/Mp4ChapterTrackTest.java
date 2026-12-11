@@ -60,7 +60,7 @@ class Mp4ChapterTrackTest {
         }
     }
 
-    static Stream<Arguments> files() {
+    static Stream<Arguments> files() throws IOException {
         return Stream.of(
                 new Case("m4a without chapters", MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"))),
                 new Case("m4a with ffmpeg chapters", TagFixtures.audio("m4a", List.of("-c:a", "aac"))),
@@ -89,14 +89,10 @@ class Mp4ChapterTrackTest {
         return MediaTags.builder().set(StandardTag.TITLE, "Chaptered").chapters(chapters).build();
     }
 
-    static Path write(Path directory, String name, byte[] data) {
-        try {
-            var file = directory.resolve(name);
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    static Path write(Path directory, String name, byte[] data) throws IOException {
+        var file = directory.resolve(name);
+        Files.write(file, data);
+        return file;
     }
 
     /** Returns the chapter tracks: the tracks some {@code tref/chap} names. */
@@ -154,7 +150,7 @@ class Mp4ChapterTrackTest {
         TagEditorTest.assertChapters(expected, actual);
     }
 
-    static void assertFfprobeChapters(List<Chapter> expected, Path file) {
+    static void assertFfprobeChapters(List<Chapter> expected, Path file) throws IOException {
         var probed = TagFixtures.ffprobeChapters(file);
         assertEquals(expected.size(), probed.size(), probed.toString());
         for (var index = 0; index < expected.size(); index++) {
@@ -407,7 +403,7 @@ class Mp4ChapterTrackTest {
     @Nested
     @DisplayName("Mp4Muxer")
     class Muxing {
-        static Stream<Arguments> muxers() {
+        static Stream<Arguments> muxers() throws IOException {
             Throwing.Function<MediaSink, Muxer> fast = Mp4Muxer::new;
             Throwing.Function<MediaSink, Muxer> progressive = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(false)
                     .build());
@@ -477,17 +473,17 @@ class Mp4ChapterTrackTest {
     @Nested
     @DisplayName("FragmentedMp4Muxer")
     class FragmentedMuxing {
-        static Path audio() {
+        static Path audio() throws IOException {
             return MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"));
         }
 
-        static Path video() {
+        static Path video() throws IOException {
             return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", TagFixtures.VIDEO, "-f", "lavfi", "-i",
                     TagFixtures.AUDIO), List.of("-map_metadata", "-1", "-c:v", "libx264", "-preset", "ultrafast", "-c:a",
                     "aac", "-shortest"));
         }
 
-        static Stream<Arguments> muxers() {
+        static Stream<Arguments> muxers() throws IOException {
             Throwing.Function<MediaSink, Muxer> plain = FragmentedMp4Muxer::new;
             Throwing.Function<MediaSink, Muxer> single = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder()
                     .segmentIndex(FragmentedMp4MuxerOptions.SegmentIndex.SINGLE).build());
@@ -614,7 +610,7 @@ class Mp4ChapterTrackTest {
         }
 
         /** Runs MP4Box on a file and checks that it lists a track: the chapter track, whose samples are in fragments. */
-        static void assertMp4BoxListsTrack(Path file, long trackId) {
+        static void assertMp4BoxListsTrack(Path file, long trackId) throws IOException {
             // GPAC publishes no pinnable Windows build, so only the Linux and macOS jobs run this oracle; the rest
             // of each test still runs on Windows instead of being skipped.
             if (Oracle.find(Oracle.Tool.MP4BOX).isEmpty()) {

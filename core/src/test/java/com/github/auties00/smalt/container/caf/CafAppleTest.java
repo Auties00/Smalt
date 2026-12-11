@@ -152,7 +152,7 @@ class CafAppleTest {
                 new String(result.stdout(), StandardCharsets.UTF_8) + result.stderr());
     }
 
-    private void run(List<String> arguments) {
+    private void run(List<String> arguments) throws IOException {
         var result = Oracle.execute(afconvert, Duration.ofMinutes(2), null, arguments);
         assertEquals(0, result.exitCode(), "afconvert " + arguments + ": " + result.stderr()
                 + new String(result.stdout(), StandardCharsets.UTF_8));

@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -49,7 +48,7 @@ class AmrConformanceTest {
     class Narrowband {
         @TestFactory
         @DisplayName("encodes every sequence of every mode to the reference bitstream")
-        Stream<DynamicTest> encoder() {
+        Stream<DynamicTest> encoder() throws IOException {
             var root = AmrVectors.narrowband();
             var tests = new ArrayList<DynamicTest>();
             for (var mode = 0; mode < NB_MODES.length; mode++) {
@@ -67,7 +66,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("decodes every sequence of every mode to the reference waveform")
-        Stream<DynamicTest> decoder() {
+        Stream<DynamicTest> decoder() throws IOException {
             var root = AmrVectors.narrowband();
             var tests = new ArrayList<DynamicTest>();
             for (var mode : NB_MODES) {
@@ -84,7 +83,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("switches modes frame by frame as the mode switching sequence requires")
-        Stream<DynamicTest> modeSwitching() {
+        Stream<DynamicTest> modeSwitching() throws IOException {
             var root = AmrVectors.narrowband();
             var modes = nbModeFile(AmrVectors.find(root, "T21.MOD"));
             var input = AmrVectors.find(root.resolve("T_INP"), "T21.INP");
@@ -98,7 +97,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("codes the discontinuous transmission sequences (VAD option 1)")
-        Stream<DynamicTest> dtx() {
+        Stream<DynamicTest> dtx() throws IOException {
             var root = AmrVectors.narrowband().resolve("DTX");
             var tests = new ArrayList<DynamicTest>();
             for (var cod : AmrVectors.list(root, name -> name.toUpperCase(Locale.ROOT).endsWith(".COD"))) {
@@ -118,7 +117,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("codes the discontinuous transmission sequences of VAD option 2")
-        Stream<DynamicTest> dtxVad2() {
+        Stream<DynamicTest> dtxVad2() throws IOException {
             var root = AmrVectors.narrowbandExtended().resolve("DTX2").resolve("linear");
             var tests = new ArrayList<DynamicTest>();
             for (var cod : AmrVectors.list(root, name -> name.toUpperCase(Locale.ROOT).endsWith(".COD"))) {
@@ -135,7 +134,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("codes the A-law and mu-law sequences of every mode, the mode switching and both VAD options")
-        Stream<DynamicTest> companded() {
+        Stream<DynamicTest> companded() throws IOException {
             var root = AmrVectors.narrowbandExtended();
             var modes = nbModeFile(AmrVectors.find(AmrVectors.narrowband(), "T21.MOD"));
             var tests = new ArrayList<DynamicTest>();
@@ -182,7 +181,7 @@ class AmrConformanceTest {
     class Wideband {
         @TestFactory
         @DisplayName("encodes every sequence of every mode to the reference bitstream")
-        Stream<DynamicTest> encoder() {
+        Stream<DynamicTest> encoder() throws IOException {
             var root = AmrVectors.wideband().resolve("T");
             var tests = new ArrayList<DynamicTest>();
             for (var mode = 0; mode < WB_MODES.length; mode++) {
@@ -199,7 +198,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("decodes every sequence of every mode to the reference waveform")
-        Stream<DynamicTest> decoder() {
+        Stream<DynamicTest> decoder() throws IOException {
             var root = AmrVectors.wideband().resolve("T");
             var tests = new ArrayList<DynamicTest>();
             for (var mode : WB_MODES) {
@@ -216,7 +215,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("switches modes frame by frame as the mode switching sequence requires")
-        Stream<DynamicTest> modeSwitching() {
+        Stream<DynamicTest> modeSwitching() throws IOException {
             var root = AmrVectors.wideband().resolve("T");
             var modes = wbModeFile(AmrVectors.find(root.resolve("T_inp"), "T22.mod"));
             var input = AmrVectors.find(root.resolve("T_inp"), "T22.inp");
@@ -229,7 +228,7 @@ class AmrConformanceTest {
 
         @TestFactory
         @DisplayName("codes the discontinuous transmission sequences")
-        Stream<DynamicTest> dtx() {
+        Stream<DynamicTest> dtx() throws IOException {
             var root = AmrVectors.wideband().resolve("T").resolve("DTX_test_vectors");
             var tests = new ArrayList<DynamicTest>();
             for (var mode = 0; mode < WB_MODES.length; mode++) {
@@ -256,7 +255,8 @@ class AmrConformanceTest {
         int mode(int frame);
     }
 
-    private static void encodeNb(short[] pcm, Path cod, ModeSchedule schedule, boolean dtx, boolean vad2) {
+    private static void encodeNb(short[] pcm, Path cod, ModeSchedule schedule, boolean dtx, boolean vad2)
+            throws IOException {
         var expected = AmrVectors.words(cod);
         var encoder = new NbEncoder(dtx, vad2);
         var ets = new short[246];
@@ -274,7 +274,7 @@ class AmrConformanceTest {
         }
     }
 
-    private static void decodeNb(Path cod, Path out) {
+    private static void decodeNb(Path cod, Path out) throws IOException {
         var words = AmrVectors.words(cod);
         var expected = AmrVectors.words(out);
         var decoder = new NbDecoder();
@@ -288,7 +288,7 @@ class AmrConformanceTest {
         }
     }
 
-    private static void decodeNbCompanded(boolean alaw, Path cod, Path out) {
+    private static void decodeNbCompanded(boolean alaw, Path cod, Path out) throws IOException {
         var words = AmrVectors.words(cod);
         var expected = AmrVectors.words(out);
         var decoder = new NbDecoder();
@@ -391,7 +391,7 @@ class AmrConformanceTest {
         return ~(sign | (exponent << 4) | mantissa) & 0xFF;
     }
 
-    private static void encodeWb(Path input, Path cod, ModeSchedule schedule, boolean dtx) {
+    private static void encodeWb(Path input, Path cod, ModeSchedule schedule, boolean dtx) throws IOException {
         var pcm = AmrVectors.words(input);
         var expected = AmrVectors.words(cod);
         var encoder = new WbEncoder(dtx);
@@ -411,7 +411,7 @@ class AmrConformanceTest {
         assertEquals(expected.length, position, "bitstream length");
     }
 
-    private static void decodeWb(Path cod, Path out) {
+    private static void decodeWb(Path cod, Path out) throws IOException {
         var words = AmrVectors.words(cod);
         var expected = AmrVectors.words(out);
         var decoder = new WbDecoder();
@@ -441,38 +441,28 @@ class AmrConformanceTest {
         }
     }
 
-    private static Path sibling(Path file, String extension) {
+    private static Path sibling(Path file, String extension) throws IOException {
         var name = file.getFileName().toString();
         var base = name.substring(0, name.lastIndexOf('.'));
         try (var files = Files.list(file.getParent())) {
             return files.filter(candidate -> candidate.getFileName().toString().equalsIgnoreCase(base + extension))
                     .findFirst().orElse(null);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    private static int[] nbModeFile(Path file) {
-        try {
-            var modes = new ArrayList<Integer>();
-            for (var line : Files.readAllLines(file)) {
-                var trimmed = line.trim();
-                if (!trimmed.isEmpty()) {
-                    modes.add(indexOf(NB_MODES, trimmed.substring(2)));
-                }
+    private static int[] nbModeFile(Path file) throws IOException {
+        var modes = new ArrayList<Integer>();
+        for (var line : Files.readAllLines(file)) {
+            var trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                modes.add(indexOf(NB_MODES, trimmed.substring(2)));
             }
-            return modes.stream().mapToInt(Integer::intValue).toArray();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
+        return modes.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    private static int[] wbModeFile(Path file) {
-        try {
-            return List.of(Files.readString(file).trim().split("\\s+")).stream().mapToInt(Integer::parseInt).toArray();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static int[] wbModeFile(Path file) throws IOException {
+        return List.of(Files.readString(file).trim().split("\\s+")).stream().mapToInt(Integer::parseInt).toArray();
     }
 
     private static int indexOf(String[] values, String value) {

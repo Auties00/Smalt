@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
+import java.util.zip.ZipException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,9 +54,16 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 @DisplayName("H.264 4:4:4 and lossless decoding")
 class H264Chroma444Test {
-    private static final Map<String, List<String>> GOLDEN = loadGolden();
+    private static Map<String, List<String>> golden;
 
-    private static Map<String, List<String>> loadGolden() {
+    private static synchronized Map<String, List<String>> golden() throws IOException {
+        if (golden == null) {
+            golden = loadGolden();
+        }
+        return golden;
+    }
+
+    private static Map<String, List<String>> loadGolden() throws IOException {
         try (var input = H264Chroma444Test.class.getResourceAsStream("chroma444/frames.tsv")) {
             assertNotNull(input, "chroma444/frames.tsv");
             var result = new LinkedHashMap<String, List<String>>();
@@ -70,8 +77,6 @@ class H264Chroma444Test {
                 frames.add(parts[2]);
             }
             return result;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -146,17 +151,13 @@ class H264Chroma444Test {
                 "PPH444P8_Mitsubishi_A|PPH444P9_Mitsubishi_A|PPH444P10_SejongUniv_A|PPH444P2_2008|PPCV444I3_2008"));
     }
 
-    static byte[] bitstream(Vector vector) {
+    static byte[] bitstream(Vector vector) throws IOException, ZipException {
         var file = Conformance.vector("h264-Professional_profiles-" + vector.file());
-        try {
-            if (vector.entry() == null) {
-                return Files.readAllBytes(file);
-            }
-            try (var zip = new ZipFile(file.toFile())) {
-                return zip.getInputStream(zip.getEntry(vector.entry())).readAllBytes();
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        if (vector.entry() == null) {
+            return Files.readAllBytes(file);
+        }
+        try (var zip = new ZipFile(file.toFile())) {
+            return zip.getInputStream(zip.getEntry(vector.entry())).readAllBytes();
         }
     }
 
@@ -174,17 +175,15 @@ class H264Chroma444Test {
                 "x8-rgb-lossless", "x8-rgb", "x10-mbaff-deblock", "x8-fade-wp");
     }
 
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (var input = H264Chroma444Test.class.getResourceAsStream("chroma444/" + name + ".264")) {
             assertNotNull(input, name);
             return input.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static void assertGolden(String name, List<String> actual) {
-        var expected = GOLDEN.get(name);
+    static void assertGolden(String name, List<String> actual) throws IOException {
+        var expected = golden().get(name);
         assertNotNull(expected, "no golden hashes for " + name);
         for (var i = 0; i < Math.min(expected.size(), actual.size()); i++) {
             if (!expected.get(i).equals(actual.get(i))) {
@@ -342,7 +341,7 @@ class H264Chroma444Test {
      * Returns the frames of a reference decode by FFmpeg as planar data: 8-bit samples, or 16-bit
      * little-endian samples for a 10-bit format.
      */
-    static List<byte[]> oracleFrames(Path stream, String pixelFormat, int width, int height) {
+    static List<byte[]> oracleFrames(Path stream, String pixelFormat, int width, int height) throws IOException {
         var raw = Oracle.decodeVideo(stream, List.of("-f", "h264"), pixelFormat, 0);
         var bytes = pixelFormat.endsWith("le") ? 2 : 1;
         var size = bytes * 3 * width * height;
@@ -497,7 +496,7 @@ class H264Chroma444Test {
 
         @Test
         @DisplayName("reports the chroma format, the color plane coding, the transform bypass and decoder support")
-        void streamInfo() {
+        void streamInfo() throws IOException {
             var together = H264StreamInfo.probe(resource("c10-8-cabac"));
             assertEquals(ChromaFormat.YUV444, together.chromaFormat());
             assertEquals(244, together.profileIdc());

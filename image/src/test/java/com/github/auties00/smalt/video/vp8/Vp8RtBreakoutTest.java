@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.vp8;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,7 +55,7 @@ class Vp8RtBreakoutTest {
         return pictures;
     }
 
-    static double psnr(IntFunction<YuvPicture> frames, Vp8VideoEncoderTest.Run run) {
+    static double psnr(Throwing.IntFunction<YuvPicture> frames, Vp8VideoEncoderTest.Run run) throws Exception {
         var total = 0.0;
         for (var i = 0; i < run.recon().size(); i++) {
             total += Quality.psnr(Ivf.i420(frames.apply(i)), run.recon().get(i));

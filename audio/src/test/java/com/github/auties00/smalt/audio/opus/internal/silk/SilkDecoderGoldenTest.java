@@ -5,7 +5,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -34,7 +33,7 @@ class SilkDecoderGoldenTest {
         }
     }
 
-    static Stream<Case> cases() {
+    static Stream<Case> cases() throws IOException {
         return read("silk-golden.txt").lines().filter(line -> !line.isBlank()).map(line -> {
             var f = line.trim().split("\\s+");
             return new Case(f[0], Integer.parseInt(f[1]), Integer.parseInt(f[2]), Integer.parseInt(f[3]),
@@ -42,25 +41,23 @@ class SilkDecoderGoldenTest {
         });
     }
 
-    private static String read(String name) {
+    private static String read(String name) throws IOException {
         return new String(readBytes(name), StandardCharsets.UTF_8);
     }
 
-    static byte[] readBytes(String name) {
+    static byte[] readBytes(String name) throws IOException {
         try (var in = SilkDecoderGoldenTest.class.getResourceAsStream(name)) {
             if (in == null) {
                 throw new IllegalStateException("missing resource " + name);
             }
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("decodes SILK-only streams bit-exactly like libopus")
-    void bitExact(Case c) throws NoSuchAlgorithmException {
+    void bitExact(Case c) throws IOException, NoSuchAlgorithmException {
         var packets = SilkReferenceDriver.parseBit(readBytes(c.stream() + ".bit"));
         var driver = new SilkReferenceDriver(c.rate(), c.channels());
         var pcm = driver.decodeAll(packets, c.lossPeriod(), c.fec() != 0);

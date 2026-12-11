@@ -81,7 +81,7 @@ class SubtitleContainersTest {
         return path;
     }
 
-    private static String ffmpegToSrt(Path input) {
+    private static String ffmpegToSrt(Path input) throws IOException {
         return new String(Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i", input.toString(),
                 "-map", "0:s:0", "-f", "srt", "-")), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }

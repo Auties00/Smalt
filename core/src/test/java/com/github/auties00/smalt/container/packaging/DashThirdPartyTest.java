@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,26 +40,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("DASH presentations of other packagers")
 class DashThirdPartyTest {
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static byte[] bytes(Path file) throws IOException {
+        return Files.readAllBytes(file);
     }
 
     /** Joins an initialization segment and media segments into one file. */
-    private static Path join(String name, List<Path> segments) {
+    private static Path join(String name, List<Path> segments) throws IOException {
         var out = new ByteArrayOutputStream();
         for (var segment : segments) {
             out.writeBytes(bytes(segment));
         }
         var file = Scratch.directory("dash-third-party").resolve(name + ".mp4");
-        try {
-            Files.write(file, out.toByteArray());
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        Files.write(file, out.toByteArray());
         return file;
     }
 
@@ -131,7 +122,7 @@ class DashThirdPartyTest {
     }
 
     /** Returns the content keys Axinom publishes for its multi-key stream. */
-    private static DecryptionKeys axinomKeys() {
+    private static DecryptionKeys axinomKeys() throws IOException {
         var text = new String(bytes(Conformance.vector(
                 "axinom-ContentKeys-Axinom-Encoding-Dash-Hls-H264-protected-MultiKey.txt")), StandardCharsets.UTF_8);
         var matcher = Pattern.compile("Key ID: ([0-9a-f-]{36})\\s+Content Key: (\\S+)").matcher(text);
@@ -146,7 +137,7 @@ class DashThirdPartyTest {
         return DecryptionKeys.ofHex(keys);
     }
 
-    private static List<Path> axinom(String stream, String representation) {
+    private static List<Path> axinom(String stream, String representation) throws IOException {
         var segments = new ArrayList<Path>();
         var prefix = "axinom-" + stream + "-" + representation;
         segments.add(Conformance.vector(prefix + "_init.mp4"));

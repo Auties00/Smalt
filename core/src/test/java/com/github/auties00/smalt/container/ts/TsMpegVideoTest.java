@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MPEG-TS MPEG-1 and MPEG-2 video")
 class TsMpegVideoTest {
-    static Path source(String codec, String size, List<String> options) {
+    static Path source(String codec, String size, List<String> options) throws IOException {
         var output = new ArrayList<>(List.of("-c:v", codec, "-g", "12", "-bf", "2", "-q:v", "4"));
         output.addAll(options);
         return Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=25:duration=1.2"),
@@ -134,19 +134,15 @@ class TsMpegVideoTest {
     }
 
     /** Encodes an MPEG-2 elementary stream of I- and P-pictures with a sequence header before every group. */
-    static byte[] elementary(String size, int groups) {
+    static byte[] elementary(String size, int groups) throws IOException {
         return elementary("mpeg2video", size, groups);
     }
 
     /** Encodes an elementary stream of groups of five I- and P-pictures, a sequence header before each. */
-    static byte[] elementary(String codec, String size, int groups) {
-        try {
-            return Files.readAllBytes(Fixtures.ffmpeg(codec.equals("mpeg1video") ? "m1v" : "m2v", List.of("-f",
-                    "lavfi", "-i", "testsrc2=size=" + size + ":rate=25:duration=" + groups * 0.2), List.of("-c:v",
-                    codec, "-g", "5", "-bf", "0", "-q:v", "6", "-f", codec)));
-        } catch (java.io.IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    static byte[] elementary(String codec, String size, int groups) throws IOException {
+        return Files.readAllBytes(Fixtures.ffmpeg(codec.equals("mpeg1video") ? "m1v" : "m2v", List.of("-f",
+                "lavfi", "-i", "testsrc2=size=" + size + ":rate=25:duration=" + groups * 0.2), List.of("-c:v",
+                codec, "-g", "5", "-bf", "0", "-q:v", "6", "-f", codec)));
     }
 
     static TsWriter writer() {
@@ -335,7 +331,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("finds no track in a stream without a sequence header")
-    void noSequenceHeader() {
+    void noSequenceHeader() throws IOException {
         var pictures = pictures(elementary("176x144", 1));
         var writer = writer();
         for (var index = 1; index < pictures.size(); index++) {

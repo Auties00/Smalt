@@ -6,6 +6,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -241,7 +242,7 @@ class AacDynamicRangeTest {
         return new AacTestSupport.Stream(encoded.config(), encoded.frames(), RATE, 1);
     }
 
-    static AacTestSupport.Stream conformance(String name) {
+    static AacTestSupport.Stream conformance(String name) throws IOException {
         return AacTestSupport.parseMp4(Fixtures.read(HeAacConformanceTest.file(name)));
     }
 

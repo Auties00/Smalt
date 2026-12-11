@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -89,12 +88,8 @@ class Ac3MetadataTest {
         return Ac3EncoderTest.concatenate(Eac3EncoderTest.encode(options, input));
     }
 
-    private Path write(String name, byte[] data) {
-        try {
-            return Files.write(directory.resolve(name), data);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private Path write(String name, byte[] data) throws IOException {
+        return Files.write(directory.resolve(name), data);
     }
 
     @Nested

@@ -21,7 +21,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.opentest4j.TestAbortedException;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -715,13 +714,9 @@ class FileFormatConformanceTest {
     }
 
     /** Reads every track of the file's movie box, in file order. */
-    private static List<TrackBoxes> trackBoxes(Path file) {
+    private static List<TrackBoxes> trackBoxes(Path file) throws IOException {
         byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        bytes = Files.readAllBytes(file);
         var moov = child(bytes, 0, bytes.length, "moov");
         assertNotNull(moov, "no moov box");
         var tracks = new ArrayList<TrackBoxes>();
@@ -794,23 +789,19 @@ class FileFormatConformanceTest {
     private void external(String path, Path file, String sibling) throws Exception {
         var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> ContainerProbe.demux(file, Mp4Demuxer::new));
         assertEquals("mp4 external data reference", failure.feature());
-        try {
-            var directory = Files.createDirectories(work.resolve("external"));
-            var movie = Files.copy(file, directory.resolve(path.substring(path.lastIndexOf('/') + 1)),
-                    StandardCopyOption.REPLACE_EXISTING);
-            var referenced = Files.copy(Conformance.vector("mpegff-" + sibling), directory.resolve(sibling),
-                    StandardCopyOption.REPLACE_EXISTING);
-            var options = DemuxerOptions.builder().dataReferences(DataReferenceResolver.directory(directory)).build();
-            var ours = ContainerProbe.demux(movie, source -> new Mp4Demuxer(source, options));
-            assertMatchesDump(ours, dump(path));
-            var joined = new java.io.ByteArrayOutputStream();
-            for (var packet : ours.order()) {
-                joined.writeBytes(packet.data());
-            }
-            assertArrayEquals(Files.readAllBytes(referenced), joined.toByteArray(), "the samples are the referenced file");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+        var directory = Files.createDirectories(work.resolve("external"));
+        var movie = Files.copy(file, directory.resolve(path.substring(path.lastIndexOf('/') + 1)),
+                StandardCopyOption.REPLACE_EXISTING);
+        var referenced = Files.copy(Conformance.vector("mpegff-" + sibling), directory.resolve(sibling),
+                StandardCopyOption.REPLACE_EXISTING);
+        var options = DemuxerOptions.builder().dataReferences(DataReferenceResolver.directory(directory)).build();
+        var ours = ContainerProbe.demux(movie, source -> new Mp4Demuxer(source, options));
+        assertMatchesDump(ours, dump(path));
+        var joined = new java.io.ByteArrayOutputStream();
+        for (var packet : ours.order()) {
+            joined.writeBytes(packet.data());
         }
+        assertArrayEquals(Files.readAllBytes(referenced), joined.toByteArray(), "the samples are the referenced file");
     }
 
     /** Demuxes until the first sample past the end of the file, which must fail as malformed. */
@@ -900,41 +891,37 @@ class FileFormatConformanceTest {
             "!ssx", "ssix");
 
     /** Writes the copy of a file with compressed boxes that {@link Compressed} describes. */
-    private Path decompressed(Path file) {
-        try {
-            var bytes = Files.readAllBytes(file);
-            var plain = new java.io.ByteArrayOutputStream();
-            var replaced = 0;
-            var position = 0;
-            while (position + 8 <= bytes.length) {
-                var size = java.nio.ByteBuffer.wrap(bytes, position, 4).getInt();
-                var type = new String(bytes, position + 4, 4, StandardCharsets.ISO_8859_1);
-                var original = UNCOMPRESSED.get(type);
-                if (original != null) {
-                    byte[] payload;
-                    try (var input = new java.util.zip.GZIPInputStream(
-                            new java.io.ByteArrayInputStream(bytes, position + 8, size - 8))) {
-                        payload = input.readAllBytes();
-                    }
-                    plain.writeBytes(java.nio.ByteBuffer.allocate(8 + payload.length).putInt(8 + payload.length)
-                            .put(original.getBytes(StandardCharsets.ISO_8859_1)).put(payload).array());
-                    replaced++;
-                } else {
-                    plain.write(bytes, position, size);
+    private Path decompressed(Path file) throws IOException {
+        var bytes = Files.readAllBytes(file);
+        var plain = new java.io.ByteArrayOutputStream();
+        var replaced = 0;
+        var position = 0;
+        while (position + 8 <= bytes.length) {
+            var size = java.nio.ByteBuffer.wrap(bytes, position, 4).getInt();
+            var type = new String(bytes, position + 4, 4, StandardCharsets.ISO_8859_1);
+            var original = UNCOMPRESSED.get(type);
+            if (original != null) {
+                byte[] payload;
+                try (var input = new java.util.zip.GZIPInputStream(
+                        new java.io.ByteArrayInputStream(bytes, position + 8, size - 8))) {
+                    payload = input.readAllBytes();
                 }
-                position += size;
+                plain.writeBytes(java.nio.ByteBuffer.allocate(8 + payload.length).putInt(8 + payload.length)
+                        .put(original.getBytes(StandardCharsets.ISO_8859_1)).put(payload).array());
+                replaced++;
+            } else {
+                plain.write(bytes, position, size);
             }
-            assertTrue(replaced > 0, "no compressed box in " + file);
-            var out = work.resolve(file.getFileName() + ".plain.mp4");
-            Files.write(out, plain.toByteArray());
-            return out;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            position += size;
         }
+        assertTrue(replaced > 0, "no compressed box in " + file);
+        var out = work.resolve(file.getFileName() + ".plain.mp4");
+        Files.write(out, plain.toByteArray());
+        return out;
     }
 
     /** Returns the GPAC dump of a path, with the dump of its initialization segment first, or {@code null}. */
-    private static GpacDump dump(String path) {
+    private static GpacDump dump(String path) throws IOException {
         var dumps = new ArrayList<String>();
         var init = INITIALIZATION.get(path);
         if (init != null) {
@@ -955,19 +942,15 @@ class FileFormatConformanceTest {
         return "mpegff-" + stem.substring(stem.lastIndexOf('/') + 1) + "_gpac.json";
     }
 
-    private static String read(String vector) {
-        try {
-            return Files.readString(Conformance.vector(vector), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static String read(String vector) throws IOException {
+        return Files.readString(Conformance.vector(vector), StandardCharsets.UTF_8);
     }
 
     /**
      * Returns the cached file of a path: a media segment joined to its initialization segment, a zipped file
      * extracted, into the work directory.
      */
-    private Path file(String path) {
+    private Path file(String path) throws IOException {
         var archived = ARCHIVED.get(path);
         if (archived != null) {
             return Conformance.archive(archived[0]).member(archived[1]);
@@ -976,17 +959,13 @@ class FileFormatConformanceTest {
         var vector = Conformance.vector(DUPLICATES.getOrDefault(name, name));
         var init = INITIALIZATION.get(path);
         if (init != null) {
-            try {
-                var joined = work.resolve(path.substring(path.lastIndexOf('/') + 1) + ".joined.mp4");
-                var header = Files.readAllBytes(file(init));
-                var segment = Files.readAllBytes(vector);
-                var bytes = java.util.Arrays.copyOf(header, header.length + segment.length);
-                System.arraycopy(segment, 0, bytes, header.length, segment.length);
-                Files.write(joined, bytes);
-                return joined;
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            var joined = work.resolve(path.substring(path.lastIndexOf('/') + 1) + ".joined.mp4");
+            var header = Files.readAllBytes(file(init));
+            var segment = Files.readAllBytes(vector);
+            var bytes = java.util.Arrays.copyOf(header, header.length + segment.length);
+            System.arraycopy(segment, 0, bytes, header.length, segment.length);
+            Files.write(joined, bytes);
+            return joined;
         }
         if (!path.endsWith(".zip")) {
             return vector;
@@ -999,8 +978,6 @@ class FileFormatConformanceTest {
                     return target;
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         throw new IllegalStateException(path + " holds no file");
     }

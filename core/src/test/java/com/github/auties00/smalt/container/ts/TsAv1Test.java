@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("MPEG-TS AV1")
 class TsAv1Test {
     /** Returns an ffmpeg-encoded AV1 MP4 with key frames every ten frames. */
-    static Path av1Mp4() {
+    static Path av1Mp4() throws IOException {
         Oracle.assumeEncoder("libaom-av1");
         return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25:duration=2"),
                 List.of("-c:v", "libaom-av1", "-cpu-used", "8", "-g", "10", "-b:v", "200k", "-pix_fmt", "yuv420p"));

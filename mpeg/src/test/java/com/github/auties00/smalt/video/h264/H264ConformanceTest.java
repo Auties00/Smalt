@@ -287,7 +287,7 @@ class H264ConformanceTest {
     }
 
     /** Returns the archive of a vector, {@code h264-<directory>-<archive>} of the hosted test data. */
-    static Path archive(Vector vector) {
+    static Path archive(Vector vector) throws IOException {
         return Conformance.vector("h264-" + vector.directory() + "-" + vector.archive());
     }
 

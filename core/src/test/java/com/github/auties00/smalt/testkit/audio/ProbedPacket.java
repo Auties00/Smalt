@@ -3,6 +3,7 @@ package com.github.auties00.smalt.testkit.audio;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -21,14 +22,14 @@ public record ProbedPacket(long pts, long duration, int size, long crc32) {
     /**
      * Runs ffprobe on the first audio stream of a file.
      */
-    public static List<ProbedPacket> probe(Path file) {
+    public static List<ProbedPacket> probe(Path file) throws IOException {
         return probe(file, "a:0");
     }
 
     /**
      * Runs ffprobe on the selected stream of a file.
      */
-    public static List<ProbedPacket> probe(Path file, String stream) {
+    public static List<ProbedPacket> probe(Path file, String stream) throws IOException {
         Oracle.assume(Oracle.Tool.FFPROBE);
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(2), List.of("-v", "error",
                 "-select_streams", stream, "-show_entries", "packet=pts,duration,size,data_hash",

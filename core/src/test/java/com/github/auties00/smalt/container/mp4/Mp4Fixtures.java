@@ -1,11 +1,12 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Fixtures;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * The ffmpeg-generated ISO base media files the MP4 tests share.
@@ -16,7 +17,7 @@ final class Mp4Fixtures {
     }
 
     /** A named fixture generator. */
-    record Case(String name, Supplier<Path> file) {
+    record Case(String name, Throwing.Supplier<Path> file) {
         @Override
         public String toString() {
             return name;
@@ -37,7 +38,7 @@ final class Mp4Fixtures {
         return inputs;
     }
 
-    static Path h264Aac(boolean bFrames, List<String> extra, String extension) {
+    static Path h264Aac(boolean bFrames, List<String> extra, String extension) throws IOException {
         var options = new ArrayList<>(List.of("-c:v", "libx264", "-preset", "veryfast", "-g", "15"));
         options.addAll(bFrames ? List.of("-bf", "3", "-x264-params", "b-pyramid=normal") : List.of("-bf", "0"));
         options.addAll(List.of("-c:a", "aac", "-b:a", "96k"));
@@ -46,7 +47,8 @@ final class Mp4Fixtures {
     }
 
     /** Remuxes a fixture with extra output options (stream copy). */
-    static Path copy(Path input, String extension, List<String> inputOptions, List<String> outputOptions) {
+    static Path copy(Path input, String extension, List<String> inputOptions, List<String> outputOptions)
+            throws IOException {
         var inputs = new ArrayList<>(inputOptions);
         inputs.addAll(List.of("-i", input.toString()));
         var outputs = new ArrayList<>(List.of("-map", "0", "-c", "copy"));
@@ -112,7 +114,7 @@ final class Mp4Fixtures {
         return cases;
     }
 
-    static Path multiTrack() {
+    static Path multiTrack() throws IOException {
         return Fixtures.ffmpeg("mp4", List.of(
                         "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=1",
                         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",

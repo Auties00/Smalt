@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.wav;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -22,7 +22,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,13 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WavMuxerAdpcmTest {
     private static final Path SAMPLES = Path.of("src", "test", "resources", "samples", "wav");
 
-    static Supplier<byte[]> sample(String name) {
+    static Throwing.Supplier<byte[]> sample(String name) {
         return () -> {
-            try {
-                return Files.readAllBytes(SAMPLES.resolve(name));
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+            return Files.readAllBytes(SAMPLES.resolve(name));
         };
     }
 

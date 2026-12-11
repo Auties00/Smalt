@@ -27,7 +27,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -414,8 +413,6 @@ class Av1DecoderMetadataTest {
                 }
                 Codecs.finish(decoder, frame -> both.accept(decoder, frame));
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         return raw.toByteArray();
     }
@@ -668,7 +665,7 @@ class Av1DecoderMetadataTest {
      * Returns, per packet, the T.35 and timecode metadata OBUs ffmpeg's {@code trace_headers} prints,
      * each as the text of its fields.
      */
-    private static List<List<Object>> traceMetadata(Path file) {
+    private static List<List<Object>> traceMetadata(Path file) throws IOException {
         var output = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-nostats", "-v", "info",
                 "-i", file.toString(), "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
         var packets = new ArrayList<List<Object>>();
@@ -711,7 +708,7 @@ class Av1DecoderMetadataTest {
      * Returns the {@code temporal_id} and {@code spatial_id} of the frame headers {@code trace_headers}
      * prints that show a frame, in stream order; a header without an extension has both 0.
      */
-    private static List<int[]> traceShownLayers(Path file) {
+    private static List<int[]> traceShownLayers(Path file) throws IOException {
         var output = Oracle.runMerged(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-nostats", "-v", "info",
                 "-i", file.toString(), "-c", "copy", "-bsf:v", "trace_headers", "-f", "null", "-"));
         var shown = new ArrayList<int[]>();
@@ -746,7 +743,7 @@ class Av1DecoderMetadataTest {
     }
 
     /** Returns the film grain parameters of each frame ffprobe reports through dav1d, as {@link #flatten} text. */
-    private static List<String> probeFilmGrain(Path file) {
+    private static List<String> probeFilmGrain(Path file) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
                 "-export_side_data", "film_grain", "-show_frames", "-of", "flat", file.toString())),
                 java.nio.charset.StandardCharsets.UTF_8);

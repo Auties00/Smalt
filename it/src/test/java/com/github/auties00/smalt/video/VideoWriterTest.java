@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,7 +42,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * decode reaches.
  */
 class VideoWriterTest {
-    private static final Path DIRECTORY = Scratch.directory("video-writer");
+    private static Path directory;
+
+    private static synchronized Path directory() throws IOException {
+        if (directory == null) {
+            directory = Scratch.directory("video-writer");
+        }
+        return directory;
+    }
     private static final AtomicInteger OUTPUTS = new AtomicInteger();
     private static final int WIDTH = 96;
     private static final int HEIGHT = 64;
@@ -355,14 +361,10 @@ class VideoWriterTest {
         return Quality.psnr(expected.y(), expected.yStride(), decoded.y(), decoded.yStride(), WIDTH, HEIGHT);
     }
 
-    private static Path save(OutputContainer container, byte[] data) {
-        try {
-            Files.createDirectories(DIRECTORY);
-            var file = DIRECTORY.resolve("writer-" + OUTPUTS.incrementAndGet() + "." + container.extension());
-            Files.write(file, data);
-            return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    private static Path save(OutputContainer container, byte[] data) throws IOException {
+        Files.createDirectories(directory());
+        var file = directory().resolve("writer-" + OUTPUTS.incrementAndGet() + "." + container.extension());
+        Files.write(file, data);
+        return file;
     }
 }

@@ -104,7 +104,7 @@ class VideoReaderTest {
 
     @Test
     @DisplayName("rejects inputs without a decodable video track")
-    void rejects() {
+    void rejects() throws IOException {
         var audio = Fixtures.tone("ogg", 440, 48_000, 1, 0.5, List.of("-c:a", "libopus"));
         var noVideo = assertThrows(MediaException.Unsupported.Feature.class,
                 () -> VideoReader.open(MediaSource.of(Fixtures.read(audio))));

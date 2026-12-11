@@ -28,7 +28,7 @@ public final class CueMerger {
         /**
          * Receives a cue.
          *
-         * @param cue the cue
+         * @param cue the merged cue, in presentation order
          * @throws IOException if writing the cue fails
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ public final class StickerFixtures {
     }
 
     /** Returns the Xiph stockholm clip. */
-    public static Path stockholm() {
+    public static Path stockholm() throws IOException {
         return Conformance.vector("720p5994_stockholm_ter.y4m");
     }
 
@@ -39,7 +40,7 @@ public final class StickerFixtures {
      * @param kind {@code photo} (stockholm frame), {@code grainy} (the same with film grain, over
      *             100 KB at q90 so the size search runs) or {@code cartoon} (testsrc2)
      */
-    public static RgbaPicture still(String kind) {
+    public static RgbaPicture still(String kind) throws IOException {
         var input = switch (kind) {
             case "photo", "grainy" -> List.of("-i", stockholm().toString());
             case "cartoon" -> List.of("-f", "lavfi", "-i", "testsrc2=size=512x512:rate=1");
@@ -64,7 +65,7 @@ public final class StickerFixtures {
      *               GIF source decodes)
      * @param frames the frame count
      */
-    public static List<RgbaPicture> animation(String kind, int frames) {
+    public static List<RgbaPicture> animation(String kind, int frames) throws IOException {
         var input = switch (kind) {
             case "video", "gif" -> List.of("-i", stockholm().toString());
             case "cartoon" -> List.of("-f", "lavfi", "-i", "testsrc2=size=512x512:rate=10");

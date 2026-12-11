@@ -97,12 +97,12 @@ class Mp4TrackKeyedMetadataTest {
         return out.toByteArray();
     }
 
-    private static byte[] plain() {
+    private static byte[] plain() throws IOException {
         return Fixtures.read(Fixtures.ffmpeg("mov", List.of("-f", "lavfi", "-i", TagFixtures.VIDEO, "-f", "lavfi", "-i",
                 TagFixtures.AUDIO), List.of("-c:v", "mpeg4", "-c:a", "aac", "-shortest")));
     }
 
-    private static byte[] fixture() {
+    private static byte[] fixture() throws IOException {
         return withTrackBoxes(plain(), keyedMeta(false, "com.example.camera", "front", "com.example.exposure", -3,
                 "com.example.gain", 1.5f, "com.example.lens", "wide"), keyedMeta(true, "com.example.microphone", "left"));
     }

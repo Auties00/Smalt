@@ -127,8 +127,8 @@ class MediaSinkTest {
         }
 
         @Test
-        @DisplayName("flushes but does not close the stream, and wraps its failures")
-        void closes() throws IOException {
+        @DisplayName("passes the stream's failures through, flushes it on finish and never closes it")
+        void closes() throws IOException, InterruptedException {
             var flushed = new boolean[1];
             var closed = new boolean[1];
             var stream = new OutputStream() {
@@ -148,10 +148,14 @@ class MediaSinkTest {
                 }
             };
             var sink = MediaSink.of(stream);
-            assertThrows(IOException.class, () -> sink.write(HELLO));
+            var failure = assertThrows(IOException.class, () -> sink.write(HELLO));
+            assertEquals("broken", failure.getMessage());
             sink.close();
-            sink.close();
-            assertTrue(flushed[0]);
+            assertFalse(flushed[0], "close only releases");
+            var finished = MediaSink.of(stream);
+            finished.finish();
+            finished.close();
+            assertTrue(flushed[0], "finish flushes");
             assertFalse(closed[0]);
         }
     }

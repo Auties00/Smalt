@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -47,22 +46,20 @@ import static org.junit.jupiter.api.Assertions.fail;
  * measure better, or without tables on some shapes).
  */
 class AdvancedProfilesTest {
-    static byte[] resource(String name) {
+    static byte[] resource(String name) throws IOException {
         try (InputStream in = AdvancedProfilesTest.class.getResourceAsStream("advanced/" + name)) {
             if (in == null) {
                 throw new IllegalArgumentException("missing resource " + name);
             }
             return in.readAllBytes();
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
-    static ColorProfile profile(String name) {
+    static ColorProfile profile(String name) throws IOException {
         return ColorProfile.parse(resource(name + ".icc"));
     }
 
-    static List<String[]> table(String name) {
+    static List<String[]> table(String name) throws IOException {
         var rows = new ArrayList<String[]>();
         for (var line : new String(resource(name), StandardCharsets.UTF_8).split("\r?\n")) {
             if (!line.isEmpty()) {
@@ -191,7 +188,7 @@ class AdvancedProfilesTest {
         return LcmsOracleTest.options(intent, bpc);
     }
 
-    static List<ColorProfile> chain(String names) {
+    static List<ColorProfile> chain(String names) throws IOException {
         var chain = new ArrayList<ColorProfile>();
         for (var name : names.split(",")) {
             chain.add(profile(name));
@@ -208,18 +205,18 @@ class AdvancedProfilesTest {
         return out;
     }
 
-    static Stream<Arguments> cases() {
+    static Stream<Arguments> cases() throws IOException {
         return table("cases.tsv").stream().map(row -> Arguments.of(row[0], row[1], row[2], row[3], row[4]));
     }
 
-    static Stream<Arguments> pipelines() {
+    static Stream<Arguments> pipelines() throws IOException {
         return table("pipelines.tsv").stream().map(row -> Arguments.of(row[0], row[1], row[2]));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("transforms match Little CMS: 8-bit within one code value, the pipeline within one 16-bit unit")
-    void matchesLittleCms(String name, String profiles, String intent, String bpc, String input) {
+    void matchesLittleCms(String name, String profiles, String intent, String bpc, String input) throws IOException {
         var transform = ColorTransform.create(chain(profiles), options(intent, bpc));
         var outputs = transform.outputChannels();
         var expected8 = resource(name + ".8");
@@ -324,7 +321,7 @@ class AdvancedProfilesTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("pipelines")
     @DisplayName("floating-point tags evaluate as Little CMS evaluates them, within two units in the last place")
-    void floatPipelines(String name, String tag, String ranges) {
+    void floatPipelines(String name, String tag, String ranges) throws IOException {
         var parts = ranges.split(",");
         var lo = new double[parts.length];
         var hi = new double[parts.length];
@@ -460,7 +457,7 @@ class AdvancedProfilesTest {
     class NamedColors {
         @Test
         @DisplayName("lists the names, connection space values and device coordinates Little CMS reads")
-        void listMatchesLittleCms() {
+        void listMatchesLittleCms() throws IOException {
             var rows = table("named.tsv");
             assertFalse(rows.isEmpty());
             for (var row : rows) {
@@ -491,7 +488,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("finds colors by root or full name, ignoring case")
-        void lookup() {
+        void lookup() throws IOException {
             var profile = profile("named-cmyk");
             assertEquals(50, profile.namedColors().size());
             assertEquals(3, profile.namedColor("warm red 003").orElseThrow().index());
@@ -506,7 +503,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("other profiles have no named colors")
-        void otherProfiles() {
+        void otherProfiles() throws IOException {
             assertTrue(ColorProfile.srgb().namedColors().isEmpty());
             assertTrue(ColorProfile.srgb().namedColor("Tone 001").isEmpty());
             assertTrue(profile("mpe-cmyk").namedColors().isEmpty());
@@ -514,7 +511,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("8-bit indexes past the last color convert as the first index past it")
-        void outOfRange8() {
+        void outOfRange8() throws IOException {
             var transform = ColorTransform.create(List.of(profile("named-cmyk"), profile("lcms-srgb")));
             var in = new byte[]{(byte) 50, (byte) 200, (byte) 255};
             var out = new byte[9];
@@ -531,7 +528,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("a named color profile converts its listed values")
-        void convertsListedValues() {
+        void convertsListedValues() throws IOException {
             var named = profile("named-cmyk");
             var transform = ColorTransform.create(List.of(named));
             assertEquals(4, transform.outputChannels());
@@ -551,7 +548,7 @@ class AdvancedProfilesTest {
     class Chains {
         @Test
         @DisplayName("a pair is the transform between its two profiles")
-        void pair() {
+        void pair() throws IOException {
             var source = profile("lcms-srgb");
             var target = profile("lcms-p3");
             var options = ColorTransformOptions.relativeColorimetric();
@@ -565,7 +562,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("an abstract profile changes the colors of a chain")
-        void abstractChangesColors() {
+        void abstractChangesColors() throws IOException {
             var srgb = profile("lcms-srgb");
             var plain = ColorTransform.create(List.of(srgb, srgb));
             var adjusted = ColorTransform.create(List.of(srgb, profile("abstract-mpe-lab"), srgb));
@@ -579,7 +576,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("a device link read through its D2B0 fallback scales its L*a*b* input like the tag of the intent")
-        void deviceLinkFallback() {
+        void deviceLinkFallback() throws IOException {
             var link = profile("link-mpe-lab-rgb");
             var perceptual = ColorTransform.create(List.of(link), ColorTransformOptions.defaults());
             var relative = ColorTransform.create(List.of(link), ColorTransformOptions.relativeColorimetric());
@@ -593,7 +590,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("floating-point tables take precedence over the 16-bit tables of the same intent")
-        void floatPrecedence() {
+        void floatPrecedence() throws IOException {
             var profile = profile("mpe-rgb");
             var srgb = profile("lcms-srgb");
             var perceptual = ColorTransform.create(profile, srgb, ColorTransformOptions.defaults());
@@ -623,7 +620,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("rejects named color profiles after the first position")
-        void namedNotFirst() {
+        void namedNotFirst() throws IOException {
             var named = profile("named-cmyk");
             assertThrows(MediaException.Unsupported.class,
                     () -> ColorTransform.create(List.of(ColorProfile.srgb(), named)));
@@ -635,7 +632,7 @@ class AdvancedProfilesTest {
         @ValueSource(strings = {"link-rgb-rgb-v2", "link-mpe-rgb", "abstract-bchsw-v4", "abstract-mpe-lab",
             "named-rgb-xyz"})
         @DisplayName("a source-target pair rejects device links, abstract and named color profiles, which only chain")
-        void pairRejectsChainProfiles(String name) {
+        void pairRejectsChainProfiles(String name) throws IOException {
             var profile = profile(name);
             var srgb = ColorProfile.srgb();
             assertThrows(MediaException.Unsupported.class, () -> ColorTransform.create(profile, srgb));
@@ -649,7 +646,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("rejects profiles whose color spaces do not connect")
-        void mismatch() {
+        void mismatch() throws IOException {
             var link = profile("link-rgb-cmyk-v4");
             assertThrows(MediaException.Unsupported.class,
                     () -> ColorTransform.create(List.of(link, profile("lcms-srgb"))));
@@ -670,7 +667,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("named colors convert to a high-dynamic-range target by index at both depths")
-        void namedToHighDynamicRange() {
+        void namedToHighDynamicRange() throws IOException {
             var pq = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL, ColorPrimaries.BT2020,
                     TransferCharacteristics.PQ));
             var named = profile("named-cmyk");
@@ -702,7 +699,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("a single input profile ends in its connection space")
-        void connectionSpaceOutput() {
+        void connectionSpaceOutput() throws IOException {
             var transform = ColorTransform.create(List.of(profile("lcms-srgb")));
             assertEquals(3, transform.outputChannels());
             var out = new short[3];
@@ -769,7 +766,7 @@ class AdvancedProfilesTest {
             "link-rgb-rgb-v2", "abstract-mpe-xyz", "abstract-mpe-lab", "abstract-bchsw-v4", "named-cmyk",
             "named-rgb-xyz"})
         @DisplayName("mutated mpet and ncl2 tags fail only with MediaException")
-        void mutations(String name) {
+        void mutations(String name) throws IOException {
             var original = resource(name + ".icc");
             var range = tagRange(original, "D2B0", "ncl2", "A2B0");
             var random = new SplittableRandom(name.hashCode());
@@ -792,7 +789,7 @@ class AdvancedProfilesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mpe-rgb", "link-mpe-rgb", "abstract-mpe-lab", "named-cmyk"})
         @DisplayName("truncated profiles fail only with MediaException")
-        void truncations(String name) {
+        void truncations(String name) throws IOException {
             var original = resource(name + ".icc");
             var range = tagRange(original, "D2B0", "ncl2");
             for (var length = range[0]; length < range[0] + range[1]; length += Math.max(1, range[1] / 97)) {
@@ -804,7 +801,7 @@ class AdvancedProfilesTest {
 
         @Test
         @DisplayName("rejects floats that are not zero or normal, and unknown elements")
-        void invalidElements() {
+        void invalidElements() throws IOException {
             var original = resource("abstract-mpe-xyz.icc");
             var range = tagRange(original, "D2B0");
             var tag = range[0];

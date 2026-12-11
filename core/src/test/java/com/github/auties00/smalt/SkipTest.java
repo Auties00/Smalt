@@ -2,6 +2,7 @@ package com.github.auties00.smalt;
 
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Skip;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,6 @@ import org.opentest4j.AssertionFailedError;
 import org.opentest4j.TestAbortedException;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -174,7 +174,7 @@ class SkipTest {
 
         @Test
         @DisplayName("the ffmpeg on the PATH has every component of features.tsv where requireOracles names ffmpeg")
-        void ffmpegComponents() {
+        void ffmpegComponents() throws Exception {
             if (Oracle.find(Oracle.Tool.FFMPEG).isEmpty()) {
                 return;
             }
@@ -185,17 +185,17 @@ class SkipTest {
                 var name = feature[1];
                 if (kind.equals("pixfmt")) {
                     var encoder = name.substring(0, name.indexOf(':'));
-                    var formats = listings.computeIfAbsent("pixfmt " + encoder, key -> pixelFormats(encoder));
+                    var formats = listing(listings, "pixfmt " + encoder, () -> pixelFormats(encoder));
                     if (!formats.contains(name.substring(name.indexOf(':') + 1))) {
                         missing.add(name);
                     }
-                } else if (!listings.computeIfAbsent(kind, SkipTest::components).contains(name)) {
+                } else if (!listing(listings, kind, () -> components(kind)).contains(name)) {
                     missing.add(kind + " " + name);
                 }
             }
             // ffmpeg's own components prove the listings are read, whatever the build
-            assertTrue(listings.computeIfAbsent("encoder", SkipTest::components).contains("aac"), listings.toString());
-            assertTrue(listings.computeIfAbsent("filter", SkipTest::components).contains("scale"), listings.toString());
+            assertTrue(listing(listings, "encoder", () -> components("encoder")).contains("aac"), listings.toString());
+            assertTrue(listing(listings, "filter", () -> components("filter")).contains("scale"), listings.toString());
             if (Oracle.required(Oracle.Tool.FFMPEG)) {
                 assertEquals(List.of(), missing, "the ffmpeg of CI has every component of features.tsv");
             }
@@ -313,12 +313,8 @@ class SkipTest {
             return files.stream();
         }
 
-        private static String read(Path file) {
-            try {
-                return Files.readString(file, StandardCharsets.UTF_8);
-            } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
-            }
+        private static String read(Path file) throws IOException {
+            return Files.readString(file, StandardCharsets.UTF_8);
         }
 
         private static String location(Path file, String text, int offset) {
@@ -460,27 +456,34 @@ class SkipTest {
     }
 
     /** Returns the (kind, name) rows of {@code tools/testdata/ffmpeg-oracle/features.tsv}. */
-    private static List<String[]> features() {
-        try {
-            var rows = new ArrayList<String[]>();
-            for (var line : Files.readAllLines(ROOT.resolve("tools").resolve("testdata").resolve("ffmpeg-oracle")
-                    .resolve("features.tsv"), StandardCharsets.UTF_8)) {
-                if (!line.isBlank() && !line.startsWith("#")) {
-                    var fields = line.split("\t");
-                    assertTrue(List.of("encoder", "decoder", "filter", "muxer", "demuxer", "pixfmt").contains(fields[0]), line);
-                    assertEquals(fields[0].equals("pixfmt"), fields[1].contains(":"), line);
-                    rows.add(new String[]{fields[0], fields[1]});
-                }
+    private static List<String[]> features() throws IOException {
+        var rows = new ArrayList<String[]>();
+        for (var line : Files.readAllLines(ROOT.resolve("tools").resolve("testdata").resolve("ffmpeg-oracle")
+                .resolve("features.tsv"), StandardCharsets.UTF_8)) {
+            if (!line.isBlank() && !line.startsWith("#")) {
+                var fields = line.split("\t");
+                assertTrue(List.of("encoder", "decoder", "filter", "muxer", "demuxer", "pixfmt").contains(fields[0]), line);
+                assertEquals(fields[0].equals("pixfmt"), fields[1].contains(":"), line);
+                rows.add(new String[]{fields[0], fields[1]});
             }
-            assertFalse(rows.isEmpty());
-            return rows;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
+        assertFalse(rows.isEmpty());
+        return rows;
     }
 
     /** Returns the component names of an ffmpeg listing of a kind ({@code -encoders} for {@code encoder}). */
-    private static java.util.Set<String> components(String kind) {
+    /** Returns the listing cached under a key, reading it on first use. */
+    private static java.util.Set<String> listing(java.util.Map<String, java.util.Set<String>> listings, String key,
+                                                 Throwing.Supplier<java.util.Set<String>> read) throws Exception {
+        var listing = listings.get(key);
+        if (listing == null) {
+            listing = read.get();
+            listings.put(key, listing);
+        }
+        return listing;
+    }
+
+    private static java.util.Set<String> components(String kind) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1),
                 List.of("-hide_banner", "-" + kind + "s")), StandardCharsets.UTF_8);
         var names = new java.util.HashSet<String>();
@@ -494,7 +497,7 @@ class SkipTest {
     }
 
     /** Returns the pixel formats an ffmpeg encoder accepts, as {@code ffmpeg -h encoder=<name>} lists them. */
-    private static java.util.Set<String> pixelFormats(String encoder) {
+    private static java.util.Set<String> pixelFormats(String encoder) throws IOException {
         var output = new String(Oracle.run(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1),
                 List.of("-hide_banner", "-h", "encoder=" + encoder)), StandardCharsets.UTF_8);
         for (var line : output.lines().toList()) {

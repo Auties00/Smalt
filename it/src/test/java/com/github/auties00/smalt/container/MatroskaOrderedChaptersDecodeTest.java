@@ -17,7 +17,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -48,7 +47,7 @@ class MatroskaOrderedChaptersDecodeTest {
     private static final Span[] AAC_SPANS = {new Span(1000, 1600), new Span(200, 700), new Span(2000, 2500),
             new Span(0, 300)};
 
-    private static Path opus() {
+    private static Path opus() throws IOException {
         // tones at unrelated frequencies and a sweep, which Opus codes as waveforms that its decoder state converges
         // to after a jump (noise-filled bands do not), and whose correlation peaks only where they align
         // in Ogg, whose granule positions count samples (ffmpeg's Matroska muxer rounds the Opus block timestamps)
@@ -57,7 +56,7 @@ class MatroskaOrderedChaptersDecodeTest {
                 List.of("-c:a", "libopus", "-b:a", "128k"));
     }
 
-    private static Path aac() {
+    private static Path aac() throws IOException {
         // 32 kHz, whose sample period is a whole 31250 ns, so that a Matroska timestamp scale can count samples;
         // perceptual noise substitution draws from a generator whose state a jump resets
         return Fixtures.ffmpeg("m4a", List.of("-f", "lavfi", "-i", "anoisesrc=d=3:c=pink:r=32000:a=0.3:s=7"),
@@ -111,22 +110,18 @@ class MatroskaOrderedChaptersDecodeTest {
         return String.format("%02d:%02d:%02d.%03d", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000);
     }
 
-    private static byte[] mkvmerge(String name, Path file, List<String> options, Span... spans) {
+    private static byte[] mkvmerge(String name, Path file, List<String> options, Span... spans) throws IOException {
         // the Opus pre-skip and the AAC CodecDelay of the inputs become the CodecDelay of the output
         Oracle.assume("mkvmerge");
-        try {
-            var directory = Scratch.directory("matroska-ordered-delay-" + name);
-            var xml = directory.resolve("chapters.xml");
-            Files.writeString(xml, chapterXml(spans));
-            var output = directory.resolve(name + ".mkv");
-            var arguments = new ArrayList<>(List.of("-o", output.toString(), "--chapters", xml.toString()));
-            arguments.addAll(options);
-            arguments.add(file.toString());
-            Oracle.run("mkvmerge", Duration.ofMinutes(2), null, arguments);
-            return Files.readAllBytes(output);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        var directory = Scratch.directory("matroska-ordered-delay-" + name);
+        var xml = directory.resolve("chapters.xml");
+        Files.writeString(xml, chapterXml(spans));
+        var output = directory.resolve(name + ".mkv");
+        var arguments = new ArrayList<>(List.of("-o", output.toString(), "--chapters", xml.toString()));
+        arguments.addAll(options);
+        arguments.add(file.toString());
+        Oracle.run("mkvmerge", Duration.ofMinutes(2), null, arguments);
+        return Files.readAllBytes(output);
     }
 
     private static AudioTrack audioTrack(Demuxer demuxer) {
@@ -327,16 +322,12 @@ class MatroskaOrderedChaptersDecodeTest {
 
     @Test
     @DisplayName("plays each AAC part at its place, sample for sample, in a file mkvmerge writes")
-    void aacMkvmerge() throws InterruptedException {
+    void aacMkvmerge() throws IOException, InterruptedException {
         // mkvmerge copies the CodecDelay of a Matroska input, which it does not derive from an MP4 edit list
-        try {
-            var input = Scratch.directory("matroska-ordered-delay-aac-input").resolve("aac.mkv");
-            Files.write(input, remuxed(aac(), 31_250));
-            assertExact(mkvmerge("aac", input, List.of("--timestamp-scale", "31250", "--no-chapters"), AAC_SPANS),
-                    AAC_SPANS);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        var input = Scratch.directory("matroska-ordered-delay-aac-input").resolve("aac.mkv");
+        Files.write(input, remuxed(aac(), 31_250));
+        assertExact(mkvmerge("aac", input, List.of("--timestamp-scale", "31250", "--no-chapters"), AAC_SPANS),
+                AAC_SPANS);
     }
 
     @Test

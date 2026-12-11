@@ -77,7 +77,7 @@ class PngEncoderTest {
         RasterTesting.assertSameRgba(RasterTesting.tight(source), RasterTesting.tight(decode(png)), source.width(), what);
     }
 
-    private static void assertFfmpegRoundTrip(RgbaPicture source, byte[] png, String what) {
+    private static void assertFfmpegRoundTrip(RgbaPicture source, byte[] png, String what) throws IOException {
         var path = RasterTesting.write("encoded-" + what.replaceAll("[^A-Za-z0-9]", "_") + ".png", png);
         Oracle.assertDecodesCleanly(path);
         RasterTesting.assertSameRgba(RasterTesting.tight(source), RasterTesting.ffmpegFrames(path, "rgba"), source.width(), what);

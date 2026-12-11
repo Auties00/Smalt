@@ -22,7 +22,6 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +47,7 @@ class PackagerEncryptionTest {
     private static final byte[] KEY = HexFormat.of().parseHex("8899aabbccddeeff0011223344556677");
     private static final byte[] IV = HexFormat.of().parseHex("f0e1d2c3b4a5968778695a4b3c2d1e0f");
 
-    private static Path input(String audio) {
+    private static Path input(String audio) throws IOException {
         return Fixtures.ffmpeg("mp4", List.of(
                         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=5",
                         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=5"),
@@ -59,16 +58,12 @@ class PackagerEncryptionTest {
     private static Path pack(Path input, PackagingOptions options, String name) throws IOException,
             InterruptedException {
         var directory = Scratch.directory("media-fixtures/packager-encryption").resolve(name);
-        try {
-            if (Files.isDirectory(directory)) {
-                try (var files = Files.list(directory)) {
-                    for (var file : files.toList()) {
-                        Files.delete(file);
-                    }
+        if (Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                for (var file : files.toList()) {
+                    Files.delete(file);
                 }
             }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
         try (var source = MediaSource.of(input)) {
             Packager.pack(List.of(Rendition.of(source)), PackageOutput.directory(directory),
@@ -80,7 +75,7 @@ class PackagerEncryptionTest {
     /**
      * Decodes a playlist or file with ffmpeg and returns the MD5 of every decoded frame of each stream.
      */
-    private static List<String> decode(Path file, List<String> inputOptions) {
+    private static List<String> decode(Path file, List<String> inputOptions) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         if (file.toString().endsWith(".m3u8")) {
             arguments.addAll(List.of("-allowed_extensions", "ALL"));
@@ -92,12 +87,12 @@ class PackagerEncryptionTest {
         return output.lines().filter(line -> !line.startsWith("#")).toList();
     }
 
-    private static List<String> decodePlaylist(Path playlist) {
+    private static List<String> decodePlaylist(Path playlist) throws IOException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         return decode(playlist, List.of());
     }
 
-    private static Path concatenate(Path directory, String stream) {
+    private static Path concatenate(Path directory, String stream) throws IOException {
         try (var files = Files.list(directory)) {
             var parts = files.map(Path::getFileName).map(Path::toString)
                     .filter(name -> name.startsWith(stream + "_")).sorted().toList();
@@ -111,8 +106,6 @@ class PackagerEncryptionTest {
             var file = directory.resolve(stream + "-joined.mp4");
             Files.write(file, out.toByteArray());
             return file;
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
         }
     }
 
@@ -256,7 +249,7 @@ class PackagerEncryptionTest {
 
     @Test
     @DisplayName("rejects encryption settings that do not fit the packaging")
-    void rejects() {
+    void rejects() throws IOException {
         var aes = PackagingEncryption.forAes128(KEY, "key.bin");
         assertThrows(IllegalArgumentException.class, () -> PackagingOptions.dash().toBuilder().encryption(aes).build());
         assertThrows(IllegalArgumentException.class, () -> PackagingOptions.dashOnDemand().toBuilder().hls(true)

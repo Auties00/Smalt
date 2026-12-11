@@ -51,15 +51,11 @@ class ProgressiveTest {
                 .optimizeHuffman(false).build());
     }
 
-    private static byte[] vector(String name) {
-        try {
-            return Files.readAllBytes(Conformance.vector(name));
-        } catch (IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+    private static byte[] vector(String name) throws IOException {
+        return Files.readAllBytes(Conformance.vector(name));
     }
 
-    private static byte[] testorigPpm() {
+    private static byte[] testorigPpm() throws IOException {
         return vector("ljt-testorig.ppm");
     }
 
@@ -160,22 +156,18 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("reproduces IJG's testimgp.jpg (cjpeg -dct int -progressive -optimize) byte for byte")
-    void testimgp() {
+    void testimgp() throws IOException {
         var ppm = vector("ijg6b-testimg.ppm");
         var expected = vector("ijg6b-testimgp.jpg");
         var writer = TestJpegWriter.of(coefficients(ppmToJpeg(ppm, ChromaFormat.YUV420)));
         var actual = writer.progressive(TestJpegWriter.simpleProgression(3, true));
-        try {
-            java.nio.file.Files.write(java.nio.file.Path.of("target/testimgp-ours.jpg"), actual);
-        } catch (IOException exception) {
-            throw new java.io.UncheckedIOException(exception);
-        }
+        java.nio.file.Files.write(java.nio.file.Path.of("target/testimgp-ours.jpg"), actual);
         assertArrayEquals(expected, actual);
     }
 
     @Test
     @DisplayName("decodes a progressive stream cut after each scan to the coefficients of its first scans")
-    void incompleteScans() {
+    void incompleteScans() throws IOException {
         var original = coefficients(ppmToJpeg(testorigPpm(), ChromaFormat.YUV420));
         var script = TestJpegWriter.simpleProgression(3, true);
         var full = TestJpegWriter.of(original).progressive(script);
@@ -197,7 +189,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("decodes progressive streams truncated at any byte without failing once data is present")
-    void truncatedAnywhere() {
+    void truncatedAnywhere() throws IOException {
         var full = TestJpegWriter.of(coefficients(ppmToJpeg(testorigPpm(), ChromaFormat.YUV420)))
                 .progressive(TestJpegWriter.simpleProgression(3, true));
         var firstData = scanEnd(full, 2) + 16;

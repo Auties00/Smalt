@@ -13,7 +13,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -45,7 +44,7 @@ final class Ac3TestSupport {
     }
 
     record Sample(String name) {
-        Path file() {
+        Path file() throws IOException {
             return Conformance.vector(name);
         }
 
@@ -55,12 +54,8 @@ final class Ac3TestSupport {
         }
     }
 
-    static byte[] read(Path path) {
-        try {
-            return Files.readAllBytes(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+    static byte[] read(Path path) throws IOException {
+        return Files.readAllBytes(path);
     }
 
     /**
@@ -180,7 +175,7 @@ final class Ac3TestSupport {
     /**
      * Decodes a file with ffmpeg to interleaved float samples.
      */
-    static float[] ffmpeg(Path input, String... options) {
+    static float[] ffmpeg(Path input, String... options) throws IOException {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(List.of(options));
         arguments.addAll(List.of("-i", input.toString(), "-map", "0:a:0", "-f", "f32le", "-"));

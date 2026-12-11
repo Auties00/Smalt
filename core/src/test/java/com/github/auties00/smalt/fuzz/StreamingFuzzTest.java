@@ -29,6 +29,7 @@ class StreamingFuzzTest {
         var playlists = LowLatencyPlaylists.of(name -> MediaSink.memory());
         var sink = playlists.open("p.m3u8");
         sink.write(newline < 0 ? data : text.substring(newline + 1).getBytes(StandardCharsets.UTF_8));
+        sink.finish();
         sink.close();
         var answered = false;
         for (var target : List.of("p.m3u8", "p.m3u8?" + query)) {
