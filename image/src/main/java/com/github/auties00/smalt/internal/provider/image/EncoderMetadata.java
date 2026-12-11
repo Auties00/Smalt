@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.tiff.TiffEncoderOptions;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import java.io.EOFException;
 import java.io.IOException;
 
 /**
@@ -32,7 +33,7 @@ final class EncoderMetadata {
         try {
             var exif = ExifData.parse(tiff);
             return thumbnail ? exif : exif.withoutThumbnail();
-        } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
             return null;
         }
     }

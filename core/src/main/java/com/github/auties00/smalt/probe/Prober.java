@@ -30,6 +30,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -206,7 +207,7 @@ final class Prober {
             Packet packet;
             try {
                 packet = demuxer.read();
-            } catch (MediaException.Malformed exception) {
+            } catch (MediaException.Malformed | EOFException exception) {
                 break;
             }
             if (packet == null) {

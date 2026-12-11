@@ -134,13 +134,13 @@ class TranscodeBehaviorTest {
         }
 
         @Test
-        @DisplayName("stops when the running thread is interrupted, keeping the interrupt status")
+        @DisplayName("stops with InterruptedException when the running thread is interrupted")
         void interrupt() throws IOException {
             var options = TranscodeOptions.of(OutputContainer.WEBM).toBuilder()
                     .listener(progress -> Thread.currentThread().interrupt()).build();
             try (var in = MediaSource.of(clip())) {
-                assertThrows(CancellationException.class, () -> Transcoder.transcode(in, MediaSink.memory(), options));
-                assertTrue(Thread.interrupted(), "interrupt status kept (and cleared here)");
+                assertThrows(InterruptedException.class, () -> Transcoder.transcode(in, MediaSink.memory(), options));
+                assertFalse(Thread.interrupted(), "the thrown InterruptedException consumed the interrupt status");
             }
         }
 

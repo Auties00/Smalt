@@ -24,6 +24,7 @@ import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -266,7 +267,7 @@ public final class TiffPages implements PageReader {
                         var area = area(region, full, level.width(), level.height());
                         return masked(index, image(level.directory(), pageDecoder(level.directory()), full, icc,
                                 exif, area).withXmp(xmp), area, level.width(), level.height()).withDensity(density);
-                    } catch (MediaException.Unsupported | MediaException.Malformed ignored) {
+                    } catch (MediaException.Unsupported | MediaException.Malformed | EOFException ignored) {
                         // an undecodable level gives way to the next larger one, then to the page
                     }
                 }
@@ -317,7 +318,7 @@ public final class TiffPages implements PageReader {
             covered = TransparencyMask.coverage(area.x(), area.y(), area.width(), area.height(), width, height,
                     decoder.width(), decoder.height());
             maskPicture = (RgbaPicture) decoder.decode(false, covered[0], covered[1], covered[2], covered[3]);
-        } catch (MediaException.Unsupported | MediaException.Malformed exception) {
+        } catch (MediaException.Unsupported | MediaException.Malformed | EOFException exception) {
             return image;
         }
         var picture = TransparencyMask.apply(image.picture(), area.x(), area.y(), width, height, maskPicture,
@@ -342,7 +343,7 @@ public final class TiffPages implements PageReader {
         try {
             TiffPageDecoder.of(mask);
             return true;
-        } catch (MediaException.Unsupported | MediaException.Malformed ignored) {
+        } catch (MediaException.Unsupported | MediaException.Malformed | EOFException ignored) {
             return false;
         } catch (MediaException.LimitExceeded ignored) {
             return true;
@@ -364,7 +365,7 @@ public final class TiffPages implements PageReader {
         long[] subDirectories;
         try {
             subDirectories = directory.longs(TiffTags.SUB_IFDS);
-        } catch (MediaException.Malformed ignored) {
+        } catch (MediaException.Malformed | EOFException ignored) {
             subDirectories = null;
         }
         if (subDirectories != null) {
@@ -374,7 +375,7 @@ public final class TiffPages implements PageReader {
                     if (photometric(sub) == MASK_PHOTOMETRIC && (subfileType(sub) & REDUCED_RESOLUTION) == 0) {
                         return sub;
                     }
-                } catch (MediaException.Malformed ignored) {
+                } catch (MediaException.Malformed | EOFException ignored) {
                     // a damaged sub-directory is not a mask
                 }
             }
@@ -401,7 +402,7 @@ public final class TiffPages implements PageReader {
     private static long photometric(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return directory.longValue(TiffTags.PHOTOMETRIC, -1);
-        } catch (MediaException.Malformed ignored) {
+        } catch (MediaException.Malformed | EOFException ignored) {
             return -1;
         }
     }
@@ -415,7 +416,7 @@ public final class TiffPages implements PageReader {
     private static boolean namedInks(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return photometric(directory) == SEPARATED_PHOTOMETRIC && directory.longValue(TiffTags.INK_SET, 1) != 1;
-        } catch (MediaException.Malformed ignored) {
+        } catch (MediaException.Malformed | EOFException ignored) {
             return false;
         }
     }
@@ -433,7 +434,7 @@ public final class TiffPages implements PageReader {
         try {
             var packet = directory.bytes(TiffTags.XMP);
             return packet != null && packet.length > 0 ? packet : null;
-        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
             return null;
         }
     }
@@ -612,7 +613,7 @@ public final class TiffPages implements PageReader {
         long[] subDirectories;
         try {
             subDirectories = directory.longs(TiffTags.SUB_IFDS);
-        } catch (MediaException.Malformed ignored) {
+        } catch (MediaException.Malformed | EOFException ignored) {
             subDirectories = null;
         }
         if (subDirectories != null) {
@@ -624,7 +625,7 @@ public final class TiffPages implements PageReader {
                         var sub = file.readDirectory(next);
                         candidates.add(sub);
                         next = sub.next();
-                    } catch (MediaException.Malformed ignored) {
+                    } catch (MediaException.Malformed | EOFException ignored) {
                         break;
                     }
                 }
@@ -648,7 +649,7 @@ public final class TiffPages implements PageReader {
             try {
                 levelWidth = candidate.longValue(TiffTags.IMAGE_WIDTH, 0);
                 levelHeight = candidate.longValue(TiffTags.IMAGE_LENGTH, 0);
-            } catch (MediaException.Malformed ignored) {
+            } catch (MediaException.Malformed | EOFException ignored) {
                 continue;
             }
             if (levelWidth <= 0 || levelHeight <= 0 || levelWidth > width || levelHeight > height
@@ -673,7 +674,7 @@ public final class TiffPages implements PageReader {
     private static long subfileType(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return directory.longValue(TiffTags.NEW_SUBFILE_TYPE, 0);
-        } catch (MediaException.Malformed ignored) {
+        } catch (MediaException.Malformed | EOFException ignored) {
             return 0;
         }
     }

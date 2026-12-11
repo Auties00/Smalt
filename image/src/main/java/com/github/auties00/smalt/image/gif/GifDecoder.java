@@ -104,8 +104,8 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the image exceeds the default limits
      * @throws IOException if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -196,8 +196,8 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.LimitExceeded if the text exceeds the default limits
      * @throws IOException if reading the source fails
-     * @see #readPlainTexts(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #readPlainTexts(MediaSource, ImageDecoderOptions)
      */
     public static List<GifPlainText> readPlainTexts(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -267,8 +267,8 @@ public final class GifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the default
      * limits
      * @throws IOException if reading the source fails
-     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
             InterruptedException {

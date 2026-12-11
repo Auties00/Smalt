@@ -381,7 +381,7 @@ public class HeicGainMapTest {
             try {
                 HeicDecoder.decodeGainMap(MediaSource.of(damaged));
                 HeicDecoder.auxiliaryImages(MediaSource.of(damaged));
-            } catch (MediaException expected) {
+            } catch (MediaException | java.io.EOFException expected) {
                 // rejected cleanly
             }
         }

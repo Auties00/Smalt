@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.ProbeOptions;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -120,7 +121,7 @@ public final class TagIo {
             var depth = stream.bitDepth().orElse(8);
             var channels = stream.format() == ImageFormat.GIF ? 1 : stream.hasAlpha() ? 4 : 3;
             return new int[]{stream.width(), stream.height(), depth * channels, 0};
-        } catch (MediaException | IllegalArgumentException exception) {
+        } catch (MediaException | IllegalArgumentException | EOFException exception) {
             return new int[4];
         }
     }

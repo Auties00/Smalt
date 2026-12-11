@@ -4,6 +4,7 @@ import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -155,7 +156,7 @@ final class TiffTiles {
                 }
                 next = value(buffer, 0, offsetSize, little);
             }
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             // an unreadable tail ends the walk; what was read is kept
         }
         return result;

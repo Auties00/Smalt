@@ -18,6 +18,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -1589,7 +1590,7 @@ public final class TiffPageDecoder {
         try {
             var stream = file.readBlock(start, length);
             decoded = TiffJpeg.decode(stream, 0, stream.length, limits, jpegYcbcr, ycbcr, file.little());
-        } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
             return false;
         }
         if (decoded.components() != samples || decoded.bits() != 8) {

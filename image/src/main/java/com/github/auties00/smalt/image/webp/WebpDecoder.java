@@ -109,8 +109,8 @@ public final class WebpDecoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -213,8 +213,8 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
             InterruptedException {

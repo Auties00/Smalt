@@ -363,8 +363,8 @@ class AvifGainMapTest {
             try {
                 AvifDecoder.decodeGainMap(MediaSource.of(damaged));
                 AvifDecoder.auxiliaryImages(MediaSource.of(damaged));
-            } catch (MediaException expected) {
-                // rejected cleanly
+            } catch (MediaException | java.io.EOFException expected) {
+                // rejected cleanly, or a damaged size reaches past the end of the file
             }
         }
     }

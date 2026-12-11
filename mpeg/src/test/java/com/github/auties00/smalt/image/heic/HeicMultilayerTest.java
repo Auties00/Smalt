@@ -325,7 +325,7 @@ class HeicMultilayerTest {
                 HeicDecoder.probe(MediaSource.of(data));
                 var picture = HeicDecoder.decode(MediaSource.of(data)).picture();
                 assertTrue(picture.width() > 0 && picture.height() > 0);
-            } catch (MediaException exception) {
+            } catch (MediaException | java.io.EOFException exception) {
                 // rejected, as a damaged file may be
             }
         }

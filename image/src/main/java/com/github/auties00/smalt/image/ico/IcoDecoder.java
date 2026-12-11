@@ -100,8 +100,8 @@ public final class IcoDecoder {
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
      * @throws IOException if reading the source fails
-     * @see #entries(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #entries(MediaSource, ImageDecoderOptions)
      */
     public static List<IcoEntry> entries(MediaSource source) throws IOException, MediaException, InterruptedException {
         return entries(source, ImageDecoderOptions.defaults());
@@ -135,8 +135,8 @@ public final class IcoDecoder {
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
      * @throws MediaException.LimitExceeded if the entry exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -251,8 +251,8 @@ public final class IcoDecoder {
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
      * @throws IOException if reading the source fails
-     * @see #openPages(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openPages(MediaSource, ImageDecoderOptions)
      */
     public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());

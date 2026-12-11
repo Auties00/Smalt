@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -111,7 +112,7 @@ public final class TagCarry {
             try {
                 file = TagFiles.open(input, limits).read();
             } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
-                     | IllegalArgumentException ignored) {
+                     | EOFException | IllegalArgumentException ignored) {
                 // the demuxer's view of the metadata stands in for an unreadable tag file
             }
         }

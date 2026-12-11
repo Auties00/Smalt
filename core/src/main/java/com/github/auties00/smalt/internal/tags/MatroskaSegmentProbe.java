@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -104,7 +105,7 @@ public final class MatroskaSegmentProbe {
                 position += element.length() + element.size();
             }
             return null;
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return null;
         }
     }

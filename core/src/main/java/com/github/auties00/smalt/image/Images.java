@@ -279,8 +279,8 @@ public final class Images {
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws IOException            if reading the source fails
-     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -328,8 +328,8 @@ public final class Images {
      * @throws MediaException.Unsupported   if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
      * @throws IOException            if reading the source fails
-     * @see #openPages(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openPages(MediaSource, ImageDecoderOptions)
      */
     public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());

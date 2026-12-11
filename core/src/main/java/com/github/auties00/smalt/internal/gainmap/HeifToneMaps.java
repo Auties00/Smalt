@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -171,7 +172,7 @@ public final class HeifToneMaps {
         ToneMap toneMap;
         try {
             toneMap = find(source, file, primary, limits, brand);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             toneMap = null;
         }
         if (toneMap != null) {

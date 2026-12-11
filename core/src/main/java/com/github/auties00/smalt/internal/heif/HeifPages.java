@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -252,7 +253,8 @@ public final class HeifPages implements PageReader {
         try {
             codec.requireDecodable(source, file, item, options.limits());
             return true;
-        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
+                 | EOFException exception) {
             return false;
         }
     }

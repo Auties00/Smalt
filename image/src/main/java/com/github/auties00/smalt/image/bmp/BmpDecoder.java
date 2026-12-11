@@ -167,8 +167,8 @@ public final class BmpDecoder {
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
      * @throws IOException if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -264,8 +264,8 @@ public final class BmpDecoder {
      * @throws MediaException.Unsupported if the file is a bitmap array without bitmaps
      * @throws MediaException.LimitExceeded if the bitmap count exceeds the default frame limit
      * @throws IOException if reading the source fails
-     * @see #openPages(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openPages(MediaSource, ImageDecoderOptions)
      */
     public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());

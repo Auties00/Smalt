@@ -19,7 +19,6 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -69,8 +68,8 @@ class ImageMetadataRobustnessTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("images")
-    @DisplayName("mutated images raise nothing but MediaException")
-    void mutations(String name, Supplier<byte[]> fixture) {
+    @DisplayName("mutated images raise nothing but MediaException or EOFException")
+    void mutations(String name, Throwing.Supplier<byte[]> fixture) throws Exception {
         var image = fixture.get();
         var random = new Random(name.hashCode());
         var limits = MediaLimits.builder().maxBytes(16 << 20).build();
@@ -101,6 +100,8 @@ class ImageMetadataRobustnessTest {
     static void attempt(Throwing.Runnable operation) throws Exception {
         try {
             operation.run();
+        } catch (java.io.EOFException expected) {
+            // a cut inside a structure ends the source
         } catch (MediaException expected) {
             if (expected.getCause() instanceof RuntimeException cause && !(cause instanceof MediaException)) {
                 throw new AssertionError("an unexpected runtime exception reached the entry point", cause);

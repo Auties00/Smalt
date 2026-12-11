@@ -12,6 +12,7 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.spi.FormatConversionProvider;
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -261,7 +262,7 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
             return Optional.of(new AudioFormat(target.getEncoding(), track.sampleRate(), AudioSystem.NOT_SPECIFIED,
                     track.layout().orElseThrow().channels(), AudioSystem.NOT_SPECIFIED, AudioSystem.NOT_SPECIFIED,
                     false));
-        } catch (IllegalArgumentException | MediaException exception) {
+        } catch (IllegalArgumentException | MediaException | EOFException exception) {
             return Optional.empty();
         } catch (IOException exception) {
             // the probe encoder writes to memory

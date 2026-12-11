@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
+import com.github.auties00.smalt.testkit.Truncation;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -390,7 +391,7 @@ class ApngTest {
             var end = full.length - 12;
             for (var length = 0; length < end; length++) {
                 var prefix = java.util.Arrays.copyOf(full, length);
-                assertThrows(MediaException.Malformed.class, () -> frames(prefix), "prefix " + length);
+                Truncation.assertRejected(() -> frames(prefix), "prefix " + length);
             }
             assertEquals(2, frames(java.util.Arrays.copyOf(full, end)).size());
         }

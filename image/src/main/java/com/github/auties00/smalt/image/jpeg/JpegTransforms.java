@@ -131,8 +131,8 @@ public final class JpegTransforms {
      * feature, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws IOException if reading the source or writing the sink fails
-     * @see #transform(MediaSource, JpegTransformOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #transform(MediaSource, JpegTransformOptions)
      */
     public static void transform(MediaSource source, MediaSink sink, JpegTransformOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -230,8 +230,8 @@ public final class JpegTransforms {
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws IOException if reading the source fails
-     * @see JpegTransformOptions#wipe()
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see JpegTransformOptions#wipe()
      */
     public static byte[] wipe(MediaSource source, Region region) throws IOException, MediaException,
             InterruptedException {
@@ -258,8 +258,8 @@ public final class JpegTransforms {
      * precision or sampling differs from the source's
      * @throws MediaException.LimitExceeded if an image or an input exceeds the limits
      * @throws IOException if reading the source or the image fails
-     * @see JpegTransformOptions#dropImage()
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see JpegTransformOptions#dropImage()
      */
     public static byte[] drop(MediaSource source, MediaSource image, int x, int y) throws IOException, MediaException,
             InterruptedException {

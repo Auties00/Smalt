@@ -176,8 +176,8 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported   if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException            if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -228,8 +228,8 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -317,8 +317,8 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the image uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws IOException, MediaException,
             InterruptedException {
@@ -380,8 +380,8 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported   if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException            if reading the source fails
-     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -430,8 +430,8 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the image the file shows has a coding no artifact at hand decodes
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #openPages(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openPages(MediaSource, ImageDecoderOptions)
      */
     public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());

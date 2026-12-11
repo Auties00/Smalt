@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -114,7 +115,7 @@ final class HeifImageFile implements ImageFile {
                     && item.contentType() != null && item.contentType().toLowerCase(Locale.ROOT).startsWith(HeifMetaEditor.XMP_TYPE)) {
                 try {
                     xmp = XmpPacket.parse(file.readItem(source, item, limits), limits);
-                } catch (MediaException.Malformed ignored) {
+                } catch (MediaException.Malformed | EOFException ignored) {
                     // a packet that does not parse is left out
                 }
             }

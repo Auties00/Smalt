@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.tiff.internal.TiffLayout;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
@@ -437,7 +438,7 @@ public final class TiffPage {
             return TiffExif.density(directory.doubleValue(TiffTags.X_RESOLUTION, Double.NaN),
                     directory.doubleValue(TiffTags.Y_RESOLUTION, Double.NaN),
                     directory.longValue(TiffTags.RESOLUTION_UNIT, 2));
-        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
             return null;
         }
     }

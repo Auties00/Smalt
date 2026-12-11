@@ -354,8 +354,8 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws IOException if reading or writing fails
-     * @see #stripLocation(Path, TagWriteOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #stripLocation(Path, TagWriteOptions)
      */
     public static TagWriteResult stripLocation(Path file) throws IOException, MediaException, InterruptedException {
         return stripLocation(file, TagWriteOptions.defaults());

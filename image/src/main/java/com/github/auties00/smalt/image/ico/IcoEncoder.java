@@ -52,9 +52,9 @@ public final class IcoEncoder {
      * @throws IllegalArgumentException if the picture is larger than 256 by 256 pixels
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @see #encode(Picture, IcoEncoderOptions)
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #encode(Picture, IcoEncoderOptions)
      */
     public static byte[] encode(Picture picture) throws IOException, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {

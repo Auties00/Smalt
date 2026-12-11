@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.tiff.TiffTypes;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -243,7 +244,7 @@ final class TiffFile implements ImageFile {
             Ifd ifd;
             try {
                 ifd = Ifd.read(input, 0, header, next, POLICY, limits);
-            } catch (MediaException.Malformed exception) {
+            } catch (MediaException.Malformed | EOFException exception) {
                 break;
             }
             if (ifd.count() == 1 && ifd.tag(0) == C2PA && ifd.next() == 0) {
@@ -275,7 +276,7 @@ final class TiffFile implements ImageFile {
         }
         try {
             return ifd.value(index, limits);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return null;
         }
     }
@@ -549,7 +550,7 @@ final class TiffFile implements ImageFile {
         }
         try {
             return Ifd.read(input, 0, header, offset, POLICY, limits);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return null;
         }
     }
@@ -568,7 +569,7 @@ final class TiffFile implements ImageFile {
         }
         try {
             return ifd.firstInteger(index, -1);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return -1;
         }
     }
@@ -607,7 +608,7 @@ final class TiffFile implements ImageFile {
             byte[] bytes;
             try {
                 bytes = ifd.value(index, limits);
-            } catch (MediaException.Malformed exception) {
+            } catch (MediaException.Malformed | EOFException exception) {
                 continue;
             }
             budget[0] += length;

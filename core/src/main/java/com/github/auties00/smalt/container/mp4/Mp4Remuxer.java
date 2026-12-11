@@ -20,14 +20,15 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Copies the tracks of an ISO base media, Matroska, MPEG transport stream or Ogg
@@ -88,8 +89,8 @@ public final class Mp4Remuxer {
      * selectable track, or a selected track's codec cannot be stored in MP4
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws IOException if reading the input or writing the output fails
-     * @see #remux(MediaSource, MediaSink, RemuxOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #remux(MediaSource, MediaSink, RemuxOptions)
      */
     public static RemuxResult remux(MediaSource input, MediaSink output) throws IOException, MediaException,
             InterruptedException {
@@ -278,7 +279,7 @@ public final class Mp4Remuxer {
                 return false;
             }
             return TopLevelScan.scan(input, true).isFastStart();
-        } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
             return false;
         }
     }

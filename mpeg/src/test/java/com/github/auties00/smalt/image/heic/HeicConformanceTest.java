@@ -696,7 +696,7 @@ class HeicConformanceTest {
             assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
                 try {
                     HeicDecoder.decode(MediaSource.of(bytes));
-                } catch (MediaException expected) {
+                } catch (MediaException | java.io.EOFException expected) {
                     assertNotNull(expected.getMessage(), name);
                 }
             });

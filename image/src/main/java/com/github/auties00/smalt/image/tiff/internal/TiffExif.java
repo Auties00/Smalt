@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.tiff.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tiff.TiffTypes;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
@@ -106,7 +107,7 @@ public final class TiffExif {
     private static long pointer(TiffDirectory directory, int tag) throws IOException, InterruptedException {
         try {
             return directory.longValue(tag, 0);
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return 0;
         }
     }
@@ -128,7 +129,7 @@ public final class TiffExif {
         TiffDirectory directory;
         try {
             directory = file.readDirectory(offset);
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return null;
         }
         var copy = new IfdBuilder(file.little(), false);
@@ -167,7 +168,7 @@ public final class TiffExif {
         }
         try {
             target.raw(directory.tag(index), type, directory.valueCount(index), directory.raw(index));
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             // an unreadable entry is dropped
         }
     }

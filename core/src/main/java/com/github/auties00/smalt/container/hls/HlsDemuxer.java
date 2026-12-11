@@ -26,6 +26,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -249,7 +250,7 @@ public final class HlsDemuxer implements Demuxer {
                         && !keys.containsKey(key.uri())) {
                     try {
                         keys.put(key.uri(), keyBytes(key.uri(), resolver, options));
-                    } catch (MediaException exception) {
+                    } catch (MediaException | EOFException exception) {
                         // read again, and reported, where a segment needs the key
                     }
                 }

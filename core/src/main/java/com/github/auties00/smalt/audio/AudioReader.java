@@ -11,6 +11,7 @@ import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.TrackKind;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Objects;
@@ -197,7 +198,8 @@ public final class AudioReader implements AutoCloseable {
         ReplayGain gains;
         try {
             gains = ReplayGain.fromTags(TagEditor.read(source));
-        } catch (MediaException.Unsupported | MediaException.Malformed | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Unsupported | MediaException.Malformed | MediaException.LimitExceeded
+                 | EOFException exception) {
             // tags that cannot be read carry no gain; the audio itself may still decode
             return 0;
         }

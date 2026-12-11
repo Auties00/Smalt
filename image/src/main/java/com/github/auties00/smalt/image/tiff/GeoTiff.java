@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.tiff;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.tiff.internal.TiffDirectory;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -512,7 +513,7 @@ public final class GeoTiff {
     private static double[] doubles(TiffDirectory directory, int tag) throws IOException, InterruptedException {
         try {
             return directory.doubles(tag);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
             return null;
         }
     }
@@ -527,7 +528,7 @@ public final class GeoTiff {
     private static long[] integers(TiffDirectory directory, int tag) throws IOException, InterruptedException {
         try {
             return directory.longs(tag);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
             return null;
         }
     }
@@ -542,7 +543,7 @@ public final class GeoTiff {
         try {
             var bytes = directory.bytes(GEO_ASCII_PARAMS_TAG);
             return bytes == null ? null : new String(bytes, StandardCharsets.ISO_8859_1);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
             return null;
         }
     }

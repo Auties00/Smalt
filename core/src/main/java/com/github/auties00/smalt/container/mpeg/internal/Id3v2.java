@@ -123,8 +123,8 @@ public final class Id3v2 {
      * @param annotations receives the pictures and chapters, or {@code null} to skip them
      * @return the offset of the first byte after the tags, or {@code position} when none starts there
      * @throws IOException if reading the source fails
-     * @see #read(MediaSource, long, long, Map, Annotations)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #read(MediaSource, long, long, Map, Annotations)
      */
     public static long skip(MediaSource source, long position, long end, Map<String, String> metadata,
                             Annotations annotations) throws IOException, InterruptedException {

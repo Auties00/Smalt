@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.png;
 
+import com.github.auties00.smalt.testkit.Truncation;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
@@ -564,7 +565,7 @@ class PngDecoderTest {
             var imageEnd = full.length - 12;
             for (var length = 0; length < imageEnd; length++) {
                 var prefix = Arrays.copyOf(full, length);
-                assertThrows(MediaException.Malformed.class, () -> decode(prefix), "prefix " + length);
+                Truncation.assertRejected(() -> decode(prefix), "prefix " + length);
             }
             for (var length = imageEnd; length <= full.length; length++) {
                 decode(Arrays.copyOf(full, length));

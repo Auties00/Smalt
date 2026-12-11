@@ -84,9 +84,9 @@ public final class BmpEncoder {
      * @return the complete file
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
-     * @see #encode(Picture, BmpEncoderOptions)
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #encode(Picture, BmpEncoderOptions)
      */
     public static byte[] encode(Picture picture) throws IOException, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {
