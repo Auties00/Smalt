@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
@@ -77,11 +78,11 @@ class H264SeiTest {
                 "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
     }
 
-    static List<VideoFrame> decode(byte[] stream, H264DecoderOptions options, List<byte[]> samples) {
+    static List<VideoFrame> decode(byte[] stream, H264DecoderOptions options, List<byte[]> samples) throws Exception {
         var frames = new ArrayList<VideoFrame>();
         var track = H264TestStreams.track(Optional.empty(), Optional.empty());
         try (var decoder = new H264Decoder(track, options)) {
-            java.util.function.Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 frames.add(frame);
                 samples.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
             };
@@ -127,7 +128,7 @@ class H264SeiTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SeiTest#grainCases")
         @DisplayName("matches ffmpeg's RDD 5 renderer")
-        void ffmpeg(GrainCase c) {
+        void ffmpeg(GrainCase c) throws Exception {
             var clean = Fixtures.read(x264(c.size(), c.frames(), c.options()));
             var stream = SeiWriter.insert(clean, false, false, picture -> List.of(grainSei(0)));
             var reference = ffmpegDecode(write("grain-" + c.name().hashCode() + ".264", stream));
@@ -145,7 +146,7 @@ class H264SeiTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p10le", "yuv422p", "yuv422p10le", "yuv444p", "yuv444p10le", "gray", "gray10le"})
         @DisplayName("renders the other chroma formats and bit depths on each frame with its picture order offset")
-        void formats(String pixelFormat) {
+        void formats(String pixelFormat) throws Exception {
             var clean = Fixtures.read(Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=25"),
                     List.of("-vf", "noise=alls=30:allf=t,format=" + pixelFormat, "-frames:v", "4", "-c:v", "libx264",
                             "-bf", "0", "-g", "100", "-f", "h264")));
@@ -157,9 +158,9 @@ class H264SeiTest {
             var track = H264TestStreams.track(Optional.empty(), Optional.empty());
             try (var decoder = new H264Decoder(track, options.toBuilder().filmGrain(false).build())) {
                 // one IDR picture and P pictures in output order, picture order counts 0, 2, 4 and 6
-                java.util.function.Consumer<VideoFrame> sink = frame -> expected.add(
+                Throwing.Consumer<VideoFrame> sink = frame -> expected.add(
                         SeiWriter.grained(frame.picture(), params, 2 * plain.size()));
-                java.util.function.Consumer<VideoFrame> counting = frame -> {
+                Throwing.Consumer<VideoFrame> counting = frame -> {
                     sink.accept(frame);
                     plain.add(frame);
                 };
@@ -171,7 +172,7 @@ class H264SeiTest {
             var samples = new ArrayList<byte[]>();
             var track2 = H264TestStreams.track(Optional.empty(), Optional.empty());
             try (var decoder = new H264Decoder(track2, options)) {
-                java.util.function.Consumer<VideoFrame> sink = frame -> samples.add(SeiWriter.raw(frame.picture()));
+                Throwing.Consumer<VideoFrame> sink = frame -> samples.add(SeiWriter.raw(frame.picture()));
                 for (var packet : H264DifferentialTest.annexBPackets(stream)) {
                     Codecs.decode(decoder, packet, sink);
                 }
@@ -199,7 +200,7 @@ class H264SeiTest {
 
         @Test
         @DisplayName("is left out when the option is clear")
-        void disabled() {
+        void disabled() throws Exception {
             var clean = Fixtures.read(x264("176x144", 6, List.of("-bf", "2")));
             var stream = SeiWriter.insert(clean, false, false, picture -> List.of(grainSei(0)));
             var reference = ffmpegDecode(write("grain-plain.264", clean));
@@ -210,7 +211,7 @@ class H264SeiTest {
 
         @Test
         @DisplayName("a message with a repetition period persists in output order until a cancel or an IDR picture")
-        void persistence() {
+        void persistence() throws Exception {
             var clean = Fixtures.read(x264("176x144", 16, List.of("-bf", "2", "-g", "12", "-sc_threshold", "0")));
             // a lasting message on picture 0 (in decoding order) ends at the cancel on picture 5; the IDR picture 12
             // starts a sequence whose picture 13 carries a lasting message
@@ -255,7 +256,7 @@ class H264SeiTest {
         @ParameterizedTest(name = "frame packing type {0}")
         @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7})
         @DisplayName("x264's frame packing arrangement reaches every frame")
-        void framePacking(int type) {
+        void framePacking(int type) throws Exception {
             var stream = Fixtures.read(x264("96x96", 6, List.of("-bf", "2", "-x264-params", "frame-packing=" + type)));
             var frames = decode(stream, H264DecoderOptions.defaults(), new ArrayList<>());
             assertEquals(6, frames.size());
@@ -277,7 +278,7 @@ class H264SeiTest {
 
         @Test
         @DisplayName("h264_metadata's display orientation reaches every frame")
-        void displayOrientation() {
+        void displayOrientation() throws Exception {
             var source = x264("96x64", 5, List.of("-bf", "2"));
             var arguments = List.of("-i", source.toString(), "-c", "copy", "-bsf:v",
                     "h264_metadata=display_orientation=insert:rotate=90:flip=horizontal", "-f", "h264");
@@ -294,7 +295,7 @@ class H264SeiTest {
 
         @Test
         @DisplayName("an alternative transfer characteristics message replaces the VUI transfer")
-        void alternativeTransfer() {
+        void alternativeTransfer() throws Exception {
             var options = "colorprim=bt2020:transfer=bt2020-10:colormatrix=bt2020nc";
             var hlg = decode(Fixtures.read(x264("64x64", 3, List.of("-x264-params",
                     options + ":alternative-transfer=arib-std-b67"))), H264DecoderOptions.defaults(), new ArrayList<>());
@@ -308,7 +309,7 @@ class H264SeiTest {
 
         @Test
         @DisplayName("the preferred transfer lasts until an IDR picture whose access unit does not repeat it")
-        void alternativeTransferSequence() {
+        void alternativeTransferSequence() throws Exception {
             var options = "colorprim=bt2020:transfer=bt2020-10:colormatrix=bt2020nc";
             var hlg = Fixtures.read(x264("64x64", 3, List.of("-bf", "0", "-x264-params",
                     options + ":alternative-transfer=arib-std-b67")));
@@ -327,7 +328,7 @@ class H264SeiTest {
 
         @Test
         @DisplayName("x264's picture timing of interlaced frames gives the scan of the pic_struct ffmpeg traces")
-        void interlaced() {
+        void interlaced() throws Exception {
             // without B frames the output order is the decoding order the trace lists the messages in; x264 writes
             // pic_struct 3 (top field first) while its field order counts put the bottom field first, and
             // pic_struct, which states the display, wins
@@ -423,7 +424,7 @@ class H264SeiTest {
         @ParameterizedTest(name = "delays of {0} bits")
         @ValueSource(ints = {0, 7, 24})
         @DisplayName("pic_struct gives the scan, the repeated fields and the duration ffprobe reports")
-        void picStruct(int delayLength) {
+        void picStruct(int delayLength) throws Exception {
             int[] picStructs = {0, 3, 4, 5, 6, 7, 8, 1, 2};
             var stream = stream(picStructs, delayLength);
             var frames = decode(stream, H264DecoderOptions.defaults(), new ArrayList<>());
@@ -448,11 +449,11 @@ class H264SeiTest {
 
         @Test
         @DisplayName("a packet duration is kept whatever pic_struct says")
-        void packetDuration() {
+        void packetDuration() throws Exception {
             var stream = stream(new int[]{7, 8}, 0);
             var track = H264TestStreams.track(Optional.empty(), Optional.of(new Rational(25, 1)));
             var frames = new ArrayList<VideoFrame>();
-            java.util.function.Consumer<VideoFrame> sink = frames::add;
+            Throwing.Consumer<VideoFrame> sink = frames::add;
             try (var decoder = new H264Decoder(track)) {
                 var payloads = new ArrayList<byte[]>();
                 for (var unit : H264TestStreams.accessUnits(H264TestStreams.nalUnits(stream))) {
@@ -473,7 +474,7 @@ class H264SeiTest {
 
     @Test
     @DisplayName("the SEI messages of every frame packing and display orientation stream decode the same frames")
-    void samplesUnchanged() {
+    void samplesUnchanged() throws Exception {
         var clean = Fixtures.read(x264("96x64", 4, List.of("-bf", "1")));
         var annotated = SeiWriter.insert(clean, false, false, picture -> List.of(
                 SeiWriter.nal(false, 45, SeiWriter.framePacking(false, 1, 4, false, 1, false, false, false, false,

@@ -29,7 +29,7 @@ public final class Eac3ToolStreams {
      * @param name one of {@link #NAMES}
      * @return the raw E-AC-3 stream
      */
-    public static byte[] stream(String name) {
+    public static byte[] stream(String name) throws Exception {
         return switch (name) {
             case "surround-7.1.4" -> surround();
             case "stereo-coupled" -> stereo();
@@ -53,7 +53,7 @@ public final class Eac3ToolStreams {
         return new AudioBuffer(layout, 48000, planes, frames);
     }
 
-    private static byte[] surround() {
+    private static byte[] surround() throws Exception {
         var layout = new ChannelLayout(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER,
                 Speaker.LOW_FREQUENCY, Speaker.BACK_LEFT, Speaker.BACK_RIGHT, Speaker.SIDE_LEFT, Speaker.SIDE_RIGHT,
                 Speaker.TOP_FRONT_LEFT, Speaker.TOP_FRONT_RIGHT, Speaker.TOP_BACK_LEFT, Speaker.TOP_BACK_RIGHT));
@@ -68,7 +68,7 @@ public final class Eac3ToolStreams {
         return Ac3EncoderTest.concatenate(Eac3EncoderTest.encode(options, onsets(layout, 9600)));
     }
 
-    private static byte[] stereo() {
+    private static byte[] stereo() throws Exception {
         var options = Eac3EncoderOptions.defaults().toBuilder().bitrate(96000).blocksPerFrame(3).spectralExtension(false)
                 .enhancedCoupling(true).preNoiseProcessing(true).blockSwitching(false)
                 .metadata(Ac3Metadata.builder().surroundMode(Ac3Indication.ENCODED).headphoneMode(Ac3Indication.NOT_ENCODED)

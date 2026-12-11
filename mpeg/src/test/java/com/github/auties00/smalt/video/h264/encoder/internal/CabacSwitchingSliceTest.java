@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -173,7 +174,7 @@ class CabacSwitchingSliceTest {
         }));
     }
 
-    private static List<byte[]> decode(byte[] picture) {
+    private static List<byte[]> decode(byte[] picture) throws Exception {
         var stream = new ByteArrayOutputStream();
         for (var nal : List.of(sps(), pps(0, false), pps(1, true), idr(), picture)) {
             stream.writeBytes(startCode(nal));
@@ -181,7 +182,7 @@ class CabacSwitchingSliceTest {
         var frames = new ArrayList<byte[]>();
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).build();
         try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().threads(1).build())) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 var p = (YuvPicture) frame.picture();
                 var samples = new byte[32 * 32 + 2 * 16 * 16];
                 for (var y = 0; y < 32; y++) {
@@ -202,7 +203,7 @@ class CabacSwitchingSliceTest {
 
     @Test
     @DisplayName("an SI picture with SI and I_NxN macroblocks decodes as its CAVLC coding")
-    void si() {
+    void si() throws Exception {
         var cavlc = decode(cavlcSi());
         var cabac = decode(cabacSi());
         assertEquals(2, cavlc.size());
@@ -214,7 +215,7 @@ class CabacSwitchingSliceTest {
     @ParameterizedTest(name = "sp_for_switch_flag {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("an SP picture of P_Skip macroblocks decodes as its CAVLC coding")
-    void sp(boolean switching) {
+    void sp(boolean switching) throws Exception {
         var cavlc = decode(cavlcSp(switching));
         var cabac = decode(cabacSp(switching));
         assertEquals(2, cavlc.size());

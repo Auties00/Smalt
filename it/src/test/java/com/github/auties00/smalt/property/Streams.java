@@ -20,6 +20,7 @@ import com.github.auties00.smalt.video.VideoEncoderOptions;
 import com.github.auties00.smalt.video.VideoEncoders;
 import com.github.auties00.smalt.video.VideoFrame;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,7 +92,7 @@ public final class Streams {
      * @return the track (id 1) and its packets
      */
     public static Encoded video(Codec codec, int width, int height, int frames,
-                                UnaryOperator<VideoEncoderOptions.Builder> options) {
+                                UnaryOperator<VideoEncoderOptions.Builder> options) throws Exception {
         var builder = VideoEncoderOptions.builder().size(width, height).frameRate(FRAME_RATE).keyframeInterval(10)
                 .bitrate(Math.max(200_000L, 4L * width * height));
         var packets = new ArrayList<Packet>();
@@ -155,7 +156,7 @@ public final class Streams {
      * @return the track (id 2) and its packets
      */
     public static Encoded audio(Codec codec, ChannelLayout layout, int sampleRate, int frames,
-                                UnaryOperator<AudioEncoderOptions.Builder> options) {
+                                UnaryOperator<AudioEncoderOptions.Builder> options) throws Exception {
         var planes = samples(layout, sampleRate, frames, 16, 11);
         var packets = new ArrayList<Packet>();
         var builder = AudioEncoderOptions.builder().format(sampleRate, layout);
@@ -191,7 +192,7 @@ public final class Streams {
      * @param id the id to give the track and its packets
      * @return the track and its packets
      */
-    public static Encoded demuxed(Path file, Codec codec, int id) {
+    public static Encoded demuxed(Path file, Codec codec, int id) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = demuxer.tracks().stream().filter(candidate -> candidate.codec() == codec).findFirst()
                     .orElseThrow(() -> new AssertionError(file + " has no " + codec + " track"));

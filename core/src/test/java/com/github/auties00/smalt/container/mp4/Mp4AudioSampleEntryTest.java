@@ -6,6 +6,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -166,7 +167,7 @@ class Mp4AudioSampleEntryTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("describes the codec, layout, rate, sample size and configuration of the entry")
-    void entry(Case c) {
+    void entry(Case c) throws IOException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(file(c.entry(), 44100)))) {
             var track = assertInstanceOf(AudioTrack.class, demuxer.tracks().getFirst());
             assertEquals(c.codec(), track.codec(), "codec");
@@ -199,7 +200,7 @@ class Mp4AudioSampleEntryTest {
 
     @Test
     @DisplayName("reports no layout for an entry without channels")
-    void noChannels() {
+    void noChannels() throws IOException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(file(entry("sowt", 0, 16, 8000), 8000)))) {
             var track = assertInstanceOf(AudioTrack.class, demuxer.tracks().getFirst());
             assertEquals(Optional.empty(), track.layout());

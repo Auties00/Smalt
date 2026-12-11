@@ -68,14 +68,14 @@ class CafAmbisonicAppleTest {
             "HOA_ACN_N3D, 4, 1, N3D",
             "HOA_ACN_N3D, 25, 4, N3D"})
     @DisplayName("Core Audio's higher-order ambisonics tag is read, and written back identically")
-    void hoaTag(String tag, int channels, int order, Ambisonics.Normalization normalization) throws IOException {
+    void hoaTag(String tag, int channels, int order, Ambisonics.Normalization normalization) throws Exception {
         var expected = ChannelLayout.ofAmbisonics(Ambisonics.of(order, normalization));
         readAndWriteBack(tag, channels, expected, (tag.endsWith("SN3D") ? 190 : 191) << 16 | channels);
     }
 
     @Test
     @DisplayName("Core Audio's B-format tag is read as Furse-Malham W X Y Z, and written back identically")
-    void bFormatTag() throws IOException {
+    void bFormatTag() throws Exception {
         readAndWriteBack("Ambisonic_B_Format", 4, ChannelLayout.ofAmbisonics(Ambisonics.ofFurseMalham(4)),
                 107 << 16 | 4);
     }
@@ -85,7 +85,7 @@ class CafAmbisonicAppleTest {
             "SN3D, HOA_ACN_SN3D",
             "N3D, HOA_ACN_N3D"})
     @DisplayName("Core Audio reorders channels labelled with their HOA components to the ACN order of the tag")
-    void hoaLabels(Ambisonics.Normalization normalization, String tag) throws IOException {
+    void hoaLabels(Ambisonics.Normalization normalization, String tag) throws Exception {
         var components = List.of(3, 0, 2, 1);
         var layout = ChannelLayout.ofAmbisonics(new Ambisonics(normalization, components));
         var smalt = writeCaf("labels-" + normalization, layout);
@@ -96,7 +96,7 @@ class CafAmbisonicAppleTest {
 
     @Test
     @DisplayName("Core Audio reorders channels labelled with the B-format labels to W X Y Z")
-    void bFormatLabels() throws IOException {
+    void bFormatLabels() throws Exception {
         // Furse-Malham Y Z X W, in ACN numbers
         var components = List.of(1, 2, 3, 0);
         var layout = ChannelLayout.ofAmbisonics(new Ambisonics(Ambisonics.Normalization.FUMA, components));
@@ -108,7 +108,7 @@ class CafAmbisonicAppleTest {
 
     @Test
     @DisplayName("Core Audio reads the higher-order ambisonics tag of Smalt's QuickTime file")
-    void quickTime() throws IOException {
+    void quickTime() throws Exception {
         var layout = ChannelLayout.ofAmbisonics(Ambisonics.of(1, Ambisonics.Normalization.N3D));
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(RATE)).sampleRate(RATE)
                 .layout(layout).duration(FRAMES).build();
@@ -129,7 +129,7 @@ class CafAmbisonicAppleTest {
      * Checks that a file Core Audio writes with a layout tag reads with the expected layout and samples, and that
      * Smalt writes the same {@code chan} chunk again.
      */
-    private void readAndWriteBack(String tag, int channels, ChannelLayout expected, int tagValue) throws IOException {
+    private void readAndWriteBack(String tag, int channels, ChannelLayout expected, int tagValue) throws Exception {
         var source = Files.write(directory.resolve("source.wav"), wav(channels));
         var apple = directory.resolve("apple.caf");
         run(List.of("-f", "caff", "-d", "LEI16", "-l", tag, source.toString(), apple.toString()));
@@ -151,7 +151,7 @@ class CafAmbisonicAppleTest {
      * Checks that Core Audio, converting a file to a layout tag, moves the channel of each component to the tag's
      * position.
      */
-    private void assertReordered(Path smalt, String tag, List<Integer> components) throws IOException {
+    private void assertReordered(Path smalt, String tag, List<Integer> components) throws Exception {
         var converted = directory.resolve(tag + ".caf");
         run(List.of("-f", "caff", "-d", "LEI16", "-l", tag, smalt.toString(), converted.toString()));
         var output = ContainerProbe.demux(converted, CafDemuxer::new);
@@ -171,7 +171,7 @@ class CafAmbisonicAppleTest {
         }
     }
 
-    private Path writeCaf(String name, ChannelLayout layout) throws IOException {
+    private Path writeCaf(String name, ChannelLayout layout) throws Exception {
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(RATE)).sampleRate(RATE)
                 .layout(layout).duration(FRAMES).build();
         var packet = new Packet(1, pcm(layout.channels()), 0, 0, FRAMES, true);

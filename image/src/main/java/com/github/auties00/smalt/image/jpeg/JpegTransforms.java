@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -92,6 +93,7 @@ public final class JpegTransforms {
      * @throws IllegalArgumentException if the crop region neither fits the transformed image nor
      * extends it as {@link JpegTransformOptions#crop()} allows, or the wipe region or the dropped
      * image does not fit the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source or the dropped image is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source or the dropped image uses a coding feature
      * the lossless transforms lack (a lossless frame), if
@@ -101,13 +103,14 @@ public final class JpegTransforms {
      * image that is not YCbCr or gray, or if the dropped image's precision or sampling differs from the
      * source's
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] transform(MediaSource source, JpegTransformOptions options) throws MediaException {
+    public static byte[] transform(MediaSource source, JpegTransformOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformedExceptArguments(WHAT, () -> JpegTranscoder.transcode(
+            return Guards.readingExceptArguments(WHAT, () -> JpegTranscoder.transcode(
                     SourceBytes.readAll(source, options.limits(), true), options));
         }
     }
@@ -127,11 +130,12 @@ public final class JpegTransforms {
      * @throws MediaException.Unsupported if the source or the dropped image uses an unsupported coding
      * feature, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source or writing the sink fails
+     * @throws IOException if reading the source or writing the sink fails
      * @see #transform(MediaSource, JpegTransformOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void transform(MediaSource source, MediaSink sink, JpegTransformOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(transform(source, options));
     }
@@ -144,12 +148,14 @@ public final class JpegTransforms {
      * @param degrees the angle; negative angles rotate counter-clockwise
      * @return the rotated JPEG file
      * @throws IllegalArgumentException if {@code degrees} is not a multiple of 90
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] rotate(MediaSource source, int degrees) throws MediaException {
+    public static byte[] rotate(MediaSource source, int degrees) throws IOException, MediaException,
+            InterruptedException {
         if (degrees % 90 != 0) {
             throw new IllegalArgumentException("rotation " + degrees + " is not a multiple of 90 degrees");
         }
@@ -161,12 +167,13 @@ public final class JpegTransforms {
      *
      * @param source the JPEG file
      * @return the mirrored JPEG file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] flipHorizontal(MediaSource source) throws MediaException {
+    public static byte[] flipHorizontal(MediaSource source) throws IOException, MediaException, InterruptedException {
         return transform(source, JpegTransformOptions.of(Orientation.FLIP_HORIZONTAL));
     }
 
@@ -175,12 +182,13 @@ public final class JpegTransforms {
      *
      * @param source the JPEG file
      * @return the mirrored JPEG file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] flipVertical(MediaSource source) throws MediaException {
+    public static byte[] flipVertical(MediaSource source) throws IOException, MediaException, InterruptedException {
         return transform(source, JpegTransformOptions.of(Orientation.FLIP_VERTICAL));
     }
 
@@ -196,12 +204,14 @@ public final class JpegTransforms {
      * @param crop the region to keep
      * @return the cropped JPEG file
      * @throws IllegalArgumentException if the region neither fits the image nor extends it
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] crop(MediaSource source, Region crop) throws MediaException {
+    public static byte[] crop(MediaSource source, Region crop) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(crop, "crop");
         return transform(source, JpegTransformOptions.builder().crop(crop).build());
     }
@@ -219,10 +229,12 @@ public final class JpegTransforms {
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see JpegTransformOptions#wipe()
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] wipe(MediaSource source, Region region) throws MediaException {
+    public static byte[] wipe(MediaSource source, Region region) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(region, "region");
         return transform(source, JpegTransformOptions.builder().wipe(region).build());
     }
@@ -245,10 +257,12 @@ public final class JpegTransforms {
      * @throws MediaException.Unsupported if either uses an unsupported coding feature, or the image's
      * precision or sampling differs from the source's
      * @throws MediaException.LimitExceeded if an image or an input exceeds the limits
-     * @throws MediaException.Io if reading the source or the image fails
+     * @throws IOException if reading the source or the image fails
      * @see JpegTransformOptions#dropImage()
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] drop(MediaSource source, MediaSource image, int x, int y) throws MediaException {
+    public static byte[] drop(MediaSource source, MediaSource image, int x, int y) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(image, "image");
         var bytes = SourceBytes.readAll(image, JpegTransformOptions.defaults().limits(), true);
         return transform(source, JpegTransformOptions.builder().drop(bytes, x, y).build());
@@ -260,13 +274,14 @@ public final class JpegTransforms {
      *
      * @param source the JPEG file
      * @return the grayscale JPEG file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source is not YCbCr or gray, or uses an unsupported
      * coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] grayscale(MediaSource source) throws MediaException {
+    public static byte[] grayscale(MediaSource source) throws IOException, MediaException, InterruptedException {
         return transform(source, JpegTransformOptions.builder().grayscale(true).build());
     }
 
@@ -276,12 +291,13 @@ public final class JpegTransforms {
      *
      * @param source the JPEG file
      * @return the progressive JPEG file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] progressive(MediaSource source) throws MediaException {
+    public static byte[] progressive(MediaSource source) throws IOException, MediaException, InterruptedException {
         return transform(source, JpegTransformOptions.builder().progressive(true).build());
     }
 
@@ -292,12 +308,13 @@ public final class JpegTransforms {
      * @apiNote This also shrinks a sequential file written with the standard tables.
      * @param source the JPEG file
      * @return the sequential JPEG file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] sequential(MediaSource source) throws MediaException {
+    public static byte[] sequential(MediaSource source) throws IOException, MediaException, InterruptedException {
         return transform(source, JpegTransformOptions.defaults());
     }
 
@@ -311,12 +328,13 @@ public final class JpegTransforms {
      *
      * @param source the JPEG file
      * @return the upright JPEG file
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] autoOrient(MediaSource source) throws MediaException {
+    public static byte[] autoOrient(MediaSource source) throws IOException, MediaException, InterruptedException {
         return autoOrient(source, JpegTransformOptions.defaults());
     }
 
@@ -335,17 +353,19 @@ public final class JpegTransforms {
      * it as {@link JpegTransformOptions#crop()} allows (which no image that needs a transform
      * allows), the wipe region or the dropped image does not fit it, or the options wipe or drop into
      * an image that is not upright
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source or the dropped image is not a valid JPEG stream
      * @throws MediaException.Unsupported if the source or the dropped image uses an unsupported coding
      * feature, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] autoOrient(MediaSource source, JpegTransformOptions options) throws MediaException {
+    public static byte[] autoOrient(MediaSource source, JpegTransformOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformedExceptArguments(WHAT, () -> JpegTranscoder.autoOrient(
+            return Guards.readingExceptArguments(WHAT, () -> JpegTranscoder.autoOrient(
                     SourceBytes.readAll(source, options.limits(), true), options));
         }
     }

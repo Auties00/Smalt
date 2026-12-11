@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.tiff.internal.SampleConverter;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,7 @@ class TiffSampleVariantsTest {
         @ParameterizedTest(name = "{0}, little-endian {1}")
         @CsvSource({"5 6 5, true", "5 6 5, false", "4 4 4 4, true", "2 3 3, false", "1 7 8, true"})
         @DisplayName("narrow samples pack high-order bit first and scale to 8 bits on their own")
-        void narrow(String spec, boolean little) {
+        void narrow(String spec, boolean little) throws IOException, InterruptedException {
             var widths = java.util.Arrays.stream(spec.split(" ")).mapToInt(Integer::parseInt).toArray();
             var samples = widths.length;
             var values = random(WIDTH * HEIGHT * samples, widths, spec.hashCode());
@@ -86,7 +87,7 @@ class TiffSampleVariantsTest {
 
         @Test
         @DisplayName("wider samples scale to 16 bits, signed ones offset first, in strips, planes and the predictor")
-        void wide() {
+        void wide() throws IOException, InterruptedException {
             int[] widths = {8, 16, 8, 16};
             var values = random(WIDTH * HEIGHT * 4, widths, 3);
             var interleaved = TiffFiles.packMixed(values, WIDTH, HEIGHT, widths, true);
@@ -137,7 +138,7 @@ class TiffSampleVariantsTest {
 
         @Test
         @DisplayName("channel pictures keep extra samples of other sizes, and floating-point sizes may differ")
-        void channelsAndFloats() {
+        void channelsAndFloats() throws IOException, InterruptedException {
             int[] widths = {12, 12, 12, 16};
             var values = random(WIDTH * HEIGHT * 4, widths, 4);
             var file = TiffFiles.of(WIDTH, HEIGHT, 4, 8).bits(widths).extra(0)
@@ -198,7 +199,7 @@ class TiffSampleVariantsTest {
         @ParameterizedTest(name = "{0}-bit parts")
         @ValueSource(ints = {8, 16, 32})
         @DisplayName("complex integers decode to their magnitude, clamped and scaled from the part's signed range")
-        void integers(int half) {
+        void integers(int half) throws IOException, InterruptedException {
             var random = new Random(half);
             var count = WIDTH * HEIGHT;
             var parts = new long[count * 2];
@@ -234,7 +235,7 @@ class TiffSampleVariantsTest {
         @ParameterizedTest(name = "{0}-bit parts")
         @ValueSource(ints = {16, 32, 64})
         @DisplayName("complex floating point decodes to its magnitude, unscaled in channel pictures")
-        void floats(int half) {
+        void floats(int half) throws IOException, InterruptedException {
             var random = new Random(half);
             var count = WIDTH * HEIGHT;
             var buffer = ByteBuffer.allocate(count * half / 4).order(ByteOrder.BIG_ENDIAN);
@@ -270,7 +271,7 @@ class TiffSampleVariantsTest {
 
         @Test
         @DisplayName("the horizontal predictor works on whole complex samples")
-        void predictor() {
+        void predictor() throws IOException, InterruptedException {
             var random = new Random(9);
             var count = WIDTH * HEIGHT;
             var raw = new byte[count * 4];
@@ -343,7 +344,7 @@ class TiffSampleVariantsTest {
         @ParameterizedTest(name = "predictor {0}")
         @ValueSource(ints = {1, 3})
         @DisplayName("decodes 24-bit floating-point pages, with the floating-point predictor")
-        void pages(int predictor) {
+        void pages(int predictor) throws IOException, InterruptedException {
             var random = new Random(predictor);
             var count = WIDTH * HEIGHT * 2;
             var patterns = new int[count];
@@ -400,14 +401,14 @@ class TiffSampleVariantsTest {
                     .data(TiffFiles.pack(codes, WIDTH, HEIGHT, 3, 16, true)).bytes();
         }
 
-        static byte[] decode(byte[] file) {
+        static byte[] decode(byte[] file) throws IOException, InterruptedException {
             return RasterTesting.tight((RgbaPicture) TiffDecoder.decode(MediaSource.of(file)).picture());
         }
 
         @ParameterizedTest(name = "photometric {0}")
         @ValueSource(ints = {8, 9, 10})
         @DisplayName("floating-point L*, a* and b* render as their 16-bit codes")
-        void floats(int photometric) {
+        void floats(int photometric) throws IOException, InterruptedException {
             var codes = TiffFiles.pattern(WIDTH, HEIGHT, 3, 65535, photometric);
             var buffer = ByteBuffer.allocate(codes.length * 4).order(ByteOrder.LITTLE_ENDIAN);
             for (var i = 0; i < codes.length; i++) {
@@ -436,7 +437,7 @@ class TiffSampleVariantsTest {
         @ParameterizedTest(name = "photometric {0}, {1}-bit")
         @CsvSource({"8, 4", "8, 12", "8, 24", "8, 32", "9, 12", "9, 4", "10, 12", "10, 24"})
         @DisplayName("integer L*a*b* of other depths renders as the equivalent 16-bit codes")
-        void depths(int photometric, int bits) {
+        void depths(int photometric, int bits) throws IOException, InterruptedException {
             var max = (1L << bits) - 1;
             var values = TiffFiles.pattern(WIDTH, HEIGHT, 3, max, bits);
             var codes = new long[values.length];
@@ -459,7 +460,7 @@ class TiffSampleVariantsTest {
 
         @Test
         @DisplayName("an L*a*b* page keeps a floating-point alpha sample")
-        void alpha() {
+        void alpha() throws IOException, InterruptedException {
             var buffer = ByteBuffer.allocate(WIDTH * HEIGHT * 16).order(ByteOrder.LITTLE_ENDIAN);
             var random = new Random(2);
             var alphas = new float[WIDTH * HEIGHT];
@@ -486,7 +487,7 @@ class TiffSampleVariantsTest {
 
     @Test
     @DisplayName("damaged files of these layouts fail only with media exceptions")
-    void damaged() {
+    void damaged() throws IOException, InterruptedException {
         var random = new Random(12);
         var seeds = new byte[][]{
                 TiffFiles.of(9, 5, 3, 8).bits(5, 6, 5).data(new byte[90]).bytes(),

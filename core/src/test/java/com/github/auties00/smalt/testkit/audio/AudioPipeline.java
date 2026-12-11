@@ -7,6 +7,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -54,7 +55,7 @@ public final class AudioPipeline {
     /**
      * Returns every packet of the given track.
      */
-    public static List<Packet> packets(Demuxer demuxer, int trackId) {
+    public static List<Packet> packets(Demuxer demuxer, int trackId) throws IOException, InterruptedException {
         var result = new ArrayList<Packet>();
         Packet packet;
         while ((packet = demuxer.read()) != null) {
@@ -80,7 +81,7 @@ public final class AudioPipeline {
     /**
      * Decodes the first audio track completely.
      */
-    public static Decoded decode(Demuxer demuxer, Function<AudioTrack, AudioDecoder> factory) {
+    public static Decoded decode(Demuxer demuxer, Function<AudioTrack, AudioDecoder> factory) throws Exception {
         var track = firstAudio(demuxer);
         var samples = new FloatList();
         var format = new int[2];
@@ -99,7 +100,7 @@ public final class AudioPipeline {
     /**
      * Decodes a list of packets with a decoder.
      */
-    public static Decoded decode(AudioTrack track, List<Packet> packets, AudioDecoder decoder) {
+    public static Decoded decode(AudioTrack track, List<Packet> packets, AudioDecoder decoder) throws Exception {
         var samples = new FloatList();
         var format = new int[2];
         for (var packet : packets) {

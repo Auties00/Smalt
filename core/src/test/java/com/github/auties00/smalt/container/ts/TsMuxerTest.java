@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -18,6 +19,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -64,11 +66,13 @@ class TsMuxerTest {
     }
 
     /** Remuxes a file into a transport stream with the given muxer. */
-    static byte[] remux(Path input, Function<MediaSink, TsMuxer> factory) {
+    static byte[] remux(Path input, Throwing.Function<MediaSink, TsMuxer> factory) throws Exception {
         try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source)) {
             var sink = MediaSink.memory();
             try (var muxer = factory.apply(sink)) {
-                demuxer.tracks().forEach(muxer::addTrack);
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                     muxer.writePacket(packet);
                 }
@@ -99,7 +103,7 @@ class TsMuxerTest {
     }
 
     /** Returns a transport stream with an AAC tone and an ID3 timed metadata track. */
-    static byte[] id3Stream() {
+    static byte[] id3Stream() throws IOException, InterruptedException {
         var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                 .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000)
                 .layout(com.github.auties00.smalt.audio.ChannelLayout.STEREO).build();
@@ -142,7 +146,7 @@ class TsMuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsMuxerTest#inputs")
         @DisplayName("writes streams ffmpeg decodes without a warning, to the same pictures")
-        void decodes(String name, Path input) {
+        void decodes(String name, Path input) throws Exception {
             var output = TsTesting.save(name.replace(' ', '_') + ".ts", remux(input, TsMuxer::new));
             var warnings = TsTesting.decodeWarnings(TsTesting.ffmpegPath(output));
             assertTrue(warnings.isBlank(), "ffmpeg warnings:\n" + warnings);
@@ -163,7 +167,7 @@ class TsMuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsMuxerTest#inputs")
         @DisplayName("round-trips the payloads and timestamps through the demuxer")
-        void roundTrip(String name, Path input) {
+        void roundTrip(String name, Path input) throws Exception {
             var source = ContainerProbe.demux(input, Containers::openDemuxer);
             var output = TsTesting.demux(remux(input, TsMuxer::new));
             assertEquals(source.tracks().size(), output.tracks().size());
@@ -196,7 +200,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("gives presentation-only H.264 monotonic decoding times at or below the presentation times")
-        void decodingTimes() {
+        void decodingTimes() throws Exception {
             var input = inputs().filter(arguments -> arguments.get()[0].equals("h264 pts-only mkv")).findFirst().orElseThrow();
             var output = TsTesting.demux(remux((Path) input.get()[1], TsMuxer::new));
             var video = output.tracks().getFirst();
@@ -210,7 +214,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("writes ID3 timed metadata ffprobe recognizes and the demuxer reads back")
-        void id3() {
+        void id3() throws IOException, InterruptedException {
             var bytes = id3Stream();
             var file = TsTesting.save("id3.ts", bytes);
             var probe = ContainerProbe.probe(file);
@@ -234,7 +238,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("repeats the tables every 100 ms and the clock reference at most every 40 ms")
-        void intervals() {
+        void intervals() throws Exception {
             var bytes = remux(input(), TsMuxer::new);
             var packets = TsTesting.packets(bytes, 188, 0);
             var pat = 0;
@@ -263,7 +267,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("maps the timestamp origin, not the first decoding time, to the delay when one is set")
-        void timestampOrigin() {
+        void timestampOrigin() throws IOException, InterruptedException {
             for (var origin : new Long[]{null, 0L, 500_000L}) {
                 var origins = new ArrayList<Long>();
                 for (var startSeconds = 1; startSeconds <= 2; startSeconds++) {
@@ -291,7 +295,7 @@ class TsMuxerTest {
         }
 
         /** Returns a transport stream of 50 AAC frames whose first starts at a time, in 1/48000 s. */
-        private static byte[] aacStream(long start, TsMuxerOptions options) {
+        private static byte[] aacStream(long start, TsMuxerOptions options) throws IOException, InterruptedException {
             var audio = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48_000))
                     .codecConfig(new byte[]{0x11, (byte) 0x90}).sampleRate(48_000)
                     .layout(com.github.auties00.smalt.audio.ChannelLayout.STEREO).build();
@@ -309,7 +313,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("writes M2TS packets with increasing arrival time stamps")
-        void m2ts() {
+        void m2ts() throws Exception {
             var bytes = remux(input(), sink -> new TsMuxer(sink, TsMuxerOptions.m2ts()));
             assertEquals(0, bytes.length % 192);
             var previous = -1L;
@@ -330,7 +334,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("pads to a constant bit rate with null packets and position-based clock references")
-        void constantRate() {
+        void constantRate() throws Exception {
             var rate = 1_500_000L;
             var bytes = remux(input(), sink -> new TsMuxer(sink, TsMuxerOptions.builder().muxRate(rate).build()));
             var packets = TsTesting.packets(bytes, 188, 0);
@@ -360,12 +364,14 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("writes the same bytes to a stream as to memory")
-        void streaming() {
+        void streaming() throws Exception {
             var memory = remux(input(), TsMuxer::new);
             try (var source = MediaSource.of(input()); var demuxer = Containers.openDemuxer(source)) {
                 var stream = new ByteArrayOutputStream();
                 try (var sink = MediaSink.of(stream); var muxer = new TsMuxer(sink)) {
-                    demuxer.tracks().forEach(muxer::addTrack);
+                    for (var element : demuxer.tracks()) {
+                        muxer.addTrack(element);
+                    }
                     for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                         muxer.writePacket(packet);
                     }
@@ -377,7 +383,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("cuts key-frame-aligned segments that each open with the program tables")
-        void segments() {
+        void segments() throws IOException, InterruptedException {
             var input = TsTesting.av("mp4", 7, List.of("-c:v", "libx264", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
                     "-c:a", "aac"));
             var segments = new ArrayList<Segment>();
@@ -413,7 +419,9 @@ class TsMuxerTest {
                         }
                     };
                 }, TsMuxerOptions.builder().segmentMicros(2_000_000).build());
-                demuxer.tracks().forEach(muxer::addTrack);
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                     muxer.writePacket(packet);
                 }
@@ -449,7 +457,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("rejects codecs, configurations and calls it cannot honor")
-        void rejects() {
+        void rejects() throws IOException, InterruptedException {
             var muxer = new TsMuxer(MediaSink.memory());
             assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(VideoTrack.builder().id(5).codec(Codec.VP9)
                     .timeBase(Rational.timeBaseOf(90_000)).build()));
@@ -492,7 +500,7 @@ class TsMuxerTest {
     class Registration {
         @Test
         @DisplayName("is the muxer the container registry creates for transport streams")
-        void registry() {
+        void registry() throws IOException {
             assertTrue(Containers.isMuxable(ContainerFormat.MPEG_TS, Codec.H264));
             assertFalse(Containers.isMuxable(ContainerFormat.MPEG_TS, Codec.VP9));
             assertInstanceOf(TsMuxer.class, Containers.openMuxer(ContainerFormat.MPEG_TS, MediaSink.memory()));
@@ -500,7 +508,7 @@ class TsMuxerTest {
 
         @Test
         @DisplayName("is the transcode output for .ts files, copying H.264 and AAC")
-        void transcode() {
+        void transcode() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             assertEquals(OutputContainer.MPEG_TS, OutputContainer.forFileName("clip.ts").orElseThrow());
             var input = TsTesting.av("mp4", 2, List.of("-c:v", "libx264", "-c:a", "aac"));

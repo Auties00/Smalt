@@ -5,6 +5,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffTypes;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -146,10 +147,12 @@ public final class TiffDirectory {
      *
      * @param index the entry index
      * @return the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the values are truncated or out of bounds
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] raw(int index) {
+    public byte[] raw(int index) throws IOException, InterruptedException {
         return ifd.value(index, file.limits());
     }
 
@@ -158,10 +161,12 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the bytes in the file's byte order, or {@code null} when the tag is absent
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the values are truncated or out of bounds
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] bytes(int tag) {
+    public byte[] bytes(int tag) throws IOException, InterruptedException {
         var index = find(tag);
         return index < 0 ? null : raw(index);
     }
@@ -171,10 +176,12 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the values, or {@code null} when the tag is absent
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag has a non-integer type or truncated values
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long[] longs(int tag) {
+    public long[] longs(int tag) throws IOException, InterruptedException {
         var index = find(tag);
         if (index < 0) {
             return null;
@@ -189,9 +196,11 @@ public final class TiffDirectory {
      * @param tag the tag number
      * @param fallback the value returned when the tag is absent or has no values
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag has a non-integer type or truncated values
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long longValue(int tag, long fallback) {
+    public long longValue(int tag, long fallback) throws IOException, InterruptedException {
         var index = find(tag);
         if (index < 0 || valueCount(index) == 0) {
             return fallback;
@@ -204,10 +213,12 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the values, or {@code null} when the tag is absent
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag has a non-numeric type or truncated values
      * @throws MediaException.LimitExceeded if the values exceed the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public double[] doubles(int tag) {
+    public double[] doubles(int tag) throws IOException, InterruptedException {
         var index = find(tag);
         if (index < 0) {
             return null;
@@ -234,9 +245,11 @@ public final class TiffDirectory {
      * @param tag the tag number
      * @param fallback the value returned when the tag is absent or has no values
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag has a non-numeric type or truncated values
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public double doubleValue(int tag, double fallback) {
+    public double doubleValue(int tag, double fallback) throws IOException, InterruptedException {
         var values = doubles(tag);
         return values == null || values.length == 0 ? fallback : values[0];
     }
@@ -246,9 +259,11 @@ public final class TiffDirectory {
      *
      * @param tag the tag number
      * @return the text decoded as UTF-8, or {@code null} when the tag is absent or not text
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the values are truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public String string(int tag) {
+    public String string(int tag) throws IOException, InterruptedException {
         var index = find(tag);
         if (index < 0 || (type(index) != TiffTypes.ASCII && type(index) != TiffTypes.BYTE
                 && type(index) != TiffTypes.UNDEFINED)) {

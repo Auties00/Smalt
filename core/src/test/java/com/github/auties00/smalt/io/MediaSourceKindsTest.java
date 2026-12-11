@@ -117,7 +117,7 @@ class MediaSourceKindsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.io.MediaSourceKindsTest#streams")
         @DisplayName("answers random reads exactly as the array does, reading the stream once")
-        void randomReads(String name, long budget, int chunk, boolean known) {
+        void randomReads(String name, long budget, int chunk, boolean known) throws IOException, InterruptedException {
             var data = random(1, 300_000);
             var stream = new CountingStream(data, chunk);
             try (var source = MediaSource.of(stream, known ? data.length : -1, budget(budget, directory))) {
@@ -147,7 +147,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("leaves the caller's stream open and closes the supplier's stream once, opening it lazily")
-        void ownership() {
+        void ownership() throws IOException, InterruptedException {
             var data = random(2, 10_000);
             var given = new CountingStream(data, 1000);
             var source = MediaSource.of(given, data.length);
@@ -176,35 +176,35 @@ class MediaSourceKindsTest {
         }
 
         @Test
-        @DisplayName("maps a supplier failure to MediaException.Io")
+        @DisplayName("maps a supplier failure to IOException")
         void supplierFailure() {
             try (var source = MediaSource.of(() -> {
                 throw new UncheckedIOException(new IOException("no network"));
             }, 10)) {
-                var failure = assertThrows(MediaException.Io.class, () -> source.read(0, new byte[4], 0, 4));
+                var failure = assertThrows(IOException.class, () -> source.read(0, new byte[4], 0, 4));
                 assertEquals("no network", failure.getCause().getMessage());
             }
         }
 
         @Test
-        @DisplayName("reports a stream shorter than its declared length as MediaException.Io caused by EOFException")
-        void truncated() {
+        @DisplayName("reports a stream shorter than its declared length as IOException caused by EOFException")
+        void truncated() throws IOException, InterruptedException {
             var data = random(3, 5000);
             try (var source = MediaSource.of(new CountingStream(data, 512), 8000)) {
                 var head = new byte[5000];
                 source.readFully(0, head, 0, head.length);
                 assertArrayEquals(data, head);
-                var failure = assertThrows(MediaException.Io.class, () -> source.readFully(4000, new byte[2000], 0, 2000));
+                var failure = assertThrows(IOException.class, () -> source.readFully(4000, new byte[2000], 0, 2000));
                 assertInstanceOf(EOFException.class, failure.getCause());
                 assertTrue(failure.getMessage().contains("5000") && failure.getMessage().contains("8000"), failure.getMessage());
-                assertThrows(MediaException.Io.class, () -> source.read(6000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.read(6000, new byte[10], 0, 10));
                 assertEquals(10, source.read(10, new byte[10], 0, 10), "kept bytes stay readable");
             }
         }
 
         @Test
         @DisplayName("never reads past the declared length")
-        void declaredLength() {
+        void declaredLength() throws IOException, InterruptedException {
             var data = random(4, 10_000);
             var stream = new CountingStream(data, 4096);
             try (var source = MediaSource.of(stream, 6000)) {
@@ -216,7 +216,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("ends a stream of unknown length where the stream ends")
-        void unknownLength() {
+        void unknownLength() throws IOException, InterruptedException {
             var data = random(5, 7000);
             try (var source = MediaSource.of(new CountingStream(data, 1000), -1)) {
                 assertEquals(-1, source.size());
@@ -229,14 +229,14 @@ class MediaSourceKindsTest {
         }
 
         @Test
-        @DisplayName("maps a failing stream to MediaException.Io and keeps what it read")
-        void failingStream() {
+        @DisplayName("maps a failing stream to IOException and keeps what it read")
+        void failingStream() throws IOException, InterruptedException {
             var data = random(6, 50_000);
             var stream = new CountingStream(data, 1000);
             stream.failAfter = new IOException("connection reset");
             stream.failPosition = 30_000;
             try (var source = MediaSource.of(stream, data.length, budget(8 << 10, directory))) {
-                var failure = assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[40_000], 0, 40_000));
+                var failure = assertThrows(IOException.class, () -> source.readFully(0, new byte[40_000], 0, 40_000));
                 assertEquals("connection reset", failure.getCause().getMessage());
                 var head = new byte[30_000];
                 source.readFully(0, head, 0, head.length);
@@ -286,7 +286,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("reports as kept exactly the taken ranges that a read below the watermark can still serve")
-        void keeps() {
+        void keeps() throws IOException, InterruptedException {
             var data = random(11, 120_000);
             try (var source = MediaSource.of(new CountingStream(data, 5000), data.length,
                     StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(64 << 10).build())) {
@@ -316,7 +316,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("drops released bytes, fails a read below the watermark and reports kept ranges as local")
-        void watermark() {
+        void watermark() throws IOException, InterruptedException {
             var data = random(9, 200_000);
             try (var source = MediaSource.of(new CountingStream(data, 5000), data.length,
                     StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(32 << 10).build())) {
@@ -336,7 +336,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("reads a whole stream once through a memory-only budget far below its length")
-        void readOnce() {
+        void readOnce() throws IOException, InterruptedException {
             var data = random(10, 1_000_000);
             try (var source = MediaSource.of(new CountingStream(data, 8192), data.length,
                     StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(16 << 10).build())) {
@@ -350,12 +350,12 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("fails a memory-only source at its budget with a MemoryBudgetExceededException")
-        void memoryOnly() {
+        void memoryOnly() throws IOException, InterruptedException {
             var data = random(11, 200_000);
             try (var source = MediaSource.of(new CountingStream(data, 8192), data.length,
                     StreamSourceOptions.memoryOnly().toBuilder().memoryBudget(64 << 10).build())) {
                 source.readFully(0, new byte[60_000], 0, 60_000);
-                var failure = assertThrows(MediaException.Io.class,
+                var failure = assertThrows(IOException.class,
                         () -> source.readFully(0, new byte[150_000], 0, 150_000));
                 var budget = assertInstanceOf(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
                         failure.getCause());
@@ -375,7 +375,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("is created with owner-only permissions, holds no plaintext and is gone after close")
-        void protectedAndEncrypted() throws IOException {
+        void protectedAndEncrypted() throws IOException, InterruptedException {
             var data = random(12, 600_000);
             var source = MediaSource.of(new CountingStream(data, 65_536), data.length, budget(16 << 10, directory));
             source.readFully(data.length - 10, new byte[10], 0, 10);
@@ -401,7 +401,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("is created rw------- on POSIX and encrypts every chunk it holds")
-        void posixAndCipher() throws IOException {
+        void posixAndCipher() throws IOException, InterruptedException {
             var spill = SpillFile.create(directory, 4096, false);
             try {
                 var plain = random(13, 4096);
@@ -433,18 +433,18 @@ class MediaSourceKindsTest {
             stream.failAfter = new IOException("broken pipe");
             stream.failPosition = 300_000;
             var source = MediaSource.of(stream, data.length, budget(16 << 10, directory));
-            assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[data.length], 0, data.length));
+            assertThrows(IOException.class, () -> source.readFully(0, new byte[data.length], 0, data.length));
             source.close();
             assertEmpty(directory);
         }
 
         @Test
-        @DisplayName("reports a spill directory that cannot hold a file as MediaException.Io")
+        @DisplayName("reports a spill directory that cannot hold a file as IOException")
         void unusableDirectory() {
             var data = random(15, 200_000);
             var missing = directory.resolve("missing");
             try (var source = MediaSource.of(new CountingStream(data, 65_536), data.length, budget(16 << 10, missing))) {
-                assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[data.length], 0, data.length));
+                assertThrows(IOException.class, () -> source.readFully(0, new byte[data.length], 0, data.length));
             }
             assertEmpty(directory);
         }
@@ -455,7 +455,7 @@ class MediaSourceKindsTest {
     class Memory {
         @Test
         @DisplayName("reads a heap buffer in place over its array, from position to limit, leaving the buffer unchanged")
-        void heapBuffer() {
+        void heapBuffer() throws IOException, InterruptedException {
             var data = random(20, 1000);
             var buffer = ByteBuffer.wrap(data).slice(100, 500).position(10).limit(310);
             var source = MediaSource.of(buffer);
@@ -470,7 +470,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("reads direct and read-only buffers through their segments")
-        void directBuffers() {
+        void directBuffers() throws IOException, InterruptedException {
             var data = random(21, 1000);
             var direct = ByteBuffer.allocateDirect(1000).put(data).position(200).limit(900);
             var readOnly = ByteBuffer.wrap(data).asReadOnlyBuffer().position(200).limit(900);
@@ -488,7 +488,7 @@ class MediaSourceKindsTest {
 
         @Test
         @DisplayName("reads a heap segment over a byte array in place and a native segment through bulk copies")
-        void segments() {
+        void segments() throws IOException, InterruptedException {
             var data = random(22, 5000);
             var heap = MediaSource.of(MemorySegment.ofArray(data).asSlice(1000, 2000));
             assertInstanceOf(ArrayBacked.class, heap);
@@ -525,7 +525,7 @@ class MediaSourceKindsTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(longs = {1, 2, 3, 4, 5})
         @DisplayName("reads through SourceReader and ReadAheadCache exactly as the array does")
-        void parsers(long seed) {
+        void parsers(long seed) throws IOException, InterruptedException {
             var data = random(seed, 200_000);
             try (var arena = Arena.ofShared()) {
                 var segment = arena.allocate(data.length);
@@ -536,7 +536,7 @@ class MediaSourceKindsTest {
             }
         }
 
-        static List<String> replay(MediaSource source, long seed) {
+        static List<String> replay(MediaSource source, long seed) throws IOException, InterruptedException {
             var random = new SplittableRandom(seed);
             var reader = new SourceReader(source);
             var cache = new ReadAheadCache(source, 8192, 1024);

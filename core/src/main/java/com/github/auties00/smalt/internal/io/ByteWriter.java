@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -84,8 +85,10 @@ public final class ByteWriter {
      * Writes the bytes written so far to a sink at its position.
      *
      * @param sink the destination, written at its position
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void writeTo(MediaSink sink) {
+    public void writeTo(MediaSink sink) throws IOException, InterruptedException {
         sink.write(ByteBuffer.wrap(buffer, 0, size));
     }
 

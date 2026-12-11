@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 
 /**
  * Holds the validated file and bitmap headers of a BMP file, or of one bitmap of an OS/2 bitmap array.
@@ -160,10 +161,12 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      *
      * @param source the input, read from offset zero
      * @return the header
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a header is truncated or holds invalid values
      * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static BmpHeader read(MediaSource source) {
+    public static BmpHeader read(MediaSource source) throws IOException, InterruptedException {
         return read(source, 0);
     }
 
@@ -173,10 +176,12 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @param source the input
      * @param start the file offset of the {@code BM} file header
      * @return the header
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a header is truncated or holds invalid values
      * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static BmpHeader read(MediaSource source, long start) {
+    public static BmpHeader read(MediaSource source, long start) throws IOException, InterruptedException {
         var fixed = new byte[FILE_HEADER + 4];
         if (SourceBytes.readAvailable(source, start, fixed, 0, fixed.length) < fixed.length) {
             throw new MediaException.Malformed("input is too short to be a BMP file");

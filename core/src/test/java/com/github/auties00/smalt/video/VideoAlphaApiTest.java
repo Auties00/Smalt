@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.VideoTranscodeOptions;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -79,7 +80,7 @@ class VideoAlphaApiTest {
 
     @Test
     @DisplayName("a codec without an alpha stream rejects alpha, and only Matroska and WebM store it")
-    void rejections() {
+    void rejections() throws IOException {
         assertTrue(VideoEncoders.isSupported(Codec.RAW_VIDEO));
         assertFalse(VideoEncoders.encodesAlpha(Codec.RAW_VIDEO));
         var options = VideoEncoderOptions.of(16, 16, new Rational(25, 1), 100_000).toBuilder().alpha(true).build();

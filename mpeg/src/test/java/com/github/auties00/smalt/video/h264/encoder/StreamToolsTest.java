@@ -76,7 +76,8 @@ class StreamToolsTest {
         return base.toBuilder().packetFormat(H264PacketFormat.ANNEX_B).lookahead(0).bFrames(0);
     }
 
-    static Run run(int width, int height, H264EncoderOptions options, List<? extends Picture> pictures) {
+    static Run run(int width, int height, H264EncoderOptions options, List<? extends Picture> pictures)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         var reconstructions = new ArrayList<byte[]>();
         var layers = new ArrayList<Integer>();
@@ -130,7 +131,7 @@ class StreamToolsTest {
     }
 
     /** Decodes packets with Smalt, returning every output frame as planar 4:2:0 bytes. */
-    static List<byte[]> decodeSmalt(List<Packet> packets, H264DecoderOptions options) {
+    static List<byte[]> decodeSmalt(List<Packet> packets, H264DecoderOptions options) throws Exception {
         var frames = new ArrayList<byte[]>();
         try (var decoder = new H264Decoder(TRACK, options)) {
             for (var packet : packets) {
@@ -221,7 +222,7 @@ class StreamToolsTest {
         @ParameterizedTest(name = "{0}, {1} slices, {2} threads")
         @MethodSource("fixed")
         @DisplayName("a fixed slice count divides each picture into whole rows, decoded exactly by Smalt and ffmpeg")
-        void fixedCount(H264Profile profile, int slices, int threads) {
+        void fixedCount(H264Profile profile, int slices, int threads) throws Exception {
             var width = 176;
             var height = 144;
             var options = annexB(H264EncoderOptions.forRealtime()).profile(profile).slices(slices).threads(threads)
@@ -251,7 +252,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("the stream does not depend on the thread count")
-        void threadInvariant() {
+        void threadInvariant() throws Exception {
             var options = annexB(H264EncoderOptions.forRealtime()).profile(H264Profile.HIGH).slices(3).build();
             var one = run(320, 240, options, pictures(320, 240, 8, 3));
             var four = run(320, 240, options.toBuilder().threads(4).build(), pictures(320, 240, 8, 3));
@@ -272,7 +273,7 @@ class StreamToolsTest {
         @ParameterizedTest(name = "{0}, at most {1} bytes, {2} slices")
         @MethodSource("limited")
         @DisplayName("every slice NAL unit of more than one macroblock fits the size limit, and the stream decodes exactly")
-        void maxSize(H264Profile profile, int limit, int slices) {
+        void maxSize(H264Profile profile, int limit, int slices) throws Exception {
             var width = 320;
             var height = 240;
             var options = annexB(H264EncoderOptions.forRealtime()).profile(profile).maxSliceBytes(limit)
@@ -317,7 +318,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("slices and a size limit in a stream with B pictures and look-ahead decode alike in Smalt and ffmpeg")
-        void withBFrames() {
+        void withBFrames() throws Exception {
             var width = 320;
             var height = 240;
             var options = H264EncoderOptions.forFile().toBuilder().packetFormat(H264PacketFormat.ANNEX_B).slices(3)
@@ -363,7 +364,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("a limit below the size of one macroblock gives one-macroblock slices that still decode")
-        void tinyLimit() {
+        void tinyLimit() throws Exception {
             var options = annexB(H264EncoderOptions.forRealtime()).maxSliceBytes(64).quality(10)
                     .rateControl(H264RateControl.CONSTANT_QUALITY).build();
             var run = run(64, 48, options, pictures(64, 48, 3, 5));
@@ -377,7 +378,7 @@ class StreamToolsTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"CONSTRAINED_BASELINE", "HIGH"})
         @DisplayName("a decoder that starts at a refresh cycle outputs exact pictures from the cycle's end on")
-        void recovers(String profileName) {
+        void recovers(String profileName) throws Exception {
             var profile = H264Profile.valueOf(profileName);
             var width = 256;
             var height = 128;
@@ -467,7 +468,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("refreshed pictures stay close to the size of a P picture, while an IDR picture is much larger")
-        void evenSizes() {
+        void evenSizes() throws Exception {
             var width = 320;
             var height = 240;
             var options = annexB(H264EncoderOptions.forRealtime()).intraRefresh(10).bitrate(500_000).build();
@@ -480,7 +481,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("in file mode with look-ahead, a scene cut and the key frame interval produce no IDR picture, and the stream decodes")
-        void fileMode() {
+        void fileMode() throws Exception {
             var width = 160;
             var height = 96;
             var options = H264EncoderOptions.forFile().toBuilder().packetFormat(H264PacketFormat.ANNEX_B)
@@ -517,7 +518,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("a key frame request still yields an IDR picture, and refresh restarts after it")
-        void keyframeRequest() {
+        void keyframeRequest() throws Exception {
             var options = annexB(H264EncoderOptions.forRealtime()).intraRefresh(4).build();
             var packets = new ArrayList<Packet>();
             try (var encoder = new H264Encoder(128, 64, options)) {
@@ -553,7 +554,7 @@ class StreamToolsTest {
         @ParameterizedTest(name = "{0} layers, {1}")
         @MethodSource("layouts")
         @DisplayName("each layer and those below decode on their own to exactly the full stream's pictures")
-        void layered(int layers, H264Profile profile, List<Integer> pattern) {
+        void layered(int layers, H264Profile profile, List<Integer> pattern) throws Exception {
             var width = 192;
             var height = 128;
             var options = annexB(H264EncoderOptions.forRealtime()).profile(profile).temporalLayers(layers)
@@ -606,7 +607,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("frames of higher layers are coded coarser and smaller")
-        void layerRates() {
+        void layerRates() throws Exception {
             var options = annexB(H264EncoderOptions.forRealtime()).temporalLayers(3).bitrate(400_000).build();
             var run = run(320, 240, options, pictures(320, 240, 40, 23));
             var sums = new long[3];
@@ -645,7 +646,7 @@ class StreamToolsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("ratios")
         @DisplayName("the sample aspect ratio is written as its Table E-1 index or as Extended_SAR, and Smalt reads it back")
-        void sampleAspectRatio(Rational ratio, Long idc, Long width, Long height) {
+        void sampleAspectRatio(Rational ratio, Long idc, Long width, Long height) throws Exception {
             var options = annexB(H264EncoderOptions.forRealtime()).sampleAspectRatio(ratio).build();
             var run = run(64, 64, options, pictures(64, 64, 2, 1));
             var info = H264StreamInfo.probe(run.packets().getFirst().data());
@@ -661,7 +662,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("the default stream keeps square samples, no chroma location and a variable frame rate")
-        void defaults() {
+        void defaults() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var run = run(64, 64, annexB(H264EncoderOptions.forRealtime()).build(), pictures(64, 64, 2, 1));
             var headers = EncoderHarness.traceHeaders(EncoderHarness.write("vui-defaults.264", run.stream()));
@@ -672,7 +673,7 @@ class StreamToolsTest {
 
         @Test
         @DisplayName("chroma siting, a fixed frame rate and HDR metadata reach the stream and Smalt's decoded frames")
-        void colorExtras() {
+        void colorExtras() throws Exception {
             var display = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.17, 0.797),
                     new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.329), 1000, 0.005);
             var level = new ContentLightLevel(1000, 400);
@@ -739,7 +740,7 @@ class StreamToolsTest {
         @MethodSource("matrices")
         @DisplayName("RGB input converts with the matrix, the VUI names it, and the decoded frames convert back to the input")
         void roundTrip(MatrixCoefficients matrix, ColorRange range, ColorPrimaries primaries,
-                       TransferCharacteristics transfer) {
+                       TransferCharacteristics transfer) throws Exception {
             var color = new ColorInfo(matrix, range, primaries, transfer);
             var width = 96;
             var height = 64;

@@ -40,14 +40,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 @DisplayName("decode and poll contract of the registered decoders")
 class DecoderPullContractTest {
-    static Stream<Codec> videoCodecs() {
-        return Catalog.smaltCodecs().stream()
-                .filter(codec -> Catalog.stream(codec).track() instanceof VideoTrack && VideoDecoders.isSupported(codec));
+    static Stream<Codec> videoCodecs() throws Exception {
+        var codecs = new java.util.ArrayList<Codec>();
+        for (var codec : Catalog.smaltCodecs()) {
+            if (Catalog.stream(codec).track() instanceof VideoTrack && VideoDecoders.isSupported(codec)) {
+                codecs.add(codec);
+            }
+        }
+        return codecs.stream();
     }
 
-    static Stream<Codec> audioCodecs() {
-        return Catalog.smaltCodecs().stream()
-                .filter(codec -> Catalog.stream(codec).track() instanceof AudioTrack && AudioDecoders.isSupported(codec));
+    static Stream<Codec> audioCodecs() throws Exception {
+        var codecs = new java.util.ArrayList<Codec>();
+        for (var codec : Catalog.smaltCodecs()) {
+            if (Catalog.stream(codec).track() instanceof AudioTrack && AudioDecoders.isSupported(codec)) {
+                codecs.add(codec);
+            }
+        }
+        return codecs.stream();
     }
 
     /** A packet whose array the test may overwrite. */
@@ -59,7 +69,7 @@ class DecoderPullContractTest {
     @Nested
     @DisplayName("video")
     class Video {
-        private static VideoDecoder open(Codec codec, int threads) {
+        private static VideoDecoder open(Codec codec, int threads) throws Exception {
             return VideoDecoders.create((VideoTrack) Catalog.stream(codec).track(),
                     VideoDecoderOptions.builder().threads(threads).build());
         }
@@ -98,7 +108,7 @@ class DecoderPullContractTest {
             }
         }
 
-        private static void poll(VideoDecoder decoder, List<Long> output, boolean hold) throws InterruptedException {
+        private static void poll(VideoDecoder decoder, List<Long> output, boolean hold) throws Exception {
             for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
                 var checksum = checksum(frame.picture());
                 assertFalse(frame.damaged());
@@ -110,7 +120,7 @@ class DecoderPullContractTest {
             }
         }
 
-        private static List<Long> decode(Codec codec, int threads, boolean hostile) throws InterruptedException {
+        private static List<Long> decode(Codec codec, int threads, boolean hostile) throws Exception {
             var output = new ArrayList<Long>();
             try (var decoder = open(codec, threads)) {
                 // twice, so that the second pass runs on recycled buffers
@@ -133,7 +143,7 @@ class DecoderPullContractTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#videoCodecs")
         @DisplayName("keeps each picture until the next call and no packet after its output")
-        void lifetimes(Codec codec) throws InterruptedException {
+        void lifetimes(Codec codec) throws Exception {
             var expected = decode(codec, 1, false);
             assertEquals(2 * Catalog.stream(codec).packets().size(), expected.size());
             assertEquals(expected, decode(codec, 1, true));
@@ -143,7 +153,7 @@ class DecoderPullContractTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#videoCodecs")
         @DisplayName("takes a packet only once the output of the last one is drained")
-        void drained(Codec codec) {
+        void drained(Codec codec) throws Exception {
             var packets = Catalog.stream(codec).packets();
             try (var decoder = open(codec, 1)) {
                 assertNull(decoder.poll());
@@ -171,7 +181,7 @@ class DecoderPullContractTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#videoCodecs")
         @DisplayName("ends the output of a corrupt packet with the poll that throws, and goes on")
-        void corrupt(Codec codec) throws InterruptedException {
+        void corrupt(Codec codec) throws Exception {
             var packets = Catalog.stream(codec).packets();
             var expected = decode(codec, 1, false);
             try (var decoder = open(codec, 1)) {
@@ -211,7 +221,7 @@ class DecoderPullContractTest {
     @Nested
     @DisplayName("audio")
     class Audio {
-        private static AudioDecoder open(Codec codec) {
+        private static AudioDecoder open(Codec codec) throws Exception {
             return AudioDecoders.create((AudioTrack) Catalog.stream(codec).track());
         }
 
@@ -228,7 +238,7 @@ class DecoderPullContractTest {
             return crc.getValue();
         }
 
-        private static List<Long> decode(Codec codec, boolean hostile) {
+        private static List<Long> decode(Codec codec, boolean hostile) throws Exception {
             var output = new ArrayList<Long>();
             try (var decoder = open(codec)) {
                 for (var packet : Catalog.stream(codec).packets()) {
@@ -258,7 +268,7 @@ class DecoderPullContractTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#audioCodecs")
         @DisplayName("carries nothing over in the recycled block and keeps no packet after its output")
-        void lifetimes(Codec codec) {
+        void lifetimes(Codec codec) throws Exception {
             var expected = decode(codec, false);
             assertFalse(expected.isEmpty());
             assertEquals(expected, decode(codec, true));
@@ -267,7 +277,7 @@ class DecoderPullContractTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#audioCodecs")
         @DisplayName("takes a packet, a loss or the end only once the output of the last call is drained")
-        void drained(Codec codec) {
+        void drained(Codec codec) throws Exception {
             var packets = Catalog.stream(codec).packets();
             try (var decoder = open(codec)) {
                 assertNull(decoder.poll());
@@ -296,7 +306,7 @@ class DecoderPullContractTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#audioCodecs")
         @DisplayName("announces exactly the samples a concealed span yields")
-        void concealment(Codec codec) {
+        void concealment(Codec codec) throws Exception {
             var packets = Catalog.stream(codec).packets();
             try (var decoder = open(codec)) {
                 if (!decoder.supportsConcealment()) {

@@ -70,7 +70,8 @@ class AlacEncoderOracleTest {
         }
     }
 
-    static void assertMatches(int[][] samples, int bits, int rate, int frameLength, boolean fast, String name) {
+    static void assertMatches(int[][] samples, int bits, int rate, int frameLength, boolean fast, String name)
+            throws Exception {
         Oracle.assume(Oracle.Tool.ALACENC);
         var channels = samples.length;
         var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(rate, AlacSignals.bitstreamLayout(channels))
@@ -124,7 +125,7 @@ class AlacEncoderOracleTest {
     @ParameterizedTest(name = "{0}-bit {1} ch {2} {3} frames fast={4}")
     @MethodSource("cases")
     @DisplayName("writes the reference encoder's packets")
-    void identical(int bits, int channels, Shape shape, int frames, boolean fast, long seed) {
+    void identical(int bits, int channels, Shape shape, int frames, boolean fast, long seed) throws Exception {
         var samples = AlacSignals.samples(shape, channels, frames, bits, seed);
         var name = bits + "-" + channels + "-" + shape + "-" + frames + "-" + fast;
         assertMatches(samples, bits, 44100, 4096, fast, name);
@@ -137,7 +138,7 @@ class AlacEncoderOracleTest {
     @ParameterizedTest(name = "frame length {0}")
     @MethodSource("frameLengths")
     @DisplayName("writes the reference encoder's packets at other frame lengths")
-    void frameLength(int frameLength) {
+    void frameLength(int frameLength) throws Exception {
         var shapes = new Shape[]{Shape.MUSIC, Shape.CORRELATED, Shape.IMPULSES};
         for (var channels : new int[]{1, 2, 5}) {
             for (var bits : new int[]{16, 24, 32}) {
@@ -154,7 +155,7 @@ class AlacEncoderOracleTest {
 
     @Test
     @DisplayName("writes the reference encoder's packets when a compressed element is taken back and escaped")
-    void lateNoise() {
+    void lateNoise() throws Exception {
         for (var bits : new int[]{16, 20, 24, 32}) {
             for (var channels = 1; channels <= 3; channels++) {
                 for (var fast : new boolean[]{false, true}) {
@@ -175,7 +176,7 @@ class AlacEncoderOracleTest {
 
     @Test
     @DisplayName("writes the reference encoder's packets over a long stream whose state carries across frames")
-    void longStream() {
+    void longStream() throws Exception {
         var music = AlacSignals.samples(Shape.MUSIC, 2, 441_000, 16, 99);
         // a silent gap, a noise burst and a quiet stretch inside the music
         for (var c = 0; c < 2; c++) {

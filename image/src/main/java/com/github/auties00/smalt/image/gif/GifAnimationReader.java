@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import java.io.IOException;
 
 /**
  * Reads the images of a GIF datastream one at a time, composited onto the canvas by
@@ -179,7 +180,7 @@ final class GifAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() {
+    public AnimationFrame read() throws IOException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -194,7 +195,7 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() {
+    private boolean advance() throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (ended) {
                 return false;
@@ -240,7 +241,7 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code false} when the animation has ended
      */
-    private boolean nextAlone() {
+    private boolean nextAlone() throws IOException, InterruptedException {
         var frame = slots[0].frame;
         if (!reader.nextFrame(frame, true)) {
             ended = true;
@@ -263,7 +264,7 @@ final class GifAnimationReader implements AnimationReader {
      *
      * @return {@code false} when no image is left
      */
-    private boolean readGroup() {
+    private boolean readGroup() throws IOException, InterruptedException {
         if (pending == null) {
             count = read(slots);
             if (count == 0) {
@@ -305,7 +306,7 @@ final class GifAnimationReader implements AnimationReader {
      * @param group the slots
      * @return the number of slots filled, counting one whose image failed to read
      */
-    private int read(Slot[] group) {
+    private int read(Slot[] group) throws IOException, InterruptedException {
         var filled = 0;
         for (var s = 0; s < group.length; s++) {
             var slot = group[s];

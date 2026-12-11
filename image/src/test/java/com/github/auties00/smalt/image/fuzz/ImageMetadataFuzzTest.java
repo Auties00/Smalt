@@ -24,9 +24,11 @@ import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.image.webp.WebpContainer;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
 
+import java.io.IOException;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -73,7 +75,7 @@ class ImageMetadataFuzzTest {
     private static final byte[] WEBP_ICC = ColorProfile.srgb().toByteArray();
 
     @FuzzTest
-    void exif(byte[] data) {
+    void exif(byte[] data) throws Exception {
         var run = Fuzz.start("exif");
         run.step("orientation", () -> ExifReader.orientation(data));
         var parsed = run.value("parse", () -> ExifData.parse(data));
@@ -97,7 +99,7 @@ class ImageMetadataFuzzTest {
     }
 
     @FuzzTest
-    void iptc(byte[] data) {
+    void iptc(byte[] data) throws Exception {
         var run = Fuzz.start("iptc");
         run.value("parse", () -> IptcData.parse(data)).ifPresent(iptc -> {
             iptc.dataSets();
@@ -111,7 +113,7 @@ class ImageMetadataFuzzTest {
     }
 
     @FuzzTest
-    void metadata(byte[] data) {
+    void metadata(byte[] data) throws Exception {
         var run = Fuzz.start("metadata");
         var read = run.value("read", () -> ImageMetadata.read(MediaSource.of(data), Fuzz.LIMITS));
         if (read.isEmpty()) {
@@ -149,8 +151,8 @@ class ImageMetadataFuzzTest {
                 decodes, false, false);
         edit(run, data, ImageMetadataEdit.builder().removeIccProfile().limits(Fuzz.LIMITS).build(), decodes, false,
                 false);
-        run.optional("embed a C2PA store", () -> ImageMetadataEditor.apply(data, ImageMetadataEdit.builder()
-                .c2pa(C2PA_STORE).limits(Fuzz.LIMITS).build())).ifPresent(output -> {
+        Throwing.ifPresent(run.optional("embed a C2PA store", () -> ImageMetadataEditor.apply(data, ImageMetadataEdit.builder()
+                .c2pa(C2PA_STORE).limits(Fuzz.LIMITS).build())), output -> {
             var stored = ImageMetadata.read(MediaSource.of(output), Fuzz.LIMITS).c2pa();
             if (!stored.equals(Optional.of(C2PA_STORE))) {
                 throw new AssertionError("the C2PA store read back is " + stored);
@@ -162,7 +164,7 @@ class ImageMetadataFuzzTest {
     }
 
     @FuzzTest
-    void webpContainer(byte[] data) {
+    void webpContainer(byte[] data) throws Exception {
         var run = Fuzz.start("webpContainer");
         if (run.value("parse", () -> WebpContainer.parse(data)).isEmpty()) {
             return;
@@ -182,7 +184,7 @@ class ImageMetadataFuzzTest {
     }
 
     private static void container(FuzzRun run, byte[] data, String name, UnaryOperator<byte[]> edit,
-                                  Function<byte[], Optional<byte[]>> read, byte[] expected) {
+                                  Function<byte[], Optional<byte[]>> read, byte[] expected) throws Exception {
         run.value(name, () -> edit.apply(data)).ifPresent(file -> {
             var stored = read.apply(file);
             if (expected == null ? stored.isPresent() : !Arrays.equals(stored.orElse(null), expected)) {
@@ -210,7 +212,7 @@ class ImageMetadataFuzzTest {
     }
 
     @FuzzTest
-    void jpegTransform(byte[] data) {
+    void jpegTransform(byte[] data) throws Exception {
         var run = Fuzz.start("jpegTransform");
         var detected = run.value("detect", () -> Images.detect(MediaSource.of(data)).orElse(null));
         if (detected.isEmpty() || detected.get() != ImageFormat.JPEG) {
@@ -239,8 +241,7 @@ class ImageMetadataFuzzTest {
             // the transform works under the limits the output is decoded with, so an image too large to decode
             // is refused before it is transformed
             var option = unlimited.toBuilder().limits(Fuzz.LIMITS).build();
-            run.value("transform " + option, () -> JpegTransforms.transform(MediaSource.of(data), option))
-                    .ifPresent(output -> {
+            Throwing.ifPresent(run.value("transform " + option, () -> JpegTransforms.transform(MediaSource.of(data), option)), output -> {
                         try {
                             Images.decode(MediaSource.of(output), ImageDecoderOptions.builder().limits(Fuzz.LIMITS)
                                     .build());
@@ -285,8 +286,8 @@ class ImageMetadataFuzzTest {
     }
 
     private static void edit(FuzzRun run, byte[] data, ImageMetadataEdit edit, boolean decodes, boolean strip,
-                             boolean noLocation) {
-        run.optional("edit " + edit, () -> ImageMetadataEditor.apply(data, edit)).ifPresent(output -> {
+                             boolean noLocation) throws Exception {
+        Throwing.ifPresent(run.optional("edit " + edit, () -> ImageMetadataEditor.apply(data, edit)), output -> {
             ImageMetadata reread;
             try {
                 reread = ImageMetadata.read(MediaSource.of(output), Fuzz.LIMITS);
@@ -312,7 +313,7 @@ class ImageMetadataFuzzTest {
                 && exif.get().interop().isEmpty() && Set.of(282, 283, 296).containsAll(exif.get().ifd0().keySet()));
     }
 
-    private static boolean decodes(byte[] data) {
+    private static boolean decodes(byte[] data) throws IOException, InterruptedException {
         try {
             Images.decode(MediaSource.of(data), ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build());
             return true;

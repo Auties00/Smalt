@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class TranscodeBehaviorTest {
                 "-shortest"));
     }
 
-    static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) {
+    static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws Exception {
         try (var in = MediaSource.of(input); var out = MediaSink.of(output)) {
             return Transcoder.transcode(in, out, options);
         }
@@ -45,7 +46,7 @@ class TranscodeBehaviorTest {
     class Controls {
         @Test
         @DisplayName("writes a 10 s 30 fps A/V transcode to AV1 in WebM in decoding order despite the encoder's lookahead")
-        void delayedVideoOrder(@TempDir Path directory) {
+        void delayedVideoOrder(@TempDir Path directory) throws Exception {
             var input = Fixtures.testVideo("webm", 160, 120, 10, List.of("-c:v", "libvpx-vp9", "-deadline", "realtime",
                     "-cpu-used", "8", "-c:a", "libopus", "-shortest"));
             var output = directory.resolve("av1.webm");
@@ -74,7 +75,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("reports progress that never decreases and ends at the output duration")
-        void progress(@TempDir Path directory) {
+        void progress(@TempDir Path directory) throws Exception {
             var reports = new ArrayList<TranscodeProgress>();
             var options = TranscodeOptions.of(OutputContainer.WEBM).toBuilder().listener(reports::add).build();
             var result = transcode(clip(), directory.resolve("out.webm"), options);
@@ -90,7 +91,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("reports progress on the remux path too")
-        void remuxProgress(@TempDir Path directory) {
+        void remuxProgress(@TempDir Path directory) throws Exception {
             var reports = new ArrayList<TranscodeProgress>();
             var result = transcode(clip(), directory.resolve("out.mp4"), TranscodeOptions.of(OutputContainer.MP4)
                     .toBuilder().listener(reports::add).build());
@@ -101,7 +102,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("stops with a cancellation exception when the job is canceled mid-run")
-        void cancel(@TempDir Path directory) {
+        void cancel(@TempDir Path directory) throws IOException {
             var output = MediaSink.memory();
             var job = new TranscodeJob[1];
             var reports = new ArrayList<TranscodeProgress>();
@@ -122,7 +123,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("stops a whole-file remux when the job is canceled")
-        void cancelRemux() {
+        void cancelRemux() throws IOException {
             var job = new TranscodeJob[1];
             var options = TranscodeOptions.of(OutputContainer.MP4).toBuilder().listener(progress -> job[0].cancel())
                     .build();
@@ -134,7 +135,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("stops when the running thread is interrupted, keeping the interrupt status")
-        void interrupt() {
+        void interrupt() throws IOException {
             var options = TranscodeOptions.of(OutputContainer.WEBM).toBuilder()
                     .listener(progress -> Thread.currentThread().interrupt()).build();
             try (var in = MediaSource.of(clip())) {
@@ -145,7 +146,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("a job canceled before it runs reads nothing")
-        void canceledBefore() {
+        void canceledBefore() throws IOException {
             var output = MediaSink.memory();
             try (var in = MediaSource.of(clip())) {
                 var job = Transcoder.job(in, output, TranscodeOptions.defaults());
@@ -157,7 +158,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("fails before writing when a stream cannot be copied, a track is missing or a codec is wrong")
-        void failures() {
+        void failures() throws IOException {
             try (var in = MediaSource.of(clip())) {
                 var output = MediaSink.memory();
                 var copy = assertThrows(MediaException.Unsupported.class, () -> Transcoder.transcode(in, output,
@@ -179,7 +180,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("writes the container named by the output file's extension")
-        void pathOverload(@TempDir Path directory) {
+        void pathOverload(@TempDir Path directory) throws Exception {
             var output = directory.resolve("clip.webm");
             var result = Transcoder.transcode(clip(), output);
             assertEquals(OutputContainer.WEBM, result.container());
@@ -194,7 +195,8 @@ class TranscodeBehaviorTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"MP4, 90, 240, 180", "WEBM, 0, 180, 240"})
         @DisplayName("keeps a rotation as metadata where the container stores it and turns the pixels upright elsewhere")
-        void rotation(OutputContainer container, int rotation, int width, int height, @TempDir Path directory) {
+        void rotation(OutputContainer container, int rotation, int width, int height, @TempDir Path directory)
+                throws Exception {
             var rotated = Fixtures.ffmpeg("mp4", List.of("-display_rotation", "90", "-i", clip().toString()), List.of("-c", "copy"));
             var output = directory.resolve("out." + container.extension());
             transcode(rotated, output, TranscodeOptions.of(container)
@@ -215,7 +217,8 @@ class TranscodeBehaviorTest {
         @ParameterizedTest(name = "{0} {1}x{2} -> {3}x{4}")
         @CsvSource({"FIT, 200, 200, 200, 150", "FILL, 200, 200, 200, 200", "EXACT, 100, 50, 100, 50", "FIT, 0, 99, 132, 98"})
         @DisplayName("fits the picture to a box with even dimensions")
-        void scale(ScaleMode mode, int boxWidth, int boxHeight, int width, int height, @TempDir Path directory) {
+        void scale(ScaleMode mode, int boxWidth, int boxHeight, int width, int height, @TempDir Path directory)
+                throws Exception {
             var output = directory.resolve("out.mp4");
             transcode(clip(), output, TranscodeOptions.of(OutputContainer.MP4)
                     .toBuilder().video(VideoTranscodeOptions.builder().size(boxWidth, boxHeight, mode)
@@ -228,7 +231,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("crops in displayed coordinates")
-        void crop(@TempDir Path directory) {
+        void crop(@TempDir Path directory) throws Exception {
             var output = directory.resolve("out.mp4");
             transcode(clip(), output, TranscodeOptions.of(OutputContainer.MP4)
                     .toBuilder().video(VideoTranscodeOptions.builder().crop(new Region(40, 20, 160, 120)).build())
@@ -244,7 +247,7 @@ class TranscodeBehaviorTest {
         @ParameterizedTest(name = "{0} fps")
         @CsvSource({"15, 45", "10, 30", "60, 180", "24, 72"})
         @DisplayName("converts the frame rate by dropping and repeating frames")
-        void frameRate(int rate, int frames, @TempDir Path directory) {
+        void frameRate(int rate, int frames, @TempDir Path directory) throws Exception {
             var output = directory.resolve("out.mp4");
             transcode(clip(), output, TranscodeOptions.of(OutputContainer.MP4)
                     .toBuilder().video(VideoTranscodeOptions.builder().frameRate(new Rational(rate, 1)).build())
@@ -256,7 +259,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("caps the frame rate only when the source exceeds it")
-        void maxFrameRate(@TempDir Path directory) {
+        void maxFrameRate(@TempDir Path directory) throws Exception {
             var capped = directory.resolve("capped.mp4");
             transcode(clip(), capped, TranscodeOptions.of(OutputContainer.MP4)
                     .toBuilder().video(VideoTranscodeOptions.builder().maxFrameRate(new Rational(20, 1)).build())
@@ -275,7 +278,7 @@ class TranscodeBehaviorTest {
     class WavOutputs {
         @Test
         @DisplayName("decode coded audio to PCM unless the options copy it or name its codec")
-        void codedAudio(@TempDir Path directory) {
+        void codedAudio(@TempDir Path directory) throws Exception {
             var input = Fixtures.tone("mp3", 440, 44_100, 2, 1.0, List.of("-c:a", "libmp3lame", "-b:a", "128k"));
             var decoded = directory.resolve("decoded.wav");
             assertFalse(transcode(input, decoded, TranscodeOptions.of(OutputContainer.WAV)).streams().getFirst().copied());
@@ -295,7 +298,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("copy coded audio no installed decoder decodes, and refuse to re-encode it")
-        void undecodableAudio(@TempDir Path directory) throws java.io.IOException {
+        void undecodableAudio(@TempDir Path directory) throws Exception {
             // ATRAC1 in Matroska, which no Smalt artifact decodes: frames of arbitrary bytes
             var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(Codec.ATRAC1)
                     .timeBase(Rational.timeBaseOf(44100)).sampleRate(44100).layout(ChannelLayout.STEREO).build();
@@ -323,7 +326,7 @@ class TranscodeBehaviorTest {
         }
 
         /** Concatenates the bytes of every packet of a file, through Smalt's demuxer. */
-        private static byte[] packetBytes(Path file) throws java.io.IOException {
+        private static byte[] packetBytes(Path file) throws java.io.IOException, InterruptedException {
             var bytes = new java.io.ByteArrayOutputStream();
             try (var demuxer = com.github.auties00.smalt.container.Containers.openDemuxer(
                     MediaSource.of(java.nio.file.Files.readAllBytes(file)))) {
@@ -340,7 +343,7 @@ class TranscodeBehaviorTest {
     class Samples {
         @Test
         @DisplayName("applies gain, downmixes and resamples")
-        void process(@TempDir Path directory) {
+        void process(@TempDir Path directory) throws Exception {
             var input = Fixtures.tone("wav", 1000, 44_100, 2, 2.0, List.of("-c:a", "pcm_s16le"));
             var output = directory.resolve("out.wav");
             var processing = AudioTranscodeOptions.builder().layout(ChannelLayout.MONO).sampleRate(16_000).build();
@@ -357,7 +360,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("writes every audio track when asked")
-        void allTracks(@TempDir Path directory) {
+        void allTracks(@TempDir Path directory) throws Exception {
             var video = clip();
             var tones = Fixtures.tone("wav", 660, 48_000, 1, 3.0, List.of("-c:a", "pcm_s16le"));
             var input = Fixtures.ffmpeg("mkv", List.of("-i", video.toString(), "-i", tones.toString()),
@@ -373,7 +376,7 @@ class TranscodeBehaviorTest {
 
         @Test
         @DisplayName("resamples to a rate Opus codes when the source rate is not one")
-        void opusRate(@TempDir Path directory) {
+        void opusRate(@TempDir Path directory) throws Exception {
             var input = Fixtures.tone("wav", 440, 44_100, 2, 1.0, List.of("-c:a", "pcm_s16le"));
             var output = directory.resolve("out.opus");
             var result = transcode(input, output, TranscodeOptions.of(OutputContainer.OGG));

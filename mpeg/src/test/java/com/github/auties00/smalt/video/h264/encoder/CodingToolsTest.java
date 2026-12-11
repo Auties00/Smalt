@@ -77,7 +77,8 @@ class CodingToolsTest {
     }
 
     /** Asserts that ffmpeg and Smalt decode a core stream to exactly the encoder's reconstruction. */
-    static void assertDecodesExactly(String name, EncoderHarness.Encoded encoded, int width, int height) {
+    static void assertDecodesExactly(String name, EncoderHarness.Encoded encoded, int width, int height)
+            throws Exception {
         assertDecodesExactly(name, encoded, width, height, false);
     }
 
@@ -86,7 +87,7 @@ class CodingToolsTest {
      * scaling matrices is checked against ffmpeg's C functions ({@link EncoderHarness#EXACT_DECODING}).
      */
     static void assertDecodesExactly(String name, EncoderHarness.Encoded encoded, int width, int height,
-                                     boolean matrices) {
+                                     boolean matrices) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 30)).width(width)
                 .height(height).codecConfig(encoded.avcC()).build();
         var decoded = new ArrayList<byte[]>();
@@ -179,7 +180,8 @@ class CodingToolsTest {
         @ParameterizedTest(name = "{0} {1} bFrames={2} CAVLC {3} threads={4}")
         @MethodSource("streams")
         @DisplayName("fades decode to exactly the encoder's reconstruction")
-        void fades(H264Profile profile, H264EncoderSpeed speed, int bFrames, boolean cavlc, int threads) {
+        void fades(H264Profile profile, H264EncoderSpeed speed, int bFrames, boolean cavlc, int threads)
+                throws Exception {
             var width = 96;
             var height = 64;
             var options = options(profile, speed, bFrames, threads).cavlc(cavlc).weightedPrediction(true).build();
@@ -190,7 +192,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("ordinary motion without a change of brightness decodes exactly too")
-        void motion() {
+        void motion() throws Exception {
             var width = 96;
             var height = 64;
             var options = options(H264Profile.HIGH, H264EncoderSpeed.SLOW, 3, 1).weightedPrediction(true).build();
@@ -290,7 +292,8 @@ class CodingToolsTest {
         @ParameterizedTest(name = "{0} bFrames={1} threads={2} weighted {3} matrices {4}")
         @MethodSource("streams")
         @DisplayName("16x8, 8x16 and 8x8 B macroblocks decode to exactly the encoder's reconstruction")
-        void partitions(H264Profile profile, int bFrames, int threads, boolean weighted, boolean matrices) {
+        void partitions(H264Profile profile, int bFrames, int threads, boolean weighted, boolean matrices)
+                throws Exception {
             var width = 112;
             var height = 80;
             var builder = options(profile, H264EncoderSpeed.SLOW, bFrames, threads).weightedPrediction(weighted);
@@ -340,7 +343,7 @@ class CodingToolsTest {
         @MethodSource("streams")
         @DisplayName("CAVLC streams with B pictures and 8x8 transforms decode to exactly the encoder's reconstruction")
         void exact(H264Profile profile, H264EncoderSpeed speed, int bFrames, int threads, H264DirectPrediction direct,
-                   boolean matrices) {
+                   boolean matrices) throws Exception {
             var width = 112;
             var height = 80;
             var builder = options(profile, speed, bFrames, threads).cavlc(true).directPrediction(direct);
@@ -404,7 +407,7 @@ class CodingToolsTest {
         @ParameterizedTest(name = "{0} bFrames={1} threads={2} weighted {3}")
         @MethodSource("streams")
         @DisplayName("direct and skipped B macroblocks decode to exactly the encoder's reconstruction")
-        void direct(H264EncoderSpeed speed, int bFrames, int threads, boolean weighted) {
+        void direct(H264EncoderSpeed speed, int bFrames, int threads, boolean weighted) throws Exception {
             var width = 112;
             var height = 80;
             var options = options(H264Profile.HIGH, speed, bFrames, threads).weightedPrediction(weighted)
@@ -460,7 +463,7 @@ class CodingToolsTest {
         @MethodSource("streams")
         @DisplayName("streams with a look-ahead decode to exactly the encoder's reconstruction")
         void reconstruction(H264Profile profile, ChromaFormat format, int depth, FieldOrder order,
-                            H264FieldCoding coding, int bFrames, boolean cavlc) {
+                            H264FieldCoding coding, int bFrames, boolean cavlc) throws Exception {
             var width = 96;
             var height = 64;
             var frames = 14;
@@ -481,7 +484,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("the encoder holds the look-ahead's frames before its first packet")
-        void delay() {
+        void delay() throws Exception {
             var width = 64;
             var height = 48;
             var options = ExtendedFormatsTest.options(H264Profile.HIGH_10, ChromaFormat.YUV420, 10).lookahead(6)
@@ -502,7 +505,7 @@ class CodingToolsTest {
 
         @Test
         @DisplayName("the macroblock tree quantizes the static area later frames reuse finer than the moving area")
-        void staticAreaFiner() {
+        void staticAreaFiner() throws Exception {
             var width = 128;
             var height = 64;
             var depth = 10;
@@ -588,7 +591,7 @@ class CodingToolsTest {
         @ParameterizedTest(name = "{0} {1} bFrames={2} CAVLC {3} threads={4}")
         @MethodSource("coreStreams")
         @DisplayName("8-bit 4:2:0 streams decode to exactly the encoder's reconstruction")
-        void core(String kind, H264EncoderSpeed speed, int bFrames, boolean cavlc, int threads) {
+        void core(String kind, H264EncoderSpeed speed, int bFrames, boolean cavlc, int threads) throws Exception {
             var width = 96;
             var height = 64;
             var options = options(H264Profile.HIGH, speed, bFrames, threads).cavlc(cavlc)
@@ -602,7 +605,7 @@ class CodingToolsTest {
         @ParameterizedTest(name = "DC weight {0}")
         @org.junit.jupiter.params.provider.ValueSource(ints = {1, 4, 57, 65, 255})
         @DisplayName("the DC weight of the intra luma matrix scales the Intra_16x16 DC exactly as 8.5.10 does")
-        void dcWeights(int weight) {
+        void dcWeights(int weight) throws Exception {
             var width = 112;
             var height = 80;
             var weights = new int[16];
@@ -673,7 +676,8 @@ class CodingToolsTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit, CAVLC {3}, separate planes {4}")
         @MethodSource("wideFormats")
         @DisplayName("streams of other formats decode to exactly the encoder's reconstruction")
-        void wide(H264Profile profile, ChromaFormat format, int depth, boolean cavlc, boolean separate) {
+        void wide(H264Profile profile, ChromaFormat format, int depth, boolean cavlc, boolean separate)
+                throws Exception {
             var width = 80;
             var height = 48;
             var options = ExtendedFormatsTest.options(profile, format, depth).cavlc(cavlc)

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
@@ -105,14 +106,16 @@ public final class HeicEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @param sink the output; not closed
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, HeicEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -223,15 +226,17 @@ public final class HeicEncoder {
      * @param gainMapOptions the encoder settings of the gain map image
      * @param sink the output; not closed
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void encode(Picture picture, GainMap gainMap, HeicEncoderOptions options,
                               HeicEncoderOptions gainMapOptions, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }

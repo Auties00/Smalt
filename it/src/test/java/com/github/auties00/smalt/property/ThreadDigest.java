@@ -35,6 +35,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
 
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -58,7 +59,7 @@ public final class ThreadDigest {
      *
      * @param arguments unused
      */
-    public static void main(String[] arguments) {
+    public static void main(String[] arguments) throws Exception {
         digests().forEach((name, digest) -> System.out.println(name + " " + digest));
     }
 
@@ -67,7 +68,7 @@ public final class ThreadDigest {
      *
      * @return the digests by workload name
      */
-    public static Map<String, String> digests() {
+    public static Map<String, String> digests() throws Exception {
         var digests = new LinkedHashMap<String, String>();
         var picture = picture(1024, 768);
         for (var format : new ImageFormat[]{ImageFormat.JPEG, ImageFormat.PNG, ImageFormat.WEBP,
@@ -182,10 +183,10 @@ public final class ThreadDigest {
         }
     }
 
-    public static String decodeDigest(Streams.Encoded stream) {
+    public static String decodeDigest(Streams.Encoded stream) throws Exception {
         var digest = digest();
         try (var decoder = VideoDecoders.create((VideoTrack) stream.track(), VideoDecoderOptions.defaults())) {
-            java.util.function.Consumer<com.github.auties00.smalt.video.VideoFrame> sink =
+            com.github.auties00.smalt.testkit.Throwing.Consumer<com.github.auties00.smalt.video.VideoFrame> sink =
                     frame -> digest.update(ImageOps.toRgba(frame.picture()).pixels());
             for (Packet packet : stream.packets()) {
                 Codecs.decode(decoder, packet, sink);

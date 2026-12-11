@@ -48,7 +48,7 @@ class DashContentProtectionTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"audio-en", "video-H264-288-400k", "video-H264-720-2100k"})
     @DisplayName("agree with the tenc and pssh boxes of Axinom's initialization segments")
-    void axinom(String representation) throws IOException {
+    void axinom(String representation) throws IOException, InterruptedException {
         var manifest = DashManifest.parse(Files.readString(Conformance.vector(AXINOM + "manifest.mpd"),
                 StandardCharsets.UTF_8));
         var described = manifest.representations().stream()
@@ -80,7 +80,7 @@ class DashContentProtectionTest {
 
     @Test
     @DisplayName("reports the descriptors and the protection of each track, encrypted or decrypted")
-    void presentation() {
+    void presentation() throws IOException, InterruptedException {
         var keyId = HexFormat.of().parseHex("426d1a3278fd4f22873068db3974dda9");
         var key = HexFormat.of().parseHex("0123456789abcdef0123456789abcdef");
         var clear = Fixtures.testVideo("mp4", 160, 96, 1, List.of("-c:v", "libx264", "-bf", "0", "-an"));
@@ -88,7 +88,9 @@ class DashContentProtectionTest {
         try (var source = MediaSource.of(clear); var demuxer = new Mp4Demuxer(source);
              var muxer = new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder()
                      .encryption(CommonEncryption.forCbcs(keyId, key)).build())) {
-            demuxer.tracks().forEach(muxer::addTrack);
+            for (var element : demuxer.tracks()) {
+                muxer.addTrack(element);
+            }
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 muxer.writePacket(packet);
             }
@@ -156,7 +158,7 @@ class DashContentProtectionTest {
 
     @Test
     @DisplayName("rejects a descriptor without a scheme and keeps a malformed pssh out")
-    void malformed() {
+    void malformed() throws InterruptedException {
         var text = """
                 <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" xmlns:cenc="urn:mpeg:cenc:2013"><Period><AdaptationSet>\
                 <ContentProtection schemeIdUri="urn:uuid:9a04f079-9840-4286-ab92-e65be0885f95">\

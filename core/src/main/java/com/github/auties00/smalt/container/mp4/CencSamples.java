@@ -6,6 +6,7 @@ import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -423,10 +424,12 @@ final class CencSamples {
      * @param base the offset the {@code saio} offsets count from
      * @param source reads the information
      * @param scheme the protection scheme of the track
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the boxes are inconsistent or the information cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void readAuxiliaryInfo(BoxCursor saiz, BoxCursor saio, Mp4Track track, int[] runs, long base, AuxSource source,
-                           CencScheme scheme) {
+                           CencScheme scheme) throws IOException, InterruptedException {
         var sizeFlags = saiz.fullBoxHeader() & 0xFFFFFF;
         if ((sizeFlags & 1) != 0 && !isCencInfo(saiz.s32(), scheme, saiz)) {
             return;
@@ -559,8 +562,10 @@ final class CencSamples {
          * @param offset the absolute offset of the first byte
          * @param length the number of bytes
          * @return the bytes
+         * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if they lie outside the file
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        byte[] read(long offset, int length);
+        byte[] read(long offset, int length) throws IOException, InterruptedException;
     }
 }

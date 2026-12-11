@@ -66,12 +66,12 @@ class AacDecoderDifferentialTest {
      * Decodes with both decoders and asserts equal sample counts (after applying an MP4 edit
      * list, which ffmpeg applies) and at least 80 dB SNR per channel.
      */
-    static void assertMatchesFfmpeg(Path file) {
+    static void assertMatchesFfmpeg(Path file) throws Exception {
         assertMatchesFfmpeg(file, TOLERANCE);
     }
 
     /** Decodes with both decoders and asserts equal sample counts and a tolerance per channel. */
-    static void assertMatchesFfmpeg(Path file, Tolerance tolerance) {
+    static void assertMatchesFfmpeg(Path file, Tolerance tolerance) throws Exception {
         var stream = parse(file);
         var planes = trimmed(stream, AacTestSupport.decodeAll(stream).planes());
         var reference = AacTestSupport.deinterleave(Oracle.decodeAudio(file), planes.length);
@@ -102,7 +102,7 @@ class AacDecoderDifferentialTest {
      * matches a distinct ffmpeg channel at 80 dB or more, for layouts whose channel order the
      * two decoders define differently.
      */
-    static void assertMatchesFfmpegUnordered(Path file) {
+    static void assertMatchesFfmpegUnordered(Path file) throws Exception {
         var stream = parse(file);
         var planes = trimmed(stream, AacTestSupport.decodeAll(stream).planes());
         var reference = AacTestSupport.deinterleave(Oracle.decodeAudio(file), planes.length);
@@ -127,14 +127,14 @@ class AacDecoderDifferentialTest {
         @CsvSource({"16000, 1", "24000, 1", "32000, 2", "48000, 2", "64000, 2", "96000, 2", "128000, 2",
                 "192000, 2", "256000, 2", "320000, 2"})
         @DisplayName("match ffmpeg on tones")
-        void tones(int bitrate, int channels) {
+        void tones(int bitrate, int channels) throws Exception {
             assertMatchesFfmpeg(fixture("tones", channels, 48000, 3, "aac", "-b:a", Integer.toString(bitrate)));
         }
 
         @ParameterizedTest(name = "{0} bps")
         @ValueSource(ints = {32000, 64000, 128000, 256000})
         @DisplayName("match ffmpeg on transients coded with short windows")
-        void transients(int bitrate) {
+        void transients(int bitrate) throws Exception {
             assertMatchesFfmpeg(fixture("clicks", 2, 44100, 3, "aac", "-b:a", Integer.toString(bitrate)));
         }
     }
@@ -145,7 +145,7 @@ class AacDecoderDifferentialTest {
         @ParameterizedTest(name = "{0} Hz")
         @ValueSource(ints = {7350, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000})
         @DisplayName("match ffmpeg at every standard rate")
-        void rate(int rate) {
+        void rate(int rate) throws Exception {
             // ffmpeg's encoder opens some of these streams with a frame of the KBD shape; the shape before the first
             // frame, which the standard leaves to the decoder, is the sine shape to ffmpeg and that frame's own to the
             // ISO/IEC 14496-26 2nd edition reference decoder (which this decoder follows, see FrameDecoder), so the
@@ -169,7 +169,7 @@ class AacDecoderDifferentialTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6})
         @DisplayName("match ffmpeg channel by channel in WAVE order")
-        void configurations(int channels) {
+        void configurations(int channels) throws Exception {
             var file = fixture("tones", channels, 48000, 2, "aac", "-b:a", Integer.toString(64000 * channels));
             assertMatchesFfmpeg(file);
             assertEquals(ChannelLayout.defaultFor(channels).channels(), AacTestSupport.decodeAll(parse(file)).planes().length);
@@ -177,14 +177,14 @@ class AacDecoderDifferentialTest {
 
         @Test
         @DisplayName("decode the 5.1 layout in WAVE order")
-        void surround() {
+        void surround() throws Exception {
             var decoded = AacTestSupport.decodeAll(parse(fixture("tones", 6, 48000, 1, "aac", "-b:a", "384000")));
             assertEquals(ChannelLayout.SURROUND_5_1, decoded.layout());
         }
 
         @Test
         @DisplayName("decode 7.1 (channel configuration 7) with every channel matching one of ffmpeg's")
-        void sevenOne() {
+        void sevenOne() throws Exception {
             var file = fixture("tones", 8, 48000, 2, "aac", "-b:a", "512000");
             assertEquals(8, AacTestSupport.decodeAll(parse(file)).planes().length);
             assertMatchesFfmpegUnordered(file);
@@ -193,7 +193,7 @@ class AacDecoderDifferentialTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {2, 6, 8})
         @DisplayName("decode program configurations carried in band (ADTS)")
-        void inBandProgramConfiguration(int channels) {
+        void inBandProgramConfiguration(int channels) throws Exception {
             var file = fixture("tones", channels, 48000, 2, "aac", "-b:a", Integer.toString(64000 * channels), "-aac_pce", "1");
             var stream = parse(file);
             assertEquals(0, (stream.config()[1] >> 3) & 15, "the fixture signals its layout through a PCE");
@@ -202,7 +202,7 @@ class AacDecoderDifferentialTest {
 
         @Test
         @DisplayName("decode plain frames under a hand-built program configuration")
-        void handBuiltProgramConfiguration() {
+        void handBuiltProgramConfiguration() throws Exception {
             var file = fixture("tones", 6, 48000, 2, "aac", "-b:a", "384000");
             var stream = parse(file);
             var writer = new com.github.auties00.smalt.internal.bits.MsbBitWriter();
@@ -242,7 +242,7 @@ class AacDecoderDifferentialTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {6, 8})
         @DisplayName("decode program configurations carried in the AudioSpecificConfig (MP4)")
-        void configProgramConfiguration(int channels) {
+        void configProgramConfiguration(int channels) throws Exception {
             assertMatchesFfmpegUnordered(fixture("tones", channels, 48000, 2, "m4a", "-b:a", Integer.toString(64000 * channels), "-aac_pce", "1"));
         }
     }
@@ -261,7 +261,7 @@ class AacDecoderDifferentialTest {
                 "M4A container, -aac_pns, 0, -b:a, 128000"
         })
         @DisplayName("match ffmpeg with each coder and coding tool")
-        void tools(String name, String option, String value, String bitrateOption, String bitrate) {
+        void tools(String name, String option, String value, String bitrateOption, String bitrate) throws Exception {
             var extension = name.startsWith("M4A") ? "m4a" : "aac";
             for (var kind : new String[]{"tones", "clicks"}) {
                 assertMatchesFfmpeg(fixture(kind, 2, 48000, 3, extension, option, value, bitrateOption, bitrate, "-aac_pns", "0"));
@@ -271,14 +271,14 @@ class AacDecoderDifferentialTest {
         @ParameterizedTest(name = "{0} bps")
         @ValueSource(ints = {24000, 48000, 96000})
         @DisplayName("match ffmpeg on noise with PNS disabled")
-        void noise(int bitrate) {
+        void noise(int bitrate) throws Exception {
             assertMatchesFfmpeg(fixture("noise", 2, 48000, 3, "aac", "-b:a", Integer.toString(bitrate), "-aac_pns", "0"));
         }
 
         @ParameterizedTest(name = "{0} bps")
         @ValueSource(ints = {24000, 48000})
         @DisplayName("substitute noise with the band energies ffmpeg produces")
-        void noiseSubstitution(int bitrate) {
+        void noiseSubstitution(int bitrate) throws Exception {
             var file = fixture("noise", 2, 48000, 3, "aac", "-b:a", Integer.toString(bitrate), "-aac_pns", "1", "-aac_is", "0");
             var mine = AacTestSupport.decodeAll(parse(file));
             var reference = AacTestSupport.deinterleave(Oracle.decodeAudio(file), 2);

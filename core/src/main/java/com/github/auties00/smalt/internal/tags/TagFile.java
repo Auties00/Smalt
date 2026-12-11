@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
+import java.io.IOException;
 
 /**
  * Reads the tags of one file and plans the rewrite that replaces them.
@@ -21,7 +22,7 @@ public sealed interface TagFile permits CafTagFile, FlacTagFile, Id3StreamTagFil
      * @return the tags
      * @throws MediaException.Malformed if the metadata is corrupt
      */
-    MediaTags read();
+    MediaTags read() throws IOException, InterruptedException;
 
     /**
      * Plans the output that replaces the tags of the file.
@@ -29,8 +30,10 @@ public sealed interface TagFile permits CafTagFile, FlacTagFile, Id3StreamTagFil
      * @param tags the tags to write, replacing every tag, picture and chapter
      * @param options how to write them
      * @return the plan of the whole output
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the format cannot store the tags this way
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    EditPlan plan(MediaTags tags, TagWriteOptions options);
+    EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException;
 }

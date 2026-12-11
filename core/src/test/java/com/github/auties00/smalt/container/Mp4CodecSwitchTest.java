@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,17 +40,29 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("MP4 tracks that switch codec")
 class Mp4CodecSwitchTest {
     /** The H.264 clip, its packets and track. */
-    private static final ContainerProbe.Demuxed H264 = ContainerProbe.demux(Conformance.vector("smalt-switch-h264.mp4"),
-            Containers::openDemuxer);
+    private static final ContainerProbe.Demuxed H264 = demux("smalt-switch-h264.mp4");
 
     /** The HEVC clip, its packets and track. */
-    private static final ContainerProbe.Demuxed HEVC = ContainerProbe.demux(Conformance.vector("smalt-switch-hevc.mp4"),
-            Containers::openDemuxer);
+    private static final ContainerProbe.Demuxed HEVC = demux("smalt-switch-hevc.mp4");
+
+    /**
+     * Demuxes a conformance clip while the class initializes.
+     *
+     * @param name the clip
+     * @return the clip's packets and track
+     */
+    private static ContainerProbe.Demuxed demux(String name) {
+        try {
+            return ContainerProbe.demux(Conformance.vector(name), Containers::openDemuxer);
+        } catch (Exception exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
+    }
 
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("writes a description per codec and reads each run of samples with its codec")
-    void roundTrip(boolean fastStart) {
+    void roundTrip(boolean fastStart) throws IOException, InterruptedException {
         var output = switched(Mp4MuxerOptions.builder().fastStart(fastStart).build());
         MuxSupport.save("codec-switch-" + (fastStart ? "fast-start" : "plain") + ".mp4", output);
         assertEquals(2, descriptions(output));
@@ -58,7 +71,7 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("remuxes a switching track with its descriptions")
-    void remux() {
+    void remux() throws IOException, InterruptedException {
         var input = switched(Mp4MuxerOptions.mp4());
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(input), sink);
@@ -69,7 +82,7 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("passes the switch on to the first packet after a seek")
-    void seek() {
+    void seek() throws IOException, InterruptedException {
         var output = switched(Mp4MuxerOptions.mp4());
         try (var demuxer = Containers.openDemuxer(MediaSource.of(output))) {
             demuxer.seek(500_000);
@@ -83,7 +96,7 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("refuses a switch in a muxer that stores one codec per track")
-    void refused() {
+    void refused() throws IOException, InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         for (var muxer : List.of(new MatroskaMuxer(MediaSink.memory()), new FragmentedMp4Muxer(MediaSink.memory()))) {
             try (muxer) {
@@ -97,7 +110,7 @@ class Mp4CodecSwitchTest {
 
     @Test
     @DisplayName("refuses a switch to a codec the brand cannot store")
-    void refusedByBrand() {
+    void refusedByBrand() throws IOException, InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         var vp8 = h264.toBuilder().codec(Codec.VP8).codecConfig(new byte[]{1, 0, 0, 0, 0, 0, 0, 0}).build();
         try (var muxer = new Mp4Muxer(MediaSink.memory(), Mp4MuxerOptions.threeGpp())) {
@@ -109,7 +122,7 @@ class Mp4CodecSwitchTest {
     }
 
     /** Writes the H.264 clip, then the HEVC clip after it, then the H.264 clip again, in one track. */
-    private static byte[] switched(Mp4MuxerOptions options) {
+    private static byte[] switched(Mp4MuxerOptions options) throws IOException, InterruptedException {
         var h264 = (VideoTrack) H264.tracks().getFirst();
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, options)) {

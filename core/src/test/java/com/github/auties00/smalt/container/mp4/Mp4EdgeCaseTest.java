@@ -15,6 +15,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -203,7 +204,7 @@ class Mp4EdgeCaseTest {
     class Layouts {
         @Test
         @DisplayName("walks every stsc pattern")
-        void stscPatterns() {
+        void stscPatterns() throws IOException, InterruptedException {
             // chunks of 2, 2, 1, 3, 3 samples: runs starting at chunks 1, 3 and 4
             var sizes = new int[11];
             for (var index = 0; index < sizes.length; index++) {
@@ -293,7 +294,7 @@ class Mp4EdgeCaseTest {
 
         @Test
         @DisplayName("reads a source whose size is unknown")
-        void unknownSize() {
+        void unknownSize() throws IOException, InterruptedException {
             var data = videoFile(3, 7);
             var inner = MediaSource.of(data);
             var unsized = new MediaSource() {
@@ -303,7 +304,8 @@ class Mp4EdgeCaseTest {
                 }
 
                 @Override
-                public int read(long position, byte[] buffer, int offset, int length) {
+                public int read(long position, byte[] buffer, int offset, int length) throws IOException,
+                        InterruptedException {
                     return inner.read(position, buffer, offset, length);
                 }
 
@@ -419,7 +421,7 @@ class Mp4EdgeCaseTest {
 
         @Test
         @DisplayName("rejects a truncated moov and a truncated mdat")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var data = videoFile(10, 100);
             for (var cut = DATA_START + 1000 + 8; cut < data.length; cut += 7) {
                 assertMalformed(Arrays.copyOf(data, cut));
@@ -434,7 +436,7 @@ class Mp4EdgeCaseTest {
 
         @Test
         @DisplayName("rejects chunk offsets beyond the file")
-        void bogusOffsets() {
+        void bogusOffsets() throws IOException, InterruptedException {
             var data = file(zeros(8), mvhd(1000, 0), trak(1, "vide", 1000, 0, avc1(), table("stts", 0, 2, 2, 10),
                     table("stsc", 0, 3, 1, 1, 1), stsz(4, new int[2]), table("stco", 0, 1, DATA_START, 0xFFFFFFF0L)));
             try (var source = MediaSource.of(data); var demuxer = new Mp4Demuxer(source)) {

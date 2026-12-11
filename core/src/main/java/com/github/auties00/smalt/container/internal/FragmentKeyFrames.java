@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,12 +48,14 @@ public final class FragmentKeyFrames implements Demuxer {
      * @param ranges the byte range of each key frame, in order
      * @param resolver opens the files
      * @param options the limits
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the initialization section is malformed
      * @throws MediaException.Unsupported if a file cannot be resolved
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public FragmentKeyFrames(SegmentSource.Part initialization, List<SegmentSource.Part> ranges,
-                             DataReferenceResolver resolver, DemuxerOptions options) {
+                             DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
+            InterruptedException {
         this.ranges = List.copyOf(ranges);
         this.resolver = resolver;
         this.options = options;
@@ -85,10 +88,12 @@ public final class FragmentKeyFrames implements Demuxer {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a range holds no movie fragment with a first sample
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         while (next < ranges.size()) {
             var range = ranges.get(next++);
             byte[] bytes;

@@ -14,6 +14,7 @@ import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.container.ogg.OggDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.testkit.audio.ProbedPacket;
@@ -23,6 +24,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -141,17 +143,17 @@ class WavCodedPayloadTest {
         throw new AssertionError("no data chunk");
     }
 
-    static List<Packet> packets(Demuxer demuxer) {
+    static List<Packet> packets(Demuxer demuxer) throws IOException, InterruptedException {
         return AudioPipeline.packets(demuxer, demuxer.tracks().getFirst().id());
     }
 
-    static List<Packet> packets(byte[] file, Function<MediaSource, Demuxer> factory) {
+    static List<Packet> packets(byte[] file, Throwing.Function<MediaSource, Demuxer> factory) throws Exception {
         try (var demuxer = factory.apply(MediaSource.of(file))) {
             return packets(demuxer);
         }
     }
 
-    static List<Packet> wavPackets(byte[] wav) {
+    static List<Packet> wavPackets(byte[] wav) throws Exception {
         return packets(wav, WavDemuxer::new);
     }
 
@@ -228,7 +230,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("matches ffprobe on an AC-3 burst stream stored as PCM")
-        void ffprobe() {
+        void ffprobe() throws Exception {
             var bytes = wav("pcm", "ac3", spdif(raw("ac3")));
             var file = com.github.auties00.smalt.container.MuxSupport.save("iec61937-ac3.wav", bytes);
             assertEquals(ProbedPacket.probe(file), probed(wavPackets(bytes)));
@@ -236,7 +238,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("flags the access units of a burst whose error flag is set as corrupt")
-        void errorFlag() {
+        void errorFlag() throws Exception {
             var bursts = spdif(raw("ac3"));
             bursts[6144 * 3 + 4] |= (byte) 0x80;
             var actual = wavPackets(wav("pcm", "ac3", bursts));
@@ -248,7 +250,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads the bursts of a source that reads its input once")
-        void stream() {
+        void stream() throws Exception {
             var bytes = wav("pcm", "eac3", spdif(raw("eac3")));
             var expected = wavPackets(bytes);
             try (var source = MediaSource.of(new ByteArrayInputStream(bytes), bytes.length);
@@ -262,7 +264,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("keeps PCM without bursts, or with bursts of other data types, as PCM")
-        void pcm() {
+        void pcm() throws IOException, InterruptedException {
             var bursts = spdif(raw("ac3"));
             for (var offset = 0; offset < bursts.length; offset += 6144) {
                 bursts[offset + 4] = 0x0E;
@@ -284,7 +286,7 @@ class WavCodedPayloadTest {
         @Test
         @DisplayName("rejects declared bursts that are missing or of another sample format, and passes the data types "
                 + "without a burst reader through")
-        void rejects() {
+        void rejects() throws IOException, InterruptedException {
             var silent = wav("guid", "ac3", new byte[50_000]);
             assertThrows(MediaException.Malformed.class, () -> new WavDemuxer(MediaSource.of(silent)));
             for (var cea : new int[]{8, 9, 13, 14}) {
@@ -347,7 +349,8 @@ class WavCodedPayloadTest {
                 "mp2, 16000, mono, 48k, 9", "libmp3lame, 48000, stereo, 128k, 5", "libmp3lame, 32000, mono, 64k, 5",
                 "libmp3lame, 24000, stereo, 64k, 10", "libmp3lame, 22050, mono, 32k, 10"})
         @DisplayName("returns the frames of ffmpeg's MPEG audio bursts like the MPEG audio demuxer")
-        void mpeg(String encoder, int rate, String layout, String bitrate, int type) {
+        void mpeg(String encoder, int rate, String layout, String bitrate, int type) throws IOException,
+                InterruptedException {
             var raw = encode(encoder.equals("mp2") ? "mp2" : "mp3", rate, layout, 1.5, "-c:a", encoder, "-b:a", bitrate);
             var bursts = spdif(raw);
             assertEquals(type, burstType(bursts));
@@ -392,7 +395,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "MPEG-2 half rate {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("returns hand-built Layer I bursts of data types 4 and 8 like the MPEG audio demuxer")
-        void layerOne(boolean lsf) {
+        void layerOne(boolean lsf) throws IOException, InterruptedException {
             var built = layerOne(lsf, 40);
             try (var demuxer = new WavDemuxer(MediaSource.of(pcmWav(built[0])));
                  var expected = new MpegAudioDemuxer(MediaSource.of(built[1]))) {
@@ -417,7 +420,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("keeps the MPEG-2 extension bitstream of data type 6 bursts with the base frame")
-        void mpeg2Extension() {
+        void mpeg2Extension() throws Exception {
             var raw = encode("mp2", 48000, "stereo", 0.6, "-c:a", "mp2", "-b:a", "192k");
             var frames = new ArrayList<byte[]>();
             try (var demuxer = new MpegAudioDemuxer(MediaSource.of(Fixtures.read(raw)))) {
@@ -439,7 +442,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("returns the raw data blocks of MPEG-4 AAC bursts in LOAS framing like the LOAS reader")
-        void loas() {
+        void loas() throws Exception {
             var latm = Aac.latm(2, 1.0);
             var frames = new ArrayList<byte[]>();
             for (var offset = 0; offset + 3 <= latm.length; ) {
@@ -493,7 +496,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} Hz, {1}, {2} blocks per frame")
         @CsvSource({"48000, stereo, 1, 7", "24000, mono, 1, 7", "44100, stereo, 2, 19", "48000, 5.1, 4, 19"})
         @DisplayName("returns the raw data blocks of ffmpeg's AAC bursts like the ADTS demuxer")
-        void aac(int rate, String layout, int blocks, int type) {
+        void aac(int rate, String layout, int blocks, int type) throws IOException, InterruptedException {
             var adts = Fixtures.read(encode("aac", rate, layout, 1.5, "-c:a", "aac", "-b:a", "128k"));
             var merged = blocks == 1 ? adts : mergeAdts(adts, blocks);
             var raw = com.github.auties00.smalt.container.MuxSupport.save("iec-aac-" + rate + "-" + blocks + ".aac", merged);
@@ -517,7 +520,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} at {1} us")
         @CsvSource({"ac3, 0", "ac3, 400000", "ac3, 1499999", "mp2, 700000", "aac, 333333", "aac, 5000000"})
         @DisplayName("seeks to the access unit holding the target sample")
-        void seek(String codec, long micros) {
+        void seek(String codec, long micros) throws Exception {
             var raw = switch (codec) {
                 case "ac3" -> encode("ac3", 48000, "5.1", 1.5, "-c:a", "ac3");
                 case "mp2" -> encode("mp2", 24000, "stereo", 1.5, "-c:a", "mp2", "-b:a", "96k");
@@ -554,7 +557,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads bursts declared by the IEC 61937 sub-formats, and passes DTS bursts through")
-        void declarations() {
+        void declarations() throws Exception {
             var ac3 = spdif(encode("ac3", 48000, "stereo", 0.5, "-c:a", "ac3"));
             assertSamePackets(wavPackets(pcmWav(ac3)), wavPackets(declared(0, iecGuid(2), ac3)));
             var dts = spdif(dts("stereo"));
@@ -571,7 +574,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("stamps bursts after leading silence with their position")
-        void leadingSilence() {
+        void leadingSilence() throws Exception {
             var bursts = spdif(encode("ac3", 48000, "stereo", 1.5, "-c:a", "ac3"));
             // within the 128 KiB a PCM file is probed for bursts
             var shift = 6144 * 7;
@@ -602,7 +605,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"stereo", "5.1", "mono"})
         @DisplayName("returns the frames of ffmpeg's DTS in WAVE like ffprobe reads the raw stream")
-        void ffmpeg(String layout) {
+        void ffmpeg(String layout) throws IOException, InterruptedException {
             var raw = Iec61937Families.dts(layout);
             var bytes = remuxed(raw);
             var tag = (bytes[20] & 0xFF) | (bytes[21] & 0xFF) << 8;
@@ -629,7 +632,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads swapped words, skips junk between frames, keeps extension substreams and drops a cut frame")
-        void variants() {
+        void variants() throws Exception {
             var raw = Fixtures.read(Iec61937Families.dts("stereo"));
             var frames = Iec61937Families.dtsFrames(raw);
             var expected = wavPackets(wav(raw));
@@ -665,7 +668,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads WAVE_FORMAT_DTS data of DTS frames rather than bursts as DTS frames")
-        void dtsTag() {
+        void dtsTag() throws Exception {
             var raw = Fixtures.read(Iec61937Families.dts("5.1"));
             var expected = wavPackets(wav(raw));
             for (var format : List.of(new int[]{2, 4, 16}, new int[]{6, 1, 0})) {
@@ -685,7 +688,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("follows frames of odd lengths in both 16-bit forms and skips sync words of invalid frame sizes")
-        void oddLengths() {
+        void oddLengths() throws Exception {
             var frames = Iec61937Families.dtsFrames(Fixtures.read(Iec61937Families.dts("stereo")));
             // an extension substream of 301 bytes after every core frame: narrow sizes, header 32, size 301
             var extension = new byte[301];
@@ -744,7 +747,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads 14-bit DTS frames in PCM samples, as on a DTS audio CD, which ffmpeg reads as DTS too")
-        void fourteenBit() {
+        void fourteenBit() throws IOException, InterruptedException {
             var raw = Fixtures.ffmpeg("dts", List.of("-f", "lavfi", "-i",
                             "aevalsrc=exprs=0.4*sin(2*PI*440*t)|0.3*sin(2*PI*660*t):c=stereo:s=44100:d=1.2"),
                     List.of("-strict", "-2", "-c:a", "dca", "-b:a", "1411200"));
@@ -795,7 +798,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("walks a stream larger than the construction walk on its first seek")
-        void large() {
+        void large() throws IOException, InterruptedException {
             var raw = Fixtures.read(Iec61937Families.dts("stereo"));
             var frames = Iec61937Families.dtsFrames(raw).size();
             var copies = (int) (DtsFramesDemuxer.MAX_WALK / raw.length) + 2;
@@ -820,7 +823,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} us")
         @ValueSource(longs = {0, 10_000, 500_000, 1_499_000, 3_000_000})
         @DisplayName("seeks to the frame holding the target sample, also from a source read once")
-        void seek(long micros) {
+        void seek(long micros) throws Exception {
             var bytes = remuxed(Iec61937Families.dts("5.1"));
             var all = wavPackets(bytes);
             var target = micros * 48 / 1000;
@@ -852,7 +855,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "tag 0x{0}")
         @ValueSource(strings = {"1600", "00FF", "1610", "706D", "4143", "A106"})
         @DisplayName("hands ADTS payloads to the ADTS demuxer")
-        void adts(String tag) {
+        void adts(String tag) throws IOException, InterruptedException {
             var raw = adts();
             var wav = new Wav();
             var number = Integer.parseInt(tag, 16);
@@ -887,7 +890,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "tag 0x{0}")
         @ValueSource(strings = {"1602", "1610", "00FF"})
         @DisplayName("reads LOAS payloads like the ADTS stream of the same encode")
-        void loas(String tag) {
+        void loas(String tag) throws IOException, InterruptedException {
             var adts = Fixtures.read(tone("aac", 44100, 2, 1.0, "-c:a", "aac", "-b:a", "96k"));
             var number = Integer.parseInt(tag, 16);
             var wav = new Wav();
@@ -915,7 +918,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {1, 4, 5, 6})
         @DisplayName("gives LOAS tracks the speakers of their channel configuration in the decoder's order, as ADTS")
-        void loasLayout(int channels) {
+        void loasLayout(int channels) throws IOException, InterruptedException {
             var adts = Fixtures.read(tone("aac", 44100, channels, 0.3, "-c:a", "aac", "-b:a", "96k"));
             var wav = new Wav();
             var bytes = wav.chunk("fmt ", wav.format(0x1602, channels, 44100, 1, 0, new byte[0]))
@@ -929,7 +932,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("announces a LOAS configuration change on the first packet coded with it")
-        void loasConfigChange() {
+        void loasConfigChange() throws Exception {
             var stereo = latm(2, 0.5);
             var mono = latm(1, 0.5);
             var wav = new Wav();
@@ -1005,7 +1008,8 @@ class WavCodedPayloadTest {
                 "aac_low, 16000, 2, 32k, -aac_tns 0 -aac_ms 0",
                 "aac_low, 64000, 2, 400k, -aac_coder fast"})
         @DisplayName("splits ffmpeg's raw AAC into the raw data blocks of the ADTS stream of the same encode")
-        void ffmpeg(String profile, int rate, int channels, String bitrate, String extra) {
+        void ffmpeg(String profile, int rate, int channels, String bitrate, String extra) throws IOException,
+                InterruptedException {
             var wavBytes = encode("wav", profile, rate, channels, bitrate, extra);
             var adtsBytes = encode("aac", profile, rate, channels, bitrate, extra);
             try (var demuxer = new WavDemuxer(MediaSource.of(wavBytes)); var expected = new AdtsDemuxer(MediaSource.of(adtsBytes))) {
@@ -1036,7 +1040,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} us")
         @ValueSource(longs = {0, 1, 23_219, 400_000, 1_000_000, 1_499_999, 7_000_000})
         @DisplayName("seeks to the raw data block holding the target sample, like the ADTS demuxer")
-        void seek(long micros) {
+        void seek(long micros) throws IOException, InterruptedException {
             var raw = stereo("wav");
             try (var demuxer = new WavDemuxer(MediaSource.of(raw)); var expected = new AdtsDemuxer(MediaSource.of(stereo("aac")))) {
                 assertTrue(demuxer.isSeekable());
@@ -1049,7 +1053,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads raw AAC declared by WAVE_FORMAT_MPEG_HEAAC, or without a configuration, and from sources read once")
-        void declarations() {
+        void declarations() throws Exception {
             var expected = packets(stereo("aac"), AdtsDemuxer::new);
             var data = dataChunk(stereo("wav"));
             var info = Aac.heaacInfo(0);
@@ -1071,7 +1075,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("walks a stream larger than the construction walk on its first seek, its duration from the fact chunk")
-        void large() {
+        void large() throws Exception {
             var data = dataChunk(stereo("wav"));
             var blocks = packets(stereo("aac"), AdtsDemuxer::new).size();
             var copies = (int) (com.github.auties00.smalt.container.internal.RawAacPayloadDemuxer.MAX_WALK / data.length) + 2;
@@ -1099,7 +1103,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("ends the stream at a cut block or at trailing bytes that start no block")
-        void ends() {
+        void ends() throws Exception {
             var expected = packets(stereo("aac"), AdtsDemuxer::new);
             var data = dataChunk(stereo("wav"));
             var cut = Arrays.copyOf(data, data.length - expected.getLast().size() / 2);
@@ -1149,7 +1153,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "variable rate {0}, copyright {1}, {2} programs, payload type 2 {3}")
         @CsvSource({"false, false, 1, false", "true, false, 1, true", "false, true, 2, false", "true, true, 3, true"})
         @DisplayName("reads ADIF streams with the program configuration in the track's configuration")
-        void adif(boolean variableRate, boolean copyright, int programs, boolean declared) {
+        void adif(boolean variableRate, boolean copyright, int programs, boolean declared) throws Exception {
             var expected = packets(stereo("aac"), AdtsDemuxer::new);
             var data = Opus.concat(adifHeader(variableRate, copyright, programs), dataChunk(stereo("wav")));
             var bytes = declared ? wav(0x1610, Aac.heaacInfo(2), data) : wav(0x00FF, new byte[0], data);
@@ -1174,7 +1178,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("rejects error-resilient object types, invalid blocks and a truncated ADIF header")
-        void rejects() {
+        void rejects() throws Exception {
             var data = dataChunk(stereo("wav"));
             // AudioSpecificConfig of ER AAC LD (object type 23), 44.1 kHz stereo
             var ld = wav(0x00FF, new byte[]{(byte) 0xBA, 0x10, 0x00}, data);
@@ -1211,7 +1215,7 @@ class WavCodedPayloadTest {
     class Flac {
         @Test
         @DisplayName("reads ffmpeg's files like ffprobe and like a native FLAC stream, with the fact duration")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             var wav = tone("wav", 48000, 2, 1.5, "-c:a", "flac");
             var native_ = Fixtures.read(tone("flac", 48000, 2, 1.5, "-c:a", "flac"));
             var bytes = Fixtures.read(wav);
@@ -1243,7 +1247,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("reads a native FLAC stream and bare frames without a STREAMINFO")
-        void variants() {
+        void variants() throws Exception {
             var native_ = Fixtures.read(tone("flac", 44100, 1, 0.8, "-c:a", "flac"));
             var expected = packets(native_, FlacDemuxer::new);
             var wav = new Wav();
@@ -1278,7 +1282,7 @@ class WavCodedPayloadTest {
     class Amr {
         @Test
         @DisplayName("reads ffmpeg's AMR-NB files like ffprobe and like the storage file")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             var wav = tone("wav", 8000, 1, 1.0, "-c:a", "libopencore_amrnb", "-b:a", "12.2k");
             var amr = Fixtures.read(tone("amr", 8000, 1, 1.0, "-c:a", "libopencore_amrnb", "-b:a", "12.2k"));
             var bytes = Fixtures.read(wav);
@@ -1293,7 +1297,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "tag 0x{0} with magic {1}")
         @CsvSource({"0058, false", "0058, true", "0057, false"})
         @DisplayName("reads storage-format frames with and without the storage magic")
-        void handBuilt(String tag, boolean magic) {
+        void handBuilt(String tag, boolean magic) throws IOException, InterruptedException {
             var wideband = tag.equals("0058");
             var file = Fixtures.read(wideband
                     ? tone("amr", 16000, 1, 0.7, "-c:a", "libvo_amrwbenc", "-b:a", "23850")
@@ -1399,7 +1403,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("returns the packets of an Ogg Opus stream with its OpusHead and timestamps")
-        void oggPackets() {
+        void oggPackets() throws IOException, InterruptedException {
             var oggBytes = Fixtures.read(ogg());
             List<Packet> expected;
             byte[] head;
@@ -1425,7 +1429,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("builds the OpusHead from the channel count when the format holds none")
-        void synthesizedHead() {
+        void synthesizedHead() throws IOException, InterruptedException {
             List<Packet> expected;
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(ogg())))) {
                 expected = packets(demuxer);
@@ -1441,7 +1445,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("converts every framing code, length size and padding back to the standard framing")
-        void codes() {
+        void codes() throws Exception {
             var big = new byte[700];
             Arrays.fill(big, (byte) 0x55);
             var packets = new ArrayList<byte[]>();
@@ -1474,7 +1478,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("drops a packet cut short by the end of the data and rejects packets that break the rules")
-        void invalid() {
+        void invalid() throws Exception {
             var good = new byte[]{(byte) 0x78, 1, 2, 3};
             var data = concat(selfDelimited(good), new byte[]{(byte) 0x78, 50, 1, 2});
             var wav = new Wav();
@@ -1505,7 +1509,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} us")
         @ValueSource(longs = {0, 10_000, 333_333, 1_000_000, 1_290_000, 5_000_000})
         @DisplayName("seeks to the packet holding the target sample")
-        void seek(long micros) {
+        void seek(long micros) throws IOException, InterruptedException {
             List<Packet> expected;
             byte[] head;
             try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(ogg())))) {
@@ -1533,7 +1537,7 @@ class WavCodedPayloadTest {
         @ParameterizedTest(name = "{0} us")
         @ValueSource(longs = {0, 250_000, 777_777, 1_500_000, 4_000_000})
         @DisplayName("seeks like the MPEG audio demuxer over the data chunk")
-        void seek(long micros) {
+        void seek(long micros) throws IOException, InterruptedException {
             var bytes = Fixtures.read(tone("wav", 44100, 2, 2.0, "-c:a", "libmp3lame", "-b:a", "128k"));
             var data = dataChunk(bytes);
             try (var demuxer = new WavDemuxer(MediaSource.of(bytes)); var expected = new MpegAudioDemuxer(MediaSource.of(data))) {
@@ -1554,7 +1558,7 @@ class WavCodedPayloadTest {
                 "1, 3, 16, PCM_S16LE", "1, 5, 16, PCM_S16LE", "3, 6, 32, PCM_F32LE", "1, 7, 16, PCM_S16LE",
                 "1, 8, 32, PCM_S32LE", "3, 11, 32, PCM_F32LE", "1, 10, 16, PCM_S16LE", "1, 2, 16, PCM_S16LE"})
         @DisplayName("reads the components as PCM in the Furse-Malham layout of the channel count")
-        void bFormat(int tag, int channels, int bits, Codec codec) {
+        void bFormat(int tag, int channels, int bits, Codec codec) throws IOException, InterruptedException {
             var blockAlign = channels * bits / 8;
             var samples = new byte[blockAlign * 10];
             new java.util.SplittableRandom(channels).nextBytes(samples);
@@ -1579,7 +1583,7 @@ class WavCodedPayloadTest {
         @CsvSource({"3, PCM_S16LE", "4, PCM_S16LE", "4, PCM_F32LE", "5, PCM_S24LE", "6, PCM_S16LE", "7, PCM_S32LE",
                 "8, PCM_F64LE", "9, PCM_S16LE", "11, PCM_F32LE", "16, PCM_S24LE"})
         @DisplayName("writes a Furse-Malham layout with the B-format GUID, which reads back as the same layout")
-        void muxer(int channels, Codec codec) {
+        void muxer(int channels, Codec codec) throws Exception {
             var layout = ChannelLayout.ofAmbisonics(Ambisonics.ofFurseMalham(channels));
             var bytesPerSample = codec.pcmBitsPerSample().orElseThrow() / 8;
             var samples = new byte[channels * bytesPerSample * 100];
@@ -1604,7 +1608,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("writes other ambisonic layouts as channels without positions")
-        void otherLayouts() {
+        void otherLayouts() throws Exception {
             for (var layout : List.of(ChannelLayout.ofAmbisonics(1), ChannelLayout.ofAmbisonics(Ambisonics.of(1,
                     Ambisonics.Normalization.FUMA)), ChannelLayout.ofAmbisonics(Ambisonics.of(1), List.of(
                     Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT)))) {
@@ -1625,7 +1629,7 @@ class WavCodedPayloadTest {
 
         @Test
         @DisplayName("passes an unknown sub-format GUID through")
-        void unknownGuid() {
+        void unknownGuid() throws IOException, InterruptedException {
             var wav = new Wav();
             var bytes = wav.chunk("fmt ", wav.extensible(guid(1, "2107d3118644c8c1ca000001"), 4, 48000, 8, 16, new byte[0]))
                     .chunk("data", new byte[16]).build();
@@ -1637,7 +1641,7 @@ class WavCodedPayloadTest {
 
     @Test
     @DisplayName("resists hundreds of random mutations of coded payloads")
-    void mutations() {
+    void mutations() throws IOException, InterruptedException {
         var spdif = Iec61937.spdif(Iec61937.raw("ac3"));
         var opus = new ArrayList<byte[]>();
         try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(Opus.ogg())))) {

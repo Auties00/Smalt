@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DolbyVision;
 import com.github.auties00.smalt.track.Packet;
@@ -37,7 +38,7 @@ final class DolbyVisionJitWorkload {
         throw new AssertionError();
     }
 
-    static JitWorkload.Workload reconstruct(int threads) {
+    static JitWorkload.Workload reconstruct(int threads) throws Exception {
         var color = new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.UNSPECIFIED,
                 TransferCharacteristics.UNSPECIFIED);
         var packets = new ArrayList<Packet>();
@@ -81,7 +82,7 @@ final class DolbyVisionJitWorkload {
                 .codecConfig(config).dolbyVision(DolbyVision.of(5, 1, 0)).build();
         var decoder = VideoDecoders.create(track, VideoDecoderOptions.builder().threads(threads).highBitDepth(true).build());
         int[] count = {0};
-        Consumer<VideoFrame> output = frame -> {
+        Throwing.Consumer<VideoFrame> output = frame -> {
             count[0]++;
             sink += ((Yuv16Picture) frame.picture()).y()[17];
         };

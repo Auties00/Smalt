@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 @DisplayName("AMR API additions")
 class AmrApiAdditionsTest {
-    private static List<float[]> decode(AmrDecoder decoder, List<Packet> packets) {
+    private static List<float[]> decode(AmrDecoder decoder, List<Packet> packets) throws Exception {
         var output = new ArrayList<float[]>();
         for (var packet : packets) {
             Codecs.decode(decoder, packet, buffer -> {
@@ -65,7 +65,7 @@ class AmrApiAdditionsTest {
 
     @Test
     @DisplayName("AmrEncoder() encodes as AmrEncoder(AmrEncoderOptions.defaults())")
-    void defaultEncoder() {
+    void defaultEncoder() throws Exception {
         try (var encoder = new AmrEncoder()) {
             assertEquals(AmrEncoderOptions.defaults(), encoder.options());
             assertEquals(Codec.AMR_NB, encoder.codec());
@@ -117,7 +117,7 @@ class AmrApiAdditionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("carries the limits over, ignores the preferred rate and decodes as the default options do")
-        void sameOutput(Codec codec) {
+        void sameOutput(Codec codec) throws Exception {
             var mode = codec == Codec.AMR_NB ? AmrMode.NB_12_2 : AmrMode.WB_23_85;
             var packets = AmrTestSupport.encode(AmrEncoderOptions.of(mode),
                     AmrTestSupport.signal(AmrTestSupport.rate(codec)));

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.MediaTags;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -93,8 +94,10 @@ public final class MuxerTags {
      * @param vendor the vendor string
      * @param tags the tags, pictures and chapters
      * @return the block, without the framing bit Vorbis appends
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] vorbisComment(String vendor, MediaTags tags) {
+    public static byte[] vorbisComment(String vendor, MediaTags tags) throws IOException, InterruptedException {
         return VorbisComment.encode(vendor, tags, true);
     }
 
@@ -103,8 +106,10 @@ public final class MuxerTags {
      *
      * @param tags the tags whose pictures are encoded
      * @return one block body per picture
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static List<byte[]> flacPictures(MediaTags tags) {
+    public static List<byte[]> flacPictures(MediaTags tags) throws IOException, InterruptedException {
         var result = new ArrayList<byte[]>();
         for (var picture : tags.pictures()) {
             result.add(FlacPicture.encode(picture));
@@ -126,9 +131,11 @@ public final class MuxerTags {
      * @param header the {@code fLaC} marker and well-formed metadata blocks
      * @param tags the tags, pictures and chapters to store
      * @return the new header
+     * @throws IOException if writing the sink fails
      * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if a block exceeds its 24-bit length
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] flacMetadata(byte[] header, MediaTags tags) {
+    public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException, InterruptedException {
         var blocks = new ArrayList<byte[]>();
         var padding = new ArrayList<byte[]>();
         var vendor = VorbisComment.DEFAULT_VENDOR;

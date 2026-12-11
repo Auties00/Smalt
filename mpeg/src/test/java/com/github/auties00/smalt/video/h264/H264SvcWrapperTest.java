@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264;
 
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import org.junit.jupiter.api.DisplayName;
@@ -113,11 +114,11 @@ class H264SvcWrapperTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("reference")
     @DisplayName("reproduces the reference decoding through a refinement that predicts the levels")
-    void coefficientPrediction(H264ConformanceTest.Vector vector) throws IOException {
+    void coefficientPrediction(H264ConformanceTest.Vector vector) throws Exception {
         var stream = H264ConformanceTest.bitstream(vector);
         var reference = H264ConformanceTest.reference(vector);
         var count = new int[1];
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             assertEquals(REFINEMENT, frame.sideData().layer(), vector + " frame " + count[0]);
             H264ConformanceTest.compare(vector, (YuvPicture) frame.picture(), reference, count[0]);
             count[0]++;
@@ -135,7 +136,7 @@ class H264SvcWrapperTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("rescaled")
     @DisplayName("matches the JSVM decoder where the refinement rescales levels to the quantization parameter of its slice")
-    void rescaledLevels(H264ConformanceTest.Vector vector, String md5) throws IOException {
+    void rescaledLevels(H264ConformanceTest.Vector vector, String md5) throws Exception {
         var output = H264SvcStreamsTest.decode(H264SvcWrapper.wrap(H264ConformanceTest.bitstream(vector), true),
                 H264DecoderOptions.builder().highestLayer().build());
         assertEquals(md5, output.md5(), vector + " (" + output.count() + " frames)");
@@ -145,7 +146,7 @@ class H264SvcWrapperTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("intraBase")
     @DisplayName("matches the JSVM decoder through a refinement that predicts intra macroblocks as Intra_Base")
-    void intraBasePrediction(H264ConformanceTest.Vector vector, String md5) throws IOException {
+    void intraBasePrediction(H264ConformanceTest.Vector vector, String md5) throws Exception {
         var output = H264SvcStreamsTest.decode(H264SvcWrapper.wrap(H264ConformanceTest.bitstream(vector)),
                 H264DecoderOptions.builder().highestLayer().build());
         assertEquals(md5, output.md5(), vector + " (" + output.count() + " frames)");

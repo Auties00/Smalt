@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.behavior;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.image.ImageDecoderAsserts;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,7 @@ class ImageDecoderAssertsTest {
     /**
      * Returns the CRC of the first bytes of the source, read the way the bug dictates.
      */
-    static Function<MediaSource, String> decoder(Bug bug) {
+    static Throwing.Function<MediaSource, String> decoder(Bug bug) {
         return source -> {
             var head = new byte[256];
             switch (bug) {
@@ -63,14 +64,14 @@ class ImageDecoderAssertsTest {
                 case SWALLOWS_IO -> {
                     try {
                         source.readFully(0, head, 0, head.length);
-                    } catch (MediaException.Io failure) {
+                    } catch (IOException failure) {
                         return "unreadable";
                     }
                 }
                 case IO_AS_MALFORMED -> {
                     try {
                         source.readFully(0, head, 0, head.length);
-                    } catch (MediaException.Io failure) {
+                    } catch (IOException failure) {
                         throw new MediaException.Malformed("corrupt", failure);
                     }
                 }
@@ -101,7 +102,7 @@ class ImageDecoderAssertsTest {
 
     @Test
     @DisplayName("passes the real decoders with a correct extra decode")
-    void correct() throws IOException {
+    void correct() throws Exception {
         ImageDecoderAsserts.of("self-test", Files.readAllBytes(SAMPLE)).noDump().maxFaultReads(10_000)
                 .decoder("head", source -> {
                     var head = new byte[256];
@@ -124,7 +125,7 @@ class ImageDecoderAssertsTest {
             case ASSUMES_FULL_READS -> "ONE_BYTE: result differs";
             case NEEDS_SIZE -> "UNKNOWN_LENGTH";
             case SWALLOWS_IO -> "the fault was swallowed";
-            case IO_AS_MALFORMED -> "expected MediaException.Io caused by the injected fault";
+            case IO_AS_MALFORMED -> "expected IOException caused by the injected fault";
             case CLOSES_SOURCE -> "decoding closed the source";
             case LOOPS_ON_SHORT_READ -> "no result within";
         };

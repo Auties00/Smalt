@@ -15,7 +15,7 @@ class PcmFuzzTest {
     private static final Codec[] CODECS = Arrays.stream(Codec.values()).filter(Codec::isPcm).toArray(Codec[]::new);
 
     @FuzzTest
-    void pcm(byte[] data) {
+    void pcm(byte[] data) throws Exception {
         var options = FuzzPackets.parse(data, FuzzPackets.AUDIO_FIELDS).header().options();
         FuzzMedia.audio(CODECS[(options >>> 1) % CODECS.length], data);
     }

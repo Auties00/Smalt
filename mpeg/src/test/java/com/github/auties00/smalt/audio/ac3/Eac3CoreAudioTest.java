@@ -39,7 +39,7 @@ class Eac3CoreAudioTest {
     @ParameterizedTest(name = "{0} Hz")
     @ValueSource(ints = {48000, 44100, 32000})
     @DisplayName("Core Audio decodes the streams as Smalt does")
-    void afconvert(int sampleRate) throws IOException {
+    void afconvert(int sampleRate) throws Exception {
         var os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         Skip.unless(os.startsWith("mac"), "platform:macos", "afconvert is part of macOS");
         var afconvert = Oracle.find("afconvert").orElseThrow(() -> new AssertionError("macOS without afconvert"));

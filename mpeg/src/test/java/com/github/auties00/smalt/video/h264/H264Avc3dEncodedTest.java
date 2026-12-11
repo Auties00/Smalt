@@ -89,7 +89,7 @@ class H264Avc3dEncodedTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("decodes every texture and depth view as the encoder reconstructed it")
-    void allViews(Stream3d stream) throws IOException {
+    void allViews(Stream3d stream) throws Exception {
         var failures = new ArrayList<MediaException.Unsupported>();
         var output = H264Avc3dConformanceTest.decode(bytes(stream), H264DecoderOptions.builder().allViews()
                 .depth(true).build(), failures);
@@ -100,7 +100,7 @@ class H264Avc3dEncodedTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("decodes the same views with four frame threads")
-    void threaded(Stream3d stream) throws IOException {
+    void threaded(Stream3d stream) throws Exception {
         var output = H264Avc3dConformanceTest.decode(bytes(stream), H264DecoderOptions.builder().allViews()
                 .depth(true).threads(4).build(), new ArrayList<>());
         assertEquals(Map.copyOf(stream.md5s()), Map.copyOf(output.md5s()), stream.toString());

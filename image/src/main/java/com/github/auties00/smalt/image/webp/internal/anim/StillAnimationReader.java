@@ -4,6 +4,8 @@ import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 
+import com.github.auties00.smalt.internal.io.IoSupplier;
+import java.io.IOException;
 import java.util.function.Supplier;
 
 /**
@@ -26,7 +28,7 @@ public final class StillAnimationReader implements AnimationReader {
     /**
      * Decodes the image when the frame is first requested.
      */
-    private final Supplier<RgbaPicture> decoder;
+    private final IoSupplier<RgbaPicture> decoder;
 
     /**
      * The decoded frame, or {@code null} before the first {@link #advance()}.
@@ -45,7 +47,7 @@ public final class StillAnimationReader implements AnimationReader {
      * @param height  the image height
      * @param decoder decodes the image to RGBA
      */
-    public StillAnimationReader(int width, int height, Supplier<RgbaPicture> decoder) {
+    public StillAnimationReader(int width, int height, IoSupplier<RgbaPicture> decoder) {
         this.width = width;
         this.height = height;
         this.decoder = decoder;
@@ -82,7 +84,7 @@ public final class StillAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() {
+    public AnimationFrame read() throws IOException, InterruptedException {
         if (!advance()) {
             return null;
         }
@@ -97,7 +99,7 @@ public final class StillAnimationReader implements AnimationReader {
      *
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
-    private boolean advance() {
+    private boolean advance() throws IOException, InterruptedException {
         if (done) {
             return false;
         }

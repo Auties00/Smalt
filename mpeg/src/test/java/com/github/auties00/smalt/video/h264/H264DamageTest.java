@@ -80,7 +80,7 @@ class H264DamageTest {
     }
 
     /** Encodes a call-like stream with the real-time preset: 640x480 at 600 kbps, an IDR every 2 s. */
-    static synchronized List<byte[]> javaStream() {
+    static synchronized List<byte[]> javaStream() throws Exception {
         if (javaStream == null) {
             var config = H264Setup.realtime(640, 480, new Rational(30, 1), 600_000).withKeyframeInterval(60);
             var units = new ArrayList<byte[]>();
@@ -115,7 +115,7 @@ class H264DamageTest {
         return Stream.of(Arguments.of("java-realtime"), Arguments.of("x264-baseline-3ref"));
     }
 
-    static List<byte[]> stream(String name) {
+    static List<byte[]> stream(String name) throws Exception {
         return name.equals("java-realtime") ? javaStream() : x264Stream();
     }
 
@@ -135,7 +135,7 @@ class H264DamageTest {
     }
 
     /** Decodes every access unit intact and returns the frame of each, asserting none is damaged. */
-    static List<byte[]> referenceFrames(List<byte[]> units) {
+    static List<byte[]> referenceFrames(List<byte[]> units) throws Exception {
         var frames = new ArrayList<byte[]>();
         try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
             for (var i = 0; i < units.size(); i++) {
@@ -152,7 +152,7 @@ class H264DamageTest {
     }
 
     private static void decode(H264Decoder decoder, Packet packet, boolean incomplete,
-                               TolerantDecoding.Sink output) {
+                               TolerantDecoding.Sink output) throws Exception {
         if (incomplete) {
             TolerantDecoding.decodeIncomplete(decoder, packet, output);
         } else {
@@ -179,7 +179,7 @@ class H264DamageTest {
      * @param honorIncomplete whether the receiver passes the per-access-unit loss flag on
      */
     static Replay replay(List<byte[]> units, List<byte[]> reference, double loss, long seed, boolean requireMarker,
-                         boolean honorIncomplete) {
+                         boolean honorIncomplete) throws Exception {
         return replay(units, reference, loss, seed, requireMarker, honorIncomplete, 0);
     }
 
@@ -188,7 +188,7 @@ class H264DamageTest {
      * decoder when {@code threads} is positive, showing only the frames reported intact.
      */
     static Replay replay(List<byte[]> units, List<byte[]> reference, double loss, long seed, boolean requireMarker,
-                         boolean honorIncomplete, int threads) {
+                         boolean honorIncomplete, int threads) throws Exception {
         var packets = RtpH264.packetize(units);
         var random = new Random(seed * 7919L);
         var lost = new boolean[packets.size()];
@@ -236,7 +236,7 @@ class H264DamageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ConformanceTest#decodable")
         @DisplayName("conformance bitstreams decode bit-exactly with no frame reported damaged")
-        void conformance(H264ConformanceTest.Vector vector) throws IOException {
+        void conformance(H264ConformanceTest.Vector vector) throws Exception {
             var archive = H264ConformanceTest.archive(vector);
             byte[] stream;
             byte[] reference;
@@ -264,7 +264,7 @@ class H264DamageTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264DamageTest#streams")
         @DisplayName("call streams give one intact frame per access unit before decode returns")
-        void callStreams(String name) {
+        void callStreams(String name) throws Exception {
             var units = stream(name);
             assertEquals(units.size(), referenceFrames(units).size());
         }
@@ -288,7 +288,7 @@ class H264DamageTest {
         @ParameterizedTest(name = "{0} loss={1} markerGated={2}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264DamageTest#openLoopCases")
         @DisplayName("a receiver showing only intact frames never shows a damaged one, and resumes at every intact IDR")
-        void noDamageShown(String name, double loss, boolean requireMarker, TestReporter reporter) {
+        void noDamageShown(String name, double loss, boolean requireMarker, TestReporter reporter) throws Exception {
             var units = stream(name);
             var reference = referenceFrames(units);
             int slots = 0, shown = 0, unflagged = 0;
@@ -314,7 +314,7 @@ class H264DamageTest {
         @org.junit.jupiter.params.provider.ValueSource(strings = {"MR4_TANDBERG_C", "CAPM3_Sony_D", "CABA3_SVA_B",
                 "CVBS3_Sony_C"})
         @DisplayName("conformance streams missing whole pictures show only exact frames as intact, the same with four threads")
-        void droppedPictures(String name) throws IOException {
+        void droppedPictures(String name) throws Exception {
             H264InterlacedTest.assertDroppedPictures(name);
         }
     }
@@ -324,7 +324,7 @@ class H264DamageTest {
     class Threaded {
         @Test
         @DisplayName("a frame-threaded decoder flags damage the same way, flushed frames included")
-        void noDamageShown() {
+        void noDamageShown() throws Exception {
             var units = javaStream();
             var reference = referenceFrames(units);
             for (var seed = 1; seed <= 3; seed++) {
@@ -342,7 +342,7 @@ class H264DamageTest {
         @ParameterizedTest(name = "loss={0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264DamageTest#lossRates")
         @DisplayName("requests while a key frame is needed restore exact frames, and no damaged frame is shown")
-        void recovers(double loss, double minimumExact, TestReporter reporter) {
+        void recovers(double loss, double minimumExact, TestReporter reporter) throws Exception {
             var rtt = 3;
             var frames = 240;
             var config = H264Setup.realtime(320, 240, new Rational(30, 1), 300_000).withKeyframeInterval(0);
@@ -409,7 +409,7 @@ class H264DamageTest {
     class Signals {
         @Test
         @DisplayName("a stream joined after its IDR needs a key frame and shows nothing until one arrives")
-        void joinedMidStream() {
+        void joinedMidStream() throws Exception {
             var units = javaStream();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
                 var frames = new int[1];
@@ -427,7 +427,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("a lost reference picture damages every later picture until the next IDR")
-        void lostReference() {
+        void lostReference() throws Exception {
             var units = javaStream();
             var damage = new ArrayList<Boolean>();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
@@ -447,7 +447,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("an access unit declared incomplete is damaged even when what arrived decodes cleanly")
-        void declaredIncomplete() {
+        void declaredIncomplete() throws Exception {
             var units = javaStream();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
                 var damage = new boolean[3];
@@ -464,7 +464,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("truncated and corrupt access units are reported as damage, never thrown")
-        void corruptData() {
+        void corruptData() throws Exception {
             var units = javaStream();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
                 TolerantDecoding.decode(decoder, packet(units.get(0), 0), (frame, damaged) -> assertFalse(damaged));
@@ -483,7 +483,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("a reported loss needs a key frame at once, and the next intact frame clears it")
-        void reportedLoss() {
+        void reportedLoss() throws Exception {
             var units = javaStream();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
                 TolerantDecoding.decode(decoder, packet(units.get(0), 0), (frame, damaged) -> {
@@ -529,7 +529,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("after a reported loss, an earlier long-term picture no longer passes for the one a lost IDR replaced")
-        void staleLongTermReference() {
+        void staleLongTermReference() throws Exception {
             var units = longTermStream();
             var clean = new ArrayList<Boolean>();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
@@ -603,7 +603,8 @@ class H264DamageTest {
         }
 
         /** Decodes the stream without access unit {@code lost} and returns the damage flag of each frame, by index. */
-        static Boolean[] damageWithout(List<byte[]> units, int lost, boolean incompleteAfter, boolean report) {
+        static Boolean[] damageWithout(List<byte[]> units, int lost, boolean incompleteAfter, boolean report)
+                throws Exception {
             var damage = new Boolean[units.size()];
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> damage[(int) (frame.pts() / TICKS)] = damaged;
@@ -623,7 +624,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("after a loss, a B picture whose lists leave out the stand-in for the lost picture is damaged")
-        void lostPictureLeftOutOfBLists() {
+        void lostPictureLeftOutOfBLists() throws Exception {
             var units = bGapStream();
             assertArrayEquals(new Boolean[]{false, false, false, false}, damageWithout(units, -1, false, false));
             assertArrayEquals(new Boolean[]{false, null, true, true}, damageWithout(units, 1, true, false),
@@ -690,7 +691,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("outputs each picture of a Baseline stream with no reordering limit before decode returns")
-        void baselineWithoutVui() {
+        void baselineWithoutVui() throws Exception {
             var units = pocType0Stream(12);
             var buffered = new int[1];
             try (var decoder = new H264Decoder(TRACK)) {
@@ -713,7 +714,7 @@ class H264DamageTest {
 
         @Test
         @DisplayName("an access unit missing its last slice data is output at once, concealed and damaged")
-        void finishesAtPacketEnd() {
+        void finishesAtPacketEnd() throws Exception {
             var units = javaStream();
             try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
                 TolerantDecoding.decode(decoder, packet(units.get(0), 0), (frame, damaged) -> {

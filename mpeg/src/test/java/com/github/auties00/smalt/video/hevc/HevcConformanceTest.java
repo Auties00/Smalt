@@ -212,18 +212,18 @@ class HevcConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes every picture bit-exactly")
-    void bitExact(Vector vector) throws IOException {
+    void bitExact(Vector vector) throws Exception {
         check(vector, 1);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes bit-exactly on several threads")
-    void bitExactThreaded(Vector vector) throws IOException {
+    void bitExactThreaded(Vector vector) throws Exception {
         check(vector, 4);
     }
 
-    private static void check(Vector vector, int threads) throws IOException {
+    private static void check(Vector vector, int threads) throws Exception {
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).threads(threads).build();
         // Luma of 10 bits with chroma of 9: the decoder scales chroma up to 10 bits.
         var chromaShift = vector.name().equals("TSUNEQBD_A_MAIN10_Technicolor_2") ? 1 : 0;

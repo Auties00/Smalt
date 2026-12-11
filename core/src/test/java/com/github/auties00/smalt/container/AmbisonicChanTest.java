@@ -10,11 +10,13 @@ import com.github.auties00.smalt.container.caf.CafMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -61,14 +63,14 @@ class AmbisonicChanTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("layouts")
     @DisplayName("a CAF file comes back with its sound field")
-    void caf(ChannelLayout layout) {
+    void caf(ChannelLayout layout) throws Exception {
         assertEquals(layout, layout(layout, CafMuxer::new, CafDemuxer::new));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("layouts")
     @DisplayName("a QuickTime file comes back with its sound field")
-    void quickTime(ChannelLayout layout) {
+    void quickTime(ChannelLayout layout) throws Exception {
         assertEquals(layout, layout(layout, AmbisonicChanTest::quickTime, Mp4Demuxer::new));
     }
 
@@ -77,7 +79,7 @@ class AmbisonicChanTest {
     class Bodies {
         @Test
         @DisplayName("full ACN sound fields get the HOA tags, Furse-Malham W X Y Z the B-format tag")
-        void tags() {
+        void tags() throws Exception {
             assertEquals(190 << 16 | 4, cafChan(ChannelLayout.ofAmbisonics(1)).getInt(0));
             assertEquals(190 << 16 | 16, cafChan(ChannelLayout.ofAmbisonics(3)).getInt(0));
             assertEquals(191 << 16 | 9,
@@ -90,7 +92,7 @@ class AmbisonicChanTest {
 
         @Test
         @DisplayName("other sound fields label each channel with its component")
-        void labels() {
+        void labels() throws Exception {
             var sn3d = ChannelLayout.ofAmbisonics(new Ambisonics(Ambisonics.Normalization.SN3D, List.of(3, 1, 2, 0)));
             assertEquals(List.of(2 << 16 | 3, 2 << 16 | 1, 2 << 16 | 2, 2 << 16), labelsOf(cafChan(sn3d)));
             assertEquals(List.of(2 << 16 | 3, 2 << 16 | 1, 2 << 16 | 2, 2 << 16), labelsOf(movChan(sn3d)));
@@ -105,7 +107,7 @@ class AmbisonicChanTest {
 
         @Test
         @DisplayName("a second-order Furse-Malham component, which no label names, is labelled unknown")
-        void unlabelled() {
+        void unlabelled() throws Exception {
             var fuma = ChannelLayout.ofAmbisonics(Ambisonics.ofFurseMalham(9));
             assertEquals(List.of(200, 201, 202, 203, -1, -1, -1, -1, -1), labelsOf(cafChan(fuma)));
             assertEquals(new ChannelLayout(Collections.nCopies(9, Speaker.UNKNOWN)),
@@ -114,7 +116,7 @@ class AmbisonicChanTest {
 
         @Test
         @DisplayName("mixed normalizations, a component twice and an unknown channel beside them give no sound field")
-        void inconsistent() {
+        void inconsistent() throws Exception {
             var unknown = new ChannelLayout(Collections.nCopies(4, Speaker.UNKNOWN));
             assertEquals(unknown, cafLayout(new int[]{2 << 16, 2 << 16 | 1, 3 << 16 | 2, 2 << 16 | 3}));
             assertEquals(unknown, cafLayout(new int[]{2 << 16, 2 << 16 | 1, 2 << 16 | 1, 2 << 16 | 3}));
@@ -130,7 +132,7 @@ class AmbisonicChanTest {
 
         @Test
         @DisplayName("an HOA tag of a count that is not a full order gives no layout")
-        void oddTag() {
+        void oddTag() throws Exception {
             for (var count : new int[]{3, 5, 15, 17, 63}) {
                 var body = ByteBuffer.allocate(12).putInt(190 << 16 | count).array();
                 var layout = cafTagLayout(body, count);
@@ -143,7 +145,7 @@ class AmbisonicChanTest {
 
     @Test
     @DisplayName("the committed fuzz seeds read with their sound fields")
-    void seeds() throws java.io.IOException {
+    void seeds() throws java.io.IOException, InterruptedException {
         var seeds = java.nio.file.Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "fuzz",
                 "DemuxerFuzzTestInputs");
         try (var mov = new Mp4Demuxer(MediaSource.of(java.nio.file.Files.readAllBytes(
@@ -161,8 +163,8 @@ class AmbisonicChanTest {
     /**
      * Returns the layout of a file written and read again.
      */
-    private static ChannelLayout layout(ChannelLayout layout, Function<MediaSink, Muxer> muxer,
-                                        Function<MediaSource, Demuxer> demuxer) {
+    private static ChannelLayout layout(ChannelLayout layout, Throwing.Function<MediaSink, Muxer> muxer,
+                                        Throwing.Function<MediaSource, Demuxer> demuxer) throws Exception {
         var bytes = write(layout, muxer);
         try (var reader = demuxer.apply(MediaSource.of(bytes))) {
             return ((AudioTrack) reader.tracks().stream().filter(track -> track.kind() == TrackKind.AUDIO)
@@ -170,19 +172,19 @@ class AmbisonicChanTest {
         }
     }
 
-    private static byte[] write(ChannelLayout layout, Function<MediaSink, Muxer> muxer) {
+    private static byte[] write(ChannelLayout layout, Throwing.Function<MediaSink, Muxer> muxer) throws Exception {
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48000))
                 .sampleRate(48000).layout(layout).build();
         var packet = new Packet(1, new byte[2 * layout.channels() * FRAMES], 0, 0, FRAMES, true);
         return MuxSupport.toMemory(List.of(track), List.of(packet), muxer);
     }
 
-    private static Muxer quickTime(MediaSink sink) {
+    private static Muxer quickTime(MediaSink sink) throws IOException {
         return new Mp4Muxer(sink, Mp4MuxerOptions.builder().brand(Mp4MuxerOptions.Brand.QUICKTIME).build());
     }
 
     /** Returns the AudioChannelLayout of the {@code chan} chunk of a CAF file of a layout. */
-    private static ByteBuffer cafChan(ChannelLayout layout) {
+    private static ByteBuffer cafChan(ChannelLayout layout) throws Exception {
         var file = write(layout, CafMuxer::new);
         var at = indexOf(file, "chan");
         var size = (int) ByteBuffer.wrap(file).getLong(at + 4);
@@ -190,7 +192,7 @@ class AmbisonicChanTest {
     }
 
     /** Returns the AudioChannelLayout of the {@code chan} atom of a QuickTime file of a layout. */
-    private static ByteBuffer movChan(ChannelLayout layout) {
+    private static ByteBuffer movChan(ChannelLayout layout) throws Exception {
         var file = write(layout, AmbisonicChanTest::quickTime);
         var at = indexOf(file, "chan");
         var size = ByteBuffer.wrap(file).getInt(at - 4);
@@ -207,7 +209,7 @@ class AmbisonicChanTest {
     }
 
     /** Returns the layout CAF reads for a {@code chan} chunk describing every channel by a label. */
-    private static ChannelLayout cafLayout(int[] labels) {
+    private static ChannelLayout cafLayout(int[] labels) throws Exception {
         var body = ByteBuffer.allocate(12 + 20 * labels.length);
         body.putInt(0).putInt(0).putInt(labels.length);
         for (var label : labels) {
@@ -217,7 +219,7 @@ class AmbisonicChanTest {
     }
 
     /** Returns the layout of a CAF file whose {@code chan} chunk is replaced. */
-    private static ChannelLayout cafTagLayout(byte[] chan, int channels) {
+    private static ChannelLayout cafTagLayout(byte[] chan, int channels) throws Exception {
         var file = write(new ChannelLayout(Collections.nCopies(channels, Speaker.UNKNOWN)), CafMuxer::new);
         var at = indexOf(file, "chan");
         var size = (int) ByteBuffer.wrap(file).getLong(at + 4);

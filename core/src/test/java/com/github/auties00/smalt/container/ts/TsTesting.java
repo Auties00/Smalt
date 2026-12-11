@@ -110,14 +110,14 @@ final class TsTesting {
     }
 
     /** Demuxes a transport stream held in memory. */
-    static ContainerProbe.Demuxed demux(byte[] data) {
+    static ContainerProbe.Demuxed demux(byte[] data) throws IOException, InterruptedException {
         try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
             return ContainerProbe.demuxAll(demuxer);
         }
     }
 
     /** Demuxes any container held in memory. */
-    static ContainerProbe.Demuxed demuxAny(byte[] data) {
+    static ContainerProbe.Demuxed demuxAny(byte[] data) throws IOException, InterruptedException {
         try (var source = MediaSource.of(data); var demuxer = Containers.openDemuxer(source)) {
             return ContainerProbe.demuxAll(demuxer);
         }

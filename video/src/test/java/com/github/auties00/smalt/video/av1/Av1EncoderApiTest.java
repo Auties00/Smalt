@@ -178,7 +178,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("encodeFrame(frame) returns the packets of encode(frame, output), and requestKeyframe() forces a key frame")
-        void optionalEncodeFrame() {
+        void optionalEncodeFrame() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 48, 6);
             var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(200_000).build();
             try (var expected = new Av1Encoder(64, 48, options); var actual = new Av1Encoder(64, 48, options)) {

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -29,7 +30,7 @@ public final class RawVideo {
     public record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    public static Stream demux(Path file) {
+    public static Stream demux(Path file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = (VideoTrack) demuxer.tracks().stream().filter(VideoTrack.class::isInstance).findFirst().orElseThrow();
             var packets = new ArrayList<Packet>();

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -30,7 +31,7 @@ class SubtitleRobustnessTest {
             SubtitleCue.of(500_000, 2_000_000, "c\nd"),
             SubtitleCue.of(3_000_000, 4_000_000, "<b>e</b>"));
 
-    static Stream<Arguments> files() {
+    static Stream<Arguments> files() throws IOException, InterruptedException {
         var files = new ArrayList<Arguments>();
         for (var format : List.of(ContainerFormat.SUBRIP, ContainerFormat.WEBVTT)) {
             var sink = MediaSink.memory();
@@ -46,7 +47,7 @@ class SubtitleRobustnessTest {
         return files.stream();
     }
 
-    private static byte[] write(boolean mp4, Codec codec) {
+    private static byte[] write(boolean mp4, Codec codec) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         var track = SubtitleEncoder.track(codec, 1);
         var encoder = new SubtitleEncoder(track);
@@ -63,7 +64,7 @@ class SubtitleRobustnessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("damaged files raise only media exceptions")
-    void mutations(String name, byte[] file) {
+    void mutations(String name, byte[] file) throws IOException, InterruptedException {
         var random = new Random(name.hashCode());
         for (var round = 0; round < 300; round++) {
             var damaged = mutate(file, random);

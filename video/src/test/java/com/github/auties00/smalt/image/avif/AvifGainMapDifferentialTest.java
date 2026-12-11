@@ -255,12 +255,13 @@ class AvifGainMapDifferentialTest {
         return out;
     }
 
-    static void compare(String name, byte[] data, double headroom, Tolerance tolerance) throws IOException {
+    static void compare(String name, byte[] data, double headroom, Tolerance tolerance) throws IOException,
+            InterruptedException {
         compare(name, data, headroom, tolerance, true);
     }
 
     static void compare(String name, byte[] data, double headroom, Tolerance tolerance, boolean asLibavif)
-            throws IOException {
+            throws IOException, InterruptedException {
         compare(name, data, headroom, tolerance, asLibavif, TransferCharacteristics.PQ);
     }
 
@@ -269,7 +270,7 @@ class AvifGainMapDifferentialTest {
      * converts it before it applies the gain map.
      */
     static void compare(String name, byte[] data, double headroom, Tolerance tolerance, boolean asLibavif,
-                        TransferCharacteristics transfer) throws IOException {
+                        TransferCharacteristics transfer) throws IOException, InterruptedException {
         var path = Scratch.directory("avif-gainmap").resolve(name);
         Files.write(path, data);
         // an HDR base of 10 or 12 bits keeps its depth, as libavif's does
@@ -311,7 +312,7 @@ class AvifGainMapDifferentialTest {
             "seine_hdr_gainmap_srgb.avif, 0", "seine_hdr_gainmap_srgb.avif, 0.5",
             "color_grid_gainmap_different_grid.avif, 6"})
     @DisplayName("render libavif's files within one code value, the base through R'G'B' of its depth as libavif does")
-    void libavif(String name, double headroom) throws IOException {
+    void libavif(String name, double headroom) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         compare(name, AvifGainMapTest.vector(name), headroom, Tolerance.offByOne());
     }
@@ -319,7 +320,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "{0} at headroom {1}")
     @CsvSource({"seine_sdr_gainmap_srgb.avif, 1.3", "seine_sdr_gainmap_srgb.avif, 0.65"})
     @DisplayName("render libavif's files with an 8-bit base close to it from the Y'CbCr samples")
-    void eightBitBase(String name, double headroom) throws IOException {
+    void eightBitBase(String name, double headroom) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         compare(name + "-native", AvifGainMapTest.vector(name), headroom, NATIVE_EIGHT_BIT, false);
     }
@@ -327,7 +328,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "{0} at headroom {1}")
     @CsvSource({"seine_hdr_gainmap_small_srgb.avif, 1", "seine_sdr_gainmap_big_srgb.avif, 1"})
     @DisplayName("render libavif's resampled gain maps alike")
-    void resampled(String name, double headroom) throws IOException {
+    void resampled(String name, double headroom) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         compare(name, AvifGainMapTest.vector(name), headroom, Tolerance.rms(2));
     }
@@ -335,7 +336,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "multichannel {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("write files libavif renders alike")
-    void written(boolean multichannel) throws IOException {
+    void written(boolean multichannel) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         var base = AvifGainMapTest.sdr(72, 40);
         var gainMap = AvifGainMapTest.computed(base, multichannel);
@@ -353,7 +354,7 @@ class AvifGainMapDifferentialTest {
 
     @Test
     @DisplayName("write oriented files libavif reads and renders alike")
-    void oriented() throws IOException {
+    void oriented() throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         Oracle.assume(Oracle.Tool.AVIFDEC);
         var base = AvifGainMapTest.sdr(72, 40);
@@ -373,7 +374,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "headroom {0}")
     @ValueSource(doubles = {0, 0.25, 0.75, 1, 3})
     @DisplayName("render libavif's HDR-base file toward SDR as sRGB within one code value")
-    void hdrBaseToSrgb(double headroom) throws IOException {
+    void hdrBaseToSrgb(double headroom) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         var name = "seine_hdr_gainmap_srgb.avif";
         compare(name, AvifGainMapTest.vector(name), headroom, Tolerance.offByOne(), true, TransferCharacteristics.SRGB);
@@ -401,7 +402,7 @@ class AvifGainMapDifferentialTest {
     @ParameterizedTest(name = "multichannel {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("render files whose base is the HDR rendition alike at every headroom down to SDR")
-    void swappedBase(boolean multichannel) throws IOException {
+    void swappedBase(boolean multichannel) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFGAINMAPUTIL);
         var base = AvifGainMapTest.sdr(72, 40);
         var gainMap = AvifGainMapTest.computed(base, multichannel);

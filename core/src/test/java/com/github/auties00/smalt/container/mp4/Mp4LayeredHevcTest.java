@@ -71,7 +71,7 @@ class Mp4LayeredHevcTest {
 
     @Test
     @DisplayName("merging appends the layered arrays and splitting restores both records")
-    void mergeAndSplit() throws IOException {
+    void mergeAndSplit() throws IOException, InterruptedException {
         ContainerProbe.Demuxed demuxed;
         try (var source = MediaSource.of(movie()); var demuxer = new Mp4Demuxer(source)) {
             demuxed = ContainerProbe.demuxAll(demuxer);
@@ -100,7 +100,7 @@ class Mp4LayeredHevcTest {
 
     @Test
     @DisplayName("a muxed multi-layer track carries an lhvC box that demuxes back into the merged configuration")
-    void remux() throws IOException {
+    void remux() throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         VideoTrack track;
         try (var source = MediaSource.of(movie()); var demuxer = new Mp4Demuxer(source)) {

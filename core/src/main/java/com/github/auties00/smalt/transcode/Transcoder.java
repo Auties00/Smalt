@@ -106,11 +106,12 @@ public final class Transcoder {
      *                                      but cannot be, or a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io            if reading the input or writing the output fails
+     * @throws IOException            if reading the input or writing the output fails
      * @see TranscodeJob#run()
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TranscodeResult transcode(MediaSource input, MediaSink output, TranscodeOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         return job(input, output, options).run();
     }
 
@@ -126,14 +127,15 @@ public final class Transcoder {
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IllegalArgumentException     if the output extension names no container, or the
      *                                      container cannot carry the input's streams
-     * @throws CancellationException        if the calling thread is interrupted
+     * @throws IOException            if reading or writing a file fails
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is
      *                                      missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io            if reading or writing a file fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static TranscodeResult transcode(Path input, Path output) throws MediaException {
+    public static TranscodeResult transcode(Path input, Path output) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(output, "output");
         var container = OutputContainer.forFileName(output.getFileName().toString())
                 .orElseThrow(() -> new IllegalArgumentException("no output container has the extension of " + output));
@@ -154,14 +156,15 @@ public final class Transcoder {
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
      *                                      for a codec or a stream the container cannot carry
-     * @throws CancellationException        if the calling thread is interrupted
+     * @throws IOException            if reading or writing a file fails
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is
      *                                      missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io            if reading or writing a file fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws MediaException {
+    public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
@@ -206,18 +209,19 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws NullPointerException         if an input is {@code null}
-     * @throws CancellationException        if the calling thread is interrupted
      * @throws IllegalArgumentException     if the list is empty, the options select a track or an input the job
      *                                      lacks, ask for a codec or a stream the container cannot carry, or a
      *                                      concatenation's files have different tracks
+     * @throws IOException            if reading an input or writing the output fails
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
-     * @throws MediaException.Io            if reading an input or writing the output fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TranscodeResult transcode(List<TranscodeInput> inputs, MediaSink output, TranscodeOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         return job(inputs, List.of(new TranscodeOutput(output, options))).run();
     }
 
@@ -229,18 +233,19 @@ public final class Transcoder {
      * references, speed and silence trim of their options
      * @return what was written, one result per output in order
      * @throws NullPointerException         if an output is {@code null}
-     * @throws CancellationException        if the calling thread is interrupted
      * @throws IllegalArgumentException     if the list is empty, the outputs differ in a setting they must share, or
      *                                      the options select a track the input lacks or ask for a codec or a stream
      *                                      the container cannot carry
+     * @throws IOException            if reading the input or writing an output fails
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io            if reading the input or writing an output fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static List<TranscodeResult> transcode(MediaSource input, List<TranscodeOutput> outputs)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         return job(List.of(TranscodeInput.of(input)), outputs).runAll();
     }
 
@@ -251,18 +256,19 @@ public final class Transcoder {
      * @param outputs the outputs, at least one, which share the settings of the input side of their options
      * @return what was written, one result per output in order
      * @throws NullPointerException         if an element is {@code null}
-     * @throws CancellationException        if the calling thread is interrupted
      * @throws IllegalArgumentException     if a list is empty, the outputs differ in a setting they must share, the
      *                                      options select a track or an input the job lacks, or ask for a codec or a
      *                                      stream the container cannot carry
+     * @throws IOException            if reading an input or writing an output fails
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
-     * @throws MediaException.Io            if reading an input or writing an output fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static List<TranscodeResult> transcode(List<TranscodeInput> inputs, List<TranscodeOutput> outputs)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         return job(inputs, outputs).runAll();
     }
 
@@ -288,17 +294,18 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws NullPointerException         if an input is {@code null}
-     * @throws CancellationException        if the calling thread is interrupted
      * @throws IllegalArgumentException     if the list is empty, the files have different tracks, or the options
      *                                      ask for a codec or a stream the container cannot carry
+     * @throws IOException            if reading a file or writing the output fails
      * @throws MediaException.Unsupported   if a file is not recognized, a stream must be copied but its files differ
      *                                      in codec or codec configuration, or a needed codec is missing
      * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.LimitExceeded if a file exceeds the limits
-     * @throws MediaException.Io            if reading a file or writing the output fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TranscodeResult concat(List<MediaSource> inputs, MediaSink output, TranscodeOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         return transcode(List.of(TranscodeInput.concat(inputs)), output, options);
     }
 
@@ -312,17 +319,18 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws NullPointerException         if an input is {@code null}
-     * @throws CancellationException        if the calling thread is interrupted
      * @throws IllegalArgumentException     if the list is empty, the files have different tracks, or the options
      *                                      ask for a codec or a stream the container cannot carry
+     * @throws IOException            if reading or writing a file fails
      * @throws MediaException.Unsupported   if a file is not recognized, a stream must be copied but its files differ
      *                                      in codec or codec configuration, or a needed codec is missing
      * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.LimitExceeded if a file exceeds the limits
-     * @throws MediaException.Io            if reading or writing a file fails
+     * @throws CancellationException        if the calling thread is interrupted
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TranscodeResult concatFiles(List<Path> inputs, Path output, TranscodeOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var sources = new ArrayList<MediaSource>();
@@ -363,16 +371,17 @@ public final class Transcoder {
      * @return what was written
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IllegalArgumentException     if the crop region is not inside the picture
+     * @throws IOException            if reading the input or writing the output fails
      * @throws MediaException.Malformed     if the image is corrupt
      * @throws MediaException.Unsupported   if the input is not a decodable image or the output
      *                                      format is not encodable (the exception names the
      *                                      artifact to add)
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
-     * @throws MediaException.Io            if reading the input or writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static ImageTranscodeResult transcodeImage(MediaSource input, MediaSink output, ImageTranscodeOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
@@ -389,15 +398,16 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws IllegalArgumentException if the crop region is not inside the picture
+     * @throws IOException if reading or writing a file fails
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the input is not a decodable image or the output format
      *     is not encodable (the exception names the artifact to add)
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
-     * @throws MediaException.Io if reading or writing a file fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static ImageTranscodeResult transcodeImage(Path input, Path output, ImageTranscodeOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");

@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and an exactly periodic signal continues exactly through the first 10 ms of a loss.
  */
 class PcmConcealmentTest {
-    static PacketLoss.Encoded encode(Codec codec, int rate, ChannelLayout layout, float[][] planes) {
+    static PacketLoss.Encoded encode(Codec codec, int rate, ChannelLayout layout, float[][] planes) throws Exception {
         var options = PcmEncoderOptions.builder().codec(codec).format(rate, layout).framesPerPacket(rate / 50).build();
         return PacketLoss.encode(new PcmEncoder(options), planes);
     }
@@ -35,7 +35,7 @@ class PcmConcealmentTest {
     @CsvSource({"PCM_S16LE, 48000, 2", "PCM_S24LE, 44100, 1", 
             "PCM_F32LE, 16000, 2"})
     @DisplayName("conceals bursts of 1 to 6 packets and a random trace without clicks, keeping the length")
-    void traces(Codec codec, int rate, int channels) {
+    void traces(Codec codec, int rate, int channels) throws Exception {
         var layout = ChannelLayout.defaultFor(channels);
         var encoded = encode(codec, rate, layout, PacketLoss.signal(rate, channels, 4));
         var packets = encoded.packets();
@@ -49,7 +49,7 @@ class PcmConcealmentTest {
 
     @Test
     @DisplayName("repeats an exactly periodic signal exactly for 10 ms, then fades it to silence by 60 ms")
-    void periodic() {
+    void periodic() throws Exception {
         var rate = 48000;
         var period = 400;
         var frames = rate;
@@ -87,7 +87,7 @@ class PcmConcealmentTest {
 
     @Test
     @DisplayName("overlaps only the first packet after a loss and decodes the later ones bit for bit")
-    void recovery() {
+    void recovery() throws Exception {
         var rate = 16000;
         var encoded = encode(Codec.PCM_S16LE, rate, ChannelLayout.MONO, PacketLoss.signal(rate, 1, 2));
         var reference = PacketLoss.decode(new PcmDecoder(encoded.track()), encoded.packets());
@@ -113,7 +113,7 @@ class PcmConcealmentTest {
 
     @Test
     @DisplayName("conceals with silence before the first packet and rejects a span that is not positive")
-    void edges() {
+    void edges() throws Exception {
         var encoded = encode(Codec.PCM_S16LE, 8000, ChannelLayout.STEREO, PacketLoss.signal(8000, 2, 0.2));
         var decoder = new PcmDecoder(encoded.track());
         var blocks = new ArrayList<float[]>();
@@ -130,7 +130,7 @@ class PcmConcealmentTest {
 
     @Test
     @DisplayName("conceals a span shorter than a packet and one of many packets in blocks of the reported format")
-    void spans() {
+    void spans() throws Exception {
         var encoded = encode(Codec.PCM_S16LE, 48000, ChannelLayout.STEREO, PacketLoss.signal(48000, 2, 0.5));
         var decoder = new PcmDecoder(encoded.track());
         Codecs.decode(decoder, encoded.packets().getFirst(), buffer -> { });
@@ -167,7 +167,7 @@ class PcmConcealmentTest {
         var output = new java.util.ArrayList<Float>();
         try (var decoder = new PcmDecoder(track)) {
             for (var index = 0; index * frame < input.length; index++) {
-                java.util.function.Consumer<com.github.auties00.smalt.audio.AudioBuffer> sink = buffer -> {
+                com.github.auties00.smalt.testkit.Throwing.Consumer<com.github.auties00.smalt.audio.AudioBuffer> sink = buffer -> {
                     for (var at = 0; at < buffer.frames(); at++) {
                         output.add(buffer.plane(0)[at]);
                     }

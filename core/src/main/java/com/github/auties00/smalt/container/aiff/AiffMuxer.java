@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -102,9 +103,9 @@ public final class AiffMuxer implements Muxer {
      * Constructs a muxer writing to a sink.
      *
      * @param output the sink, written from its position; not closed by this muxer
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public AiffMuxer(MediaSink output) {
+    public AiffMuxer(MediaSink output) throws IOException {
         this.output = Objects.requireNonNull(output, "output");
         this.base = output.position();
     }
@@ -223,11 +224,14 @@ public final class AiffMuxer implements Muxer {
      * @throws IllegalArgumentException if the packet belongs to another track or does not hold whole frames
      * @throws IllegalStateException if no track was declared, the muxer is finished, or the file would exceed the 4 GiB
      * an AIFF header can describe
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the packet changes the codec configuration
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -260,10 +264,13 @@ public final class AiffMuxer implements Muxer {
      * <p>A muxer without packets writes a header with an empty {@code SSND} chunk.
      *
      * @throws IllegalStateException if no track was declared or the muxer is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -298,7 +305,7 @@ public final class AiffMuxer implements Muxer {
     /**
      * Writes the header up to the {@code SSND} chunk's samples.
      */
-    private void writeHeader() {
+    private void writeHeader() throws IOException, InterruptedException {
         started = true;
         var compression = compression(track.codec());
         var plain = compression.equals("NONE");
@@ -362,7 +369,7 @@ public final class AiffMuxer implements Muxer {
      * @param offset the field offset relative to the start of the file
      * @param value the field value, an unsigned 32-bit integer
      */
-    private void patch32(int offset, long value) {
+    private void patch32(int offset, long value) throws IOException, InterruptedException {
         var field = new ByteWriter(4);
         field.u32be(value);
         output.position(base + offset);

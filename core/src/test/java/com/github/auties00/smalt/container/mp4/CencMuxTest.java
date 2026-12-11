@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,14 +47,15 @@ class CencMuxTest {
     private record Demuxed(List<Track> tracks, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Demuxed demux(Path file, DecryptionKeys keys) {
+    private static Demuxed demux(Path file, DecryptionKeys keys) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return new Demuxed(demuxer.tracks(), EncryptedFixtures.packets(demuxer));
         }
     }
 
-    private static Path encrypt(Path clear, CommonEncryption encryption, String name) {
+    private static Path encrypt(Path clear, CommonEncryption encryption, String name) throws IOException,
+            InterruptedException {
         var output = Scratch.directory("cenc-mux").resolve(name + ".mp4");
         var input = demux(clear, DecryptionKeys.none());
         var options = FragmentedMp4MuxerOptions.builder().fragmentMicros(1_000_000);
@@ -108,7 +110,8 @@ class CencMuxTest {
             "CENS | mpeg4 | -q:v 5 -bf 1",
     })
     @DisplayName("decrypts back to the clear packets, as ffmpeg does")
-    void roundTrip(CommonEncryption.Scheme scheme, String codec, String options) {
+    void roundTrip(CommonEncryption.Scheme scheme, String codec, String options) throws IOException,
+            InterruptedException {
         var clear = clip(codec, options);
         var encryption = CommonEncryption.builder().scheme(scheme).keyId(KEY_ID).key(KEY).build();
         var encrypted = encrypt(clear, encryption, scheme + "-" + codec + "-" + Integer.toHexString(options.hashCode()));
@@ -137,7 +140,7 @@ class CencMuxTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"CENC", "CBCS"})
     @DisplayName("keeps NAL unit headers and slice headers clear and encrypts the slice data")
-    void clearHeaders(CommonEncryption.Scheme scheme) {
+    void clearHeaders(CommonEncryption.Scheme scheme) throws IOException, InterruptedException {
         var clear = clip("libx264", "-profile:v high -bf 2");
         var encrypted = encrypt(clear, CommonEncryption.builder().scheme(scheme).keyId(KEY_ID).key(KEY).build(),
                 "headers-" + scheme);
@@ -173,7 +176,7 @@ class CencMuxTest {
 
     @Test
     @DisplayName("decodes the decrypted video to the frames of the clear file in ffmpeg")
-    void decodes() {
+    void decodes() throws IOException, InterruptedException {
         var clear = clip("libx264", "-profile:v high -bf 3");
         var encrypted = encrypt(clear, CommonEncryption.forCbcs(KEY_ID, KEY), "decode-cbcs");
         var arguments = List.of("-map", "0:v", "-f", "framemd5", "-");

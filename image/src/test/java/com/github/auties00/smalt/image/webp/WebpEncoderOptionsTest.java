@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -203,7 +204,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("encode without options and encode to a sink write the bytes of the defaults")
-        void entryPoints() {
+        void entryPoints() throws Exception {
             var picture = frame(1);
             var expected = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, WebpEncoderOptions.defaults()));
             assertArrayEquals(expected, WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture)));
@@ -295,7 +296,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("writes the bytes of the WebP encoder at the mapped settings")
-        void sameBytes() {
+        void sameBytes() throws Exception {
             assertTrue(Images.isAnimationEncodable(ImageFormat.WEBP));
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.WEBP, 24, 16, sink)) {
@@ -321,7 +322,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("rounds the running end time, so durations never drift")
-        void rounding() {
+        void rounding() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.WEBP, 24, 16, ImageEncoderOptions.lossless(), sink)) {
                 for (var i = 0; i < 4; i++) {
@@ -341,7 +342,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("rejects formats without an animation encoder, bad sizes and misuse")
-        void rejects() {
+        void rejects() throws IOException, InterruptedException {
             assertFalse(Images.isAnimationEncodable(ImageFormat.JPEG));
             var unsupported = assertThrows(MediaException.Unsupported.MissingProvider.class,
                     () -> Images.openAnimationWriter(ImageFormat.JPEG, 24, 16, MediaSink.memory()));

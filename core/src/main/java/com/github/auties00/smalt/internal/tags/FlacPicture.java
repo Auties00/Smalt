@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -71,8 +72,10 @@ public final class FlacPicture {
      *
      * @param picture the picture to store
      * @return the block body
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(AttachedPicture picture) {
+    public static byte[] encode(AttachedPicture picture) throws IOException, InterruptedException {
         var mime = TagIo.mediaType(picture).getBytes(StandardCharsets.ISO_8859_1);
         var description = picture.description().getBytes(StandardCharsets.UTF_8);
         var data = picture.data();

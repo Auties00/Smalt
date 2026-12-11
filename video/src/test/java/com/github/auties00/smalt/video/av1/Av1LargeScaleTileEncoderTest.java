@@ -164,7 +164,7 @@ class Av1LargeScaleTileEncoderTest {
     @ParameterizedTest(name = "{0} {1}-bit")
     @CsvSource({"YUV420, 8", "YUV444, 10", "MONOCHROME, 8", "YUV422, 12"})
     @DisplayName("tile lists decode to the views, and whole views to dav1d's and libaom's decoding of their tiles")
-    void lightField(ChromaFormat format, int depth) throws IOException {
+    void lightField(ChromaFormat format, int depth) throws Exception {
         var options = Av1EncoderOptions.forIntraOnly(70).toBuilder().pictureFormat(format, depth).tileColumnsLog2(2)
                 .tileRowsLog2(1).build();
         var views = new ArrayList<Picture>();

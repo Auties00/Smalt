@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ContainerProvider;
 import com.github.auties00.smalt.testkit.container.IvfReader;
+import java.io.IOException;
 
 /**
  * Lets {@code Containers}, {@code VideoReader} and the prober of the video tests read the IVF files of the VP9 and
@@ -34,7 +35,7 @@ public final class IvfContainerProvider implements ContainerProvider {
     }
 
     @Override
-    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) {
+    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         return new IvfReader(source, options);
     }
 }

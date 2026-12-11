@@ -147,7 +147,7 @@ class H264DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("Annex B access units decode exactly like ffmpeg")
-    void annexB(Case c) {
+    void annexB(Case c) throws Exception {
         var stream = encode(c);
         var reference = reference(stream, c.pixelFormat());
         var frames = H264TestStreams.decode(H264TestStreams.track(Optional.empty(), Optional.empty()),
@@ -168,7 +168,7 @@ class H264DifferentialTest {
     @ParameterizedTest(name = "{0} with {1}-byte lengths")
     @MethodSource("packaging")
     @DisplayName("length-prefixed samples with an avcC record decode exactly like ffmpeg")
-    void lengthPrefixed(Case c, int lengthSize) {
+    void lengthPrefixed(Case c, int lengthSize) throws Exception {
         var stream = encode(c);
         var reference = reference(stream, c.pixelFormat());
         var nals = H264TestStreams.nalUnits(Fixtures.read(stream));
@@ -196,7 +196,7 @@ class H264DifferentialTest {
     class Contracts {
         @Test
         @DisplayName("an avc3 record without parameter sets uses the in-band SPS and PPS")
-        void avc3() {
+        void avc3() throws Exception {
             var c = cases().filter(x -> x.name().equals("main cabac 3 bframes pyramid normal")).findFirst().orElseThrow();
             var stream = encode(c);
             var nals = H264TestStreams.nalUnits(Fixtures.read(stream));
@@ -212,7 +212,7 @@ class H264DifferentialTest {
         @ValueSource(strings = {"high 16 bframes", "interlaced mbaff tff cabac bframes", "interlaced mbaff bff cavlc",
                 "interlaced temporal direct weightp", "interlaced 1920x1080 cropped"})
         @DisplayName("frame threads produce the same frames as one thread")
-        void threads(String name) {
+        void threads(String name) throws Exception {
             var c = cases().filter(x -> x.name().startsWith(name)).findFirst().orElseThrow();
             var stream = Fixtures.read(encode(c));
             var single = H264TestStreams.decode(H264TestStreams.track(Optional.empty(), Optional.empty()), annexBPackets(stream), 1);
@@ -227,7 +227,7 @@ class H264DifferentialTest {
 
         @Test
         @DisplayName("output follows presentation order with each access unit's pts, negative pts and missing dts included")
-        void presentationTimestamps() {
+        void presentationTimestamps() throws Exception {
             var c = cases().filter(x -> x.name().startsWith("high 16 bframes")).findFirst().orElseThrow();
             var stream = Fixtures.read(encode(c));
             var units = H264TestStreams.accessUnits(H264TestStreams.nalUnits(stream));
@@ -247,7 +247,7 @@ class H264DifferentialTest {
             }
         }
 
-        private int[] presentationOrder(List<List<byte[]>> units) {
+        private int[] presentationOrder(List<List<byte[]>> units) throws Exception {
             var frames = H264TestStreams.decode(H264TestStreams.track(Optional.empty(), Optional.empty()),
                     decodeIndexPackets(units), 1);
             var order = new int[units.size()];
@@ -267,7 +267,7 @@ class H264DifferentialTest {
 
         @Test
         @DisplayName("missing pts are derived from the frame rate")
-        void derivedTimestamps() {
+        void derivedTimestamps() throws Exception {
             var c = cases().filter(x -> x.name().startsWith("main cabac 3")).findFirst().orElseThrow();
             var stream = Fixtures.read(encode(c));
             var frames = H264TestStreams.decode(H264TestStreams.track(Optional.empty(), Optional.of(new Rational(25, 1))),

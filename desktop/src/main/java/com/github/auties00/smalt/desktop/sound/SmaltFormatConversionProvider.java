@@ -13,7 +13,6 @@ import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.spi.FormatConversionProvider;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -202,27 +201,22 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
             builder.layout(ChannelLayout.defaultFor(channels));
         }
         var options = builder.build();
-        try {
-            AudioReader reader;
-            if (sourceStream instanceof EncodedAudioInputStream encoded) {
-                reader = encoded.takeReader();
-                if (reader != null && (resample || remix)) {
-                    reader.close();
-                    reader = null;
-                }
-                if (reader == null) {
-                    reader = AudioReader.open(encoded.source(), options);
-                }
-            } else {
-                reader = AudioReader.open(MediaSource.of(sourceStream.readAllBytes()), options);
+        if (sourceStream instanceof EncodedAudioInputStream encoded) {
+            var reader = encoded.takeReader();
+            if (reader != null && !resample && !remix) {
+                return new AudioInputStream(new DecodingInputStream(reader, target, sourceStream), target,
+                        AudioSystem.NOT_SPECIFIED);
             }
-            return new AudioInputStream(new DecodingInputStream(reader, target, sourceStream), target,
-                    AudioSystem.NOT_SPECIFIED);
-        } catch (MediaException exception) {
-            throw new IllegalArgumentException("cannot decode the stream: " + exception.getMessage(), exception);
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
+            if (reader != null) {
+                reader.close();
+            }
+            return new AudioInputStream(new DecodingInputStream(() -> AudioReader.open(encoded.source(), options),
+                    target, sourceStream), target, AudioSystem.NOT_SPECIFIED);
         }
+        // the source is read by the first read of the returned stream, which can report a failure to read it
+        return new AudioInputStream(new DecodingInputStream(
+                () -> AudioReader.open(MediaSource.of(sourceStream.readAllBytes()), options), target, sourceStream),
+                target, AudioSystem.NOT_SPECIFIED);
     }
 
     /**
@@ -242,6 +236,9 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
             return EncodingAudioInputStream.open(source, target, rate, channels);
         } catch (MediaException exception) {
             throw new IllegalArgumentException("cannot encode the stream: " + exception.getMessage(), exception);
+        } catch (IOException exception) {
+            // the encoder is opened over memory, which the source reaches only when the stream is read
+            throw new AssertionError(exception);
         }
     }
 
@@ -266,6 +263,9 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
                     false));
         } catch (IllegalArgumentException | MediaException exception) {
             return Optional.empty();
+        } catch (IOException exception) {
+            // the probe encoder writes to memory
+            throw new AssertionError(exception);
         }
     }
 

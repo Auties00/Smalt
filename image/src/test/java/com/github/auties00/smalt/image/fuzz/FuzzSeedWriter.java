@@ -117,7 +117,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the BMP variants: small BMP Suite files and files built with BmpEncoder")
-    void bmpVariants() throws IOException {
+    void bmpVariants() throws IOException, InterruptedException {
         // the public-domain BMP Suite images of a few kilobytes, none of which embeds an ICC profile
         var suite = new LinkedHashMap<String, byte[]>();
         try (var input = new ZipInputStream(Files.newInputStream(Conformance.vector("bmpsuite-2.8.zip")))) {
@@ -293,7 +293,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the TIFF tag target and the TIFF pages of the encoder's newer features")
-    void tiffEncoderFeatures() throws IOException {
+    void tiffEncoderFeatures() throws IOException, InterruptedException {
         var picture = seedPicture(24, 7);
         var geo = TiffDecoder.openPages(MediaSource.of(Files.readAllBytes(Conformance.vector(
                 "tiff-gdal-epsg_27563_allgeokeys.tif")))).page(0).geoTiff().orElseThrow();
@@ -312,7 +312,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the metadata and JPEG transform targets")
-    void metadata() {
+    void metadata() throws IOException, InterruptedException {
         var still = video(16, 16, 1);
         var jpeg = Fixtures.read(ffmpeg("jpg", video(32, 24, 1), "-frames:v", "1", "-update", "1", "-q:v", "20"));
         var exif = ExifData.EMPTY
@@ -396,7 +396,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes the C2PA and header metadata seeds: the small c2patool-signed vectors, and files of the formats "
             + "whose metadata lives in their own headers")
-    void c2paAndHeaders() {
+    void c2paAndHeaders() throws IOException, InterruptedException {
         for (var extension : List.of("jxl", "tiff", "heic")) {
             copy(ImageMetadataFuzzTest.class, "metadata", "valid-c2pa." + extension,
                     vector("c2pa-c2patool-signed." + extension));
@@ -455,7 +455,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the video decoder targets")
-    void videos() {
+    void videos() throws IOException, InterruptedException {
         var mjpeg = ffmpeg("mov", video(32, 32, 3), "-c:v", "mjpeg", "-q:v", "20");
         write(ImageVideoFuzzTest.class, "mjpeg", "valid-mov.bin", FuzzSeeds.packets(mjpeg, Codec.MJPEG, 0, 3));
         write(ImageVideoFuzzTest.class, "mjpeg", "valid-table-boxes.bin", FuzzSeeds.packets(

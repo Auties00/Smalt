@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.tags.QuickTimeCompressedMovie;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.internal.tags.Mp4TrackMetadata;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -133,12 +134,14 @@ final class MovieParser {
      * Parses the payload of a {@code moov} box.
      *
      * @param moov the box payload
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a required box is missing or corrupt
      * @throws MediaException.Unsupported if a track is encrypted, the movie is compressed with another algorithm
      * than zlib, or the samples of a track are in another file that no data reference resolver supplies
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    void parse(BoxCursor moov) {
+    void parse(BoxCursor moov) throws IOException, InterruptedException {
         parse(moov, false);
     }
 
@@ -148,7 +151,7 @@ final class MovieParser {
      * @param moov the box payload
      * @param decompressed whether the box is the content of a {@code cmov}, which may not hold another
      */
-    private void parse(BoxCursor moov, boolean decompressed) {
+    private void parse(BoxCursor moov, boolean decompressed) throws IOException, InterruptedException {
         var metadataReader = new MetadataReader(metadata);
         BoxCursor mvex = null;
         var sawHeader = false;
@@ -322,7 +325,7 @@ final class MovieParser {
      * @param trak the box payload
      * @return the track
      */
-    private Mp4Track parseTrack(BoxCursor trak) {
+    private Mp4Track parseTrack(BoxCursor trak) throws IOException, InterruptedException {
         var track = new Mp4Track();
         BoxCursor mdia = null;
         while (trak.hasBox()) {
@@ -580,9 +583,12 @@ final class MovieParser {
      * @param stbl the box payload
      * @param track the track being built
      * @param references the data references of the track, or {@code null} when the track has no {@code dref}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the samples are stored in another file that no resolver supplies
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void parseSampleTable(BoxCursor stbl, Mp4Track track, List<DataReferences.Entry> references) {
+    private void parseSampleTable(BoxCursor stbl, Mp4Track track, List<DataReferences.Entry> references)
+            throws IOException, InterruptedException {
         BoxCursor stsd = null, stts = null, ctts = null, stss = null, stps = null, sdtp = null;
         BoxCursor stsz = null, stz2 = null, stsc = null, stco = null, co64 = null, randomAccess = null;
         BoxCursor saiz = null, saio = null, senc = null, seigGroups = null;

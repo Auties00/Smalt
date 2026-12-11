@@ -47,7 +47,7 @@ class AvifSeekTest {
     @ParameterizedTest(name = "{0} fps")
     @ValueSource(ints = {10, 30})
     @DisplayName("frames read after a seek equal the frames read from the start")
-    void libaom(int rate) {
+    void libaom(int rate) throws Exception {
         var data = sequence(rate, 14, 4, "yuv420p");
         AnimationSeeks.assertMatchesSequential(() -> AvifDecoder.openAnimation(MediaSource.of(data)), rate);
         var deep = sequence(rate, 8, 3, "yuv420p10le");
@@ -56,14 +56,14 @@ class AvifSeekTest {
 
     @Test
     @DisplayName("Netflix's alpha_video.avif seeks through its color and alpha tracks")
-    void netflix() throws IOException {
+    void netflix() throws Exception {
         var data = Files.readAllBytes(Conformance.vector("avif-Netflix-avis-alpha_video.avif"));
         AnimationSeeks.assertMatchesSequential(() -> AvifDecoder.openAnimation(MediaSource.of(data)), 3);
     }
 
     /** The samples, sync flags and configuration of the AV1 track of a sequence. */
     private record Samples(List<byte[]> data, int[] sync, byte[] config, int width, int height) {
-        static Samples of(byte[] file) {
+        static Samples of(byte[] file) throws IOException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
@@ -85,7 +85,7 @@ class AvifSeekTest {
 
     @Test
     @DisplayName("an alpha track whose sync samples differ from the color track's pairs each frame with its alpha")
-    void alphaSync() {
+    void alphaSync() throws Exception {
         var color = Samples.of(sequence(10, 12, 3, "yuv420p"));
         var alpha = Samples.of(Fixtures.read(Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=48x32:rate=10"), List.of("-frames:v", "12", "-vf", "format=gray", "-pix_fmt", "gray",
@@ -104,7 +104,7 @@ class AvifSeekTest {
 
     @Test
     @DisplayName("a seek restarts at the sync sample before the target, so corrupt samples before it are never decoded")
-    void restartsAtSyncSample() {
+    void restartsAtSyncSample() throws Exception {
         var color = Samples.of(sequence(10, 12, 4, "yuv420p"));
         assertTrue(color.sync().length > 2 && color.sync()[0] == 0, "several sync samples");
         var damagedSamples = new ArrayList<>(color.data());
@@ -128,7 +128,7 @@ class AvifSeekTest {
 
     @Test
     @DisplayName("a still image seeks as one frame shown for zero microseconds")
-    void still() {
+    void still() throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(AvifStructureTest.still(builder, AvifStructureTest.tile(0, 0, "yuv420p")));
         var data = builder.build();
@@ -157,7 +157,7 @@ class AvifSeekTest {
             "libavif-colors-animated-8bpc-depth-exif-xmp.avif", "libavif-colors-animated-8bpc-audio.avif",
             "libavif-colors-animated-12bpc-keyframes-0-2-3.avif"})
     @DisplayName("libavif's sequences read the same frames after a seek as from the start")
-    void libavif(String vector) {
+    void libavif(String vector) throws Exception {
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var options = vector.contains("12bpc") ? WIDE : com.github.auties00.smalt.image.ImageDecoderOptions.defaults();
         AnimationSeeks.assertMatchesSequential(() -> AvifDecoder.openAnimation(MediaSource.of(data), options),

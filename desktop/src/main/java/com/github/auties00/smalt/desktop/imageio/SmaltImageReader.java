@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.desktop.imageio;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
@@ -260,6 +261,7 @@ public final class SmaltImageReader extends ImageReader {
      * <p>The first type is the one a read without a destination produces. The types depend on the
      * decoded picture, so this method decodes a still image at full size, and an animation up to the
      * frame; the decode is kept for the next {@link #read(int, ImageReadParam)}.
+     * @throws IOException if reading the source fails
      */
     @Override
     public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex) throws IOException {
@@ -279,6 +281,7 @@ public final class SmaltImageReader extends ImageReader {
      * <p>The metadata is a {@link SmaltStreamMetadata}: the format, the canvas size (the first page's size
      * for a multi-page file), the layout, the number of images when the headers give it or the frames were
      * counted, and the loop count of an animation. The images are not decoded.
+     * @throws IOException if reading the source fails
      */
     @Override
     public IIOMetadata getStreamMetadata() throws IOException {
@@ -302,6 +305,7 @@ public final class SmaltImageReader extends ImageReader {
      *
      * <p>For a still image this decodes the image at full size, as the EXIF block and ICC profile
      * come from the decoder; for a frame of an animation it decodes the animation up to that frame.
+     * @throws IOException if reading the source fails
      */
     @Override
     public IIOMetadata getImageMetadata(int imageIndex) throws IOException {
@@ -382,6 +386,7 @@ public final class SmaltImageReader extends ImageReader {
      * <p>A TIFF image (read as {@code smalt-tiff}) stored in tiles is tiled, with the {@code TileWidth} and
      * {@code TileLength} of its image file directory, as the JDK's TIFF reader reports it; every other image,
      * a TIFF stored in strips included, is one tile of the image's size. The image is not decoded.
+     * @throws IOException if reading the source fails
      */
     @Override
     public boolean isImageTiled(int imageIndex) throws IOException {
@@ -393,6 +398,7 @@ public final class SmaltImageReader extends ImageReader {
      *
      * <p>The {@code TileWidth} of a tiled TIFF image, otherwise the image width; see
      * {@link #isImageTiled(int)}.
+     * @throws IOException if reading the source fails
      */
     @Override
     public int getTileWidth(int imageIndex) throws IOException {
@@ -405,6 +411,7 @@ public final class SmaltImageReader extends ImageReader {
      *
      * <p>The {@code TileLength} of a tiled TIFF image, otherwise the image height; see
      * {@link #isImageTiled(int)}.
+     * @throws IOException if reading the source fails
      */
     @Override
     public int getTileHeight(int imageIndex) throws IOException {
@@ -420,6 +427,7 @@ public final class SmaltImageReader extends ImageReader {
      * image has the one tile {@code (0, 0)}, the whole image.
      *
      * @throws IllegalArgumentException if the tile indices are outside the image's tile grid
+     * @throws IOException if reading the source fails
      */
     @Override
     public BufferedImage readTile(int imageIndex, int tileX, int tileY) throws IOException {
@@ -433,6 +441,7 @@ public final class SmaltImageReader extends ImageReader {
      * returns it, with its upper left corner at {@code (0, 0)}.
      *
      * @throws IllegalArgumentException if the tile indices are outside the image's tile grid
+     * @throws IOException if reading the source fails
      */
     @Override
     public Raster readTileRaster(int imageIndex, int tileX, int tileY) throws IOException {
@@ -509,6 +518,7 @@ public final class SmaltImageReader extends ImageReader {
      * and its size is that of the source region clipped to the image and subsampled.
      *
      * @throws IllegalArgumentException if the source bands select a band the image does not have
+     * @throws IOException if reading the source fails
      */
     @Override
     public Raster readRaster(int imageIndex, ImageReadParam param) throws IOException {
@@ -564,6 +574,7 @@ public final class SmaltImageReader extends ImageReader {
      *
      * <p>Listing the thumbnails of a still image or page decodes it, as the EXIF block comes from the
      * decoder; a frame of an animation has none.
+     * @throws IOException if reading the source fails
      */
     @Override
     public int getNumThumbnails(int imageIndex) throws IOException {
@@ -583,20 +594,24 @@ public final class SmaltImageReader extends ImageReader {
 
     @Override
     public BufferedImage readThumbnail(int imageIndex, int thumbnailIndex) throws IOException {
-        var thumbnail = thumbnail(imageIndex, thumbnailIndex);
-        processThumbnailStarted(imageIndex, thumbnailIndex);
         try {
-            var picture = switch (thumbnail) {
-                case ImageThumbnail.Item item -> HeifImageCodec.find(item.format())
-                        .decodeAuxiliaryImage(source(), item.index(), ImageDecoderOptions.defaults()).picture();
-                case ImageThumbnail.Embedded embedded -> embedded.decode();
-            };
-            var image = BufferedImages.toBufferedImage(BufferedImages.toEightBitRgba(picture));
-            processThumbnailProgress(100.0f);
-            processThumbnailComplete();
-            return image;
-        } catch (MediaException exception) {
-            throw failure(exception);
+            var thumbnail = thumbnail(imageIndex, thumbnailIndex);
+            processThumbnailStarted(imageIndex, thumbnailIndex);
+            try {
+                var picture = switch (thumbnail) {
+                    case ImageThumbnail.Item item -> HeifImageCodec.find(item.format())
+                            .decodeAuxiliaryImage(source(), item.index(), ImageDecoderOptions.defaults()).picture();
+                    case ImageThumbnail.Embedded embedded -> embedded.decode();
+                };
+                var image = BufferedImages.toBufferedImage(BufferedImages.toEightBitRgba(picture));
+                processThumbnailProgress(100.0f);
+                processThumbnailComplete();
+                return image;
+            } catch (MediaException exception) {
+                throw failure(exception);
+            }
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 
@@ -620,39 +635,43 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private Selection select(int imageIndex, ImageReadParam param) throws IOException {
-        var summary = info();
-        var paged = paged();
-        var width = paged ? page(imageIndex).picture().width() : summary.width();
-        var height = paged ? page(imageIndex).picture().height() : summary.height();
-        var xStep = param == null ? 1 : param.getSourceXSubsampling();
-        var yStep = param == null ? 1 : param.getSourceYSubsampling();
-        Picture picture;
-        List<ImageTypeSpecifier> types;
-        Layout layout;
-        // a source region of a still image read without subsampling decodes only that region
-        Rectangle decoded = null;
-        if (summary.animated()) {
-            picture = frame(imageIndex).picture();
-            types = animatedTypes(picture);
-            layout = new Layout(BufferedImages.channelsOf(false, true), BufferedImages.isDeep(picture) ? 16 : 8);
-        } else {
-            if (paged) {
-                picture = page(imageIndex).picture();
+        try {
+            var summary = info();
+            var paged = paged();
+            var width = paged ? page(imageIndex).picture().width() : summary.width();
+            var height = paged ? page(imageIndex).picture().height() : summary.height();
+            var xStep = param == null ? 1 : param.getSourceXSubsampling();
+            var yStep = param == null ? 1 : param.getSourceYSubsampling();
+            Picture picture;
+            List<ImageTypeSpecifier> types;
+            Layout layout;
+            // a source region of a still image read without subsampling decodes only that region
+            Rectangle decoded = null;
+            if (summary.animated()) {
+                picture = frame(imageIndex).picture();
+                types = animatedTypes(picture);
+                layout = new Layout(BufferedImages.channelsOf(false, true), BufferedImages.isDeep(picture) ? 16 : 8);
             } else {
-                var region = still == null && xStep == 1 && yStep == 1 ? getSourceRegion(param, width, height)
-                        : null;
-                if (region != null && !region.isEmpty() && (region.width < width || region.height < height)) {
-                    picture = Images.decode(source(), DEEP.toBuilder().region(region.x, region.y,
-                            region.width, region.height).build()).picture();
-                    decoded = region;
+                if (paged) {
+                    picture = page(imageIndex).picture();
                 } else {
-                    picture = decode(width, height, xStep, yStep);
+                    var region = still == null && xStep == 1 && yStep == 1 ? getSourceRegion(param, width, height)
+                            : null;
+                    if (region != null && !region.isEmpty() && (region.width < width || region.height < height)) {
+                        picture = Images.decode(source(), DEEP.toBuilder().region(region.x, region.y,
+                                region.width, region.height).build()).picture();
+                        decoded = region;
+                    } else {
+                        picture = decode(width, height, xStep, yStep);
+                    }
                 }
+                types = typesFor(picture);
+                layout = layoutOf(picture);
             }
-            types = typesFor(picture);
-            layout = layoutOf(picture);
+            return new Selection(picture, types, layout, width, height, xStep, yStep, decoded);
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return new Selection(picture, types, layout, width, height, xStep, yStep, decoded);
     }
 
     /**
@@ -697,16 +716,20 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private Picture decode(int width, int height, int xStep, int yStep) throws IOException {
-        if (still != null || (xStep == 1 && yStep == 1) || !REDUCIBLE.contains(info().format())) {
-            return still().picture();
+        try {
+            if (still != null || (xStep == 1 && yStep == 1) || !REDUCIBLE.contains(info().format())) {
+                return still().picture();
+            }
+            var minWidth = (width + xStep - 1) / xStep;
+            var minHeight = (height + yStep - 1) / yStep;
+            var decoded = Images.decode(source(), DEEP.toBuilder().minSize(minWidth, minHeight).build());
+            if (decoded.picture().width() == width && decoded.picture().height() == height) {
+                still = decoded;
+            }
+            return decoded.picture();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        var minWidth = (width + xStep - 1) / xStep;
-        var minHeight = (height + yStep - 1) / yStep;
-        var decoded = Images.decode(source(), DEEP.toBuilder().minSize(minWidth, minHeight).build());
-        if (decoded.picture().width() == width && decoded.picture().height() == height) {
-            still = decoded;
-        }
-        return decoded.picture();
     }
 
     /**
@@ -716,14 +739,18 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private DecodedImage still() throws IOException {
-        if (still == null) {
-            try {
-                still = Images.decode(source(), DEEP);
-            } catch (MediaException exception) {
-                throw failure(exception);
+        try {
+            if (still == null) {
+                try {
+                    still = Images.decode(source(), DEEP);
+                } catch (MediaException exception) {
+                    throw failure(exception);
+                }
             }
+            return still;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return still;
     }
 
     /**
@@ -746,9 +773,13 @@ public final class SmaltImageReader extends ImageReader {
      */
     private ImageInfo pageInfo(int index) throws IOException {
         try {
-            return pages().probe(index);
-        } catch (MediaException exception) {
-            throw failure(exception);
+            try {
+                return pages().probe(index);
+            } catch (MediaException exception) {
+                throw failure(exception);
+            }
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 
@@ -760,15 +791,19 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private DecodedImage page(int index) throws IOException {
-        if (index != pageIndex) {
-            try {
-                page = pages().read(index);
-                pageIndex = index;
-            } catch (MediaException exception) {
-                throw failure(exception);
+        try {
+            if (index != pageIndex) {
+                try {
+                    page = pages().read(index);
+                    pageIndex = index;
+                } catch (MediaException exception) {
+                    throw failure(exception);
+                }
             }
+            return page;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return page;
     }
 
     /**
@@ -778,14 +813,18 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private PageReader pages() throws IOException {
-        if (pages == null) {
-            try {
-                pages = Images.openPages(source(), DEEP);
-            } catch (MediaException exception) {
-                throw failure(exception);
+        try {
+            if (pages == null) {
+                try {
+                    pages = Images.openPages(source(), DEEP);
+                } catch (MediaException exception) {
+                    throw failure(exception);
+                }
             }
+            return pages;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return pages;
     }
 
     /**
@@ -793,33 +832,37 @@ public final class SmaltImageReader extends ImageReader {
      *
      * @param index the frame index
      * @return the frame, valid until the next frame is decoded
-     * @throws IOException if the input cannot be read
      * @throws IndexOutOfBoundsException if the animation has fewer frames
+     * @throws IOException if the input cannot be read
      */
     private AnimationFrame frame(int index) throws IOException {
-        if (index == currentIndex) {
-            return current;
-        }
         try {
-            if (index < currentIndex) {
-                closeAnimation();
+            if (index == currentIndex) {
+                return current;
             }
-            animation();
-            while (currentIndex < index) {
-                var frame = animation.read();
-                if (frame == null) {
-                    frameCount = currentIndex + 1;
-                    throw new IndexOutOfBoundsException("frame " + index + " of an animation of " + frameCount + " frames");
+            try {
+                if (index < currentIndex) {
+                    closeAnimation();
                 }
-                currentIndex++;
-                current = frame;
-                if (currentIndex == timings.size()) {
-                    timings.add(new long[]{frame.timestampMicros(), frame.durationMicros()});
+                animation();
+                while (currentIndex < index) {
+                    var frame = animation.read();
+                    if (frame == null) {
+                        frameCount = currentIndex + 1;
+                        throw new IndexOutOfBoundsException("frame " + index + " of an animation of " + frameCount + " frames");
+                    }
+                    currentIndex++;
+                    current = frame;
+                    if (currentIndex == timings.size()) {
+                        timings.add(new long[]{frame.timestampMicros(), frame.durationMicros()});
+                    }
                 }
+                return current;
+            } catch (MediaException exception) {
+                throw failure(exception);
             }
-            return current;
-        } catch (MediaException exception) {
-            throw failure(exception);
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
     }
 
@@ -830,16 +873,20 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private AnimationReader animation() throws IOException {
-        if (animation == null) {
-            try {
-                animation = Images.openAnimation(source(), DEEP);
-            } catch (MediaException exception) {
-                throw failure(exception);
+        try {
+            if (animation == null) {
+                try {
+                    animation = Images.openAnimation(source(), DEEP);
+                } catch (MediaException exception) {
+                    throw failure(exception);
+                }
+                currentIndex = -1;
+                current = null;
             }
-            currentIndex = -1;
-            current = null;
+            return animation;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return animation;
     }
 
     /**
@@ -850,36 +897,44 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private List<ImageThumbnail> thumbnails(int imageIndex) throws IOException {
-        var listed = thumbnails.get(imageIndex);
-        if (listed != null) {
-            return listed;
-        }
-        var result = new ArrayList<ImageThumbnail>();
-        var summary = info();
-        if (!summary.animated()) {
-            var paged = paged();
-            var format = summary.format();
-            if (!paged && (format == ImageFormat.AVIF || format == ImageFormat.HEIC)) {
-                var codec = HeifImageCodec.find(format);
-                if (codec != null) {
-                    try {
-                        for (var auxiliary : codec.auxiliaryImages(source(), MediaLimits.DEFAULT)) {
-                            if (auxiliary.type() == AuxiliaryImageType.THUMBNAIL) {
-                                result.add(new ImageThumbnail.Item(format, auxiliary.index(), auxiliary.width(),
-                                        auxiliary.height()));
+        try {
+            var listed = thumbnails.get(imageIndex);
+            if (listed != null) {
+                return listed;
+            }
+            var result = new ArrayList<ImageThumbnail>();
+            var summary = info();
+            if (!summary.animated()) {
+                var paged = paged();
+                var format = summary.format();
+                if (!paged && (format == ImageFormat.AVIF || format == ImageFormat.HEIC)) {
+                    var codec = HeifImageCodec.find(format);
+                    if (codec != null) {
+                        try {
+                            for (var auxiliary : codec.auxiliaryImages(source(), MediaLimits.DEFAULT)) {
+                                if (auxiliary.type() == AuxiliaryImageType.THUMBNAIL) {
+                                    result.add(new ImageThumbnail.Item(format, auxiliary.index(), auxiliary.width(),
+                                            auxiliary.height()));
+                                }
                             }
+                        } catch (MediaException exception) {
+                            throw failure(exception);
                         }
-                    } catch (MediaException exception) {
-                        throw failure(exception);
                     }
                 }
+                var decoded = paged ? page(imageIndex) : still();
+                var exif = decoded.exif().orElse(null);
+                var embedded = exif == null ? null : ExifThumbnails.find(exif).orElse(null);
+                if (embedded != null) {
+                    result.add(embedded);
+                }
             }
-            var decoded = paged ? page(imageIndex) : still();
-            decoded.exif().flatMap(ExifThumbnails::find).ifPresent(result::add);
+            var list = List.copyOf(result);
+            thumbnails.put(imageIndex, list);
+            return list;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        var list = List.copyOf(result);
-        thumbnails.put(imageIndex, list);
-        return list;
     }
 
     /**
@@ -907,14 +962,18 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read or is not a supported image
      */
     private ImageInfo info() throws IOException {
-        if (info == null) {
-            try {
-                info = Images.probe(source());
-            } catch (MediaException exception) {
-                throw failure(exception);
+        try {
+            if (info == null) {
+                try {
+                    info = Images.probe(source());
+                } catch (MediaException exception) {
+                    throw failure(exception);
+                }
             }
+            return info;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return info;
     }
 
     /**

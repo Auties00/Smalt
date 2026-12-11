@@ -31,14 +31,14 @@ class Ac3ConcealmentTest {
      */
     private static final PacketLoss.Bounds BOUNDS = new PacketLoss.Bounds(true, 2.5, 6, 256, 12, 1, 20);
 
-    static PacketLoss.Encoded encode(AudioEncoder encoder, double seconds) {
+    static PacketLoss.Encoded encode(AudioEncoder encoder, double seconds) throws Exception {
         try (encoder) {
             return PacketLoss.encode(encoder, PacketLoss.signal(encoder.sampleRate(), encoder.layout().channels(),
                     seconds));
         }
     }
 
-    static void check(PacketLoss.Encoded encoded) {
+    static void check(PacketLoss.Encoded encoded) throws Exception {
         var packets = encoded.packets();
         for (var lost : List.of(PacketLoss.bursts(15, 1, 40, 2, 70, 5),
                 PacketLoss.random(packets.size(), packets.size(), 10, 2, 3, 3))) {
@@ -48,20 +48,20 @@ class Ac3ConcealmentTest {
 
     @Test
     @DisplayName("conceals AC-3 stereo and 5.1 access units")
-    void ac3() {
+    void ac3() throws Exception {
         check(encode(new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO)), 3));
         check(encode(new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.SURROUND_5_1)), 3));
     }
 
     @Test
     @DisplayName("conceals E-AC-3 access units")
-    void eac3() {
+    void eac3() throws Exception {
         check(encode(new Eac3Encoder(Eac3EncoderOptions.of(48000, ChannelLayout.STEREO)), 3));
     }
 
     @Test
     @DisplayName("conceals 7.1 E-AC-3 access units, the channels of the dependent substream included")
-    void eac3Dependent() {
+    void eac3Dependent() throws Exception {
         var encoded = encode(new Eac3Encoder(Eac3EncoderOptions.of(48000, ChannelLayout.SURROUND_7_1)), 3);
         check(encoded);
         var packets = encoded.packets();
@@ -82,7 +82,7 @@ class Ac3ConcealmentTest {
 
     @Test
     @DisplayName("conceals like a unit flagged corrupt and rounds the span to whole units")
-    void matchesCorrupt() {
+    void matchesCorrupt() throws Exception {
         var encoded = encode(new Ac3Encoder(Ac3EncoderOptions.of(44100, ChannelLayout.STEREO)), 1);
         var packets = encoded.packets();
         var viaConceal = new ArrayList<float[]>();

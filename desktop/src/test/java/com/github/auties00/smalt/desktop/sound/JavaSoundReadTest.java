@@ -85,7 +85,7 @@ class JavaSoundReadTest {
         }
     }
 
-    static float[] reference(Path path, AudioReaderOptions options) {
+    static float[] reference(Path path, AudioReaderOptions options) throws IOException, InterruptedException {
         var samples = new float[0];
         var count = 0;
         try (var source = MediaSource.of(path); var reader = AudioReader.open(source, options)) {

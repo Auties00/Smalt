@@ -105,14 +105,14 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("an empty packet yields nothing")
-        void emptyPacket() {
+        void emptyPacket() throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, List.of(new Packet(1, new byte[0], 0, Packet.NO_TIMESTAMP, 0, false)), 1);
             assertTrue(frames.isEmpty());
         }
 
         @Test
         @DisplayName("frame threads start no threads of their own, and closing mid-stream leaves no helper running decoder work")
-        void closeMidStream() {
+        void closeMidStream() throws Exception {
             var packets = accessUnits(standard());
             for (var cut : new int[]{1, 5, packets.size() / 2, packets.size()}) {
                 try (var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().threads(4).build())) {
@@ -169,7 +169,7 @@ class H264DecoderTest {
     class Frames {
         @Test
         @DisplayName("the first access unit alone decodes to one keyframe thumbnail")
-        void thumbnail() {
+        void thumbnail() throws Exception {
             var stream = standard();
             var first = accessUnits(stream).getFirst();
             var frames = H264TestStreams.decode(ANNEX_B, List.of(first), 1);
@@ -181,7 +181,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("keyframes are the IDR pictures and the I pictures with a recovery point")
-        void keyframes() {
+        void keyframes() throws Exception {
             var stream = standard();
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(stream), 1);
             var probe = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
@@ -199,7 +199,7 @@ class H264DecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"18x18", "30x14", "176x144", "1920x1080"})
         @DisplayName("output is cropped to the display size")
-        void cropping(String size) {
+        void cropping(String size) throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(encode(size, 2, "yuv420p", List.of())), 1);
             var dimensions = size.split("x");
             assertEquals(Integer.parseInt(dimensions[0]), frames.getFirst().width());
@@ -208,7 +208,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("a 4:0:0 stream decodes to monochrome pictures")
-        void monochrome() {
+        void monochrome() throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(encode("64x48", 3, "gray", List.of())), 1);
             assertEquals(ChromaFormat.MONOCHROME, frames.getFirst().format());
             assertEquals(64 * 48, frames.getFirst().samples().length);
@@ -216,7 +216,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("pts are derived from the VUI timing when neither packets nor track have them")
-        void vuiTiming() {
+        void vuiTiming() throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(standard()), 1);
             for (var i = 0; i < frames.size(); i++) {
                 assertEquals(i * 3600L, frames.get(i).pts(), "frame " + i);
@@ -226,7 +226,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("packet pts beyond the track duration are passed through")
-        void largeTimestamps() {
+        void largeTimestamps() throws Exception {
             var packets = accessUnits(encode("64x64", 5, "yuv420p", List.of("-bf", "0")));
             var stamped = new ArrayList<Packet>();
             for (var i = 0; i < packets.size(); i++) {
@@ -242,7 +242,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("NAL units split across several packets of one picture decode the same")
-        void nalPerPacket() {
+        void nalPerPacket() throws Exception {
             var stream = standard();
             var whole = H264TestStreams.decode(ANNEX_B, accessUnits(stream), 1);
             var perNal = new ArrayList<byte[]>();
@@ -262,21 +262,21 @@ class H264DecoderTest {
     class Color {
         @Test
         @DisplayName("defaults to BT.601 limited for standard definition")
-        void standardDefinition() {
+        void standardDefinition() throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(encode("720x576", 1, "yuv420p", List.of())), 1);
             assertEquals(ColorInfo.BT601_LIMITED, frames.getFirst().color());
         }
 
         @Test
         @DisplayName("defaults to BT.709 limited for high definition")
-        void highDefinition() {
+        void highDefinition() throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(encode("1280x720", 1, "yuv420p", List.of())), 1);
             assertEquals(ColorInfo.BT709_LIMITED, frames.getFirst().color());
         }
 
         @Test
         @DisplayName("follows the VUI color description and full range flag")
-        void signaled() {
+        void signaled() throws Exception {
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(encode("64x64", 1, "yuv420p", List.of("-color_range", "pc",
                     "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709"))), 1);
             var color = frames.getFirst().color();
@@ -289,7 +289,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("follows the VUI chroma location and the HDR SEI messages")
-        void hdr() {
+        void hdr() throws Exception {
             // x264 writes mastering-display in the SEI's own units: 0.00002 for chromaticities, 0.0001 cd/m2
             var frames = H264TestStreams.decode(ANNEX_B, accessUnits(encode("64x64", 2, "yuv420p", List.of(
                     "-x264-params", "chromaloc=2:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc"

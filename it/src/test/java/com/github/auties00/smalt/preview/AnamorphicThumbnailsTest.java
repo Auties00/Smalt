@@ -6,6 +6,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,7 +30,7 @@ class AnamorphicThumbnailsTest {
                 List.of("-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
     }
 
-    static Path file(String kind, Path directory) {
+    static Path file(String kind, Path directory) throws IOException, InterruptedException {
         return switch (kind) {
             case "mp4" -> Fixtures.ffmpeg("mp4", List.of("-i", square().toString()), List.of("-c", "copy", "-aspect", "16:9"));
             case "mkv" -> Fixtures.ffmpeg("mkv", List.of("-i", square().toString()), List.of("-c", "copy", "-aspect", "16:9"));
@@ -43,7 +44,7 @@ class AnamorphicThumbnailsTest {
     /**
      * Rewrites an MP4 without its {@code pasp}, so that only the sequence parameter set signals the ratio.
      */
-    static Path withoutPasp(Path input, Path output) {
+    static Path withoutPasp(Path input, Path output) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(input)));
              var sink = MediaSink.of(output);
              var muxer = new Mp4Muxer(sink)) {
@@ -62,7 +63,8 @@ class AnamorphicThumbnailsTest {
     @CsvSource({"mp4, 0, 0, 256, 144", "mkv, 0, 0, 256, 144", "vui, 0, 0, 256, 144",
             "mp4, 128, 128, 128, 72", "mkv, 100, 300, 100, 56"})
     @DisplayName("stretches the frame to width * sample aspect ratio and matches ffmpeg's display rendering")
-    void stretched(String kind, int boxWidth, int boxHeight, int width, int height, @TempDir Path directory) {
+    void stretched(String kind, int boxWidth, int boxHeight, int width, int height, @TempDir Path directory)
+            throws Exception {
         var path = file(kind, directory);
         var options = boxWidth == 0 ? ThumbnailOptions.fullSize() : ThumbnailOptions.fitting(boxWidth, boxHeight);
         var thumbnail = Thumbnails.at(MediaSource.of(Fixtures.read(path)), 400_000, options);

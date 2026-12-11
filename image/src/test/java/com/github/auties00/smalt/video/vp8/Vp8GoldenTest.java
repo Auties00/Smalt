@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -83,7 +84,8 @@ class Vp8GoldenTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.vp8.Vp8GoldenTest#realtime")
         @DisplayName("produce exactly the recorded stream and pictures")
-        void unchanged(String name, Vp8Setup setup, int frames, boolean events, String stream, String pictures) {
+        void unchanged(String name, Vp8Setup setup, int frames, boolean events, String stream, String pictures)
+                throws Exception {
             var source = RtTestVideo.synthesize(setup.width(), setup.height(), frames);
             assertDigest(name + " stream", stream, () -> digestPackets(encode(setup, source, events)));
             var packets = encode(setup, source, events);
@@ -97,7 +99,7 @@ class Vp8GoldenTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.vp8.Vp8GoldenTest#keyFrames")
         @DisplayName("produces exactly the recorded frame")
-        void unchanged(String name, Vp8KeyFrameSettings settings, String expected) {
+        void unchanged(String name, Vp8KeyFrameSettings settings, String expected) throws Exception {
             var picture = RtTestVideo.synthesize(352, 288, 3).get(2);
             assertDigest(name, expected, () -> {
                 var sha = sha256();
@@ -113,7 +115,7 @@ class Vp8GoldenTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.vp8.Vp8GoldenTest#webp")
         @DisplayName("encodes and decodes exactly the recorded bytes")
-        void unchanged(String name, WebpEncoderOptions options, String expected) {
+        void unchanged(String name, WebpEncoderOptions options, String expected) throws Exception {
             var sticker = sticker(320);
             assertDigest(name, expected, () -> {
                 var sha = sha256();
@@ -125,11 +127,11 @@ class Vp8GoldenTest {
         }
     }
 
-    private static void assertDigest(String name, String expected, Supplier<String> run) {
+    private static void assertDigest(String name, String expected, Throwing.Supplier<String> run) throws Exception {
         assertEquals(expected, run.get(), name);
     }
 
-    private static List<Packet> encode(Vp8Setup setup, List<YuvPicture> source, boolean events) {
+    private static List<Packet> encode(Vp8Setup setup, List<YuvPicture> source, boolean events) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = setup.encoder()) {
             var step = Math.max(1, setup.frameRate().invert().rescale(1, setup.timeBase()));
@@ -160,7 +162,7 @@ class Vp8GoldenTest {
         return HexFormat.of().formatHex(sha.digest());
     }
 
-    private static String decode(Vp8Setup setup, List<Packet> packets) {
+    private static String decode(Vp8Setup setup, List<Packet> packets) throws Exception {
         var sha = sha256();
         try (var decoder = new Vp8Decoder(Vp8VideoEncoderTest.track(setup.width(), setup.height()))) {
             for (var packet : packets) {

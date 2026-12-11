@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +38,7 @@ class TsMpeg4Test {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"ts", "m2ts"})
     @DisplayName("reads ffmpeg's stream with its size, aspect, configuration and key frames")
-    void ffmpegStream(String extension) {
+    void ffmpegStream(String extension) throws Exception {
         // ffmpeg's M2TS declares the stream as private data (0x06) without a descriptor
         var file = extension.equals("ts") ? source("ts") : Fixtures.ffmpeg("m2ts", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=176x144:rate=25:duration=2"), List.of("-c:v", "mpeg4", "-g", "12", "-bf", "2", "-q:v", "4",
@@ -66,7 +67,7 @@ class TsMpeg4Test {
 
     @Test
     @DisplayName("writes MP4's frames with the headers before key frames, decoding exactly like the source")
-    void roundTrip() {
+    void roundTrip() throws Exception {
         var input = source("mp4");
         var original = ContainerProbe.demux(input, Containers::openDemuxer);
         var ts = TsMuxerTest.remux(input, TsMuxer::new);
@@ -97,7 +98,7 @@ class TsMpeg4Test {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"h264", "hevc", "mpeg2"})
     @DisplayName("leaves private video whose start codes look like MPEG-4 Part 2 headers a private data track")
-    void privateLookalikes(String kind) {
+    void privateLookalikes(String kind) throws IOException, InterruptedException {
         // the first start code of each payload takes a value of an MPEG-4 Part 2 header, but no 00 00 01 B6 follows
         var payload = switch (kind) {
             case "h264" -> new byte[]{0, 0, 1, 0x09, (byte) 0xF0, 0, 0, 1, 0x25, (byte) 0x88, (byte) 0x84, 0x21};

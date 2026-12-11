@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.webp.WebpAnimationEncoder;
 import com.github.auties00.smalt.image.webp.internal.anim.AnimationEncoderCore;
 import com.github.auties00.smalt.io.MediaSink;
+import java.io.IOException;
 
 /**
  * Presents a {@link WebpAnimationEncoder} as an
@@ -43,7 +44,7 @@ public final class WebpAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         encoder.finish(sink);
     }
 

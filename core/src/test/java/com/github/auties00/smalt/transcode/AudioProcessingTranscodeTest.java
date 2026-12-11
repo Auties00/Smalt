@@ -12,6 +12,7 @@ import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +56,7 @@ class AudioProcessingTranscodeTest {
         return AudioTranscodeOptions.builder().codec(Codec.PCM_F32LE);
     }
 
-    private static float[][] transcode(byte[] input, AudioTranscodeOptions audio) {
+    private static float[][] transcode(byte[] input, AudioTranscodeOptions audio) throws Exception {
         return PcmTranscodeTest.samples(PcmTranscodeTest.transcode(input, TranscodeOptions.of(OutputContainer.WAV)
                 .toBuilder().audio(audio).build()));
     }
@@ -87,7 +88,7 @@ class AudioProcessingTranscodeTest {
 
     @Test
     @DisplayName("applies a caller's matrix even between equal layouts")
-    void matrix() {
+    void matrix() throws Exception {
         var input = PcmTranscodeTest.wav();
         var source = PcmTranscodeTest.samples(input);
         var output = transcode(input, pcm().mixing(ChannelMixerOptions.ofMatrix(new double[][]{{0, 0.5}, {0.25, 0}}))
@@ -101,12 +102,14 @@ class AudioProcessingTranscodeTest {
 
     @Test
     @DisplayName("downmixes 5.1 to Lt/Rt exactly as the mixer does")
-    void ltRt() {
+    void ltRt() throws Exception {
         var tone = PcmPackets.tone(Codec.PCM_F32LE, RATE, ChannelLayout.SURROUND_5_1, RATE);
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {
             muxer.addTrack(tone.track());
-            tone.packets().forEach(muxer::writePacket);
+            for (var element : tone.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var input = sink.toByteArray();
@@ -133,7 +136,7 @@ class AudioProcessingTranscodeTest {
 
     @Test
     @DisplayName("single-pass normalization reaches the target within 0.5 LU under the ceiling")
-    void singlePass() {
+    void singlePass() throws Exception {
         var input = floatWav(peaky(12));
         var normalization = LoudnessNormalization.forStreaming();
         var output = transcode(input, pcm().loudnessNormalization(normalization).singlePassNormalization(true).build());
@@ -145,7 +148,7 @@ class AudioProcessingTranscodeTest {
 
     @Test
     @DisplayName("two-pass normalization with peak limiting reaches a target the ceiling would deny")
-    void peakLimiting() {
+    void peakLimiting() throws Exception {
         var input = floatWav(peaky(12));
         var plain = measure(transcode(input, pcm().loudnessNormalization(LoudnessNormalization.forStreaming())
                 .build())).stats();

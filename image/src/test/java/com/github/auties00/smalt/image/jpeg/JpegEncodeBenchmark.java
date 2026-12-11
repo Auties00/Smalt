@@ -30,7 +30,7 @@ public class JpegEncodeBenchmark {
     private YuvPicture yuv;
 
     @Setup
-    public void setup() throws IOException {
+    public void setup() throws IOException, InterruptedException {
         var rgb = Files.readAllBytes(JpegBenchmarkInputs.ensure("photo.rgb"));
         rgba = JpegTestSupport.rgba(JpegBenchmarkInputs.WIDTH, JpegBenchmarkInputs.HEIGHT, rgb);
         var jpeg = Files.readAllBytes(JpegBenchmarkInputs.ensure("photo_q92_420.jpg"));

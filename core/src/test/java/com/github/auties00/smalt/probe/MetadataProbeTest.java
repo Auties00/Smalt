@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +43,7 @@ class MetadataProbeTest {
 
     @Test
     @DisplayName("reads Ogg Vorbis comment chapters and pictures and keeps them out of the tags")
-    void oggComments() {
+    void oggComments() throws IOException, InterruptedException {
         var cover = Fixtures.read(Fixtures.testImage("png", 64, 48, List.of()));
         var source = Fixtures.read(Fixtures.tone("opus", 440, 48_000, 1, 3, List.of("-c:a", "libopus", "-f", "ogg")));
         var comments = new LinkedHashMap<String, String>();
@@ -56,7 +57,9 @@ class MetadataProbeTest {
         var output = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(source));
              var muxer = new OggMuxer(output, OggMuxerOptions.builder().comments(comments).build())) {
-            demuxer.tracks().forEach(muxer::addTrack);
+            for (var element : demuxer.tracks()) {
+                muxer.addTrack(element);
+            }
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 muxer.writePacket(packet);
             }

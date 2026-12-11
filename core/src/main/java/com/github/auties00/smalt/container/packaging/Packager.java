@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -119,12 +120,14 @@ public final class Packager {
      * @param directory the output directory, created when needed
      * @param options the packaging options
      * @return the description of what was written
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no video or audio track the segment format
      * carries
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static PackagingResult pack(Path input, Path directory, PackagingOptions options) throws MediaException {
+    public static PackagingResult pack(Path input, Path directory, PackagingOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
         try (var source = MediaSource.of(input)) {
             return pack(List.of(Rendition.of(source)), PackageOutput.directory(directory), options);
@@ -146,14 +149,15 @@ public final class Packager {
      * @throws IllegalArgumentException if there is no variant or audio rendition, two renditions share a name, two
      * audio or two subtitle renditions share a label, a rendition declares its tracks instead of reading a file, or
      * two streams of the presentation would have the same file names
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if an input is corrupt
      * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
      * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static PackagingResult pack(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var names = names(renditions);
@@ -209,13 +213,14 @@ public final class Packager {
      * @throws IllegalArgumentException if there is no variant or audio rendition, two renditions share a name, two
      * audio or two subtitle renditions share a label, a rendition reads a file, or two streams of the presentation
      * would have the same file names
+     * @throws IOException if writing the key file fails
      * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
      * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
-     * @throws MediaException.Io if writing the key file fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static PackageWriter open(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
-            throws MediaException.Unsupported {
+            throws IOException, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
         var names = names(renditions);
@@ -421,7 +426,7 @@ public final class Packager {
      * @param sources the sources, each with the renditions that read it
      * @param presentation the presentation the packets go to
      */
-    private static void pump(List<Source> sources, Presentation presentation) {
+    private static void pump(List<Source> sources, Presentation presentation) throws IOException, InterruptedException {
         for (var source : sources) {
             source.advance();
         }
@@ -501,7 +506,7 @@ public final class Packager {
         /**
          * Reads the next packet; a packet without a timestamp keeps the time of the previous one.
          */
-        void advance() {
+        void advance() throws IOException, InterruptedException {
             next = demuxer.read();
             if (next == null) {
                 return;

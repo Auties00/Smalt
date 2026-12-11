@@ -15,6 +15,7 @@ import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -93,7 +94,7 @@ class MatroskaTagTargetsTest {
 
     @Test
     @DisplayName("reads the levels, languages, default flags and binary values of the tags mkvmerge wrote")
-    void mkvmerge() throws IOException {
+    void mkvmerge() throws IOException, InterruptedException {
         Oracle.assume("mkvmerge");
         var directory = Files.createTempDirectory("mkvmerge-tags");
         var input = Files.write(directory.resolve("input.mka"), audio());
@@ -133,13 +134,13 @@ class MatroskaTagTargetsTest {
 
     @Test
     @DisplayName("the editor writes tags of a collection, a chapter and an edition, which mkvextract reads")
-    void editor() throws IOException {
+    void editor() throws Exception {
         var sink = MediaSink.memory();
         var source = MuxSupport.demux(audio());
         try (var muxer = new MatroskaMuxer(sink)) {
             source.tracks().forEach(muxer::addTrack);
             muxer.setTags(MediaTags.builder().set(StandardTag.TITLE, "Base").editions(editions()).build());
-            source.order().forEach(muxer::writePacket);
+            Throwing.forEach(source.order(), muxer::writePacket);
             muxer.finish();
         }
         var base = MuxSupport.validated("tag-targets-base", sink.toByteArray());
@@ -167,14 +168,14 @@ class MatroskaTagTargetsTest {
 
     @Test
     @DisplayName("the muxer writes the Matroska tags, which the editor reads back")
-    void muxer() {
+    void muxer() throws Exception {
         var sink = MediaSink.memory();
         var source = MuxSupport.demux(audio());
         try (var muxer = new MatroskaMuxer(sink)) {
             source.tracks().forEach(muxer::addTrack);
             muxer.setTags(MediaTags.builder().set(StandardTag.TITLE, "Muxed").editions(editions())
                     .matroskaTags(written()).build());
-            source.order().forEach(muxer::writePacket);
+            Throwing.forEach(source.order(), muxer::writePacket);
             muxer.finish();
         }
         var output = MuxSupport.validated("tag-targets-muxed", sink.toByteArray());
@@ -183,7 +184,7 @@ class MatroskaTagTargetsTest {
 
     @Test
     @DisplayName("a TagLanguageBCP47 takes precedence over TagLanguage, and a level out of range reads as 50")
-    void languages() {
+    void languages() throws IOException, InterruptedException {
         var data = file("matroska", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 1_000_000)),
                 MatroskaDemuxerTest.pcmTrack(1, 0),
                 master(EbmlIds.TAGS,

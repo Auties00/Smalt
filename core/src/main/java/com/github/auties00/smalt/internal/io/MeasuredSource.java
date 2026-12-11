@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -41,9 +42,10 @@ public final class MeasuredSource implements MediaSource, LocalSource {
      *
      * @param source the source to measure, not closed
      * @return the source with a known size, or {@code source}
-     * @throws com.github.auties00.smalt.exception.MediaException.Io if a probing read fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaSource measure(MediaSource source) {
+    public static MediaSource measure(MediaSource source) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         if (source.size() >= 0 || ForwardOnlySource.isForwardOnly(source)) {
             return source;
@@ -78,7 +80,7 @@ public final class MeasuredSource implements MediaSource, LocalSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);

@@ -4,8 +4,9 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 
+import com.github.auties00.smalt.internal.io.IoSupplier;
+import java.io.IOException;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Adds seeking to an animation reader that can be reopened from the start of its input.
@@ -27,7 +28,7 @@ public final class SeekableAnimationReader implements AnimationReader {
     /**
      * Opens the animation from its start.
      */
-    private final Supplier<AnimationReader> opener;
+    private final IoSupplier<AnimationReader> opener;
 
     /**
      * The reader currently composited.
@@ -55,7 +56,7 @@ public final class SeekableAnimationReader implements AnimationReader {
      * @param opener  reopens the animation from its start
      * @param initial the reader already opened by {@code opener}
      */
-    private SeekableAnimationReader(Supplier<AnimationReader> opener, AnimationReader initial) {
+    private SeekableAnimationReader(IoSupplier<AnimationReader> opener, AnimationReader initial) {
         this.opener = opener;
         this.delegate = initial;
     }
@@ -67,8 +68,10 @@ public final class SeekableAnimationReader implements AnimationReader {
      *               backward seek
      * @return the reader
      * @throws NullPointerException if {@code opener} is {@code null} or returns {@code null}
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader of(Supplier<AnimationReader> opener) {
+    public static AnimationReader of(IoSupplier<AnimationReader> opener) throws IOException, InterruptedException {
         Objects.requireNonNull(opener, "opener");
         return new SeekableAnimationReader(opener, Objects.requireNonNull(opener.get(), "reader"));
     }
@@ -94,7 +97,7 @@ public final class SeekableAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() {
+    public AnimationFrame read() throws IOException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -125,11 +128,13 @@ public final class SeekableAnimationReader implements AnimationReader {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed     if a frame composited while seeking is corrupt
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         pending = null;
         if (micros < nextTimestamp || exhausted) {
             AnimationReader reopened;

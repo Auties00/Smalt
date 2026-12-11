@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 
 /**
  * A demuxer whose tracks continue with the tracks of later files, as a concatenation's do.
@@ -19,7 +20,7 @@ interface SegmentedDemuxer extends Demuxer {
          * @param track the file's track, with that identifier and the time base of the track
          * @param startMicros the start of the file on the demuxer's timeline, in microseconds
          */
-        void segmentStarted(int trackId, Track track, long startMicros);
+        void segmentStarted(int trackId, Track track, long startMicros) throws IOException, InterruptedException;
     }
 
     /**

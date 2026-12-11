@@ -132,7 +132,7 @@ class FlacDifferentialTest {
     }
 
     /** Decodes a file with our demuxer and decoder into left-justified 32-bit segments. */
-    static List<Segment> decode(Path file) {
+    static List<Segment> decode(Path file) throws Exception {
         var segments = new ArrayList<Segment>();
         try (var source = MediaSource.of(file); var demuxer = new FlacDemuxer(source);
              var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
@@ -166,7 +166,7 @@ class FlacDifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("specs")
     @DisplayName("decodes ffmpeg-encoded FLAC bit-exactly")
-    void matchesFfmpeg(Spec spec) {
+    void matchesFfmpeg(Spec spec) throws Exception {
         var file = spec.fixture();
         var segments = decode(file);
         assertEquals(1, segments.size(), "format changed mid-stream");
@@ -185,7 +185,7 @@ class FlacDifferentialTest {
     @ParameterizedTest(name = "uncommon/{0}")
     @ValueSource(strings = {"01", "02", "03", "04", "10", "11"})
     @DisplayName("matches ffmpeg on the corpus files without an MD5, one constant-format segment at a time")
-    void corpusSegments(String number, @TempDir Path directory) throws IOException {
+    void corpusSegments(String number, @TempDir Path directory) throws Exception {
         var vector = FlacConformanceCorpus.all().stream()
                 .filter(candidate -> candidate.group().equals("uncommon") && candidate.number().equals(number))
                 .findFirst().orElseThrow();

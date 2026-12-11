@@ -125,7 +125,7 @@ class ProfilesTest {
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ProfilesTest#intraCases")
         @DisplayName("streams of IDR pictures without reference frames decode exactly in Smalt and ffmpeg")
         void extendedEngine(H264Profile profile, ChromaFormat format, int depth, FieldOrder order, boolean lossless,
-                            boolean separate, String name) {
+                            boolean separate, String name) throws Exception {
             var width = 64;
             var height = 48;
             // B pictures, a look-ahead and a key frame interval are asked for and must have no effect
@@ -171,7 +171,7 @@ class ProfilesTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ProfilesTest#eightBitIntra")
         @DisplayName("8-bit 4:2:0 progressive streams of the 8-bit engine are IDR pictures that decode exactly")
-        void eightBitEngine(H264Profile profile, H264EncoderSpeed speed, int threads) {
+        void eightBitEngine(H264Profile profile, H264EncoderSpeed speed, int threads) throws Exception {
             var width = 96;
             var height = 64;
             var options = CodingToolsTest.options(profile, speed, 3, threads).build();
@@ -245,7 +245,7 @@ class ProfilesTest {
         @ParameterizedTest(name = "{0} bFrames={1} threads={2} weighted {3}")
         @MethodSource("eightBit")
         @DisplayName("CAVLC streams with B pictures and without the 8x8 transform decode exactly in Smalt and ffmpeg")
-        void eightBitEngine(H264EncoderSpeed speed, int bFrames, int threads, boolean weighted) {
+        void eightBitEngine(H264EncoderSpeed speed, int bFrames, int threads, boolean weighted) throws Exception {
             var width = 112;
             var height = 80;
             var options = CodingToolsTest.options(H264Profile.EXTENDED, speed, bFrames, threads)
@@ -277,7 +277,7 @@ class ProfilesTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.encoder.ExtendedBPicturesTest#codings")
         @DisplayName("interlaced CAVLC streams with B pictures decode exactly in Smalt and ffmpeg")
-        void interlaced(H264FieldCoding coding) {
+        void interlaced(H264FieldCoding coding) throws Exception {
             var width = 96;
             var height = 64;
             var options = ExtendedBPicturesTest.options(H264Profile.EXTENDED, ChromaFormat.YUV420, 8, 3)

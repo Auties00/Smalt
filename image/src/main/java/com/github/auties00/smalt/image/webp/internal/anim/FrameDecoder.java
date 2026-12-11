@@ -13,6 +13,7 @@ import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
 import com.github.auties00.smalt.video.vp8.internal.Vp8FrameDecoder;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -49,10 +50,13 @@ public final class FrameDecoder {
      * @param ref    the payload location
      * @param limits the resource bounds checked before allocating
      * @return the payload bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the payload exceeds {@code limits}
      * @throws MediaException.Malformed     if the input ends early
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] read(SourceReader in, WebpParser.ChunkRef ref, MediaLimits limits) {
+    public static byte[] read(SourceReader in, WebpParser.ChunkRef ref, MediaLimits limits) throws IOException,
+            InterruptedException {
         LimitChecks.checkAllocation(limits, ref.size());
         in.seek(ref.offset());
         return in.bytes(ref.size(), limits.maxBytes());
@@ -277,10 +281,13 @@ public final class FrameDecoder {
      * @param dst      the RGBA destination
      * @param offset   the index of the first byte of the region
      * @param stride   the distance in bytes between destination rows
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the frame is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void decodeInto(SourceReader in, WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha,
-                                  int width, int height, MediaLimits limits, byte[] dst, int offset, int stride) {
+                                  int width, int height, MediaLimits limits, byte[] dst, int offset, int stride)
+            throws IOException, InterruptedException {
         decodeInto(in, image, lossless, alpha, width, height, limits, dst, offset, stride, false);
     }
 
@@ -300,11 +307,13 @@ public final class FrameDecoder {
      * @param stride   the distance in bytes between the region's rows
      * @param parallel whether a lossy frame may be decoded on several threads, and otherwise as a
      *                 still image is
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the frame is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void decodeInto(SourceReader in, WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha,
                                   int width, int height, MediaLimits limits, byte[] dst, int offset, int stride,
-                                  boolean parallel) {
+                                  boolean parallel) throws IOException, InterruptedException {
         var payload = read(in, image, limits);
         if (lossless) {
             var header = Vp8lDecoder.decodeRgbaInto(payload, 0, payload.length, limits, dst, offset, stride);

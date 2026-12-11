@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
 import com.github.auties00.smalt.video.vp8.internal.Vp8KeyFrameSettings;
@@ -144,7 +145,7 @@ class Vp8RobustnessTest {
         return data;
     }
 
-    static void expectMediaException(Runnable call, String label) {
+    static void expectMediaException(Throwing.Runnable call, String label) {
         try {
             call.run();
         } catch (MediaException expected) {
@@ -282,7 +283,7 @@ class Vp8RobustnessTest {
 
         @Test
         @DisplayName("recovers bit-exactly at the next key frame after corrupt frames")
-        void recovery() {
+        void recovery() throws Exception {
             var file = Vp8DifferentialTest.encode(96, 64, "2", null, List.of("-g", "6", "-keyint_min", "6", "-b:v", "300k"));
             var ivf = Ivf.parse(readAll(file));
             var clean = decodeAll(ivf.frames().stream().map(Ivf.Frame::data).toList());
@@ -329,7 +330,7 @@ class Vp8RobustnessTest {
 
         @Test
         @DisplayName("rejects an inter frame before any key frame and ignores empty packets")
-        void startup() {
+        void startup() throws Exception {
             var ivf = Ivf.parse(vector("vp80-00-comprehensive-001.ivf"));
             try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(ivf.width(), ivf.height()))) {
                 var outputs = new ArrayList<Object>();
@@ -355,7 +356,7 @@ class Vp8RobustnessTest {
             }
         }
 
-        static List<byte[]> decodeAll(List<byte[]> packets) {
+        static List<byte[]> decodeAll(List<byte[]> packets) throws Exception {
             var frames = new ArrayList<byte[]>();
             var first = packets.getFirst();
             var size = WebpParser.vp8Dimensions(Arrays.copyOf(first, 10), first.length);

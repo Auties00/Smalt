@@ -11,13 +11,13 @@ import com.github.auties00.smalt.testkit.fuzz.Fuzz;
  */
 class CompressionFuzzTest {
     @FuzzTest
-    void bzip2(byte[] data) {
+    void bzip2(byte[] data) throws Exception {
         var run = Fuzz.start("bzip2");
         run.value("decode", () -> Bzip2Decoder.decode(data, 0, data.length, Fuzz.LIMITS)).ifPresent(decoded -> run.output());
     }
 
     @FuzzTest
-    void lzo1x(byte[] data) {
+    void lzo1x(byte[] data) throws Exception {
         var run = Fuzz.start("lzo1x");
         run.value("decode", () -> Lzo1xDecoder.decode(data, 0, data.length, Fuzz.LIMITS)).ifPresent(decoded -> run.output());
     }

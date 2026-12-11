@@ -4,6 +4,7 @@ import com.github.auties00.smalt.Media;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -108,7 +109,7 @@ class TagVocabularyTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("writes the vocabulary, reads it back, agrees with Media.probe and keeps the packets")
-    void roundTrip(Case container, @TempDir Path directory) {
+    void roundTrip(Case container, @TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         var before = TagFixtures.packetHash(file);
         TagEditor.write(file, sample());
@@ -170,7 +171,7 @@ class TagVocabularyTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("containers")
     @DisplayName("writes values ffprobe reads back")
-    void ffprobeReads(Case container, @TempDir Path directory) {
+    void ffprobeReads(Case container, @TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(container.file(), directory);
         TagEditor.write(file, sample());
         var probe = TagFixtures.ffprobe(file);
@@ -194,7 +195,7 @@ class TagVocabularyTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"4", "3"})
     @DisplayName("writes ID3v2 frames exiftool names as the tags they are")
-    void exiftoolReadsId3(String version, @TempDir Path directory) {
+    void exiftoolReadsId3(String version, @TempDir Path directory) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var file = TagFixtures.copy(TagFixtures.audio("mp3", List.of("-c:a", "libmp3lame", "-b:a", "64k",
                 "-id3v2_version", version)), directory);
@@ -325,7 +326,7 @@ class TagVocabularyTest {
 
     @Test
     @DisplayName("reads a Matroska ReplayGain value by the level of its tag and keeps the other tags of that level")
-    void matroskaLevels(@TempDir Path directory) {
+    void matroskaLevels(@TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(TagFixtures.audio("mka", List.of("-c:a", "libopus")), directory);
         TagEditor.write(file, MediaTags.builder().set(StandardTag.TITLE, "Levels")
                 .set(StandardTag.REPLAYGAIN_TRACK_GAIN, "-1 dB").set(StandardTag.REPLAYGAIN_ALBUM_GAIN, "-2 dB")

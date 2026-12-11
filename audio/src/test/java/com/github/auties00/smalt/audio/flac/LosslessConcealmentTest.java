@@ -26,7 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * a loss decode bit for bit as without the loss.
  */
 class LosslessConcealmentTest {
-    static void check(AudioEncoder encoder, Function<AudioTrack, AudioDecoder> decoders, double seconds) {
+    static void check(AudioEncoder encoder, Function<AudioTrack, AudioDecoder> decoders, double seconds)
+            throws Exception {
         PacketLoss.Encoded encoded;
         try (encoder) {
             encoded = PacketLoss.encode(encoder, PacketLoss.signal(encoder.sampleRate(), encoder.layout().channels(),
@@ -44,7 +45,7 @@ class LosslessConcealmentTest {
     @ParameterizedTest(name = "FLAC {0} Hz {1} channels {2} bits, blocks of {3}")
     @CsvSource({"44100, 2, 16, 1152", "48000, 1, 24, 4096", "16000, 1, 16, 320", "96000, 2, 24, 2048"})
     @DisplayName("conceals FLAC blocks")
-    void flac(int rate, int channels, int bits, int blockSize) {
+    void flac(int rate, int channels, int bits, int blockSize) throws Exception {
         var options = FlacEncoderOptions.of(rate, ChannelLayout.defaultFor(channels), bits).toBuilder()
                 .blockSize(blockSize).build();
         check(new FlacEncoder(options), FlacDecoder::new, 3);
@@ -53,7 +54,7 @@ class LosslessConcealmentTest {
     @ParameterizedTest(name = "ALAC {0} Hz {1} channels {2} bits, frames of {3}")
     @CsvSource({"44100, 2, 16, 4096", "48000, 1, 24, 1024"})
     @DisplayName("conceals ALAC frames")
-    void alac(int rate, int channels, int bits, int frameLength) {
+    void alac(int rate, int channels, int bits, int frameLength) throws Exception {
         var options = AlacEncoderOptions.of(rate, ChannelLayout.defaultFor(channels), bits).toBuilder()
                 .frameLength(frameLength).build();
         check(new AlacEncoder(options), AlacDecoder::new, 4);
@@ -61,7 +62,7 @@ class LosslessConcealmentTest {
 
     @Test
     @DisplayName("conceals with silence before the first FLAC block, in the declared format")
-    void beforeFirst() {
+    void beforeFirst() throws Exception {
         PacketLoss.Encoded encoded;
         try (var encoder = new FlacEncoder(FlacEncoderOptions.of(22050, ChannelLayout.STEREO, 16))) {
             encoded = PacketLoss.encode(encoder, PacketLoss.signal(22050, 2, 0.3));

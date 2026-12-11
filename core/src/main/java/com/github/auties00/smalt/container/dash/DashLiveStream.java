@@ -11,7 +11,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 
-import java.io.InterruptedIOException;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -132,7 +132,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
      * @param segments its segments to read first, at least one
      */
     DashLiveStream(Live live, DashManifest.Period period, DashManifest.Representation representation,
-                   List<DashManifest.Segment> segments) {
+                   List<DashManifest.Segment> segments) throws IOException, InterruptedException {
         this.live = live;
         this.period = period;
         this.representation = representation;
@@ -194,7 +194,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         if (chunk == null) {
             return null;
         }
@@ -323,7 +323,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     @Override
-    public boolean refill() {
+    public boolean refill() throws IOException, InterruptedException {
         closeChunk();
         while (true) {
             var manifest = live.manifest();
@@ -440,7 +440,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
      *
      * @param segments its segments
      */
-    private void open(List<DashManifest.Segment> segments) {
+    private void open(List<DashManifest.Segment> segments) throws IOException, InterruptedException {
         var opened = live.open(representation, segments);
         var inner = opened.demuxer().tracks();
         var map = new int[inner.size()];
@@ -544,7 +544,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
         /**
          * {@return the manifest last loaded, its segments listed at the current time}
          */
-        DashManifest.Manifest manifest();
+        DashManifest.Manifest manifest() throws InterruptedException;
 
         /**
          * Reloads the manifest when it is due: when its {@code minimumUpdatePeriod} has passed since it was loaded,
@@ -552,7 +552,7 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          *
          * @return whether the manifest was reloaded
          */
-        boolean reloadIfDue();
+        boolean reloadIfDue() throws IOException, InterruptedException;
 
         /**
          * Marks the manifest expired, to be reloaded at once.
@@ -575,9 +575,9 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          * Waits.
          *
          * @param micros how long, positive
-         * @throws MediaException.Io if the wait is interrupted
+         * @throws InterruptedException if the thread is interrupted while it waits
          */
-        void sleep(long micros);
+        void sleep(long micros) throws InterruptedException;
 
         /**
          * {@return the DASH options}
@@ -591,7 +591,8 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          * @param segments the media segments
          * @return the opened demuxer
          */
-        DashDemuxer.Opened open(DashManifest.Representation representation, List<DashManifest.Segment> segments);
+        DashDemuxer.Opened open(DashManifest.Representation representation, List<DashManifest.Segment> segments)
+                throws IOException, InterruptedException;
 
         /**
          * Chooses the representation of a period that continues one of the period before.
@@ -601,18 +602,5 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
          * @return the representation, or {@code null} when none continues it
          */
         DashManifest.Representation continuation(DashManifest.Period period, DashManifest.Representation previous);
-    }
-
-    /**
-     * Turns an interruption of a wait into the failure the demuxer reports.
-     *
-     * @param exception the interruption
-     * @return the failure
-     */
-    static MediaException.Io interrupted(InterruptedException exception) {
-        Thread.currentThread().interrupt();
-        var cause = new InterruptedIOException("interrupted while waiting for DASH segments");
-        cause.initCause(exception);
-        return new MediaException.Io("interrupted while waiting for the segments of a dynamic DASH manifest", cause);
     }
 }

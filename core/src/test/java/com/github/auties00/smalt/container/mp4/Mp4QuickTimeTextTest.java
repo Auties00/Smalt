@@ -8,6 +8,7 @@ import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReaderOptions;
 import com.github.auties00.smalt.subtitle.Subtitles;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +66,7 @@ class Mp4QuickTimeTextTest {
 
     @Test
     @DisplayName("reads the samples as 3GPP timed text cues with their styles")
-    void read() {
+    void read() throws IOException, InterruptedException {
         var file = movie();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             assertEquals(Codec.MOV_TEXT, demuxer.tracks().getFirst().codec());
@@ -77,7 +78,7 @@ class Mp4QuickTimeTextTest {
 
     @Test
     @DisplayName("remuxes the track as tx3g with the same cues")
-    void remux() {
+    void remux() throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         Mp4Remuxer.remux(MediaSource.of(movie()), sink, RemuxOptions.builder().allSubtitleTracks().build());
         var output = sink.toByteArray();
@@ -90,7 +91,7 @@ class Mp4QuickTimeTextTest {
 
     @Test
     @DisplayName("reads FATE's mov_text capability tester as ffprobe does")
-    void fateCapabilityTester() {
+    void fateCapabilityTester() throws Exception {
         com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe("fate-sub-MovText_capability_tester.mp4",
                 source -> new Mp4Demuxer(source));
     }

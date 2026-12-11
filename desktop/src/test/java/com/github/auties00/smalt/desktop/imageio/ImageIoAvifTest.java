@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ImageIoAvifTest {
     @Test
     @DisplayName("finds the AVIF reader and reads the registry's pixels with alpha")
-    void read() throws IOException {
+    void read() throws IOException, InterruptedException {
         for (var readers : List.of(ImageIO.getImageReadersByFormatName("avif"), ImageIO.getImageReadersBySuffix("avif"),
                 ImageIO.getImageReadersByMIMEType("image/avif"))) {
             assertInstanceOf(SmaltImageReader.class, readers.next());
@@ -61,7 +61,7 @@ class ImageIoAvifTest {
 
     @Test
     @DisplayName("describes a 10-bit monochrome AVIF as gray in its metadata, as its 16-bit image type does")
-    void monochromeMetadata() throws IOException {
+    void monochromeMetadata() throws IOException, InterruptedException {
         var luma = new short[64 * 32];
         for (var i = 0; i < luma.length; i++) {
             luma[i] = (short) (64 + (i % 64) * 12);

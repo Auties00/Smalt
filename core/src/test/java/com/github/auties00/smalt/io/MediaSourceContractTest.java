@@ -2,6 +2,7 @@ package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +44,7 @@ class MediaSourceContractTest {
         var calls = new AtomicInteger();
         var source = returning(0, calls);
         assertTimeoutPreemptively(Duration.ofSeconds(10),
-                () -> assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[10], 0, 10)));
+                () -> assertThrows(IOException.class, () -> source.readFully(0, new byte[10], 0, 10)));
         assertEquals(1, calls.get());
     }
 
@@ -51,7 +52,7 @@ class MediaSourceContractTest {
     @DisplayName("container detection fails on a source that returns no byte before its end")
     void detectZeroRead() {
         var calls = new AtomicInteger();
-        assertThrows(MediaException.Io.class, () -> Containers.detect(returning(0, calls)));
+        assertThrows(IOException.class, () -> Containers.detect(returning(0, calls)));
         assertEquals(1, calls.get());
     }
 
@@ -64,7 +65,7 @@ class MediaSourceContractTest {
 
     @Test
     @DisplayName("reads nothing for an empty range and gathers short reads")
-    void shortReads() {
+    void shortReads() throws IOException, InterruptedException {
         var calls = new AtomicInteger();
         var source = returning(0, calls);
         source.readFully(0, new byte[10], 0, 0);

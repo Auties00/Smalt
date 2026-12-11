@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -94,7 +95,7 @@ class TsPcmTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsPcmTest#lpcmLayouts")
         @DisplayName("returns ffmpeg's 16-bit samples in its channel order")
-        void sixteen(String layout, int channels) {
+        void sixteen(String layout, int channels) throws Exception {
             var file = Fixtures.ffmpeg("m2ts", tones(layout, channels, 48_000, 0.5),
                     List.of("-c:a", "pcm_bluray", "-sample_fmt", "s16", "-f", "mpegts", "-mpegts_m2ts_mode", "1"));
             var demuxed = ContainerProbe.demux(file, TsDemuxer::new);
@@ -111,7 +112,7 @@ class TsPcmTest {
         @ParameterizedTest(name = "{0} at {1} Hz")
         @MethodSource("com.github.auties00.smalt.container.ts.TsPcmTest#rates")
         @DisplayName("returns ffmpeg's 24-bit samples at every rate")
-        void wide(String layout, int rate, int channels) {
+        void wide(String layout, int rate, int channels) throws Exception {
             var file = Fixtures.ffmpeg("m2ts", tones(layout, channels, rate, 0.3),
                     List.of("-c:a", "pcm_bluray", "-sample_fmt", "s32", "-f", "mpegts", "-mpegts_m2ts_mode", "1"));
             var demuxed = ContainerProbe.demux(file, TsDemuxer::new);
@@ -140,7 +141,7 @@ class TsPcmTest {
         @ParameterizedTest(name = "{0} channels of {1} bits")
         @MethodSource("com.github.auties00.smalt.container.ts.TsPcmTest#aes3")
         @DisplayName("returns ffmpeg's samples")
-        void samples(int channels, int bits) {
+        void samples(int channels, int bits) throws Exception {
             var layout = switch (channels) {
                 case 2 -> "stereo";
                 case 4 -> "quad";
@@ -212,7 +213,8 @@ class TsPcmTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsPcmTest#written")
         @DisplayName("writes PCM that Smalt and ffmpeg read back unchanged")
-        void roundTrip(String name, Codec codec, int rate, ChannelLayout layout, int bits, boolean m2ts, Codec read) {
+        void roundTrip(String name, Codec codec, int rate, ChannelLayout layout, int bits, boolean m2ts, Codec read)
+                throws IOException, InterruptedException {
             var width = codec == Codec.PCM_S16LE || codec == Codec.PCM_S16BE ? 2 : 3;
             var little = codec == Codec.PCM_S16LE || codec == Codec.PCM_S24LE;
             var channels = layout.channels();

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import org.junit.jupiter.api.DisplayName;
@@ -174,7 +175,7 @@ class H264DepthConformanceTest {
      * The frames a decode produced, by layer key: the running MD5 and count, plus the layer of every frame in
      * output order.
      */
-    static final class Output implements Consumer<VideoFrame> {
+    static final class Output implements Throwing.Consumer<VideoFrame> {
         final Map<String, MessageDigest> digests = new TreeMap<>();
 
         final Map<String, Integer> counts = new LinkedHashMap<>();
@@ -234,7 +235,7 @@ class H264DepthConformanceTest {
         return out;
     }
 
-    static Output decode(byte[] stream, H264DecoderOptions options, String prefix) {
+    static Output decode(byte[] stream, H264DecoderOptions options, String prefix) throws Exception {
         var output = new Output(prefix);
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
@@ -256,7 +257,7 @@ class H264DepthConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes every texture and depth view bit-exactly")
-    void allLayers(Vector vector) throws IOException {
+    void allLayers(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.builder().allViews().depth(true).build(), "v");
         assertEquals(expected(vector.decoded(), "e"), output.md5s(), vector + " " + vector.decoded());
         var frames = output.counts.values().iterator().next();
@@ -266,7 +267,7 @@ class H264DepthConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes every texture and depth view bit-exactly with four frame threads")
-    void allLayersThreaded(Vector vector) throws IOException {
+    void allLayersThreaded(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.builder().allViews().depth(true).threads(4).build(),
                 "v");
         assertEquals(expected(vector.decoded(), "e"), output.md5s(), vector.toString());
@@ -275,7 +276,7 @@ class H264DepthConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("frameCompatible")
     @DisplayName("reconstructs the left and right views at enhanced resolution bit-exactly")
-    void enhancedResolution(Vector vector) throws IOException {
+    void enhancedResolution(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.builder().enhancedResolution(true).build(), "e");
         assertEquals(expected(vector.enhanced(), "e"), output.md5s(), vector.toString());
         for (var i = 0; i < output.layers.size(); i++) {
@@ -286,7 +287,7 @@ class H264DepthConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("frameCompatible")
     @DisplayName("reconstructs the views at enhanced resolution bit-exactly with four frame threads")
-    void enhancedResolutionThreaded(Vector vector) throws IOException {
+    void enhancedResolutionThreaded(Vector vector) throws Exception {
         var output = decode(bitstream(vector), H264DecoderOptions.builder().enhancedResolution(true).threads(4)
                 .build(), "e");
         assertEquals(expected(vector.enhanced(), "e"), output.md5s(), vector.toString());
@@ -298,7 +299,7 @@ class H264DepthConformanceTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264DepthConformanceTest#all")
         @DisplayName("outputs the base texture view alone by default")
-        void baseView(Vector vector) throws IOException {
+        void baseView(Vector vector) throws Exception {
             var output = decode(bitstream(vector), H264DecoderOptions.defaults(), "v");
             assertEquals(List.of("base"), List.copyOf(output.md5s().keySet()));
             assertEquals(expected(vector.decoded(), "e").get("v" + vector.baseViewId()), output.md5s().get("base"),
@@ -307,7 +308,7 @@ class H264DepthConformanceTest {
 
         @Test
         @DisplayName("outputs the depth view of the base view next to it, as layer 0 of type DEPTH")
-        void baseDepth() throws IOException {
+        void baseDepth() throws Exception {
             var vector = vector("MVDVC-3_r1");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().depth(true).build(), "v");
             var expected = expected(vector.decoded(), "e");
@@ -323,14 +324,14 @@ class H264DepthConformanceTest {
 
         @Test
         @DisplayName("outputs no depth frame for a base view without a depth view")
-        void baseWithoutDepth() throws IOException {
+        void baseWithoutDepth() throws Exception {
             var output = decode(bitstream(vector("MVDRS-1_r1")), H264DecoderOptions.builder().depth(true).build(), "v");
             assertEquals(List.of("base"), List.copyOf(output.md5s().keySet()));
         }
 
         @Test
         @DisplayName("names the view order index of a depth view among all views when an earlier view has none")
-        void depthViewOrder() throws IOException {
+        void depthViewOrder() throws Exception {
             var output = decode(bitstream(vector("MVDRS-1_r1")), H264DecoderOptions.builder().outputViews(1, 5)
                     .depth(true).build(), "v");
             var depth = output.layers.stream().filter(layer -> layer != null
@@ -342,7 +343,7 @@ class H264DepthConformanceTest {
 
         @Test
         @DisplayName("decodes a non-base depth view through the depth views it predicts from and outputs it alone")
-        void singleDepthView() throws IOException {
+        void singleDepthView() throws Exception {
             var vector = vector("MVPCT-2");
             var output = decode(bitstream(vector), H264DecoderOptions.builder().outputViews(9).depth(true).build(),
                     "v");

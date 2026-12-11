@@ -28,6 +28,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -267,11 +268,12 @@ public final class FlacDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream is not FLAC or its metadata is corrupt
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public FlacDemuxer(MediaSource source) throws MediaException {
+    public FlacDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -280,15 +282,17 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream is not FLAC or its metadata is corrupt
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public FlacDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public FlacDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private FlacDemuxer(MediaSource source, MediaLimits limits) {
+    private FlacDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.current = new FlacFrameHeader();
@@ -413,7 +417,7 @@ public final class FlacDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             return nextFrame();
         } catch (MediaException exception) {
@@ -430,9 +434,12 @@ public final class FlacDemuxer implements Demuxer {
      * @param blocks receives the blocks kept in the codec configuration
      * @param tags receives the {@code VORBIS_COMMENT} tags
      * @return the offset of the first byte after the last block
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the chain is structurally invalid
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private long readMetadata(long position, ByteArrayOutputStream blocks, Map<String, String> tags) {
+    private long readMetadata(long position, ByteArrayOutputStream blocks, Map<String, String> tags)
+            throws IOException, InterruptedException {
         var first = true;
         var header = new byte[4];
         while (true) {
@@ -536,9 +543,11 @@ public final class FlacDemuxer implements Demuxer {
      * {@inheritDoc}
      *
      * @throws UnsupportedOperationException if the size of the source is unknown or the stream holds no frame
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("this FLAC stream cannot seek: its size is unknown or it holds no frame");
         }
@@ -637,7 +646,7 @@ public final class FlacDemuxer implements Demuxer {
      * @param limit the offset the frame must start before
      * @return the frame offset, or {@code -1} when no frame starts in the range
      */
-    private long locateFrame(long from, long limit) {
+    private long locateFrame(long from, long limit) throws IOException, InterruptedException {
         moveBuffer(from);
         var syncSecond = current.variableBlocking() ? (byte) 0xF9 : (byte) 0xF8;
         var bound = Math.min(limit, audioEnd);
@@ -719,9 +728,11 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @param position the offset where the search starts
      * @return the offset of the first frame, with {@link #current} set to its header
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no frame is found within the search window
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long findFirstFrame(long position) {
+    private long findFirstFrame(long position) throws IOException, InterruptedException {
         var limit = Math.min(audioEnd, position + FIRST_FRAME_SEARCH);
         for (var p = position; p < limit; p++) {
             discardBefore(p);
@@ -747,7 +758,7 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the audio
      */
-    private Packet nextFrame() {
+    private Packet nextFrame() throws IOException, InterruptedException {
         if (!hasFrame) {
             return null;
         }
@@ -807,10 +818,12 @@ public final class FlacDemuxer implements Demuxer {
      * when confirming the first frame of a stream without metadata
      * @return the offset of the next frame, {@code -1} when the frame runs to the end of the audio, or
      * {@link #UNCONFIRMED} when {@code strict} and neither holds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no boundary is found within the largest possible frame size and the audio
      * continues past it
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long scanFrame(boolean strict) {
+    private long scanFrame(boolean strict) throws IOException, InterruptedException {
         var syncSecond = (byte) (current.variableBlocking() ? 0xF9 : 0xF8);
         var bound = maximumFrameSize();
         var limit = frameStart + bound;
@@ -982,7 +995,7 @@ public final class FlacDemuxer implements Demuxer {
      * @param target receives the header
      * @return {@code true} when a valid header starts there
      */
-    private boolean parseAt(long position, FlacFrameHeader target) {
+    private boolean parseAt(long position, FlacFrameHeader target) throws IOException, InterruptedException {
         var available = ensure(position, FlacFrameHeader.MAX_SIZE);
         if (available < 6) {
             return false;
@@ -1009,7 +1022,7 @@ public final class FlacDemuxer implements Demuxer {
      * @param length the number of bytes wanted
      * @return the number of bytes available from {@code position}, at most {@code length}
      */
-    private int ensure(long position, int length) {
+    private int ensure(long position, int length) throws IOException, InterruptedException {
         while (bufferStart + bufferLength < position + length && fill()) {
             continue;
         }
@@ -1021,7 +1034,7 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @return {@code false} when the audio has ended
      */
-    private boolean fill() {
+    private boolean fill() throws IOException, InterruptedException {
         var bufferEnd = bufferStart + bufferLength;
         if (bufferEnd >= audioEnd) {
             return false;
@@ -1098,7 +1111,7 @@ public final class FlacDemuxer implements Demuxer {
      * @return the number of bytes added, {@code 0} when {@code length} is {@code 0}, or {@code -1} at the end of the
      * input
      */
-    private int readInto(long position, int length) {
+    private int readInto(long position, int length) throws IOException, InterruptedException {
         if (backing == null) {
             return source.read(position, data, bufferLength, length);
         }

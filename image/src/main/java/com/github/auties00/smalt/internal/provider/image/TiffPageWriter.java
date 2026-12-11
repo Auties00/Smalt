@@ -13,6 +13,7 @@ import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -50,14 +51,14 @@ final class TiffPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(Picture picture) {
+    public void write(Picture picture) throws IOException, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         encoder.addPage(prepared.picture(), EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared));
     }
 
     @Override
-    public void write(DecodedImage page) {
+    public void write(DecodedImage page) throws IOException, InterruptedException {
         Objects.requireNonNull(page, "page");
         var options = TiffEncoderOptions.defaults().toBuilder();
         // the decoded orientation is authoritative (an HEIF transform overrides the EXIF entry), so
@@ -68,13 +69,14 @@ final class TiffPageWriter implements PageWriter {
         page.colorProfile().ifPresent(options::colorProfile);
         page.density().filter(density -> density.isPhysical() || density.horizontal() != density.vertical())
                 .ifPresent(options::density);
-        page.exif().ifPresent(bytes -> {
+        var exifBytes = page.exif().orElse(null);
+        if (exifBytes != null) {
             try {
-                options.exif(ExifData.parse(bytes).withoutThumbnail());
+                options.exif(ExifData.parse(exifBytes).withoutThumbnail());
             } catch (MediaException.Malformed | MediaException.Unsupported exception) {
                 // EXIF bytes that do not parse are left out
             }
-        });
+        }
         page.xmp().ifPresent(bytes -> {
             try {
                 options.xmp(XmpPacket.parse(bytes));
@@ -91,7 +93,7 @@ final class TiffPageWriter implements PageWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         encoder.finish();
     }
 

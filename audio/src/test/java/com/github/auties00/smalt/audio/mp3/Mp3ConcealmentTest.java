@@ -37,7 +37,7 @@ class Mp3ConcealmentTest {
 
     private static final PacketLoss.Bounds BOUNDS = new PacketLoss.Bounds(true, 2.5, 6, 576, 14, 4, 100);
 
-    static PacketLoss.Encoded encode(Mp3EncoderOptions options, double seconds) {
+    static PacketLoss.Encoded encode(Mp3EncoderOptions options, double seconds) throws Exception {
         try (var encoder = new Mp3Encoder(options)) {
             return PacketLoss.encode(encoder, PacketLoss.signal(options.sampleRate(), options.layout().channels(),
                     seconds));
@@ -48,7 +48,7 @@ class Mp3ConcealmentTest {
     @CsvSource({"44100, 2, 128000, true", "44100, 2, 128000, false", "24000, 1, 48000, true", "48000, 1, 64000, true",
             "8000, 1, 16000, true"})
     @DisplayName("conceals Layer III bursts and a random trace keeping the length, without clicks, then converges")
-    void layer3(int rate, int channels, int bitrate, boolean reservoir) {
+    void layer3(int rate, int channels, int bitrate, boolean reservoir) throws Exception {
         var options = Mp3EncoderOptions.builder().format(rate, ChannelLayout.defaultFor(channels)).cbr(bitrate)
                 .bitReservoir(reservoir).build();
         var encoded = encode(options, 4);
@@ -73,7 +73,7 @@ class Mp3ConcealmentTest {
     @ParameterizedTest(name = "{0} Hz {1} channels")
     @CsvSource({"44100, 2, 128000", "22050, 1, 32000"})
     @DisplayName("agrees with ffmpeg decoding the stream without its lost frames, one frame after each loss")
-    void againstFfmpeg(int rate, int channels, int bitrate) throws IOException {
+    void againstFfmpeg(int rate, int channels, int bitrate) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var options = Mp3EncoderOptions.builder().format(rate, ChannelLayout.defaultFor(channels)).cbr(bitrate)
                 .bitReservoir(false).build();
@@ -113,7 +113,7 @@ class Mp3ConcealmentTest {
 
     @Test
     @DisplayName("rounds the span to whole frames and conceals with silence before the first frame")
-    void units() {
+    void units() throws Exception {
         var options = Mp3EncoderOptions.builder().format(24000, ChannelLayout.MONO).cbr(32000).build();
         var encoded = encode(options, 0.5);
         var decoder = new Mp3Decoder(encoded.track());
@@ -133,7 +133,7 @@ class Mp3ConcealmentTest {
 
     @Test
     @DisplayName("counts the frames it conceals")
-    void counted() {
+    void counted() throws Exception {
         var encoded = encode(Mp3EncoderOptions.builder().format(44100, ChannelLayout.STEREO).cbr(128000).build(), 0.5);
         var decoder = new Mp3Decoder(encoded.track());
         Codecs.decode(decoder, encoded.packets().getFirst(), buffer -> { });

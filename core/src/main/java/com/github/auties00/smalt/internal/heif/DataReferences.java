@@ -6,6 +6,7 @@ import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -117,9 +118,11 @@ public final class DataReferences implements AutoCloseable {
      * @param format the format of the failure, {@code "mp4 external data reference"} or {@code "heif"}
      * @param what the data that uses it, for the failure
      * @return the source, or {@code null} when the data is in the file holding the box
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the entry names a file the resolver does not resolve
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MediaSource open(Entry entry, String format, String what) {
+    public MediaSource open(Entry entry, String format, String what) throws IOException, InterruptedException {
         if (entry.selfContained()) {
             return null;
         }

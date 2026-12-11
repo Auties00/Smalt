@@ -83,7 +83,7 @@ class MjpegTablesBoxTest {
         return out.toByteArray();
     }
 
-    private static List<Picture> decode(MotionJpegTesting.Stream stream) {
+    private static List<Picture> decode(MotionJpegTesting.Stream stream) throws Exception {
         var pictures = new ArrayList<Picture>();
         var decoder = new MjpegDecoder(stream.track());
         for (var packet : stream.packets()) {
@@ -92,7 +92,7 @@ class MjpegTablesBoxTest {
         return pictures;
     }
 
-    private static List<Picture> decode(String file) {
+    private static List<Picture> decode(String file) throws Exception {
         return decode(MotionJpegTesting.demux(resource(file)));
     }
 
@@ -141,7 +141,7 @@ class MjpegTablesBoxTest {
         @ParameterizedTest(name = "quality {0}")
         @ValueSource(ints = {0, 256, 512, 768, 1023})
         @DisplayName("carry no box and decode close to QuickTime's drawing")
-        void matchQuickTime(int quality) throws DataFormatException {
+        void matchQuickTime(int quality) throws Exception {
             var stream = MotionJpegTesting.demux(resource("export-" + quality + ".mov"));
             assertTrue(stream.track().codecConfig().isEmpty(), "QuickTime writes no table box");
             var drawn = inflated("export-" + quality + ".argb.z");
@@ -206,7 +206,7 @@ class MjpegTablesBoxTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.image.jpeg.MjpegTablesBoxTest#rows")
         @DisplayName("gives what QuickTime gives")
-        void verdict(Row row) {
+        void verdict(Row row) throws Exception {
             var reference = decode(row.reference());
             if (row.verdict().equals("equal")) {
                 assertSameFrames(reference, decode(row.file()), row.file());
@@ -228,7 +228,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("custom Huffman tables decode close to QuickTime's drawing through their box")
-        void customHuffman() throws DataFormatException {
+        void customHuffman() throws Exception {
             var drawn = inflated("custom.argb.z");
             var frame = (YuvPicture) decode("both-boxes.mov").getFirst();
             var total = 0L;
@@ -246,7 +246,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("the configuration holds the segments with their markers and leaves padding out")
-        void configuration() {
+        void configuration() throws IOException, InterruptedException {
             var boxed = MotionJpegTesting.demux(resource("both-boxes.mov")).track().codecConfig().orElseThrow();
             assertEquals((byte) 0xFF, boxed[0]);
             assertEquals((byte) 0xDB, boxed[1]);
@@ -260,7 +260,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("a packet's new configuration replaces the track's from that packet on")
-        void newConfiguration() {
+        void newConfiguration() throws Exception {
             var stream = MotionJpegTesting.demux(resource("tables-512.mov"));
             var expected = planes(decode(stream));
             var tables = stream.track().codecConfig().orElseThrow();
@@ -291,7 +291,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("a configuration of anything else, from another container, is ignored")
-        void foreignConfiguration() {
+        void foreignConfiguration() throws Exception {
             var stream = MotionJpegTesting.demux(resource("export-512.mov"));
             var expected = planes(decode(stream));
             for (var config : List.of(new byte[]{1, 2, 3}, new byte[]{(byte) 0xFF, (byte) 0xDB, 0, 100, 0, 0},
@@ -311,7 +311,7 @@ class MjpegTablesBoxTest {
         @ParameterizedTest
         @ValueSource(strings = {"tables-512.mov", "both-boxes.mov", "a-both-boxes.mov"})
         @DisplayName("keeps the boxes, so that the frames still decode")
-        void keepsBoxes(String name) {
+        void keepsBoxes(String name) throws Exception {
             var stream = MotionJpegTesting.demux(resource(name));
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())) {
@@ -330,7 +330,7 @@ class MjpegTablesBoxTest {
 
         @Test
         @DisplayName("writes no box for a track without tables")
-        void noBoxes() {
+        void noBoxes() throws IOException, InterruptedException {
             var stream = MotionJpegTesting.demux(resource("export-512.mov"));
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())) {
@@ -372,7 +372,7 @@ class MjpegTablesBoxTest {
         @ParameterizedTest
         @ValueSource(strings = {"both-boxes.mov", "a-both-boxes.mov", "q-wide.mov"})
         @DisplayName("corrupted configurations and frames fail only with media exceptions")
-        void corrupted(String name) {
+        void corrupted(String name) throws IOException, InterruptedException {
             var random = new Random(name.hashCode());
             var stream = MotionJpegTesting.demux(resource(name));
             var config = stream.track().codecConfig().orElseThrow();

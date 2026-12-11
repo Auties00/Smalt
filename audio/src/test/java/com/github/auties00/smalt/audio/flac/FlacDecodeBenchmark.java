@@ -6,6 +6,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -36,7 +37,7 @@ public class FlacDecodeBenchmark {
     private List<Packet> packets;
 
     @Setup
-    public void setup() {
+    public void setup() throws IOException, InterruptedException {
         var path = Fixtures.ffmpeg("flac", List.of("-filter_complex", GRAPH),
                 List.of("-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-compression_level", "5"));
         file = Fixtures.read(path);
@@ -52,7 +53,7 @@ public class FlacDecodeBenchmark {
 
     /** Demuxes and decodes the whole file from memory. */
     @Benchmark
-    public long demuxAndDecode() {
+    public long demuxAndDecode() throws Exception {
         var sum = new long[1];
         try (var demuxer = new FlacDemuxer(MediaSource.of(file));
              var decoder = new FlacDecoder((AudioTrack) demuxer.tracks().getFirst())) {
@@ -66,7 +67,7 @@ public class FlacDecodeBenchmark {
 
     /** Decodes pre-demuxed packets. */
     @Benchmark
-    public long decode() {
+    public long decode() throws Exception {
         var sum = new long[1];
         try (var decoder = new FlacDecoder(track)) {
             for (var packet : packets) {
@@ -78,7 +79,7 @@ public class FlacDecodeBenchmark {
 
     /** Demuxes the whole file without decoding. */
     @Benchmark
-    public long demux() {
+    public long demux() throws IOException, InterruptedException {
         var sum = 0L;
         try (var demuxer = new FlacDemuxer(MediaSource.of(file))) {
             Packet packet;

@@ -21,6 +21,7 @@ import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -79,7 +80,7 @@ class TsDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsDemuxerTest#codings")
         @DisplayName("exposes the streams ffprobe sees with their parameters")
-        void streams(String name, Path file) {
+        void streams(String name, Path file) throws Exception {
             var probe = ContainerProbe.probe(file);
             var ours = ContainerProbe.demux(file, Containers::openDemuxer);
             assertEquals(probe.streams().size(), ours.tracks().size(), "track count");
@@ -115,7 +116,7 @@ class TsDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsDemuxerTest#codings")
         @DisplayName("returns ffprobe's packets with its timestamps, key frames and payloads")
-        void packets(String name, Path file) {
+        void packets(String name, Path file) throws Exception {
             var probe = ContainerProbe.probe(file);
             var ours = ContainerProbe.demux(file, Containers::openDemuxer);
             var start = Long.MAX_VALUE;
@@ -170,12 +171,16 @@ class TsDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.ts.TsDemuxerTest#codings")
         @DisplayName("hands the decoders the same media: a remux to Matroska decodes like the original")
-        void decodesAlike(String name, Path file) {
+        void decodesAlike(String name, Path file) throws Exception {
             var ours = ContainerProbe.demux(file, Containers::openDemuxer);
             var sink = MediaSink.memory();
             try (var muxer = new MatroskaMuxer(sink, MatroskaMuxerOptions.matroska())) {
-                ours.tracks().forEach(muxer::addTrack);
-                ours.order().forEach(muxer::writePacket);
+                for (var element : ours.tracks()) {
+                    muxer.addTrack(element);
+                }
+                for (var element : ours.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var remuxed = TsTesting.save(name.replace(' ', '_') + "-remux.mkv", sink.toByteArray());
@@ -190,7 +195,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("is described by the probe API like ffprobe describes it")
-        void probe() {
+        void probe() throws IOException, InterruptedException {
             var file = TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-profile:v", "main", "-c:a", "aac"));
             try (var source = MediaSource.of(file)) {
                 var info = Media.probe(source);
@@ -212,7 +217,7 @@ class TsDemuxerTest {
     class Layouts {
         @Test
         @DisplayName("recognizes 188, 192 and 204-byte packets and leading garbage")
-        void layouts() {
+        void layouts() throws IOException, InterruptedException {
             var plain = Fixtures.read(TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-c:a", "aac")));
             var reference = TsTesting.demux(plain);
             var m2ts = new ByteArrayOutputStream();
@@ -255,7 +260,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("reports M2TS files as 192-byte layouts")
-        void m2tsSize() {
+        void m2tsSize() throws IOException, InterruptedException {
             var file = TsTesting.av("m2ts", 1, List.of("-c:v", "libx264", "-c:a", "aac", "-mpegts_m2ts_mode", "1"));
             try (var source = MediaSource.of(file); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
                 assertEquals(192, demuxer.packetSize());
@@ -289,7 +294,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes the first program and lists them all")
-        void first() {
+        void first() throws IOException, InterruptedException {
             try (var source = MediaSource.of(twoPrograms()); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
                 assertEquals(2, demuxer.programs().size());
                 assertEquals(demuxer.programs().getFirst().number(), demuxer.program().number());
@@ -300,7 +305,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes the program the options select")
-        void selected() {
+        void selected() throws IOException, InterruptedException {
             try (var source = MediaSource.of(twoPrograms())) {
                 int second;
                 try (var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
@@ -324,7 +329,7 @@ class TsDemuxerTest {
     class Timeline {
         @Test
         @DisplayName("starts the presentation at zero")
-        void origin() {
+        void origin() throws IOException, InterruptedException {
             var demuxed = TsTesting.demux(Fixtures.read(TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-c:a", "aac"))));
             var earliest = Long.MAX_VALUE;
             for (var track : demuxed.tracks()) {
@@ -337,7 +342,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("continues across the 33-bit timestamp wrap")
-        void wrap() {
+        void wrap() throws Exception {
             var file = TsTesting.av("ts", 3, List.of("-c:v", "libx264", "-c:a", "aac", "-output_ts_offset", "95442.5"));
             var demuxed = ContainerProbe.demux(file, Containers::openDemuxer);
             for (var track : demuxed.tracks()) {
@@ -355,7 +360,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("continues across a splice that restarts the clock")
-        void splice() {
+        void splice() throws IOException, InterruptedException {
             var first = Fixtures.read(TsTesting.av("ts", 2, List.of("-c:v", "libx264", "-g", "15", "-c:a", "aac")));
             var second = Fixtures.read(TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-g", "15", "-c:a", "aac", "-b:a", "64k")));
             var joined = new byte[first.length + second.length];
@@ -396,7 +401,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("keeps partitions B and C in the access unit of their partition A and reads its slice type only")
-        void accessUnits() {
+        void accessUnits() throws IOException, InterruptedException {
             // partition A of an I slice (first_mb_in_slice 0, slice_type 7); partitions B and C of slice_id 0,
             // whose second Exp-Golomb code would read as slice_type P; a recovery point SEI message
             var partitionA = new byte[]{0x62, (byte) 0x88, (byte) 0x80};
@@ -436,7 +441,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("flags the access unit a lost transport packet damages and keeps reading")
-        void lostPackets() {
+        void lostPackets() throws IOException, InterruptedException {
             var data = input();
             var reference = TsTesting.demux(data);
             var videoPid = reference.tracks().getFirst().id();
@@ -459,7 +464,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("resynchronizes after garbage in the middle")
-        void garbage() {
+        void garbage() throws IOException, InterruptedException {
             var data = input();
             var reference = TsTesting.demux(data);
             var cut = (data.length / 188 / 2) * 188;
@@ -501,7 +506,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("reads truncated files up to the cut, and rejects a stub too short to describe")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var data = input();
             var full = TsTesting.demux(data).order().size();
             for (var cut : new int[]{data.length / 3, data.length / 2 + 77, data.length - 100}) {
@@ -523,7 +528,7 @@ class TsDemuxerTest {
         @ParameterizedTest(name = "to {0} us")
         @ValueSource(longs = {0, 1, 400_000, 1_999_999, 2_000_000, 2_050_000, 3_500_000, 5_999_000, 7_900_000})
         @DisplayName("restarts every track at its last key frame at or before the target")
-        void keyFrames(long target) {
+        void keyFrames(long target) throws IOException, InterruptedException {
             var data = Fixtures.read(file());
             var linear = TsTesting.demux(data);
             try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
@@ -557,7 +562,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("returns nothing after a seek past the end, and starts over after a seek to zero")
-        void bounds() {
+        void bounds() throws IOException, InterruptedException {
             var data = Fixtures.read(file());
             try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, TsDemuxerOptions.defaults())) {
                 var first = demuxer.read();
@@ -572,7 +577,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("cannot seek a source of unknown size")
-        void unsized() {
+        void unsized() throws IOException, InterruptedException {
             var data = Fixtures.read(file());
             try (var demuxer = new TsDemuxer(new UnsizedSource(data, 4096), TsDemuxerOptions.defaults())) {
                 assertFalse(demuxer.isSeekable());
@@ -592,7 +597,7 @@ class TsDemuxerTest {
     class Registration {
         @Test
         @DisplayName("opens transport streams through the container registry")
-        void registry() {
+        void registry() throws IOException, InterruptedException {
             var file = TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-c:a", "aac"));
             try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source,
                     DemuxerOptions.defaults())) {
@@ -615,7 +620,7 @@ class TsDemuxerTest {
 
         @Test
         @DisplayName("exposes undescribed private PES streams as data")
-        void data() {
+        void data() throws IOException, InterruptedException {
             var demuxed = TsTesting.demux(TsMuxerTest.id3Stream());
             var data = demuxed.tracks().stream().filter(track -> track instanceof DataTrack).findFirst().orElseThrow();
             assertEquals("id3", ((DataTrack) data).handler().orElseThrow());
@@ -632,13 +637,13 @@ class TsDemuxerTest {
                 "fate-mpegts-mpegts_sdt_data_stream.ts", "fate-s302m-s302_20bits_DolbyE_16bits.ts"})
         @DisplayName("match ffprobe: ISDB 204-byte and Blu-ray 192-byte packets, DTS-HD MA, a PTS wrap, ID3, a "
                 + "program map change, tables after the streams, SDT data, SMPTE 302M")
-        void matchesFfprobe(String name) {
+        void matchesFfprobe(String name) throws Exception {
             com.github.auties00.smalt.container.ThirdPartyDemux.assertTransportStream(name);
         }
 
         @Test
         @DisplayName("unpacks SMPTE 302M to the PCM ffmpeg's decoder outputs")
-        void smpte302m() {
+        void smpte302m() throws Exception {
             var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-s302m-s302_20bits_DolbyE_16bits.ts");
             var ours = ContainerProbe.demux(file, Containers::openDemuxer);
             var audio = (AudioTrack) ours.tracks().getFirst();
@@ -658,7 +663,7 @@ class TsDemuxerTest {
 
     @Test
     @DisplayName("reads the EBU-TT-D documents of a DVB TTML stream (ETSI EN 303 560) as subtitle cues")
-    void dvbTtml() {
+    void dvbTtml() throws Exception {
         // IRT's DVB TTML test stream as TSDuck keeps it: HEVC, LATM 5.1 and a TTML PID
         var file = com.github.auties00.smalt.testkit.Conformance.vector("tsduck-test-211.ts");
         var ours = com.github.auties00.smalt.container.ThirdPartyDemux.assertTransportStream("tsduck-test-211.ts");

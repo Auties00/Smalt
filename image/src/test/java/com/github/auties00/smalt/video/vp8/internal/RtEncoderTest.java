@@ -110,7 +110,7 @@ class RtEncoderTest {
     @ParameterizedTest(name = "{0} layers")
     @ValueSource(ints = {2, 3})
     @DisplayName("frames follow the temporal-layer pattern, and every lower-layer substream decodes on its own")
-    void temporalLayers(int layers) {
+    void temporalLayers(int layers) throws Exception {
         var encoder = encoder(160, 96, 250_000, layers, 6, true);
         encoder.keepReconstruction(true);
         var pattern = layers == 2 ? new int[]{0, 1} : new int[]{0, 2, 1, 2};
@@ -160,7 +160,7 @@ class RtEncoderTest {
 
     @Test
     @DisplayName("the reconstruction is bit-exact with the decoder for every speed")
-    void speeds() {
+    void speeds() throws Exception {
         for (var speed = 4; speed <= 16; speed++) {
             var encoder = encoder(96, 64, 150_000, 1, speed, false);
             encoder.keepReconstruction(true);

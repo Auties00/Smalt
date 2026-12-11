@@ -7,6 +7,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -86,7 +87,7 @@ final class OggPages {
      * @param position the offset of the capture pattern
      * @return the page, or {@code null} when no complete page starts there
      */
-    static Page read(MediaSource source, long position) {
+    static Page read(MediaSource source, long position) throws IOException, InterruptedException {
         var header = TagIo.readAvailable(source, position, HEADER_SIZE);
         if (header.length < HEADER_SIZE || !TagIo.matches(header, 0, "OggS") || header[4] != 0) {
             return null;
@@ -265,7 +266,8 @@ final class OggPages {
         }
 
         @Override
-        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) {
+        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
+                InterruptedException {
             var position = start;
             var end = start + length;
             var renumbering = true;

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -36,11 +37,12 @@ class MultiInputTranscodeTest {
         return result;
     }
 
-    static byte[] video(int first, int frames) {
+    static byte[] video(int first, int frames) throws Exception {
         return rawMatroska(raw(0, 32, 16, FPS, frames, index -> gradient(32, 16, first + index)));
     }
 
-    static TranscodeResult concatenate(List<byte[]> files, MediaSink sink, TranscodeOptions options) {
+    static TranscodeResult concatenate(List<byte[]> files, MediaSink sink, TranscodeOptions options)
+            throws Exception {
         var sources = new ArrayList<MediaSource>();
         for (var file : files) {
             sources.add(MediaSource.of(file));
@@ -53,7 +55,7 @@ class MultiInputTranscodeTest {
     class Concatenation {
         @Test
         @DisplayName("copies PCM files into one whose samples are theirs end to end")
-        void pcmCopy() {
+        void pcmCopy() throws Exception {
             var a = sine(440, RATE, RATE + 123);
             var b = sine(1_000, RATE, RATE / 2);
             var sink = MediaSink.memory();
@@ -66,7 +68,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("encodes three files, the middle one at another rate, decoding each with its own decoder")
-        void differentRates() {
+        void differentRates() throws Exception {
             var a = sine(440, RATE, RATE);
             var b = sine(1_000, 44_100, 44_100);
             var c = sine(300, RATE, RATE / 2);
@@ -104,7 +106,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("copies uncompressed video with continuous timestamps, every frame kept")
-        void videoCopy() {
+        void videoCopy() throws Exception {
             var sink = MediaSink.memory();
             var result = concatenate(List.of(video(0, 10), video(10, 7)), sink, TranscodeOptions.remux(OutputContainer.MATROSKA));
             assertTrue(result.remuxed());
@@ -119,7 +121,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("copies no video whose files differ in dimensions, encoding it instead")
-        void videoDimensions() {
+        void videoDimensions() throws Exception {
             var small = rawMatroska(raw(0, 16, 16, FPS, 5, index -> gradient(16, 16, index)));
             var files = List.of(video(0, 10), small);
             var failure = assertThrows(MediaException.Unsupported.class, () -> concatenate(files, MediaSink.memory(),
@@ -139,7 +141,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("encodes a range across the join, with a new decoder for the second file")
-        void videoRange() {
+        void videoRange() throws Exception {
             var sink = MediaSink.memory();
             concatenate(List.of(video(0, 10), video(10, 10)), sink, TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder()
                     .video(VideoTranscodeOptions.encode(Codec.RAW_VIDEO)).range(500_000, 1_500_000).build());
@@ -153,7 +155,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("rejects files whose tracks do not match, and an empty list")
-        void mismatch() {
+        void mismatch() throws Exception {
             var audioOnly = wav(RATE, new float[][]{sine(440, RATE, RATE)});
             assertThrows(IllegalArgumentException.class, () -> concatenate(List.of(video(0, 10), audioOnly),
                     MediaSink.memory(), TranscodeOptions.of(OutputContainer.MATROSKA)));
@@ -170,7 +172,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("takes the audio of one file and the subtitles of another")
-        void audioAndSubtitles() {
+        void audioAndSubtitles() throws Exception {
             var samples = sine(440, RATE, 2 * RATE);
             var sound = wav(RATE, new float[][]{samples});
             var sink = MediaSink.memory();
@@ -196,7 +198,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("selects streams by input, and every audio track of every input")
-        void selection() {
+        void selection() throws Exception {
             var first = sine(440, RATE, RATE);
             var other = sine(1_000, RATE, RATE);
             var inputs = List.of(TranscodeInput.of(MediaSource.of(wav(RATE, new float[][]{first}))),
@@ -230,7 +232,7 @@ class MultiInputTranscodeTest {
 
         @Test
         @DisplayName("combines a concatenation with another input")
-        void withConcatenation() {
+        void withConcatenation() throws Exception {
             var a = sine(440, RATE, RATE / 2);
             var b = sine(660, RATE, RATE / 3);
             var concatenated = TranscodeInput.concat(List.of(MediaSource.of(wav(RATE, new float[][]{a})),

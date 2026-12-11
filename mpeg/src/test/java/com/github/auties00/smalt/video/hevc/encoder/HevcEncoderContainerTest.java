@@ -14,6 +14,7 @@ import com.github.auties00.smalt.video.VideoEncoders;
 import com.github.auties00.smalt.video.VideoReader;
 import com.github.auties00.smalt.video.VideoWriter;
 import com.github.auties00.smalt.video.VideoWriterOptions;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,7 +56,7 @@ class HevcEncoderContainerTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = OutputContainer.class, names = {"MP4", "FRAGMENTED_MP4", "MOV", "MATROSKA", "MPEG_TS"})
     @DisplayName("a video writer writes HEVC that Smalt reads back and ffmpeg decodes")
-    void writer(OutputContainer container) {
+    void writer(OutputContainer container) throws Exception {
         var pictures = HevcEncoderHarness.sequence(96, 64, 12, 81);
         var sink = MediaSink.memory();
         try (var writer = VideoWriter.open(sink, container, VideoWriterOptions.builder().codec(Codec.HEVC)
@@ -85,7 +86,7 @@ class HevcEncoderContainerTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = OutputContainer.class, names = {"MP4", "MOV", "MATROSKA", "MPEG_TS"})
     @DisplayName("the transcoder encodes HEVC into MP4, QuickTime, Matroska and transport streams")
-    void transcode(OutputContainer container) {
+    void transcode(OutputContainer container) throws Exception {
         var pictures = HevcEncoderHarness.sequence(80, 48, 10, 83);
         var source = MediaSink.memory();
         try (var writer = VideoWriter.open(source, OutputContainer.MATROSKA, VideoWriterOptions.builder()

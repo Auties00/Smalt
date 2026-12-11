@@ -18,6 +18,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
+import java.io.IOException;
 import java.util.Optional;
 
 /**
@@ -41,17 +42,19 @@ public final class IcoCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) {
+    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
         return IcoDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return IcoDecoder.decode(source, options);
     }
 
     @Override
-    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) {
+    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return Optional.of(IcoDecoder.openPages(source, options));
     }
 
@@ -61,7 +64,8 @@ public final class IcoCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws IOException, InterruptedException {
         picture = EncodeMetadata.upright(EncodeMetadata.color(picture, options, (profile, coded) -> false).picture(),
                 options);
         if (options.isLossless()) {

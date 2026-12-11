@@ -5,6 +5,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -109,8 +110,10 @@ public interface Demuxer extends AutoCloseable {
      * @implSpec The default implementation returns an empty list.
      *
      * @return the chapters; unmodifiable
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default List<Chapter> chapters() {
+    default List<Chapter> chapters() throws IOException, InterruptedException {
         return List.of();
     }
 
@@ -124,8 +127,10 @@ public interface Demuxer extends AutoCloseable {
      * no chapters.
      *
      * @return the editions; unmodifiable
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default List<ChapterEdition> chapterEditions() {
+    default List<ChapterEdition> chapterEditions() throws IOException, InterruptedException {
         var chapters = chapters();
         return chapters.isEmpty() ? List.of() : List.of(ChapterEdition.of(chapters));
     }
@@ -169,17 +174,20 @@ public interface Demuxer extends AutoCloseable {
      * Returns the duration of the whole presentation.
      *
      * @return the duration in microseconds, or {@code -1} when unknown
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    long durationMicros();
+    long durationMicros() throws IOException, InterruptedException;
 
     /**
      * Reads the next packet in file order.
      *
      * @return the packet, or {@code null} at the end of the input
+     * @throws IOException        if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt
-     * @throws MediaException.Io        if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Packet read() throws MediaException;
+    Packet read() throws IOException, MediaException, InterruptedException;
 
     /**
      * Returns whether {@link #seek(long)} is supported.
@@ -208,11 +216,12 @@ public interface Demuxer extends AutoCloseable {
      * @param micros the presentation time in microseconds
      * @throws UnsupportedOperationException if the demuxer cannot seek ({@link #isSeekable()} is {@code false}),
      * except for the targets an implementation documents that it reaches without being seekable
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Unsupported if seeking to this target needs data the demuxer can no longer read
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default void seek(long micros) throws MediaException {
+    default void seek(long micros) throws IOException, MediaException, InterruptedException {
         throw new UnsupportedOperationException(format().name().toLowerCase(Locale.ROOT)
                 + " demuxing cannot seek");
     }

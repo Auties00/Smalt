@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 
 /**
  * Describes a JPEG XL file from its image header (ISO/IEC 18181-1 annex A), without decoding
@@ -80,10 +81,11 @@ final class JxlHeaders {
      *
      * @param source the input
      * @return the header
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are corrupt or truncated
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ImageHeaders.Header read(MediaSource source) {
+    static ImageHeaders.Header read(MediaSource source) throws IOException, InterruptedException {
         var reader = new JxlHeaders(codestream(source));
         if (reader.bits(16) != 0x0AFF) {
             throw new MediaException.Malformed("missing JPEG XL codestream signature");
@@ -96,9 +98,11 @@ final class JxlHeaders {
      *
      * @param source the input
      * @return up to {@link #HEADER_BYTES} codestream bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container is invalid or has no codestream
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static byte[] codestream(MediaSource source) {
+    private static byte[] codestream(MediaSource source) throws IOException, InterruptedException {
         var reader = new SourceReader(source, 4096);
         var size = reader.size();
         if (reader.u8() == 0xFF) {

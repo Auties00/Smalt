@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.codec.XmpLocations;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -178,13 +179,14 @@ public final class ImageMetadata {
      * @param source the image, read from offset zero; not closed
      * @return the metadata
      * @throws NullPointerException         if {@code source} is {@code null}
+     * @throws IOException            if reading fails
      * @throws MediaException.Malformed     if the file structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
-     * @throws MediaException.Io            if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageMetadata read(MediaSource source) throws MediaException {
+    public static ImageMetadata read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, MediaLimits.DEFAULT);
     }
 
@@ -198,13 +200,15 @@ public final class ImageMetadata {
      * @param limits the resource bounds
      * @return the metadata
      * @throws NullPointerException         if an argument is {@code null}
+     * @throws IOException            if reading fails
      * @throws MediaException.Malformed     if the file structure is corrupt
      * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
-     * @throws MediaException.Io            if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageMetadata read(MediaSource source, MediaLimits limits) throws MediaException {
+    public static ImageMetadata read(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         return ImageFiles.guard(() -> ImageFiles.open(source, limits).metadata());
@@ -216,11 +220,13 @@ public final class ImageMetadata {
      * @param image the complete image file
      * @return the metadata
      * @throws NullPointerException if {@code image} is {@code null}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageMetadata read(byte[] image) throws MediaException {
+    public static ImageMetadata read(byte[] image) throws IOException, MediaException, InterruptedException {
         return read(MediaSource.of(image));
     }
 
@@ -230,12 +236,13 @@ public final class ImageMetadata {
      * @param file the path of the image file
      * @return the metadata
      * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageMetadata read(Path file) throws MediaException {
+    public static ImageMetadata read(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             return read(source);
         }
@@ -266,8 +273,10 @@ public final class ImageMetadata {
      * a readable TIFF structure}
      *
      * <p>{@link #exifBytes()} returns the block as stored.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public Optional<ExifData> exif() {
+    public Optional<ExifData> exif() throws IOException, InterruptedException {
         if (exif == null) {
             return Optional.empty();
         }
@@ -387,8 +396,10 @@ public final class ImageMetadata {
      * or XMP, or place names in XMP or IPTC.
      *
      * @return {@code true} when a location is recorded
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public boolean hasLocation() {
+    public boolean hasLocation() throws IOException, InterruptedException {
         if (exif().map(ExifData::hasLocation).orElse(false)) {
             return true;
         }

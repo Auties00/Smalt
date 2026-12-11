@@ -68,7 +68,7 @@ class HeAacEncoderTest {
         return AacEncoderOptions.builder().format(rate, layout).bitrate(bitrate).profile(profile).build();
     }
 
-    static Encoded encode(AacEncoderOptions options, float[][] input) {
+    static Encoded encode(AacEncoderOptions options, float[][] input) throws Exception {
         var encoder = new AacEncoder(options);
         var packets = new ArrayList<Packet>();
         var block = 1000;
@@ -85,7 +85,7 @@ class HeAacEncoderTest {
         return new Encoded(encoder, packets, encoder.codecConfig().orElseThrow());
     }
 
-    static AacTestSupport.Decoded decode(Encoded encoded, int declaredRate) {
+    static AacTestSupport.Decoded decode(Encoded encoded, int declaredRate) throws Exception {
         var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(48000))
                 .codecConfig(encoded.config()).sampleRate(declaredRate).build();
         return AacTestSupport.decodeAll(new AacDecoder(track), encoded.frames());
@@ -214,7 +214,7 @@ class HeAacEncoderTest {
         return best;
     }
 
-    Path adts(String name, Encoded encoded, AacEncoderOptions options) {
+    Path adts(String name, Encoded encoded, AacEncoderOptions options) throws InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new AdtsMuxer(sink)) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(options.sampleRate()))
@@ -229,7 +229,7 @@ class HeAacEncoderTest {
         }
     }
 
-    Path mp4(String name, Encoded encoded, AacEncoderOptions options) {
+    Path mp4(String name, Encoded encoded, AacEncoderOptions options) throws InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.m4a())) {
             muxer.addTrack(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(options.sampleRate()))
@@ -277,7 +277,7 @@ class HeAacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(AacSignaling.class)
         @DisplayName("decodes at the input rate whatever the signaling, a decoder finding implicit extensions itself")
-        void decodes(AacSignaling signaling) {
+        void decodes(AacSignaling signaling) throws Exception {
             var input = music(44100, 2, 1.5);
             var options = AacEncoderOptions.builder().format(44100, ChannelLayout.STEREO).bitrate(32000)
                     .profile(AacProfile.HE).signaling(signaling).build();
@@ -290,7 +290,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("ADTS carries the core configuration, which ffmpeg decodes with its extensions")
-        void adtsHeaders() throws IOException {
+        void adtsHeaders() throws Exception {
             var input = music(48000, 2, 1);
             var options = options(AacProfile.HE, 48000, ChannelLayout.STEREO, 40000);
             var encoded = encode(options, input);
@@ -308,7 +308,7 @@ class HeAacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"HE, HE-AAC, 2", "HE_V2, HE-AACv2, 2"})
         @DisplayName("ffprobe identifies the profile, rate and channels of an M4A file")
-        void ffprobe(AacProfile profile, String name, int channels) {
+        void ffprobe(AacProfile profile, String name, int channels) throws Exception {
             Oracle.assume(Oracle.Tool.FFPROBE);
             var options = options(profile, 48000, ChannelLayout.STEREO, 32000);
             var encoded = encode(options, music(48000, 2, 1));
@@ -326,7 +326,7 @@ class HeAacEncoderTest {
         @CsvSource({"HE, 44100, 2, 32000", "HE, 48000, 1, 24000", "HE, 32000, 1, 16000", "HE, 48000, 2, 64000",
                 "HE_V2, 44100, 2, 24000", "HE_V2, 48000, 2, 32000", "HE, 22050, 1, 12000", "HE, 96000, 2, 96000"})
         @DisplayName("the low band arrives exactly delay() samples late and the high band keeps its energy")
-        void delayAndEnvelope(AacProfile profile, int rate, int channels, int bitrate) {
+        void delayAndEnvelope(AacProfile profile, int rate, int channels, int bitrate) throws Exception {
             var layout = channels == 1 ? ChannelLayout.MONO : ChannelLayout.STEREO;
             var options = options(profile, rate, layout, bitrate);
             var input = music(rate, channels, 3);
@@ -363,7 +363,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("a pan of independent sources keeps each source in its channel")
-        void stereoImage() {
+        void stereoImage() throws Exception {
             var rate = 48000;
             var length = rate * 3;
             var random = new Random(9);
@@ -392,7 +392,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("5.1 codes spectral band replication for every element but the LFE")
-        void surround() {
+        void surround() throws Exception {
             var rate = 48000;
             var input = music(rate, 6, 2);
             for (var i = 0; i < input[3].length; i++) {
@@ -418,7 +418,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("960-sample frames decode at the input rate")
-        void shortFrames() {
+        void shortFrames() throws Exception {
             var options = AacEncoderOptions.builder().format(48000, ChannelLayout.STEREO).bitrate(32000)
                     .profile(AacProfile.HE).frameLength(960).build();
             var input = music(48000, 2, 2);
@@ -434,7 +434,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("silence decodes to near silence and clipped or NaN input stays finite")
-        void edges() {
+        void edges() throws Exception {
             var options = options(AacProfile.HE_V2, 48000, ChannelLayout.STEREO, 24000);
             var silent = decode(encode(options, new float[2][48000]), 48000);
             // the lowest envelope value stands for an energy of 64 on the 16-bit scale, about -70 dB
@@ -463,7 +463,7 @@ class HeAacEncoderTest {
         @CsvSource({"HE, 44100, 2, 32000", "HE, 48000, 1, 24000", "HE_V2, 48000, 2, 24000", "HE_V2, 32000, 2, 20000",
                 "HE, 48000, 6, 128000", "HE, 24000, 1, 16000", "HE, 96000, 2, 128000"})
         @DisplayName("ffmpeg decodes the M4A file cleanly and as this decoder does, within the 16-bit criterion")
-        void ffmpeg(AacProfile profile, int rate, int channels, int bitrate) {
+        void ffmpeg(AacProfile profile, int rate, int channels, int bitrate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var layout = switch (channels) {
                 case 1 -> ChannelLayout.MONO;
@@ -491,7 +491,7 @@ class HeAacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = AacProfile.class, names = {"HE", "HE_V2"})
         @DisplayName("ffmpeg decodes the ADTS file, implicit signaling, at the input rate")
-        void ffmpegAdts(AacProfile profile) {
+        void ffmpegAdts(AacProfile profile) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var options = options(profile, 44100, ChannelLayout.STEREO, 28000);
             var input = music(44100, 2, 2);
@@ -510,7 +510,7 @@ class HeAacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = AacProfile.class, names = {"HE", "HE_V2"})
         @DisplayName("Core Audio decodes the M4A file as this decoder does")
-        void coreAudio(AacProfile profile) throws IOException {
+        void coreAudio(AacProfile profile) throws Exception {
             var os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             Skip.unless(os.startsWith("mac"), "platform:macos", "afconvert is part of macOS");
             var afconvert = Oracle.find("afconvert").orElseThrow(() -> new AssertionError("macOS without afconvert"));
@@ -591,7 +591,7 @@ class HeAacEncoderTest {
         @ParameterizedTest(name = "{0} at {1} bps")
         @CsvSource({"HE, 32000", "HE, 64000", "HE_V2, 24000", "HE_V2, 40000"})
         @DisplayName("constant bitrate meets the bitrate exactly over the stream")
-        void constantBitrate(AacProfile profile, int bitrate) {
+        void constantBitrate(AacProfile profile, int bitrate) throws Exception {
             var options = options(profile, 48000, ChannelLayout.STEREO, bitrate);
             var encoded = encode(options, music(48000, 2, 6));
             var seconds = encoded.packets().size() * 2048.0 / 48000;
@@ -604,7 +604,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("variable bitrate decodes and stays near its nominal bitrate")
-        void variableBitrate() {
+        void variableBitrate() throws Exception {
             var options = options(AacProfile.HE, 48000, ChannelLayout.STEREO, 48000).toBuilder()
                     .bitrateMode(AacBitrateMode.VBR).build();
             var encoded = encode(options, music(48000, 2, 4));
@@ -618,7 +618,7 @@ class HeAacEncoderTest {
         @CsvSource({"HE, 1, 24000, 0.6", "HE, 2, 32000, 0.6", "HE, 2, 48000, 0.6", "HE_V2, 2, 24000, 0.6",
                 "HE, 1, 32000, 0.9"})
         @DisplayName("matches the spectrum of the input better than AAC-LC at the same low bitrate")
-        void againstLowComplexity(AacProfile profile, int channels, int bitrate, double ratio) {
+        void againstLowComplexity(AacProfile profile, int channels, int bitrate, double ratio) throws Exception {
             var rate = 48000;
             var layout = channels == 1 ? ChannelLayout.MONO : ChannelLayout.STEREO;
             var input = music(rate, channels, 4);
@@ -677,7 +677,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("packet timestamps count input samples, and a flush covers every input sample")
-        void timestamps() {
+        void timestamps() throws Exception {
             var options = options(AacProfile.HE, 44100, ChannelLayout.MONO, 24000);
             var encoded = encode(options, music(44100, 1, 1));
             for (var i = 0; i < encoded.packets().size(); i++) {
@@ -689,7 +689,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("changes the core bitrate while running and stays decodable")
-        void retarget() {
+        void retarget() throws Exception {
             var options = options(AacProfile.HE, 48000, ChannelLayout.STEREO, 64000);
             var encoder = new AacEncoder(options);
             var packets = new ArrayList<Packet>();
@@ -717,7 +717,7 @@ class HeAacEncoderTest {
 
         @Test
         @DisplayName("encodes identically however the input is split into blocks")
-        void blockInvariance() {
+        void blockInvariance() throws Exception {
             var options = options(AacProfile.HE_V2, 48000, ChannelLayout.STEREO, 32000);
             var input = music(48000, 2, 1);
             var whole = new ArrayList<Packet>();

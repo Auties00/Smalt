@@ -9,9 +9,11 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -170,14 +172,14 @@ class HeicRegionTest {
         return files.entrySet().stream().flatMap(entry -> optionSets.stream().map(options -> DynamicTest.dynamicTest(
                 entry.getKey() + " " + options.highBitDepth() + "/" + options.convertToSrgb(), () -> {
                     var data = entry.getValue();
-                    Function<ImageDecoderOptions, DecodedImage> decoder = o -> HeicDecoder.decode(MediaSource.of(data),
+                    Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> HeicDecoder.decode(MediaSource.of(data),
                             o);
                     var whole = decoder.apply(options);
                     var regions = RegionAsserts.regions(whole.sourceWidth(), whole.sourceHeight(), 10,
                             entry.getKey().hashCode());
                     RegionAsserts.assertRegions(entry.getKey(), decoder, options, regions);
                     RegionAsserts.assertOutsideRejected(decoder, options, whole.sourceWidth(), whole.sourceHeight());
-                    Function<ImageDecoderOptions, DecodedImage> dispatched = o -> Images.decode(MediaSource.of(data),
+                    Throwing.Function<ImageDecoderOptions, DecodedImage> dispatched = o -> Images.decode(MediaSource.of(data),
                             o);
                     RegionAsserts.assertRegions(entry.getKey() + " through Images", dispatched, options,
                             regions.subList(0, 3));
@@ -214,7 +216,7 @@ class HeicRegionTest {
                 ImageDecoderOptions.builder().convertToSrgb(true).build()));
     }
 
-    static Stream<DynamicTest> damaged(String name, byte[] data) {
+    static Stream<DynamicTest> damaged(String name, byte[] data) throws IOException, InterruptedException {
         var info = HeicDecoder.probe(MediaSource.of(data));
         var regions = RegionAsserts.damageRegions(info.width(), info.height());
         return RegionAsserts.damaged(data).entrySet().stream().map(variant -> DynamicTest.dynamicTest(name + " "
@@ -224,13 +226,13 @@ class HeicRegionTest {
 
     @TestFactory
     @DisplayName("a region of a damaged grid of uncompressed images equals the crop of its whole decode, or fails")
-    Stream<DynamicTest> damagedGrid() {
+    Stream<DynamicTest> damagedGrid() throws IOException, InterruptedException {
         return damaged("rgb3 4x4", single("rgb3", 4, 4, 32, 32, 128, 120));
     }
 
     @TestFactory
     @DisplayName("a region of a damaged grid of x265 images equals the crop of its whole decode, or fails")
-    Stream<DynamicTest> damagedHevcGrid() {
+    Stream<DynamicTest> damagedHevcGrid() throws IOException, InterruptedException {
         var builder = HeicStructureTest.heic();
         builder.primary(HeicStructureTest.grid(builder, HeicStructureTest.tiles("yuv420p"), 2, 120, 100));
         return damaged("x265 grid", builder.build());
@@ -245,7 +247,7 @@ class HeicRegionTest {
 
     @Test
     @DisplayName("a region of a grid reads only the grid images it intersects")
-    void readsIntersectingImages() {
+    void readsIntersectingImages() throws IOException, InterruptedException {
         var data = single("rgb3", 8, 8, 64, 64, 512, 512);
         var source = new CountingSource(data);
         var region = new Region(200, 300, 20, 10);
@@ -260,7 +262,7 @@ class HeicRegionTest {
 
     @Test
     @DisplayName("a region of a grid larger than the limits decodes under limits that bound its grid images")
-    void regionBoundsTheLimits() {
+    void regionBoundsTheLimits() throws IOException, InterruptedException {
         var data = single("420", 6, 6, 64, 64, 384, 384);
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(160 * 160).build())
                 .build();

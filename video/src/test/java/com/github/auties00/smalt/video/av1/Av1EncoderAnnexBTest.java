@@ -52,14 +52,14 @@ class Av1EncoderAnnexBTest {
         return base.timeBase(new Rational(1, 90_000)).annexB(annexB).build();
     }
 
-    private static List<Packet> encode(Av1EncoderUsage usage, boolean annexB) {
+    private static List<Packet> encode(Av1EncoderUsage usage, boolean annexB) throws Exception {
         var sources = new ArrayList<Picture>(Vp9TestVideo.synthesize(WIDTH, HEIGHT, FRAMES));
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options(usage, annexB))) {
             return Av1EncoderPictureFormatTest.encode(encoder, sources);
         }
     }
 
-    private static List<Picture> decode(List<Packet> packets, boolean annexB) {
+    private static List<Picture> decode(List<Packet> packets, boolean annexB) throws Exception {
         var track = VideoTrack.builder().id(0).codec(Codec.AV1).timeBase(new Rational(1, 90_000)).width(WIDTH)
                 .height(HEIGHT).build();
         var out = new ArrayList<Picture>();
@@ -138,7 +138,7 @@ class Av1EncoderAnnexBTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Av1EncoderUsage.class)
     @DisplayName("Annex B packets hold the low-overhead OBUs in one frame unit per frame and decode the same")
-    void packets(Av1EncoderUsage usage) throws IOException {
+    void packets(Av1EncoderUsage usage) throws Exception {
         var plain = encode(usage, false);
         var delimited = encode(usage, true);
         assertEquals(plain.size(), delimited.size(), "packets");

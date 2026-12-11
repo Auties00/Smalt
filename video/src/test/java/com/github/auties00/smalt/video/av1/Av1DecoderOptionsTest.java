@@ -90,7 +90,7 @@ class Av1DecoderOptionsTest {
 
     @Test
     @DisplayName("decoding on the calling thread gives the same pictures as the shared pool, within the limits")
-    void threadingAndLimits() {
+    void threadingAndLimits() throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(320, 256, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
@@ -110,7 +110,7 @@ class Av1DecoderOptionsTest {
 
     @Test
     @DisplayName("a frame delay returns the same frames with their timestamps, each up to that many packets minus one later")
-    void frameDelay() {
+    void frameDelay() throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(320, 256, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
@@ -157,7 +157,7 @@ class Av1DecoderOptionsTest {
 
     @Test
     @DisplayName("frames of an alternate reference structure decode to the same pictures at every thread count and frame delay")
-    void referenceStructure() {
+    void referenceStructure() throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(192, 128, Av1EncoderOptions.ofQuality(55))) {
             for (var i = 0; i < 24; i++) {
@@ -182,7 +182,7 @@ class Av1DecoderOptionsTest {
 
     @Test
     @DisplayName("closing a decoder with frames in flight drops them")
-    void closeInFlight() {
+    void closeInFlight() throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(320, 256, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {
@@ -200,7 +200,8 @@ class Av1DecoderOptionsTest {
         assertThrows(IllegalStateException.class, () -> Codecs.finish(decoder, frame -> count[0]++));
     }
 
-    private static List<byte[]> decodeAll(List<Packet> packets, Av1DecoderOptions options, int width, int height) {
+    private static List<byte[]> decodeAll(List<Packet> packets, Av1DecoderOptions options, int width, int height)
+            throws Exception {
         var pictures = new ArrayList<byte[]>();
         try (var decoder = new Av1Decoder(track(width, height), options)) {
             for (var packet : packets) {
@@ -217,7 +218,7 @@ class Av1DecoderOptionsTest {
         return pictures;
     }
 
-    private static List<byte[]> decode(List<Packet> packets, Av1DecoderOptions options) {
+    private static List<byte[]> decode(List<Packet> packets, Av1DecoderOptions options) throws Exception {
         var pictures = new ArrayList<byte[]>();
         try (var decoder = new Av1Decoder(track(320, 256), options)) {
             assertEquals(options, decoder.options());

@@ -47,19 +47,19 @@ class MatroskaHdrMetadataTest {
     private static final int VIDEO = 0xE0;
     private static final int CLUSTER = 0x1F43B675;
 
-    private static ContainerProbe.Demuxed hevc() {
+    private static ContainerProbe.Demuxed hevc() throws IOException, InterruptedException {
         return hevc(ChromaSiting.UNSPECIFIED);
     }
 
     // the stream's VUI agrees with the container, since ffprobe reports what the decoder finds
-    private static ContainerProbe.Demuxed hevc(ChromaSiting siting) {
+    private static ContainerProbe.Demuxed hevc(ChromaSiting siting) throws IOException, InterruptedException {
         var location = siting.chromaSampleLocType().isPresent() ? ":chromaloc=" + siting.chromaSampleLocType().getAsInt() : "";
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 1, List.of("-c:v", "libx265",
                 "-x265-params", "log-level=none:keyint=10:bframes=3:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc"
                         + location, "-pix_fmt", "yuv420p10le", "-c:a", "aac"))));
     }
 
-    private static ContainerProbe.Demuxed vp9() {
+    private static ContainerProbe.Demuxed vp9() throws IOException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("webm", 160, 120, 1, List.of("-c:v", "libvpx-vp9",
                 "-deadline", "realtime", "-cpu-used", "8", "-g", "10", "-c:a", "libopus"))));
     }
@@ -72,14 +72,15 @@ class MatroskaHdrMetadataTest {
         return demuxed.tracks().stream().filter(track -> track.kind() == TrackKind.AUDIO).findFirst().orElseThrow();
     }
 
-    private static byte[] mux(List<Track> tracks, List<Packet> packets, MatroskaMuxerOptions options) {
+    private static byte[] mux(List<Track> tracks, List<Packet> packets, MatroskaMuxerOptions options)
+            throws Exception {
         return MuxSupport.toMemory(tracks, packets, sink -> new MatroskaMuxer(sink, options));
     }
 
     @ParameterizedTest
     @EnumSource(ChromaSiting.class)
     @DisplayName("writes the chroma siting, light level and mastering display that the demuxer and ffprobe read")
-    void colour(ChromaSiting siting) {
+    void colour(ChromaSiting siting) throws Exception {
         var source = hevc(siting);
         var color = HdrFixtures.hdr10(siting);
         var output = mux(HdrFixtures.withColor(source.tracks(), color), source.order(), MatroskaMuxerOptions.matroska());
@@ -126,7 +127,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("writes only the color description of a track without HDR metadata")
-    void sdr() {
+    void sdr() throws Exception {
         var source = vp9();
         var output = mux(HdrFixtures.withColor(source.tracks(), ColorInfo.BT709_LIMITED), source.order(), MatroskaMuxerOptions.webm());
         var entry = videoEntry(output);
@@ -139,7 +140,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("writes HDR10+ messages as BlockAdditions that the demuxer, ffprobe and an ffmpeg copy read")
-    void hdr10Plus() {
+    void hdr10Plus() throws Exception {
         var source = hevc(ChromaSiting.TOP_LEFT);
         var videoId = video(source).id();
         var tracks = HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.TOP_LEFT));
@@ -204,7 +205,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("writes the HDR10+ messages of PQ VP9 in WebM so that an ffmpeg WebM copy keeps every one")
-    void webmOracle() {
+    void webmOracle() throws Exception {
         var source = vp9();
         var videoId = video(source).id();
         var tracks = HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.LEFT));
@@ -238,7 +239,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("reads the HDR10+ messages of a third-party VP9 WebM on the packets ffprobe finds them on")
-    void fateHdr10PlusVp9() {
+    void fateHdr10PlusVp9() throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-mkv-hdr10_plus_vp9_sample.webm");
         var demuxed = ContainerProbe.demux(file, source -> new MatroskaDemuxer(source));
         var packets = demuxed.packetsOf(video(demuxed));
@@ -259,7 +260,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("reads the Colour metadata and the mirrored, rotated projection of a third-party HEVC file as ffprobe")
-    void fateHdr10Tags() {
+    void fateHdr10Tags() throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-mkv-hdr10tags-both.mkv");
         var video = video(ContainerProbe.demux(file, source -> new MatroskaDemuxer(source)));
         var side = com.github.auties00.smalt.container.ThirdPartyDemux.sideData(file).get(0);
@@ -303,7 +304,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("ignores HDR10+ messages on audio packets")
-    void audioIgnored() {
+    void audioIgnored() throws Exception {
         var source = hevc();
         var audioId = audio(source).id();
         var tracks = HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.LEFT));
@@ -315,7 +316,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("declares the HDR10+ mapping for PQ video even before a message is queued")
-    void pqMapping() {
+    void pqMapping() throws Exception {
         var source = vp9();
         var pq = mux(HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.LEFT)), source.order(),
                 MatroskaMuxerOptions.webm());
@@ -327,7 +328,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("writes HDR10+ messages in live WebM, block by block, whatever the sink")
-    void live() {
+    void live() throws Exception {
         var source = vp9();
         var videoId = video(source).id();
         var counter = new int[1];
@@ -364,7 +365,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("keeps an Opus DiscardPadding next to the BlockGroup of the video's HDR10+ messages")
-    void withDiscardPadding() {
+    void withDiscardPadding() throws Exception {
         var source = vp9();
         var videoId = video(source).id();
         var audioTrack = audio(source);
@@ -383,7 +384,7 @@ class MatroskaHdrMetadataTest {
 
     @Test
     @DisplayName("writes empty, truncated and large messages verbatim, in a valid structure")
-    void arbitraryPayloads() {
+    void arbitraryPayloads() throws Exception {
         var source = vp9();
         var videoId = video(source).id();
         var random = new java.util.Random(7);

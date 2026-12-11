@@ -24,6 +24,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -113,7 +114,7 @@ import java.util.Set;
  * {@link FragmentedMp4Muxer#setEncryption} describes. {@link #addProtectionSystem} adds a {@code pssh} box to the
  * movie box. A PCM track, whose samples are single frames, is not encrypted.
  *
- * <p>Instances are not thread-safe. Output failures raise {@link MediaException.Io}; the output
+ * <p>Instances are not thread-safe. Output failures raise {@link IOException}; the output
  * sink is written from its position at construction and is never closed by the muxer. A
  * fast-start file is written strictly in order, so any {@link MediaSink} works, a streaming one
  * included; a file without fast start patches its {@code mdat} header at the end and needs a
@@ -289,9 +290,9 @@ public final class Mp4Muxer implements Muxer {
      * Constructs a muxer writing a fast-start MP4 to a sink from its current position.
      *
      * @param output the sink to write; not closed by this muxer
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public Mp4Muxer(MediaSink output) {
+    public Mp4Muxer(MediaSink output) throws IOException {
         this(output, Mp4MuxerOptions.defaults());
     }
 
@@ -302,9 +303,9 @@ public final class Mp4Muxer implements Muxer {
      * @param options the muxer options
      * @throws IllegalArgumentException if the sink is not {@linkplain MediaSink#isSeekable() seekable} and the
      * options disable fast start, which patches the file after its media data
-     * @throws MediaException.Io if the sink position cannot be read
+     * @throws IOException if the sink position cannot be read
      */
-    public Mp4Muxer(MediaSink output, Mp4MuxerOptions options) {
+    public Mp4Muxer(MediaSink output, Mp4MuxerOptions options) throws IOException {
         this.output = Objects.requireNonNull(output, "output");
         this.options = Objects.requireNonNull(options, "options");
         if (!options.fastStart() && !output.isSeekable()) {
@@ -354,11 +355,14 @@ public final class Mp4Muxer implements Muxer {
      * @param dts the decoding timestamp, or {@link Packet#NO_TIMESTAMP}
      * @param duration the duration, or {@link Packet#UNKNOWN_DURATION}
      * @param keyframe whether the sample is a sync sample
-     * @throws IllegalStateException if this muxer does not plan or is finished
      * @throws IllegalArgumentException if the track was not declared or its decoding timestamps
      * decrease
+     * @throws IllegalStateException if this muxer does not plan or is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe) {
+    void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe) throws IOException,
+            InterruptedException {
         planSample(trackId, size, pts, dts, duration, keyframe, null);
     }
 
@@ -373,11 +377,14 @@ public final class Mp4Muxer implements Muxer {
      * @param duration the duration, or {@link Packet#UNKNOWN_DURATION}
      * @param keyframe whether the sample is a sync sample
      * @param subsamples the sub-sample sizes, or {@code null} for none
-     * @throws IllegalStateException if this muxer does not plan or is finished
      * @throws IllegalArgumentException if the track was not declared or its decoding timestamps
      * decrease
+     * @throws IllegalStateException if this muxer does not plan or is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe, int[] subsamples) {
+    void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe, int[] subsamples)
+            throws IOException, InterruptedException {
         if (!planning) {
             throw new IllegalStateException("not a planning muxer");
         }
@@ -393,8 +400,10 @@ public final class Mp4Muxer implements Muxer {
      *
      * @return the header bytes
      * @throws IllegalStateException if this muxer does not plan or is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    byte[] finishPlan() {
+    byte[] finishPlan() throws IOException, InterruptedException {
         if (!planning) {
             throw new IllegalStateException("not a planning muxer");
         }
@@ -412,8 +421,10 @@ public final class Mp4Muxer implements Muxer {
      * @param header the header returned by {@link #finishPlan()}
      * @throws IllegalStateException if the muxer is not a fast-start muxer or a packet was already
      * written
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void streamAfter(byte[] header) {
+    void streamAfter(byte[] header) throws IOException, InterruptedException {
         if (planning || !options.fastStart() || started || finished || plannedHeader != null) {
             throw new IllegalStateException("cannot stream after a planned header now");
         }
@@ -610,8 +621,8 @@ public final class Mp4Muxer implements Muxer {
      * @param encryption the protection of the track, as {@link Mp4Demuxer#trackEncryption} reads it
      * @throws IllegalArgumentException if the track was not declared, is not an audio or video track, is encrypted
      * by the options
-     * @throws MediaException.Unsupported if the track is PCM, whose samples are single frames
      * @throws IllegalStateException if a packet was already written
+     * @throws MediaException.Unsupported if the track is PCM, whose samples are single frames
      */
     public void setEncryption(int trackId, TrackEncryption encryption) throws MediaException.Unsupported {
         Objects.requireNonNull(encryption, "encryption");
@@ -851,13 +862,16 @@ public final class Mp4Muxer implements Muxer {
      * decrease, a new codec configuration is invalid, the packet of a PCM track does not hold a
      * whole number of frames or takes the track past {@code 2^32 - 1} frames, the packet of a
      * TTML track starts before zero or before the previous one ends
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a text
      * track or of a codec whose sample description holds none (MP3, MP2, AMR, AC-3, E-AC-3, PCM,
      * H.263, Motion-JPEG)
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (planning) {
             throw new IllegalStateException("a planning muxer takes sample sizes, not packets");
@@ -924,10 +938,12 @@ public final class Mp4Muxer implements Muxer {
      * @throws IllegalArgumentException if the track was not declared or the configuration is
      * invalid for its codec
      * @throws IllegalStateException if the muxer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the track's codec has no configuration in its sample
      * description that could change
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void changeCodecConfig(int trackId, byte[] config) {
+    void changeCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
         var target = declared(trackId);
         var current = target.entry == 0 ? target.config : target.extraConfigs.get(target.entry - 1);
         if (Arrays.equals(current, config)) {
@@ -965,10 +981,12 @@ public final class Mp4Muxer implements Muxer {
      * @throws IllegalArgumentException if the track was not declared, the description is of another kind of media
      * than the track's, or its codec configuration is missing or invalid
      * @throws IllegalStateException if the muxer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the brand cannot store the new codec, or the track cannot switch
      * between the two codecs
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void changeTrack(int trackId, Track replacement) {
+    void changeTrack(int trackId, Track replacement) throws IOException, InterruptedException {
         var target = declared(trackId);
         if (replacement.kind() != target.kind()) {
             throw new IllegalArgumentException("track " + trackId + " cannot switch from " + target.kind() + " to "
@@ -1038,8 +1056,11 @@ public final class Mp4Muxer implements Muxer {
      * @param switched the track in the codec of the description, or {@code null} for the declared track's codec
      * @param config the configuration
      * @throws IllegalArgumentException if the configuration is invalid for the codec
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void selectDescription(MuxTrack target, Track switched, byte[] config) {
+    private void selectDescription(MuxTrack target, Track switched, byte[] config) throws IOException,
+            InterruptedException {
         var codec = switched != null ? switched.codec() : target.codec();
         var index = codec == target.codec() && Arrays.equals(target.config, config) ? 0 : -1;
         for (var extra = 0; extra < target.extraConfigs.size() && index < 0; extra++) {
@@ -1091,7 +1112,8 @@ public final class Mp4Muxer implements Muxer {
      * @param duration the sample duration
      * @param subsamples the sub-sample sizes of the sample, or {@code null} for none
      */
-    private void writeTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples) {
+    private void writeTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples)
+            throws IOException, InterruptedException {
         accept(trackId, data, 0, data.length, time, time, duration, true, spooling(), null).addSubsamples(subsamples);
     }
 
@@ -1110,12 +1132,14 @@ public final class Mp4Muxer implements Muxer {
      * @param dts the decoding timestamp, or {@link Packet#NO_TIMESTAMP}
      * @param duration the duration, or {@link Packet#UNKNOWN_DURATION}
      * @param keyframe whether the sample is a sync sample
-     * @throws IllegalStateException if the muxer is finished or only plans
      * @throws IllegalArgumentException if the track was not declared or its decoding timestamps
      * decrease
-     * @throws MediaException.Io if writing the output fails
+     * @throws IllegalStateException if the muxer is finished or only plans
+     * @throws IOException if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void writeSample(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration, boolean keyframe) {
+    void writeSample(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration, boolean keyframe)
+            throws IOException, InterruptedException {
         if (planning) {
             throw new IllegalStateException("a planning muxer takes sample sizes, not packets");
         }
@@ -1151,12 +1175,15 @@ public final class Mp4Muxer implements Muxer {
      * by reference
      * @param encryption the encryption of an already encrypted sample, or {@code null}
      * @return the track the sample was added to
-     * @throws IllegalStateException if the muxer is finished
      * @throws IllegalArgumentException if the track was not declared or its decoding timestamps
      * decrease
+     * @throws IllegalStateException if the muxer is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private MuxTrack accept(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration,
-                            boolean keyframe, boolean hold, SampleEncryption encryption) {
+                            boolean keyframe, boolean hold, SampleEncryption encryption) throws IOException,
+            InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
         }
@@ -1185,7 +1212,7 @@ public final class Mp4Muxer implements Muxer {
      * @param encryption the encryption of an already encrypted sample, or {@code null}
      */
     private void record(MuxTrack track, byte[] data, int offset, int size, long pts, long dts, long duration, boolean keyframe,
-                        boolean hold, SampleEncryption encryption) {
+                        boolean hold, SampleEncryption encryption) throws IOException, InterruptedException {
         started = true;
         if (keyframe) {
             track.deriveConfig(data, offset, size);
@@ -1225,7 +1252,7 @@ public final class Mp4Muxer implements Muxer {
      *
      * @param track the track whose pending samples are written
      */
-    private void writeChunk(MuxTrack track) {
+    private void writeChunk(MuxTrack track) throws IOException, InterruptedException {
         var offset = dataSize;
         if (track.heldCount > 0) {
             if (spool == null) {
@@ -1247,7 +1274,7 @@ public final class Mp4Muxer implements Muxer {
      * @param data the bytes
      * @param length the number of bytes from index zero
      */
-    private void writeData(byte[] data, int length) {
+    private void writeData(byte[] data, int length) throws IOException, InterruptedException {
         if (planning) {
             dataSize += length;
             return;
@@ -1275,7 +1302,7 @@ public final class Mp4Muxer implements Muxer {
      * Writes the {@code ftyp}, a {@code free} placeholder and the {@code mdat} header of a file
      * without fast start.
      */
-    private void writeProgressiveHeader() {
+    private void writeProgressiveHeader() throws IOException, InterruptedException {
         var writer = new BoxWriter(64);
         writeFileType(writer);
         writer.begin(BoxTypes.FREE);
@@ -1292,7 +1319,7 @@ public final class Mp4Muxer implements Muxer {
      * @param position the offset relative to the start of the file
      * @param buffer the bytes
      */
-    private void write(long position, ByteBuffer buffer) {
+    private void write(long position, ByteBuffer buffer) throws IOException, InterruptedException {
         output.position(base + position);
         output.write(buffer);
     }
@@ -1304,10 +1331,13 @@ public final class Mp4Muxer implements Muxer {
      * the first video track, or there is no video track with a frame rate and the address is not a drop-frame one
      * @throws IllegalStateException if the muxer is already finished, or a VP9 or AV1 track has no
      * configuration and no key frame it can be derived from
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -1379,7 +1409,7 @@ public final class Mp4Muxer implements Muxer {
      * @param plans the track layouts
      * @param movieTimescale the movie timescale
      */
-    private void finishFastStart(List<TrackPlan> plans, long movieTimescale) {
+    private void finishFastStart(List<TrackPlan> plans, long movieTimescale) throws IOException, InterruptedException {
         write(0, ByteBuffer.wrap(fastStartHeader(plans, movieTimescale)));
         if (spool != null) {
             spool.transferTo(output);
@@ -1432,7 +1462,8 @@ public final class Mp4Muxer implements Muxer {
      * @param plans the track layouts
      * @param movieTimescale the movie timescale
      */
-    private void finishProgressive(List<TrackPlan> plans, long movieTimescale) {
+    private void finishProgressive(List<TrackPlan> plans, long movieTimescale) throws IOException,
+            InterruptedException {
         if (dataStart < 0) {
             writeProgressiveHeader();
         }

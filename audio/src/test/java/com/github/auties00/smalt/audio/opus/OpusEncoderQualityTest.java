@@ -102,7 +102,7 @@ class OpusEncoderQualityTest {
     }
 
     /** Encodes with the encoder under test and decodes the Ogg file with ffmpeg. */
-    static Encoded encodeOurs(OpusEncoderOptions config, float[] input) {
+    static Encoded encodeOurs(OpusEncoderOptions config, float[] input) throws Exception {
         var encoder = new OpusEncoder(config);
         var channels = config.channels();
         var frames = input.length / channels;
@@ -211,7 +211,8 @@ class OpusEncoderQualityTest {
     }
 
     /** Compares both encoders on one input; returns a one-line summary. */
-    static String compare(OpusEncoderOptions config, float[] input, double maxHz, double snrMargin, double lsdMargin) {
+    static String compare(OpusEncoderOptions config, float[] input, double maxHz, double snrMargin, double lsdMargin)
+            throws Exception {
         var ours = encodeOurs(config, input);
         var reference = encodeLibopus(config, input);
         assertEquals(input.length, ours.decoded().length, "decoded length after end trimming");
@@ -241,14 +242,14 @@ class OpusEncoderQualityTest {
     class AgainstLibopus {
         @Test
         @DisplayName("forSpeech(16 kb/s) on speech: same bitrate within 10 %, same quality within a small margin")
-        void speech() {
+        void speech() throws Exception {
             compare(OpusEncoderOptions.forSpeech(16000), speechInput(16000, 1, 30), 8000, 0.5, 0.3);
         }
 
         @ParameterizedTest(name = "{0} bps")
         @CsvSource({"96000", "128000"})
         @DisplayName("48 kHz stereo music in the AUDIO application")
-        void music(int bitrate) {
+        void music(int bitrate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var config = OpusEncoderOptions.defaults().toBuilder().bitrate(bitrate).build();
             compare(config, musicInput(10), 20000, 0.5, 0.3);
@@ -256,13 +257,13 @@ class OpusEncoderQualityTest {
 
         @Test
         @DisplayName("forSpeech(16 kb/s) on real studio speech of two talkers: same bitrate and quality within a small margin")
-        void cleanSpeech() {
+        void cleanSpeech() throws Exception {
             compare(OpusEncoderOptions.forSpeech(16000), cleanSpeechInput(16000), 8000, 0.5, 0.3);
         }
 
         @Test
         @DisplayName("RESTRICTED_LOWDELAY, 20 ms, 32 kb/s")
-        void lowDelay() {
+        void lowDelay() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var config = OpusEncoderOptions.builder().format(48000, 1).application(OpusApplication.RESTRICTED_LOWDELAY).bitrate(32000)
                     .bitrateMode(OpusBitrateMode.VBR).complexity(10).frameDurationMicros(20000).build();
@@ -276,7 +277,7 @@ class OpusEncoderQualityTest {
         @ParameterizedTest(name = "complexity {0}")
         @CsvSource({"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"})
         @DisplayName("every complexity, on speech and music")
-        void complexity(int complexity) {
+        void complexity(int complexity) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var speech = OpusEncoderOptions.builder().format(16000, 1).application(OpusApplication.VOIP).bitrate(16000)
                     .bitrateMode(OpusBitrateMode.VBR).complexity(complexity).frameDurationMicros(20000).build();
@@ -291,7 +292,7 @@ class OpusEncoderQualityTest {
                 "40000,AUDIO", "60000,AUDIO", "80000,VOIP", "100000,AUDIO", "120000,VOIP", "2500,RESTRICTED_LOWDELAY",
                 "60000,RESTRICTED_LOWDELAY"})
         @DisplayName("every frame duration")
-        void frameSize(int micros, OpusApplication application) {
+        void frameSize(int micros, OpusApplication application) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var config = OpusEncoderOptions.builder().format(48000, 2).application(application).bitrate(64000)
                     .bitrateMode(OpusBitrateMode.VBR).complexity(10).frameDurationMicros(micros).build();
@@ -301,14 +302,14 @@ class OpusEncoderQualityTest {
         @ParameterizedTest(name = "{0} Hz {1} ch {2}")
         @CsvSource({"8000,1,CBR", "12000,1,VBR", "16000,2,CONSTRAINED_VBR", "24000,1,VBR", "24000,2,CBR", "48000,1,CONSTRAINED_VBR"})
         @DisplayName("every input rate and rate control")
-        void rates(int rate, int channels, OpusBitrateMode mode) {
+        void rates(int rate, int channels, OpusBitrateMode mode) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var config = OpusEncoderOptions.builder().format(rate, channels).application(OpusApplication.AUDIO).bitrate(24000 * channels)
                     .bitrateMode(mode).complexity(9).frameDurationMicros(20000).build();
             checkReasonable(config, speechInput(rate, channels, 2), rate / 2.0);
         }
 
-        void checkReasonable(OpusEncoderOptions config, float[] input, double maxHz) {
+        void checkReasonable(OpusEncoderOptions config, float[] input, double maxHz) throws Exception {
             var ours = encodeOurs(config, input);
             assertEquals(input.length, ours.decoded().length, "decoded length");
             for (var c = 0; c < config.channels(); c++) {

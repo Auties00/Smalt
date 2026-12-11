@@ -66,7 +66,7 @@ public class VorbisDecodeBenchmark {
     }
 
     @Benchmark
-    public void decode60s(Blackhole blackhole) {
+    public void decode60s(Blackhole blackhole) throws Exception {
         var decoder = new VorbisDecoder(track, com.github.auties00.smalt.MediaLimits.DEFAULT, selected);
         for (var packet : packets) {
             Codecs.decode(decoder, packet,

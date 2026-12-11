@@ -118,10 +118,10 @@ public interface CameraControls {
         /**
          * Validates the range and copies the values.
          *
+         * @throws NullPointerException if a value is {@code null}
          * @throws IllegalArgumentException if {@code maximum} is less than {@code minimum}, a continuous range
          * has no positive step, discrete values come with a step other than {@code 0}, the values are not
          * ascending within the range, or the range does not accept the default value
-         * @throws NullPointerException if a value is {@code null}
          */
         public Range {
             values = List.copyOf(values);

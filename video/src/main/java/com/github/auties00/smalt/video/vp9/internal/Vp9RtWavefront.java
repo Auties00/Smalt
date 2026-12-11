@@ -86,7 +86,7 @@ final class Vp9RtWavefront {
      */
     Vp9RtWavefront(Vp9RtEncoder enc, int capacity) {
         this.enc = enc;
-        this.progress = new Vp9Wavefront(capacity, SPINS, "vp9 encoder thread", true);
+        this.progress = new Vp9Wavefront(capacity, SPINS, "vp9 encoder thread");
         this.tilesDone = new AtomicIntegerArray(enc.sbRows);
         this.filterTaken = new AtomicIntegerArray(enc.sbRows);
     }
@@ -249,8 +249,8 @@ final class Vp9RtWavefront {
      * @param tile the row's tile
      * @param sbRow the row
      * @param needed the number of superblocks
-     * @throws CancellationException if another participant failed
      * @throws IllegalStateException if the thread is interrupted while blocked
+     * @throws CancellationException if another participant failed
      */
     void await(int tile, int sbRow, int needed) {
         progress.awaitProgress(index(tile, sbRow), needed);

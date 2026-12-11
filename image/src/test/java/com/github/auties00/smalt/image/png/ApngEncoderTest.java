@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -81,7 +82,7 @@ class ApngEncoderTest {
         return tight;
     }
 
-    static List<byte[]> decode(byte[] png) {
+    static List<byte[]> decode(byte[] png) throws IOException, InterruptedException {
         try (var reader = PngDecoder.openAnimation(MediaSource.of(png), ImageDecoderOptions.defaults())) {
             var frames = new ArrayList<byte[]>();
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -138,7 +139,8 @@ class ApngEncoderTest {
         @CsvSource({"1, 1, 2, false, 3", "17, 9, 12, true, 3", "48, 32, 200, true, 3", "64, 40, 3000, false, 2",
                 "64, 40, 3000, true, 6", "3, 70, 255, false, 3"})
         @DisplayName("animations decode exactly, in Smalt and in ffmpeg, with the expected color type")
-        void exact(int width, int height, int colors, boolean translucent, int type) {
+        void exact(int width, int height, int colors, boolean translucent, int type) throws IOException,
+                InterruptedException {
             var source = sprites(width, height, 10, colors, translucent, width * 31L + colors);
             var encoder = new ApngEncoder(width, height, ApngEncoderOptions.builder().loopCount(4).build());
             for (var frame : source) {
@@ -179,7 +181,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("frames that clear their area choose the background disposal")
-        void disposal() {
+        void disposal() throws IOException, InterruptedException {
             var blank = new int[20 * 20];
             var a = blank.clone();
             Arrays.fill(a, 0, 200, 0xFF00_00FF);
@@ -217,7 +219,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("a fallback image is stored as a default image outside the animation")
-        void fallback() {
+        void fallback() throws IOException, InterruptedException {
             var still = picture(6, 4, new int[24], false);
             var source = sprites(6, 4, 3, 7, false, 5);
             var encoder = new ApngEncoder(6, 4);
@@ -236,7 +238,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("a single frame without a fallback image is a plain PNG")
-        void single() {
+        void single() throws IOException, InterruptedException {
             var frame = sprites(5, 5, 1, 4, true, 2).getFirst();
             var encoder = new ApngEncoder(5, 5);
             encoder.addFrame(frame, 1, 10);
@@ -286,7 +288,7 @@ class ApngEncoderTest {
     class Writer {
         @Test
         @DisplayName("writes APNG with exact millisecond delays")
-        void milliseconds() {
+        void milliseconds() throws IOException, InterruptedException {
             var source = sprites(16, 12, 4, 30, true, 8);
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(ImageFormat.PNG, 16, 12, ImageEncoderOptions.defaults()
@@ -306,7 +308,7 @@ class ApngEncoderTest {
         @ParameterizedTest(name = "{0} us per frame")
         @ValueSource(longs = {33_333, 41_708, 1, 123_456_789})
         @DisplayName("approximates other durations without drift")
-        void drift(long micros) {
+        void drift(long micros) throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             var frames = 50;
             try (var writer = Images.openAnimationWriter(ImageFormat.PNG, 2, 1, sink)) {
@@ -349,7 +351,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("openAnimationWriter writes the file of the native calls on finish")
-        void writer() {
+        void writer() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = ApngEncoder.openAnimationWriter(2, 1, ApngEncoderOptions.defaults(), sink)) {
                 writer.write(picture(2, 1, new int[]{0xFF00_0000, 0xFFFF_FFFF}, false), 40_000);

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
 import com.github.auties00.smalt.testkit.image.AnimationSeeks;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +41,7 @@ class HeicSequenceAlphaTest {
 
     /** The samples, sync flags, composition offsets and configuration of the HEVC track of an MP4 file. */
     private record Samples(List<byte[]> data, int[] sync, int[] offsets, byte[] config, int width, int height) {
-        static Samples of(byte[] file) {
+        static Samples of(byte[] file) throws IOException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             var offsets = new ArrayList<Integer>();
@@ -67,7 +68,7 @@ class HeicSequenceAlphaTest {
     }
 
     /** Encodes an x265 color sequence with a sync sample every {@code interval} frames and up to {@code bframes} B-frames. */
-    private static Samples color(int interval, int bframes) {
+    private static Samples color(int interval, int bframes) throws IOException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=64x48:rate=10"), List.of("-frames:v", Integer.toString(FRAMES), "-pix_fmt", "yuv420p",
                 "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=" + interval + ":min-keyint="
@@ -76,7 +77,7 @@ class HeicSequenceAlphaTest {
     }
 
     /** Encodes an x265 alpha sequence without B-frames whose frame {@code i} is the flat level {@link #level(int)}. */
-    private static Samples alpha(int interval) {
+    private static Samples alpha(int interval) throws IOException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "nullsrc=size=64x48:rate=10,geq=lum='" + 20 + "+N*" + 16 + "':cb=128:cr=128,format=gray"),
                 List.of("-frames:v", Integer.toString(FRAMES), "-pix_fmt", "gray", "-color_range", "pc", "-c:v",
@@ -136,7 +137,7 @@ class HeicSequenceAlphaTest {
     }
 
     /** Checks that every frame read from the start carries the alpha level of the alpha sample of its color sample. */
-    private static void assertPairedByIndex(byte[] file, Samples color) {
+    private static void assertPairedByIndex(byte[] file, Samples color) throws IOException, InterruptedException {
         var order = displayed(color);
         try (AnimationReader reader = HeicDecoder.openAnimation(MediaSource.of(file))) {
             for (var frame = 0; frame < FRAMES; frame++) {
@@ -155,7 +156,7 @@ class HeicSequenceAlphaTest {
     @ParameterizedTest(name = "alpha samples of {0} ms")
     @ValueSource(ints = {50, 100, 170})
     @DisplayName("an alpha track timed unlike its color track pairs by index and seeks as it reads")
-    void timedUnlike(int alphaDelta) {
+    void timedUnlike(int alphaDelta) throws Exception {
         var color = color(4, 0);
         var alpha = alpha(5);
         assertTrue(color.sync().length > 2 && alpha.sync().length > 2, "several sync samples");
@@ -166,7 +167,7 @@ class HeicSequenceAlphaTest {
 
     @Test
     @DisplayName("an alpha track of irregular sample durations pairs by index and seeks as it reads")
-    void irregular() {
+    void irregular() throws Exception {
         var color = color(3, 0);
         var alpha = alpha(4);
         var durations = new int[FRAMES];
@@ -181,7 +182,7 @@ class HeicSequenceAlphaTest {
     @ParameterizedTest(name = "alpha samples of {0} ms")
     @ValueSource(ints = {40, 100, 230})
     @DisplayName("a color track with B-frames pairs each picture with the alpha sample of its own index")
-    void reordered(int alphaDelta) {
+    void reordered(int alphaDelta) throws Exception {
         var color = color(6, 2);
         assertTrue(color.reorders(), "the color track has B-frames");
         var alpha = alpha(4);
@@ -192,7 +193,7 @@ class HeicSequenceAlphaTest {
 
     @Test
     @DisplayName("a color track presented after the start of a faster alpha track seeks back to the alpha track's start")
-    void delayedColor() {
+    void delayedColor() throws Exception {
         var color = color(4, 0);
         var alpha = alpha(4);
         var builder = new HeifSequenceBuilder("msf1", 1000, "msf1", "iso8", "mif1");
@@ -226,7 +227,7 @@ class HeicSequenceAlphaTest {
 
     @Test
     @DisplayName("a malformed sample fails only the frames from it on, however far the decoders read ahead")
-    void malformedSample() {
+    void malformedSample() throws IOException, InterruptedException {
         var color = color(FRAMES, 0);
         var alpha = alpha(FRAMES);
         var bad = 2;
@@ -257,7 +258,7 @@ class HeicSequenceAlphaTest {
 
     @Test
     @DisplayName("an alpha track with fewer samples than the color track fails the frame that has none")
-    void missingAlpha() {
+    void missingAlpha() throws IOException, InterruptedException {
         var color = color(4, 0);
         var alpha = alpha(5);
         var shorter = new Samples(alpha.data().subList(0, 9), Arrays.stream(alpha.sync()).filter(i -> i < 9).toArray(),

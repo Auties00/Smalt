@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @DisplayName("H.264 distribution metadata")
 class H264MetadataSeiTest {
-    private static List<VideoFrame> decode(byte[] stream) {
+    private static List<VideoFrame> decode(byte[] stream) throws Exception {
         return H264SeiTest.decode(stream, H264DecoderOptions.defaults(), new ArrayList<>());
     }
 
@@ -48,21 +48,21 @@ class H264MetadataSeiTest {
 
     @Test
     @DisplayName("HDR10+, active format and bar data apply to their picture, pan-scan follows its persistence")
-    void perPicture() {
+    void perPicture() throws Exception {
         MetadataSeiCases.perPicture(false, stream(6, "bframes=0:keyint=6:min-keyint=6:scenecut=0"),
                 H264MetadataSeiTest::decode);
     }
 
     @Test
     @DisplayName("the active format and HDR10+ of each picture follow it into output order as ffprobe reports them")
-    void outputOrder() {
+    void outputOrder() throws Exception {
         MetadataSeiCases.outputOrderMatchesFfprobe(false, stream(12, "bframes=3:b-adapt=0:keyint=12:scenecut=0"),
                 bytes -> H264SeiTest.write("metadata-order.h264", bytes), H264MetadataSeiTest::decode);
     }
 
     @Test
     @DisplayName("the clock timestamps of picture timing messages match ffprobe and the specification")
-    void timecodes() {
+    void timecodes() throws Exception {
         // pic_struct_present_flag set, no HRD parameters: time_offset_length is 24
         var clean = Fixtures.read(Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=64x64:rate=30000/1001"), List.of("-frames:v", "6", "-c:v", "libx264", "-x264-params",
@@ -73,7 +73,7 @@ class H264MetadataSeiTest {
 
     @Test
     @DisplayName("random payloads never break decoding")
-    void randomPayloads() {
+    void randomPayloads() throws Exception {
         MetadataSeiCases.randomPayloads(false, stream(4, "bframes=1"), H264MetadataSeiTest::decode);
     }
 
@@ -95,7 +95,7 @@ class H264MetadataSeiTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"8-bit", "10-bit", "field pictures"})
     @DisplayName("the encoder writes HDR10+, active format and bar data back for Smalt's decoder and ffprobe")
-    void encoder(String format) {
+    void encoder(String format) throws Exception {
         var sides = sides();
         var builder = H264EncoderOptions.builder().packetFormat(H264PacketFormat.ANNEX_B)
                 .frameRate(new Rational(25, 1)).bFrames(2);

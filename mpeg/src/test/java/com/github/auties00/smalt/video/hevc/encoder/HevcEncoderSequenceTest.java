@@ -47,7 +47,7 @@ class HevcEncoderSequenceTest {
 
     /** Encodes pictures with the given timestamps, flushing at the end. */
     private static HevcEncoderHarness.Encoded encode(int width, int height, HevcEncoderOptions options,
-                                                     List<? extends Picture> pictures, long[] pts) {
+                                                     List<? extends Picture> pictures, long[] pts) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -74,7 +74,7 @@ class HevcEncoderSequenceTest {
     class Timestamps {
         @Test
         @DisplayName("a frame without a timestamp is placed one nominal frame after the previous one")
-        void missing() {
+        void missing() throws Exception {
             var pictures = HevcEncoderHarness.sequence(64, 48, 4, 3);
             var none = Packet.NO_TIMESTAMP;
             var encoded = encode(64, 48, quality(30).bFrames(0).build(), pictures, new long[]{none, none, 9000, none});
@@ -85,7 +85,7 @@ class HevcEncoderSequenceTest {
 
         @Test
         @DisplayName("real-time mode accepts timestamps that do not increase and stamps them one unit apart")
-        void repeated() {
+        void repeated() throws Exception {
             var options = HevcEncoderOptions.forRealtime().toBuilder().pictureHash(HevcPictureHash.MD5).build();
             var pictures = HevcEncoderHarness.sequence(64, 48, 4, 5);
             var encoded = encode(64, 48, options, pictures, new long[]{500, 500, 400, 501});
@@ -98,7 +98,7 @@ class HevcEncoderSequenceTest {
         @ParameterizedTest(name = "{0} B pictures")
         @ValueSource(ints = {1, 3, 7})
         @DisplayName("irregular timestamps keep every decoding timestamp increasing and before its presentation")
-        void irregular(int bFrames) {
+        void irregular(int bFrames) throws Exception {
             var gaps = new long[]{3000, 90_000, 1, 45_000, 3000, 300_000, 2, 3000, 60_000, 7, 3000, 120_000, 5, 3000,
                     3000, 900_000, 1, 1};
             var pts = new long[gaps.length];
@@ -123,7 +123,7 @@ class HevcEncoderSequenceTest {
 
         @Test
         @DisplayName("a request while B pictures are held codes them first and makes the next frame an IDR picture")
-        void requestWithHeldFrames() {
+        void requestWithHeldFrames() throws Exception {
             var options = quality(30).bFrames(3).noPeriodicKeyframes().build();
             var pictures = HevcEncoderHarness.sequence(64, 48, 12, 9);
             var packets = new ArrayList<Packet>();
@@ -153,7 +153,7 @@ class HevcEncoderSequenceTest {
         @ParameterizedTest(name = "every {0} frames")
         @ValueSource(ints = {1, 2, 5})
         @DisplayName("periodic IDR pictures cut the groups of B pictures and every picture still decodes in order")
-        void periodicWithBFrames(int interval) {
+        void periodicWithBFrames(int interval) throws Exception {
             var options = quality(30).bFrames(3).keyframeInterval(interval).build();
             var pictures = HevcEncoderHarness.sequence(64, 48, 13, 11);
             var encoded = HevcEncoderHarness.encode(64, 48, options, pictures);
@@ -174,7 +174,7 @@ class HevcEncoderSequenceTest {
         @ParameterizedTest(name = "{0} B pictures")
         @ValueSource(ints = {0, 3})
         @DisplayName("a scene cut starts an IDR picture and continuous content does not")
-        void sceneCut(int bFrames) {
+        void sceneCut(int bFrames) throws Exception {
             // still content with a little noise in every frame, inverted from frame 12 on
             var base = (YuvPicture) HevcEncoderHarness.picture(96, 64, 0, 13, 8);
             var pictures = new ArrayList<Picture>();
@@ -200,7 +200,7 @@ class HevcEncoderSequenceTest {
 
     @Test
     @DisplayName("the counters add up to the packets produced")
-    void stats() {
+    void stats() throws Exception {
         var options = quality(30).bFrames(3).build();
         var pictures = HevcEncoderHarness.sequence(64, 48, 7, 15);
         var packets = new ArrayList<Packet>();
@@ -220,7 +220,7 @@ class HevcEncoderSequenceTest {
 
     @Test
     @DisplayName("frames given after a flush continue the stream")
-    void encodeAfterFlush() {
+    void encodeAfterFlush() throws Exception {
         var options = quality(30).bFrames(3).build();
         var pictures = HevcEncoderHarness.sequence(64, 48, 10, 17);
         var packets = new ArrayList<Packet>();
@@ -282,7 +282,7 @@ class HevcEncoderSequenceTest {
         @ParameterizedTest(name = "{0} with {1} B pictures at {2} bit/s")
         @MethodSource("modes")
         @DisplayName("ten seconds land within 10% of the target and never underflow the buffering verifier")
-        void tenSeconds(HevcRateControl mode, int bFrames, int bitrate) {
+        void tenSeconds(HevcRateControl mode, int bFrames, int bitrate) throws Exception {
             var options = HevcEncoderOptions.builder().rateControl(mode).bitrate(bitrate).bFrames(bFrames)
                     .speed(HevcEncoderSpeed.FASTEST).build();
             var pictures = HevcEncoderHarness.sequence(160, 96, 10 * FPS, 19);
@@ -297,7 +297,7 @@ class HevcEncoderSequenceTest {
         @Test
         @DisplayName("a buffer smaller than an intra picture codes pictures again instead of underflowing, and the "
                 + "stream still decodes with every hash verified")
-        void tightBuffer() {
+        void tightBuffer() throws Exception {
             var options = HevcEncoderOptions.builder().rateControl(HevcRateControl.AVERAGE_BITRATE).bitrate(200_000)
                     .maxBitrate(200_000).bufferSize(Duration.ofMillis(150)).bFrames(0).speed(HevcEncoderSpeed.FAST)
                     .pictureHash(HevcPictureHash.MD5).build();
@@ -317,7 +317,7 @@ class HevcEncoderSequenceTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"YUV422", "YUV444"})
         @DisplayName("other chroma layouts are resampled to 4:2:0")
-        void chromaLayouts(ChromaFormat format) {
+        void chromaLayouts(ChromaFormat format) throws Exception {
             var source = (YuvPicture) HevcEncoderHarness.picture(64, 48, 0, 23, 8);
             var picture = YuvPicture.allocate(64, 48, format, false, ColorInfo.BT709_LIMITED);
             for (var y = 0; y < 48; y++) {
@@ -346,7 +346,7 @@ class HevcEncoderSequenceTest {
 
         @Test
         @DisplayName("10-bit input is scaled to an 8-bit stream")
-        void deeperInput() {
+        void deeperInput() throws Exception {
             var source = (Yuv16Picture) HevcEncoderHarness.picture(64, 48, 0, 25, 10);
             var encoded = HevcEncoderHarness.encode(64, 48, quality(4).bFrames(0).build(), List.of(source));
             var decoded = (YuvPicture) HevcEncoderHarness.decode(encoded).getFirst().picture();
@@ -377,7 +377,7 @@ class HevcEncoderSequenceTest {
         @ParameterizedTest(name = "{0} at {1} bits")
         @MethodSource("kinds")
         @DisplayName("every SEI hash equals the hash of ITU-T H.265 D.3.20 recomputed from the decoded picture")
-        void recomputed(HevcPictureHash hash, int depth) {
+        void recomputed(HevcPictureHash hash, int depth) throws Exception {
             // a size of whole coding blocks, so the decoded output is the whole picture the hash covers
             var width = 64;
             var height = 48;
@@ -522,7 +522,7 @@ class HevcEncoderSequenceTest {
 
     @Test
     @DisplayName("a frame without a duration gives a packet of one nominal frame")
-    void nominalDuration() {
+    void nominalDuration() throws Exception {
         var options = quality(30).frameRate(new Rational(25, 1)).timeBase(new Rational(1, 25)).bFrames(0).build();
         var pictures = HevcEncoderHarness.sequence(64, 48, 3, 29);
         var encoded = encode(64, 48, options, pictures, new long[]{0, 1, 2});

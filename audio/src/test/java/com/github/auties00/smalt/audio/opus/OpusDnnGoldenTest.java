@@ -193,7 +193,7 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("encoders")
     @DisplayName("codes Deep REDundancy into the same packets as libopus")
-    void encoderBitExact(String line) {
+    void encoderBitExact(String line) throws Exception {
         var f = line.split(" ");
         var bitstream = new ByteArrayOutputStream();
         var packets = encode(f, bitstream);

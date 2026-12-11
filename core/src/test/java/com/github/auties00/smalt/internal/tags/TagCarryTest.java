@@ -12,6 +12,7 @@ import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.raw.RawMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.audio.ChannelLayout;
@@ -27,6 +28,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.track.TrackDisposition;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -291,13 +293,14 @@ class TagCarryTest {
     @Nested
     @DisplayName("handover to a muxer")
     class Apply {
-        private static final PcmPackets TONE = PcmPackets.tone(Codec.PCM_S16LE, 8000, ChannelLayout.MONO, 800);
+        private static final PcmPackets TONE = Throwing.initialized(() -> PcmPackets.tone(Codec.PCM_S16LE, 8000,
+                ChannelLayout.MONO, 800));
 
-        private Mp4Muxer muxer() {
+        private Mp4Muxer muxer() throws IOException {
             return muxer(MediaSink.memory());
         }
 
-        private Mp4Muxer muxer(MediaSink sink) {
+        private Mp4Muxer muxer(MediaSink sink) throws IOException {
             var muxer = new Mp4Muxer(sink);
             muxer.addTrack(TONE.track());
             return muxer;
@@ -305,7 +308,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("leaves out input values the container rejects")
-        void lenient() {
+        void lenient() throws IOException, InterruptedException {
             var picture = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "", new byte[]{1, 2, 3});
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").set(StandardTag.BPM, "fast")
                     .set(StandardTag.ALBUM, "Album").addPicture(picture)
@@ -315,7 +318,9 @@ class TagCarryTest {
             try (var muxer = muxer(sink)) {
                 assertThrows(MediaException.Unsupported.class, () -> muxer.setTags(tags));
                 TagCarry.apply(muxer, tags, TagMode.COPY, null);
-                TONE.packets().forEach(muxer::writePacket);
+                for (var element : TONE.packets()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var read = TagEditor.read(MediaSource.of(sink.toByteArray()));
@@ -331,7 +336,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("leaves out an input timecode that is no time address, and fails on one the options give")
-        void invalidTimecode() {
+        void invalidTimecode() throws IOException, InterruptedException {
             // the address of a fuzz finding: a decimal fraction where the frame count belongs
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").add("timecode", "00:00:00.205000000")
                     .build();
@@ -339,7 +344,9 @@ class TagCarryTest {
             try (var muxer = muxer(sink)) {
                 assertThrows(IllegalArgumentException.class, () -> muxer.setTags(tags));
                 TagCarry.apply(muxer, tags, TagMode.COPY, null);
-                TONE.packets().forEach(muxer::writePacket);
+                for (var element : TONE.packets()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var read = TagEditor.read(MediaSource.of(sink.toByteArray()));
@@ -353,7 +360,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("fails on a rejected value the options give")
-        void strict() {
+        void strict() throws IOException {
             var given = MediaTags.builder().set(StandardTag.BPM, "fast").build();
             try (var muxer = muxer()) {
                 assertThrows(MediaException.Unsupported.class, () -> TagCarry.apply(muxer, given, TagMode.REPLACE, given));
@@ -370,26 +377,30 @@ class TagCarryTest {
         /**
          * Muxes a demuxed file after handing tags over to the muxer, and reads the output's tags back.
          */
-        private static MediaTags handOver(ContainerProbe.Demuxed source, Function<MediaSink, Muxer> factory,
-                                          MediaTags tags, TagMode mode, MediaTags given) {
+        private static MediaTags handOver(ContainerProbe.Demuxed source, Throwing.Function<MediaSink, Muxer> factory,
+                                          MediaTags tags, TagMode mode, MediaTags given) throws Exception {
             var sink = MediaSink.memory();
             try (var muxer = factory.apply(sink)) {
-                source.tracks().forEach(muxer::addTrack);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 TagCarry.apply(muxer, tags, mode, given);
-                source.order().forEach(muxer::writePacket);
+                for (var element : source.order()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             return TagEditor.read(MediaSource.of(sink.toByteArray()));
         }
 
-        private static ContainerProbe.Demuxed flac() {
+        private static ContainerProbe.Demuxed flac() throws IOException, InterruptedException {
             return MuxSupport.demux(Fixtures.read(Fixtures.ffmpeg("flac", List.of("-f", "lavfi", "-i",
                     "sine=frequency=440:sample_rate=44100:duration=1"), List.of("-c:a", "flac"))));
         }
 
         @Test
         @DisplayName("leaves out a cover no FLAC block holds, which the raw muxer rejects before any packet")
-        void flacBlock() {
+        void flacBlock() throws Exception {
             var source = flac();
             var huge = picture((1 << 24) + 16, 7);
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").addPicture(huge).build();
@@ -409,7 +420,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("keeps the covers that fit together in one Ogg FLAC comment block")
-        void cumulative() {
+        void cumulative() throws Exception {
             var source = flac();
             // each cover fits the 16 MiB of a comment block once base64-coded, but the two do not
             var first = picture(9 << 20, 1);
@@ -427,7 +438,7 @@ class TagCarryTest {
 
         @Test
         @DisplayName("keeps the transport stream track names that fit the program map table together")
-        void programMap() {
+        void programMap() throws Exception {
             var tracks = new ArrayList<Track>();
             var packets = new ArrayList<Packet>();
             var tags = MediaTags.builder();
@@ -442,7 +453,9 @@ class TagCarryTest {
             packets.sort((a, b) -> Long.compare(a.pts(), b.pts()));
             var source = new ContainerProbe.Demuxed(tracks, Map.of(), packets, Map.of(), -1);
             try (var muxer = new TsMuxer(MediaSink.memory())) {
-                tracks.forEach(muxer::addTrack);
+                for (var element : tracks) {
+                    muxer.addTrack(element);
+                }
                 assertThrows(MediaException.CapacityExceeded.class, () -> muxer.setTags(tags.build()));
             }
             var read = handOver(source, TsMuxer::new, tags.build(), TagMode.COPY, null);

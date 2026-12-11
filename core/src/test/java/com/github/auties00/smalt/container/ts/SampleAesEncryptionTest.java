@@ -49,7 +49,7 @@ class SampleAesEncryptionTest {
     private record Unit(String kind, byte[] data) {
     }
 
-    private static byte[] muxEncrypted() {
+    private static byte[] muxEncrypted() throws Exception {
         return TsMuxerTest.remux(RESOURCES.resolve("sample-aes-input.mp4"), sink -> new TsMuxer(sink,
                 TsMuxerOptions.builder().sampleAes(KEY, IV).build()));
     }

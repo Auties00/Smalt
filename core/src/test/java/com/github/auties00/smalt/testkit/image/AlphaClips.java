@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoReader;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -126,7 +127,7 @@ public final class AlphaClips {
     }
 
     /** Decodes every frame of a file with {@link VideoReader}. */
-    public static List<Decoded> read(Path file) {
+    public static List<Decoded> read(Path file) throws Exception {
         var frames = new ArrayList<Decoded>();
         try (var source = com.github.auties00.smalt.io.MediaSource.of(file); var reader = VideoReader.open(source)) {
             for (VideoFrame frame = reader.read(); frame != null; frame = reader.read()) {

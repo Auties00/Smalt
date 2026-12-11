@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -327,7 +328,7 @@ final class Iec61937Writer {
      *
      * @param sink the destination
      */
-    void write(MediaSink sink) {
+    void write(MediaSink sink) throws IOException, InterruptedException {
         if (outLength > 0) {
             sink.write(ByteBuffer.wrap(out, 0, outLength));
         }

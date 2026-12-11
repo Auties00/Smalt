@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,8 +28,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Consumer;
-import java.util.function.IntFunction;
 
 /**
  * Copies the tracks of an ISO base media, Matroska, MPEG transport stream or Ogg
@@ -88,10 +87,12 @@ public final class Mp4Remuxer {
      * @throws MediaException.Unsupported if the input container is not recognized, it has no
      * selectable track, or a selected track's codec cannot be stored in MP4
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io if reading the input or writing the output fails
+     * @throws IOException if reading the input or writing the output fails
      * @see #remux(MediaSource, MediaSink, RemuxOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static RemuxResult remux(MediaSource input, MediaSink output) throws MediaException {
+    public static RemuxResult remux(MediaSource input, MediaSink output) throws IOException, MediaException,
+            InterruptedException {
         return remux(input, output, RemuxOptions.defaults());
     }
 
@@ -107,13 +108,15 @@ public final class Mp4Remuxer {
      * @throws IllegalArgumentException if a selected track identifier does not name a track of the
      * right kind (a subtitle track, see {@link RemuxOptions#includesSubtitles()}, for a subtitle
      * selection)
+     * @throws IOException if reading the input or writing the output fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input container is not recognized, it has no
      * selectable track, or a selected track's codec cannot be stored in MP4
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws MediaException.Io if reading the input or writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options) throws MediaException {
+    public static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
@@ -197,7 +200,8 @@ public final class Mp4Remuxer {
      * @param options the remux options
      * @return the tags on the output's terms
      */
-    private static MediaTags tags(MediaSource input, Demuxer demuxer, List<Copy> copies, RemuxOptions options) {
+    private static MediaTags tags(MediaSource input, Demuxer demuxer, List<Copy> copies, RemuxOptions options)
+            throws IOException, InterruptedException {
         var mode = options.tagMode();
         var outputIds = new HashMap<Integer, Integer>();
         for (var copy : copies) {
@@ -217,7 +221,8 @@ public final class Mp4Remuxer {
      * @param options the remux options
      * @return the demuxer
      */
-    private static Demuxer open(MediaSource input, ContainerFormat format, RemuxOptions options) {
+    private static Demuxer open(MediaSource input, ContainerFormat format, RemuxOptions options) throws IOException,
+            InterruptedException {
         var demuxerOptions = DemuxerOptions.builder().limits(options.limits())
                 .decryptionKeys(options.decryptionKeys()).keepEncryption(options.keepsEncryption()).build();
         return format == ContainerFormat.MP4 ? new Mp4Demuxer(input, demuxerOptions)
@@ -263,9 +268,10 @@ public final class Mp4Remuxer {
      *
      * @param input the input; not closed
      * @return {@code true} for a fast-start ISO base media file, {@code false} for any other file
-     * @throws MediaException.Io if reading the input fails
+     * @throws IOException if reading the input fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static boolean isFastStart(MediaSource input) {
+    public static boolean isFastStart(MediaSource input) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "input");
         try {
             if (detect(input) != ContainerFormat.MP4) {
@@ -283,9 +289,11 @@ public final class Mp4Remuxer {
      * @param input the input, read from its start; not closed
      * @return {@link ContainerFormat#MP4}, {@link ContainerFormat#MATROSKA},
      * {@link ContainerFormat#MPEG_TS} or {@link ContainerFormat#OGG}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the input is none of those
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static ContainerFormat detect(MediaSource input) {
+    static ContainerFormat detect(MediaSource input) throws IOException, InterruptedException {
         return Containers.detect(input)
                 .filter(format -> format == ContainerFormat.MP4 || format == ContainerFormat.MATROSKA
                         || format == ContainerFormat.MPEG_TS || format == ContainerFormat.OGG)
@@ -570,7 +578,7 @@ public final class Mp4Remuxer {
      * @return the header the output muxer writes before the media data
      */
     private static byte[] plan(Mp4Demuxer demuxer, List<Copy> copies, Mp4MuxerOptions options, MediaTags tags,
-                               RemuxOptions remuxOptions) {
+                               RemuxOptions remuxOptions) throws IOException, InterruptedException {
         var planner = Mp4Muxer.planner(options);
         for (var copy : copies) {
             planner.addTrack(copy.output);
@@ -632,7 +640,8 @@ public final class Mp4Remuxer {
      * sample description depends on sample bytes and the layout cannot be planned
      */
     private static byte[] planByReading(MediaSource input, ContainerFormat format, RemuxOptions options,
-                                        Mp4MuxerOptions muxerOptions, MediaTags tags) {
+                                        Mp4MuxerOptions muxerOptions, MediaTags tags) throws IOException,
+            InterruptedException {
         try (var demuxer = open(input, format, options)) {
             var copies = prepare(demuxer, options, format);
             if (!plannable(copies, format, options.brand())) {
@@ -648,8 +657,10 @@ public final class Mp4Remuxer {
                 if (newTrack != null) {
                     planner.changeTrack(packet.trackId(), newTrack);
                 } else {
-                    packet.sideData().newCodecConfig().ifPresent(config -> planner.changeCodecConfig(packet.trackId(),
-                            config));
+                    var config = packet.sideData().newCodecConfig().orElse(null);
+                    if (config != null) {
+                        planner.changeCodecConfig(packet.trackId(), config);
+                    }
                 }
                 planner.planSample(packet.trackId(), packet.size(), packet.pts(), packet.dts(), packet.duration(),
                         packet.keyframe());
@@ -718,7 +729,7 @@ public final class Mp4Remuxer {
      * @return the number of packets copied
      */
     private static long copyPackets(Demuxer demuxer, Mp4Muxer muxer, List<Copy> copies, RemuxOptions options,
-                                    ContainerFormat format) {
+                                    ContainerFormat format) throws IOException, InterruptedException {
         if (demuxer instanceof Mp4Demuxer indexed && !options.keepsEncryption()) {
             return copySamples(indexed, muxer, copies);
         }
@@ -778,7 +789,8 @@ public final class Mp4Remuxer {
      * @param copies the selected tracks
      * @return the number of samples written
      */
-    private static long copySamples(Mp4Demuxer demuxer, Mp4Muxer muxer, List<Copy> copies) {
+    private static long copySamples(Mp4Demuxer demuxer, Mp4Muxer muxer, List<Copy> copies) throws IOException,
+            InterruptedException {
         var count = 0L;
         var sample = new Mp4Demuxer.SampleInfo();
         while (demuxer.readSample(sample)) {
@@ -801,6 +813,37 @@ public final class Mp4Remuxer {
     }
 
     /**
+     * Plans the copy of a track met for the first time while reading.
+     */
+    @FunctionalInterface
+    private interface LatePlanner {
+        /**
+         * Plans the copy of a track.
+         *
+         * @param trackId the input track identifier
+         * @return the plan, or {@code null} when the track is not copied
+         * @throws IOException if writing the output fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         */
+        Copy plan(int trackId) throws IOException, InterruptedException;
+    }
+
+    /**
+     * Receives the repaired packets of a transfer.
+     */
+    @FunctionalInterface
+    private interface PacketSink {
+        /**
+         * Receives a packet.
+         *
+         * @param packet the packet, with its output track identifier
+         * @throws IOException if writing the output fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         */
+        void accept(Packet packet) throws IOException, InterruptedException;
+    }
+
+    /**
      * Reads the packets of the selected tracks, repairs their timing, and hands them to a sink
      * with their output track identifiers.
      *
@@ -811,14 +854,15 @@ public final class Mp4Remuxer {
      * @param sink receives the repaired packets
      * @return the number of packets handed over
      */
-    private static long transfer(Demuxer demuxer, List<Copy> copies, IntFunction<Copy> late, Consumer<Packet> sink) {
+    private static long transfer(Demuxer demuxer, List<Copy> copies, LatePlanner late, PacketSink sink)
+            throws IOException, InterruptedException {
         var count = 0L;
         var met = new HashSet<Integer>();
         Packet packet;
         while ((packet = demuxer.read()) != null) {
             var copy = find(copies, packet.trackId());
             if (copy == null && late != null && met.add(packet.trackId())) {
-                copy = late.apply(packet.trackId());
+                copy = late.plan(packet.trackId());
             }
             if (copy == null) {
                 continue;

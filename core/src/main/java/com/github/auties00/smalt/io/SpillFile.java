@@ -1,12 +1,13 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -136,9 +137,9 @@ final class SpillFile implements AutoCloseable {
      * @param directory the directory the file is created in
      * @param slotSize  the size of one slot in bytes; a positive multiple of 16
      * @return the spill file
-     * @throws MediaException.Io if the file cannot be created or protected
+     * @throws IOException if the file cannot be created or protected
      */
-    static SpillFile create(Path directory, int slotSize) {
+    static SpillFile create(Path directory, int slotSize) throws IOException {
         return create(directory, slotSize, true);
     }
 
@@ -151,9 +152,9 @@ final class SpillFile implements AutoCloseable {
      * @param unlink    whether the name is removed right after the file is opened on a POSIX file
      *                  system; ignored on Windows, where the file is deleted on close
      * @return the spill file
-     * @throws MediaException.Io if the file cannot be created or protected
+     * @throws IOException if the file cannot be created or protected
      */
-    static SpillFile create(Path directory, int slotSize, boolean unlink) {
+    static SpillFile create(Path directory, int slotSize, boolean unlink) throws IOException {
         var path = directory.resolve("smalt-" + HexFormat.of().formatHex(randomBytes(16)) + ".spill");
         var views = FileSystems.getDefault().supportedFileAttributeViews();
         FileChannel channel = null;
@@ -184,11 +185,7 @@ final class SpillFile implements AutoCloseable {
             } catch (IOException deleteFailure) {
                 exception.addSuppressed(deleteFailure);
             }
-            throw switch (exception) {
-                case IOException io -> new MediaException.Io("cannot create a spill file in " + directory, io);
-                case RuntimeException runtime -> runtime;
-                default -> new IllegalStateException(exception);
-            };
+            throw exception;
         }
     }
 
@@ -281,9 +278,10 @@ final class SpillFile implements AutoCloseable {
      * @param chunk  the index of the chunk in the stream, from which the counter is derived
      * @param data   the chunk bytes
      * @param length the number of bytes to write, at most the slot size
-     * @throws MediaException.Io if the write fails
+     * @throws IOException if the write fails
+     * @throws InterruptedException if the thread is interrupted during the write, which closes the file
      */
-    void write(long slot, long chunk, byte[] data, int length) {
+    void write(long slot, long chunk, byte[] data, int length) throws IOException, InterruptedException {
         crypt(chunk, 0, data, 0, scratch, length);
         var buffer = ByteBuffer.wrap(scratch, 0, length);
         var position = slot * slotSize;
@@ -291,8 +289,8 @@ final class SpillFile implements AutoCloseable {
             while (buffer.hasRemaining()) {
                 position += channel.write(buffer, position);
             }
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot write the spill file", exception);
+        } catch (ClosedByInterruptException exception) {
+            throw Interrupts.of(exception, "interrupted while writing the spill file, which is now closed");
         }
     }
 
@@ -305,21 +303,23 @@ final class SpillFile implements AutoCloseable {
      * @param target the destination array
      * @param offset the index in {@code target} of the first byte written
      * @param length the number of bytes to read; the range lies inside the written chunk
-     * @throws MediaException.Io if the read fails or the file is shorter than the slot
+     * @throws IOException if the read fails or the file is shorter than the slot
+     * @throws InterruptedException if the thread is interrupted during the read, which closes the file
      */
-    void read(long slot, long chunk, int within, byte[] target, int offset, int length) {
+    void read(long slot, long chunk, int within, byte[] target, int offset, int length)
+            throws IOException, InterruptedException {
         var buffer = ByteBuffer.wrap(target, offset, length);
         var position = slot * slotSize + within;
         try {
             while (buffer.hasRemaining()) {
                 var read = channel.read(buffer, position);
                 if (read < 0) {
-                    throw new IOException("the spill file ends inside slot " + slot);
+                    throw new EOFException("the spill file ends inside slot " + slot);
                 }
                 position += read;
             }
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot read the spill file", exception);
+        } catch (ClosedByInterruptException exception) {
+            throw Interrupts.of(exception, "interrupted while reading the spill file, which is now closed");
         }
         crypt(chunk, within, target, offset, target, length);
     }
@@ -363,15 +363,14 @@ final class SpillFile implements AutoCloseable {
     /**
      * Closes the file, which deletes it on Windows; on POSIX its name is already gone.
      *
-     * @throws MediaException.Io if closing or deleting fails
+     * @throws IOException if closing or deleting fails
      */
     @Override
-    public void close() {
+    public void close() throws IOException {
         try {
             channel.close();
+        } finally {
             Files.deleteIfExists(path);
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot close the spill file", exception);
         }
     }
 }

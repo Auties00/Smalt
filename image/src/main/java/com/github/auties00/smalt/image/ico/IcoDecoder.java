@@ -20,6 +20,7 @@ import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -80,11 +81,12 @@ public final class IcoDecoder {
      *
      * @param source the input, read from offset zero
      * @return the summary; {@link ImageInfo#frameCount()} is the number of entries
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         var entries = entries(source);
         var entry = entries.get(choose(entries, 0, 0));
         return info(entry, entries.size());
@@ -97,10 +99,11 @@ public final class IcoDecoder {
      * @return the entries, in directory order, at least one
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #entries(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<IcoEntry> entries(MediaSource source) throws MediaException {
+    public static List<IcoEntry> entries(MediaSource source) throws IOException, MediaException, InterruptedException {
         return entries(source, ImageDecoderOptions.defaults());
     }
 
@@ -111,14 +114,16 @@ public final class IcoDecoder {
      * @param source the input, read from offset zero
      * @param options the limits; the other options are ignored
      * @return the entries, in directory order, at least one
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<IcoEntry> entries(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static List<IcoEntry> entries(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.malformed(WHAT, () -> Directory.read(source, options.limits()).entries());
+        return Guards.reading(WHAT, () -> Directory.read(source, options.limits()).entries());
     }
 
     /**
@@ -129,10 +134,11 @@ public final class IcoDecoder {
      * @throws MediaException.Malformed if the file or the entry is invalid
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
      * @throws MediaException.LimitExceeded if the entry exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -146,15 +152,17 @@ public final class IcoDecoder {
      * (for PNG entries)
      * @return the decoded entry
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or the entry is invalid
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
      * @throws MediaException.LimitExceeded if the entry exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return ImageRegions.decode(options, () -> probe(source), whole -> Guards.malformed(WHAT, () -> {
+        return ImageRegions.decode(options, () -> probe(source), whole -> Guards.reading(WHAT, () -> {
             var directory = Directory.read(source, whole.limits());
             var index = choose(directory.entries(), whole.minWidth(), whole.minHeight());
             return directory.decode(index, whole.toBuilder().fullSize().build());
@@ -169,20 +177,21 @@ public final class IcoDecoder {
      * @param options the limits, the region (cut out of the whole entry) and the bit depth choice (for PNG
      * entries); the size hint is ignored
      * @return the decoded entry
-     * @throws IndexOutOfBoundsException if {@code index} is out of range
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IndexOutOfBoundsException if {@code index} is out of range
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or the entry is invalid
      * @throws MediaException.Unsupported if the entry uses a feature its decoder lacks
      * @throws MediaException.LimitExceeded if the entry exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(MediaSource source, int index, ImageDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        var directory = Guards.malformed(WHAT, () -> Directory.read(source, options.limits()));
+        var directory = Guards.reading(WHAT, () -> Directory.read(source, options.limits()));
         Objects.checkIndex(index, directory.entries().size());
-        return ImageRegions.decode(options, null, whole -> Guards.malformed(WHAT,
+        return ImageRegions.decode(options, null, whole -> Guards.reading(WHAT,
                 () -> directory.decode(index, whole)));
     }
 
@@ -197,18 +206,20 @@ public final class IcoDecoder {
      * every entry; an entry that the region does not lie inside raises {@link IllegalArgumentException} when
      * it is read
      * @return the page reader
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var region = options.region();
         if (region.isPresent()) {
             return ImageRegions.cropPages(openPages(source, options.toBuilder().wholeImage().build()), region.get());
         }
-        var directory = Guards.malformed(WHAT, () -> Directory.read(source, options.limits()));
+        var directory = Guards.reading(WHAT, () -> Directory.read(source, options.limits()));
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
             @Override
@@ -222,9 +233,9 @@ public final class IcoDecoder {
             }
 
             @Override
-            public DecodedImage read(int index) {
+            public DecodedImage read(int index) throws IOException, InterruptedException {
                 Objects.checkIndex(index, pageCount());
-                return Guards.malformed(WHAT, () -> directory.decode(index, full));
+                return Guards.reading(WHAT, () -> directory.decode(index, full));
             }
         };
     }
@@ -239,10 +250,11 @@ public final class IcoDecoder {
      * @return the page reader
      * @throws MediaException.Malformed if the directory is invalid
      * @throws MediaException.LimitExceeded if the entry count exceeds the default frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source) throws MediaException {
+    public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -326,10 +338,12 @@ public final class IcoDecoder {
          * @param source the input
          * @param limits the resource bounds the directory is checked against
          * @return the directory
+         * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the directory is invalid
          * @throws MediaException.LimitExceeded if the entry count exceeds the frame limit
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        static Directory read(MediaSource source, MediaLimits limits) {
+        static Directory read(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
             var header = new byte[6];
             if (SourceBytes.readAvailable(source, 0, header, 0, 6) < 6 || header[0] != 0 || header[1] != 0
                     || (header[2] != 1 && header[2] != 2) || header[3] != 0) {
@@ -403,9 +417,11 @@ public final class IcoDecoder {
          * @param index the entry index
          * @param options the decoding options, without size hint
          * @return the decoded entry
+         * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the entry is invalid
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        DecodedImage decode(int index, ImageDecoderOptions options) {
+        DecodedImage decode(int index, ImageDecoderOptions options) throws IOException, InterruptedException {
             LimitChecks.checkAllocation(limits, sizes[index]);
             var bytes = new byte[(int) sizes[index]];
             var read = SourceBytes.readAvailable(source, offsets[index], bytes, 0, bytes.length);
@@ -430,9 +446,12 @@ public final class IcoDecoder {
          * @param dib the bitmap header and data
          * @param options the decoding options
          * @return the decoded entry
+         * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the bitmap is invalid
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        private DecodedImage decodeBitmap(byte[] dib, ImageDecoderOptions options) {
+        private DecodedImage decodeBitmap(byte[] dib, ImageDecoderOptions options) throws IOException,
+                InterruptedException {
             if (dib.length < 16) {
                 throw new MediaException.Malformed("truncated icon bitmap");
             }

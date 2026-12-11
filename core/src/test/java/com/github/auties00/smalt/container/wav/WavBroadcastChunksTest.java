@@ -8,6 +8,7 @@ import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,13 +38,17 @@ class WavBroadcastChunksTest {
         return Fixtures.read(Fixtures.tone("wav", 440, 48000, 1, 0.2, List.of("-c:a", "pcm_s16le")));
     }
 
-    private static byte[] mux(byte[] file, MediaTags tags) {
+    private static byte[] mux(byte[] file, MediaTags tags) throws IOException, InterruptedException {
         var source = MuxSupport.demux(file);
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {
-            source.tracks().forEach(muxer::addTrack);
+            for (var element : source.tracks()) {
+                muxer.addTrack(element);
+            }
             muxer.setTags(tags);
-            source.order().forEach(muxer::writePacket);
+            for (var element : source.order()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -166,7 +171,7 @@ class WavBroadcastChunksTest {
 
     @Test
     @DisplayName("reads the chunks into their keys, in the demuxer and the tag editor")
-    void read() {
+    void read() throws IOException, InterruptedException {
         var file = tagged();
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             for (var entry : EXPECTED.entrySet()) {
@@ -181,7 +186,7 @@ class WavBroadcastChunksTest {
 
     @Test
     @DisplayName("writes the chunks back byte for byte through the muxer and the tag editor")
-    void write() {
+    void write() throws IOException, InterruptedException {
         var tags = TagEditor.read(MediaSource.of(tagged()));
         var muxed = mux(plain(), tags);
         var edited = TagEditor.write(plain(), tags, TagWriteOptions.defaults());
@@ -205,7 +210,7 @@ class WavBroadcastChunksTest {
 
     @Test
     @DisplayName("writes acid fields that exiftool reads")
-    void exiftool() {
+    void exiftool() throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.EXIFTOOL);
         var tags = MediaTags.builder().add("acid:flags", "2").add("acid:root_note", "60").add("acid:beats", "32")
                 .add("acid:meter", "3/4").add("acid:tempo", "128.5").build();
@@ -221,7 +226,7 @@ class WavBroadcastChunksTest {
 
     @Test
     @DisplayName("keeps a DISP chunk of another clipboard format, drops dbmd segments with a wrong checksum")
-    void foreign() {
+    void foreign() throws IOException, InterruptedException {
         var picture = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN).putInt(8).putInt(0x01020304).putInt(5)
                 .array();
         var badDbmd = dbmd();

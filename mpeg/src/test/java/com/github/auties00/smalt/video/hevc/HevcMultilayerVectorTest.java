@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
@@ -106,10 +107,10 @@ class HevcMultilayerVectorTest {
     }
 
     /** Decodes a stream fed one NAL unit per packet, copying each frame, whose samples the decoder recycles. */
-    static List<VideoFrame> decode(byte[] stream, HevcDecoderOptions options) {
+    static List<VideoFrame> decode(byte[] stream, HevcDecoderOptions options) throws Exception {
         var frames = new ArrayList<VideoFrame>();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(snapshot(frame.picture()), frame.pts(),
+            Throwing.Consumer<VideoFrame> sink = frame -> frames.add(new VideoFrame(snapshot(frame.picture()), frame.pts(),
                     frame.duration(), frame.keyframe(), frame.sideData()));
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
                 Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
@@ -186,7 +187,7 @@ class HevcMultilayerVectorTest {
     @ParameterizedTest(name = "{0} on {1} threads")
     @MethodSource("layersOnThreads")
     @DisplayName("decodes each layer like the SHM reference decoder, with the output layer set that outputs it")
-    void shm(Layer vector, int threads) {
+    void shm(Layer vector, int threads) throws Exception {
         var stream = stream(vector.name());
         assertEquals(vector.streamSha256(), sha256(stream), vector + " stream");
         var frames = decode(stream, options(threads).outputLayerSet(vector.layer()).alpha(false).build()).stream()
@@ -203,7 +204,7 @@ class HevcMultilayerVectorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"shvc-2x-ld", "shvc-1.5x-ra", "shvc-snr-8-10", "mvhevc-ld", "alpha-ld"})
     @DisplayName("the last output layer set is the second of a two-layer stream; the default decodes the base layer")
-    void outputLayerSets(String name) {
+    void outputLayerSets(String name) throws Exception {
         var stream = stream(name);
         var last = decode(stream, options(1).lastOutputLayerSet().alpha(false).build());
         var second = decode(stream, options(1).outputLayerSet(1).alpha(false).build());
@@ -229,7 +230,7 @@ class HevcMultilayerVectorTest {
     class AvcBase {
         private static final String NAME = "shvc-avcbase-2x-ld";
 
-        static List<byte[]> avcPictures() {
+        static List<byte[]> avcPictures() throws Exception {
             var base = layer(NAME, 0);
             byte[] avc;
             try (var input = HevcMultilayerVectorTest.class.getResourceAsStream("multilayer/" + NAME + ".264")) {
@@ -241,7 +242,7 @@ class HevcMultilayerVectorTest {
             var pictures = new ArrayList<byte[]>();
             var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).build();
             try (var decoder = new H264Decoder(track)) {
-                Consumer<VideoFrame> sink = frame -> pictures.add(HevcTestStreams.raw(frame.picture()));
+                Throwing.Consumer<VideoFrame> sink = frame -> pictures.add(HevcTestStreams.raw(frame.picture()));
                 for (var nal : HevcTestStreams.splitAnnexB(avc)) {
                     Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
                 }
@@ -257,7 +258,7 @@ class HevcMultilayerVectorTest {
         @ParameterizedTest(name = "on {0} threads")
         @ValueSource(ints = {1, 4})
         @DisplayName("decodes the enhancement layer over the pictures of an AVC stream like SHM")
-        void enhancement(int threads) {
+        void enhancement(int threads) throws Exception {
             var pictures = avcPictures();
             var expected = layer(NAME, 1);
             var stream = stream(NAME);
@@ -313,7 +314,7 @@ class HevcMultilayerVectorTest {
     class InMp4 {
         /** Muxes a multi-layer stream to MP4: the parameter sets of every layer in the configuration, one sample per
          * access unit. */
-        static byte[] mp4(byte[] stream, int width, int height) {
+        static byte[] mp4(byte[] stream, int width, int height) throws IOException, InterruptedException {
             var sets = new ArrayList<byte[]>();
             var units = new ArrayList<List<byte[]>>();
             var current = new ArrayList<byte[]>();
@@ -352,7 +353,7 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("a multiview stream muxed with an lhvC record decodes both views, as ffmpeg decodes them")
-        void multiview() throws IOException {
+        void multiview() throws Exception {
             var file = mp4(stream("mvhevc-ld"), 128, 96);
             assertTrue(new String(file, StandardCharsets.ISO_8859_1).contains("lhvC"), "the sample entry has lhvC");
             var byLayer = new java.util.TreeMap<Integer, List<String>>();
@@ -360,7 +361,7 @@ class HevcMultilayerVectorTest {
                 var track = (VideoTrack) demuxer.tracks().getFirst();
                 var options = options(1).outputLayerSet(1).build();
                 try (var decoder = new HevcDecoder(track, options)) {
-                    Consumer<VideoFrame> sink = frame -> byLayer.computeIfAbsent(layerOf(frame), _ -> new ArrayList<>())
+                    Throwing.Consumer<VideoFrame> sink = frame -> byLayer.computeIfAbsent(layerOf(frame), _ -> new ArrayList<>())
                             .add(md5(HevcTestStreams.raw(frame.picture())));
                     Packet packet;
                     while ((packet = demuxer.read()) != null) {
@@ -390,14 +391,14 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("an alpha layer muxed with an lhvC record is attached to the frames of the MP4 track")
-        void alpha() {
+        void alpha() throws Exception {
             var file = mp4(stream("alpha-ld"), 128, 96);
             var frames = new ArrayList<Boolean>();
             var colors = new ArrayList<String>();
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                 var track = (VideoTrack) demuxer.tracks().getFirst();
                 try (var decoder = new HevcDecoder(track)) {
-                    Consumer<VideoFrame> sink = frame -> {
+                    Throwing.Consumer<VideoFrame> sink = frame -> {
                         frames.add(frame.picture().hasAlpha());
                         colors.add(md5(HevcTestStreams.raw(frame.picture())));
                     };
@@ -418,7 +419,7 @@ class HevcMultilayerVectorTest {
     class Multiview {
         @Test
         @DisplayName("outputs the two views of each access unit in layer order, naming their layers and views")
-        void views() {
+        void views() throws Exception {
             var frames = decode(stream("mvhevc-ld"), options(1).outputLayerSet(1).build());
             assertEquals(12, frames.size());
             for (var i = 0; i < frames.size(); i++) {
@@ -436,7 +437,7 @@ class HevcMultilayerVectorTest {
     class Alpha {
         @Test
         @DisplayName("outputs the alpha layer as a picture of its own when alpha attachment is off")
-        void separate() {
+        void separate() throws Exception {
             var frames = decode(stream("alpha-ld"), options(1).outputLayerSet(1).alpha(false).build());
             var alpha = frames.stream().filter(frame -> layerOf(frame) == 1).toList();
             assertEquals(6, alpha.size());
@@ -449,7 +450,7 @@ class HevcMultilayerVectorTest {
         @ParameterizedTest(name = "on {0} threads")
         @ValueSource(ints = {1, 4})
         @DisplayName("attaches the alpha layer to the primary pictures, mapped through the alpha channel information")
-        void attached(int threads) {
+        void attached(int threads) throws Exception {
             var stream = stream("alpha-ld");
             var lumas = decode(stream, options(1).outputLayerSet(1).alpha(false).build()).stream()
                     .filter(frame -> layerOf(frame) == 1).map(VideoFrame::picture).toList();
@@ -478,7 +479,7 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("decodes the primary layer alone when alpha attachment is off")
-        void off() {
+        void off() throws Exception {
             var frames = decode(stream("alpha-ld"), options(1).alpha(false).build());
             assertEquals(6, frames.size());
             for (var frame : frames) {
@@ -487,7 +488,7 @@ class HevcMultilayerVectorTest {
         }
 
         /** The alpha samples of the alpha layer decoded as frames of its own, one array per access unit. */
-        private static List<byte[]> alphaLumas(byte[] stream) {
+        private static List<byte[]> alphaLumas(byte[] stream) throws Exception {
             var result = new ArrayList<byte[]>();
             for (var frame : decode(stream, options(1).outputLayerSet(1).alpha(false).build())) {
                 if (layerOf(frame) == 1) {
@@ -580,7 +581,7 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("increments and clips the alpha samples as the alpha channel information says (clip type 1)")
-        void incrementAndClip() {
+        void incrementAndClip() throws Exception {
             var stream = withAlphaInfo(stream("alpha-ld"), 0, 0, 128, true, true, true);
             var lumas = alphaLumas(stream);
             var frames = decode(stream, options(1).build());
@@ -601,7 +602,7 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("an opaque value below the transparent value inverts the alpha")
-        void inverted() {
+        void inverted() throws Exception {
             var stream = withAlphaInfo(stream("alpha-ld"), 0, 235, 16, false, false, false);
             var lumas = alphaLumas(stream);
             var frames = decode(stream, options(1).build());
@@ -620,7 +621,7 @@ class HevcMultilayerVectorTest {
         @ParameterizedTest(name = "on {0} threads")
         @ValueSource(ints = {1, 4})
         @DisplayName("color premultiplied by the alpha is divided back into straight-alpha RGBA frames")
-        void premultiplied(int threads) {
+        void premultiplied(int threads) throws Exception {
             var straight = decode(withAlphaInfo(stream("alpha-ld"), 0, 16, 235, false, false, false),
                     options(threads).build());
             var frames = decode(withAlphaInfo(stream("alpha-ld"), 1, 16, 235, false, false, false),
@@ -654,7 +655,7 @@ class HevcMultilayerVectorTest {
 
         @Test
         @DisplayName("an access unit without its alpha picture keeps the alpha of the one before")
-        void persistence() {
+        void persistence() throws Exception {
             var units = new ArrayList<>(HevcTestStreams.splitAnnexB(stream("alpha-ld")));
             var last = -1;
             for (var i = 0; i < units.size(); i++) {
@@ -722,7 +723,7 @@ class HevcMultilayerVectorTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("names")
         @DisplayName("a stream without the base layer or without its video parameter set outputs only intact pictures")
-        void incomplete(String name) {
+        void incomplete(String name) throws Exception {
             var units = HevcTestStreams.splitAnnexB(stream(name));
             var withoutBase = units.stream().filter(unit -> header(unit, 1) != 0 || header(unit, 0) == 32).toList();
             var withoutVps = units.stream().filter(unit -> header(unit, 0) != 32).toList();
@@ -743,7 +744,7 @@ class HevcMultilayerVectorTest {
         @ParameterizedTest(name = "on {0} threads")
         @ValueSource(ints = {1, 4})
         @DisplayName("a multiview stream followed by a single layer stream outputs every picture of both")
-        void spliced(int threads) throws IOException {
+        void spliced(int threads) throws Exception {
             byte[] single;
             try (var input = HevcMultilayerVectorTest.class.getResourceAsStream("hash/md5-420-8bit.hevc")) {
                 single = input.readAllBytes();
@@ -789,11 +790,11 @@ class HevcMultilayerVectorTest {
             return joined;
         }
 
-        private static List<VideoFrame> attempt(byte[] data, int threads) {
+        private static List<VideoFrame> attempt(byte[] data, int threads) throws Exception {
             var frames = new ArrayList<VideoFrame>();
             var options = HevcDecoderOptions.builder().threads(threads).lastOutputLayerSet().build();
             try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-                Consumer<VideoFrame> sink = frames::add;
+                Throwing.Consumer<VideoFrame> sink = frames::add;
                 for (var nal : HevcTestStreams.splitAnnexB(data)) {
                     try {
                         Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);

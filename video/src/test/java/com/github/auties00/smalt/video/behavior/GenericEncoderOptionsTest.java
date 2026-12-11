@@ -131,7 +131,8 @@ class GenericEncoderOptionsTest {
         }
     }
 
-    private static Encoded encode(Codec codec, VideoEncoderOptions options, List<? extends Picture> pictures) {
+    private static Encoded encode(Codec codec, VideoEncoderOptions options, List<? extends Picture> pictures)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = VideoEncoders.create(codec, options)) {
             for (var index = 0; index < pictures.size(); index++) {
@@ -146,11 +147,13 @@ class GenericEncoderOptionsTest {
     }
 
     /** Writes a stream to a Matroska file. */
-    private static Path write(String name, Encoded stream) throws IOException {
+    private static Path write(String name, Encoded stream) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var file = Scratch.directory("video-generic-options").resolve(name + ".mkv");
@@ -196,7 +199,7 @@ class GenericEncoderOptionsTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("chromaCases")
     @DisplayName("a stream codes the requested chroma format, which ffmpeg decodes close to the source")
-    void chromaFormat(Codec codec, ChromaFormat chroma) throws IOException {
+    void chromaFormat(Codec codec, ChromaFormat chroma) throws Exception {
         // monochrome is coded from 4:2:0 pictures, whose chroma the encoder drops
         var input = chroma == ChromaFormat.MONOCHROME ? ChromaFormat.YUV420 : chroma;
         var raw = sourceRaw(pixelFormat(input));
@@ -220,7 +223,7 @@ class GenericEncoderOptionsTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"VP9", "AV1"})
     @DisplayName("a higher quality codes finer and larger, whatever the bitrate")
-    void quality(Codec codec) throws IOException {
+    void quality(Codec codec) throws Exception {
         var input = ChromaFormat.YUV420;
         var format = pixelFormat(input);
         var expected = sourceRaw(format);
@@ -257,7 +260,8 @@ class GenericEncoderOptionsTest {
     }
 
     /** Writes the transparent synthetic clip with {@link VideoWriter}, alpha coded by the codec. */
-    private static Path writeAlpha(String name, Codec codec, OutputContainer container, boolean alpha) {
+    private static Path writeAlpha(String name, Codec codec, OutputContainer container, boolean alpha)
+            throws IOException, InterruptedException {
         var file = Scratch.directory("video-generic-options").resolve(name + "." + container.extension());
         try (var sink = MediaSink.of(file);
              var writer = VideoWriter.open(sink, container, VideoWriterOptions.builder().codec(codec).alpha(alpha)
@@ -272,7 +276,7 @@ class GenericEncoderOptionsTest {
 
     @Test
     @DisplayName("a file without an alpha stream takes alpha only from a codec that codes it in band")
-    void writerRejections() {
+    void writerRejections() throws IOException {
         var options = VideoWriterOptions.builder().alpha(true).frameRate(RATE);
         assertThrows(IllegalArgumentException.class, () -> VideoWriter.open(MediaSink.memory(), OutputContainer.MOV,
                 options.build()));
@@ -286,7 +290,7 @@ class GenericEncoderOptionsTest {
 
     @Test
     @DisplayName("a transcode to a chroma format codes that format when the codec codes it")
-    void transcodeChromaFormat() {
+    void transcodeChromaFormat() throws Exception {
         var input = writeAlpha("vp9-alpha-source-flatten", Codec.VP9, OutputContainer.WEBM, true);
         var output = Scratch.directory("video-generic-options").resolve("vp9-to-vp9-444.webm");
         Transcoder.transcode(input, output, TranscodeOptions.builder().container(OutputContainer.WEBM)

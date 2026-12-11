@@ -692,9 +692,9 @@ final class CameraSession implements CameraCaptureSession {
          * @param sample the {@code IMFSample}
          * @param converter the converter of the sample's media type
          * @param out the picture receiving the frame
-         * @throws CaptureException if the sample cannot be read
-         * @throws MediaException if a Motion-JPEG sample cannot be decoded
          * @throws IndexOutOfBoundsException if the buffer is smaller than its media type requires
+         * @throws MediaException if a Motion-JPEG sample cannot be decoded
+         * @throws CaptureException if the sample cannot be read
          */
         void convert(MemorySegment sample, CameraConverter converter, YuvPicture out) {
             Com.check(Com.call(sample, MediaFoundation.SAMPLE_GET_BUFFER_COUNT, count), "IMFSample::GetBufferCount");

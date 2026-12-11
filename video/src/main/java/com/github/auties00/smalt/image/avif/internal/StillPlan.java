@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifStills;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -90,11 +91,14 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * @param item the item, a coded item or a grid of coded items (see {@link #isCoded})
      * @param limits the bounds of the grid payloads
      * @return the plan
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the items are inconsistent
      * @throws MediaException.Unsupported if the item is not AV1-coded or carries an essential
      * property this decoder does not implement
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static StillPlan of(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    static StillPlan of(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
+            InterruptedException {
         requireSupported(item);
         HeifGrid grid = null;
         List<HeifItem> tiles;

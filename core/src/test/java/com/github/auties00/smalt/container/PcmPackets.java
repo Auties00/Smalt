@@ -17,7 +17,7 @@ import java.util.List;
 /** A PCM track and its packets, encoded from a tone with {@link PcmEncoder}. */
 public record PcmPackets(AudioTrack track, List<Packet> packets) {
     /** Encodes {@code frames} frames of a sine tone per channel. */
-    public static PcmPackets tone(Codec codec, int sampleRate, ChannelLayout layout, int frames) {
+    public static PcmPackets tone(Codec codec, int sampleRate, ChannelLayout layout, int frames) throws Exception {
         var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, sampleRate, layout).toBuilder().framesPerPacket(1000)
                 .build());
         var planes = new float[layout.channels()][frames];

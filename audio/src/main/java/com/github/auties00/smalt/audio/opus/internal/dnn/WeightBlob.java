@@ -4,7 +4,6 @@ package com.github.auties00.smalt.audio.opus.internal.dnn;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -95,18 +94,18 @@ final class WeightBlob {
      *
      * @param resource the resource name
      * @return the parsed blob
-     * @throws IllegalStateException if the resource is missing or malformed
+     * @throws InternalError if the resource bundled with this module is missing or unreadable
      */
     static WeightBlob load(String resource) {
         try (InputStream raw = WeightBlob.class.getResourceAsStream(resource)) {
             if (raw == null) {
-                throw new IllegalStateException("missing Opus DNN model " + resource);
+                throw new InternalError("missing Opus DNN model " + resource);
             }
             try (var in = new GZIPInputStream(raw, 1 << 16)) {
                 return new WeightBlob(in.readAllBytes());
             }
         } catch (IOException exception) {
-            throw new UncheckedIOException("cannot read Opus DNN model " + resource, exception);
+            throw new InternalError("cannot read Opus DNN model " + resource, exception);
         }
     }
 

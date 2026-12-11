@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.ImageStreamInfo;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ class JxlDecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"grayscale", "patches", "cafe"})
         @DisplayName("routes conformance files to this decoder")
-        void registry(String name) {
+        void registry(String name) throws IOException, InterruptedException {
             var data = file(name);
             assertEquals(ImageFormat.JXL, Images.detect(MediaSource.of(data)).orElseThrow());
             assertTrue(Images.isDecodable(ImageFormat.JXL));
@@ -69,7 +70,7 @@ class JxlDecoderTest {
         })
         @DisplayName("describes the image from its headers")
         void probe(String name, int width, int height, boolean alpha, boolean animated, int frames,
-                   Orientation orientation, int bitDepth) {
+                   Orientation orientation, int bitDepth) throws IOException, InterruptedException {
             var data = file(name);
             var info = JxlDecoder.probe(MediaSource.of(data));
             assertEquals(width, info.width());
@@ -117,7 +118,7 @@ class JxlDecoderTest {
     class Decoding {
         @Test
         @DisplayName("returns 8-bit RGBA by default and 16-bit RGBA on request for deep images")
-        void depth() {
+        void depth() throws IOException, InterruptedException {
             var data = file("alpha_triangles");
             assertInstanceOf(RgbaPicture.class, JxlDecoder.decode(MediaSource.of(data)).picture());
             var deep = JxlDecoder.decode(MediaSource.of(data), ImageDecoderOptions.builder().highBitDepth(true)
@@ -130,7 +131,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("keeps the orientation, the color profile and the EXIF block")
-        void metadata() {
+        void metadata() throws IOException, InterruptedException {
             var sunset = JxlDecoder.decode(MediaSource.of(file("sunset_logo")));
             assertEquals(Orientation.TRANSVERSE, sunset.orientation());
             assertEquals(1386, sunset.picture().width());
@@ -141,7 +142,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("exposes the container's EXIF and the codestream's ICC profile as image metadata")
-        void imageMetadata() {
+        void imageMetadata() throws IOException, InterruptedException {
             var metadata = com.github.auties00.smalt.image.metadata.ImageMetadata.read(file("patches"));
             assertEquals(ImageFormat.JXL, metadata.format());
             assertTrue(metadata.exifBytes().isPresent());
@@ -150,7 +151,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("converts to sRGB on request")
-        void srgb() {
+        void srgb() throws IOException, InterruptedException {
             var image = JxlDecoder.decode(MediaSource.of(file("patches")),
                     ImageDecoderOptions.builder().convertToSrgb(true).build());
             assertEquals(1600, image.picture().width());
@@ -158,7 +159,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("returns every channel at full precision")
-        void floats() {
+        void floats() throws IOException, InterruptedException {
             var spot = JxlDecoder.decodeFloat(MediaSource.of(file("spot")));
             assertEquals(3, spot.colorChannels());
             assertEquals(3, spot.extraChannelTypes().size());
@@ -185,7 +186,7 @@ class JxlDecoderTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"animation_icos4d, 48, 0", "animation_newtons_cradle, 36, 0", "animation_spline, 60, 0"})
         @DisplayName("plays every displayed frame with its timing")
-        void frames(String name, int count, int loops) {
+        void frames(String name, int count, int loops) throws IOException, InterruptedException {
             try (var reader = Images.openAnimation(MediaSource.of(file(name)))) {
                 assertEquals(count, reader.frameCount());
                 assertEquals(loops, reader.loopCount());
@@ -204,7 +205,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("presents a still image as one frame")
-        void still() {
+        void still() throws IOException, InterruptedException {
             try (var reader = JxlDecoder.openAnimation(MediaSource.of(file("grayscale")))) {
                 assertEquals(1, reader.frameCount());
                 assertNotNull(reader.read());
@@ -218,13 +219,13 @@ class JxlDecoderTest {
     class Reconstruction {
         @Test
         @DisplayName("is empty for a file that did not recompress a JPEG")
-        void absent() {
+        void absent() throws IOException, InterruptedException {
             assertTrue(JxlDecoder.reconstructJpeg(MediaSource.of(file("grayscale"))).isEmpty());
         }
 
         @Test
         @DisplayName("gives a JPEG that Smalt decodes to the size of the JPEG XL image")
-        void decodable() {
+        void decodable() throws IOException, InterruptedException {
             var jpeg = JxlDecoder.reconstructJpeg(MediaSource.of(file("cafe"))).orElseThrow();
             var image = Images.decode(MediaSource.of(jpeg));
             assertEquals(ImageFormat.JPEG, image.format());
@@ -233,7 +234,7 @@ class JxlDecoderTest {
 
         @Test
         @DisplayName("gives back libjxl's 1x1 JPEG with Exif and XMP byte for byte")
-        void exifXmp() throws java.io.IOException {
+        void exifXmp() throws java.io.IOException, InterruptedException {
             // libjxl testdata: 1x1_exif_xmp.jxl is cjxl's lossless recompression of 1x1_exif_xmp.jpg
             var jxl = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector(
                     "jxl-testdata-1x1_exif_xmp.jxl"));
@@ -252,7 +253,7 @@ class JxlDecoderTest {
     class OptionsAndPlanes {
         @Test
         @DisplayName("reconstructJpeg(source, options) gives the file the one-argument form gives")
-        void reconstructWithOptions() {
+        void reconstructWithOptions() throws IOException, InterruptedException {
             var expected = JxlDecoder.reconstructJpeg(MediaSource.of(file("cafe"))).orElseThrow();
             var actual = JxlDecoder.reconstructJpeg(MediaSource.of(file("cafe")), ImageDecoderOptions.defaults());
             assertArrayEquals(expected, actual.orElseThrow());

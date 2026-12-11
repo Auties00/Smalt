@@ -380,9 +380,11 @@ final class Mp4TagFile implements TagFile {
      *
      * @param source the file to parse; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box structure is corrupt or {@code moov} is missing
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    Mp4TagFile(MediaSource source, MediaLimits limits) {
+    Mp4TagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -479,9 +481,11 @@ final class Mp4TagFile implements TagFile {
      *
      * @param box the offset, size and header size of the box
      * @return {@code true} when the box holds a packet, {@code false} when it does not parse as one
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the box is larger than the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean readXmpBox(long[] box) {
+    private boolean readXmpBox(long[] box) throws IOException, InterruptedException {
         var start = box[0] + box[2] + 16;
         try {
             xmp = XmpPacket.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
@@ -509,7 +513,7 @@ final class Mp4TagFile implements TagFile {
      * Collects the QuickTime timecode tracks (handler {@code tmcd}) and the timecode the first readable one gives,
      * as the demuxer reads it.
      */
-    private void findTimecodeTracks() {
+    private void findTimecodeTracks() throws IOException, InterruptedException {
         for (var trak : Mp4Boxes.children(moov, moovPayload(), moov.length, limits)) {
             if (!trak.type().equals("trak") || !handlerType(trak).equals(Mp4TimecodeTrack.TYPE)) {
                 continue;
@@ -586,7 +590,7 @@ final class Mp4TagFile implements TagFile {
      * @return the file offset and the size of the sample, or {@code null} when no fragment names the track, the
      * sample lies in a compressed box or its offset falls outside the file
      */
-    private long[] fragmentSample(long trackId) {
+    private long[] fragmentSample(long trackId) throws IOException, InterruptedException {
         var virtual = 0L;
         for (var index = 0; index < topLevel.size(); index++) {
             var box = topLevel.get(index);
@@ -773,9 +777,11 @@ final class Mp4TagFile implements TagFile {
      *
      * @param index the index of the box in {@link #topLevel}
      * @return the size
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a compressed box is not a gzip stream
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long virtualSize(int index) {
+    private long virtualSize(int index) throws IOException, InterruptedException {
         var box = topLevel.get(index);
         if (index == moovIndex) {
             return box[1] + movieSaved;
@@ -783,10 +789,14 @@ final class Mp4TagFile implements TagFile {
         if (!COMPRESSED_TYPES.contains(topLevelTypes.get(index))) {
             return box[1];
         }
-        return uncompressedSizes.computeIfAbsent(index, _ -> {
-            var payload = inflate(TagIo.read(source, box[0] + box[2], box[1] - box[2], limits)).length;
-            return payload + (payload + 8L > U32_MAX ? 16L : 8L);
-        });
+        var known = uncompressedSizes.get(index);
+        if (known != null) {
+            return known;
+        }
+        var payload = inflate(TagIo.read(source, box[0] + box[2], box[1] - box[2], limits)).length;
+        var size = payload + (payload + 8L > U32_MAX ? 16L : 8L);
+        uncompressedSizes.put(index, size);
+        return size;
     }
 
     /**
@@ -795,7 +805,7 @@ final class Mp4TagFile implements TagFile {
      * @param virtual the offset
      * @return the file offset, or {@code -1} when it falls inside a compressed box or past the last box
      */
-    private long realOffset(long virtual) {
+    private long realOffset(long virtual) throws IOException, InterruptedException {
         var position = 0L;
         for (var index = 0; index < topLevel.size(); index++) {
             var size = virtualSize(index);
@@ -1024,10 +1034,12 @@ final class Mp4TagFile implements TagFile {
      *
      * @param box the offset, size and header size of the compressed movie box
      * @return the {@code moov} box
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the payload is not a gzip stream or a chunk offset is out of range
      * @throws MediaException.LimitExceeded if the movie box is larger than the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] decompressMovie(long[] box) {
+    private byte[] decompressMovie(long[] box) throws IOException, InterruptedException {
         var payload = inflate(TagIo.read(source, box[0] + box[2], box[1] - box[2], limits));
         var wide = payload.length + 8L > U32_MAX;
         var header = wide ? 16 : 8;
@@ -1145,7 +1157,7 @@ final class Mp4TagFile implements TagFile {
      * @param opaque receives the opaque items
      * @return the tags
      */
-    private MediaTags decode(List<byte[]> opaque) {
+    private MediaTags decode(List<byte[]> opaque) throws IOException, InterruptedException {
         var builder = MediaTags.builder();
         var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
         var udta = Mp4Boxes.find(children, "udta");
@@ -1298,14 +1310,12 @@ final class Mp4TagFile implements TagFile {
      *
      * @return the chapters, empty when the file has no chapter track or it cannot be read
      */
-    private List<Chapter> trackChapters() {
+    private List<Chapter> trackChapters() throws IOException, InterruptedException {
         if (chapterTracks.isEmpty()) {
             return List.of();
         }
         try (var demuxer = Containers.openDemuxer(source)) {
             return demuxer.chapters();
-        } catch (MediaException.Io exception) {
-            throw exception;
         } catch (MediaException exception) {
             return List.of();
         }
@@ -1317,11 +1327,9 @@ final class Mp4TagFile implements TagFile {
      *
      * @return the duration in microseconds, or {@code -1} when unknown
      */
-    private long demuxedDuration() {
+    private long demuxedDuration() throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(source)) {
             return demuxer.durationMicros();
-        } catch (MediaException.Io exception) {
-            throw exception;
         } catch (MediaException exception) {
             return -1;
         }
@@ -1583,7 +1591,7 @@ final class Mp4TagFile implements TagFile {
      * @param chpl the box
      * @return the chapters, each ending where the next starts and the last at the movie end
      */
-    private List<Chapter> decodeChapters(Mp4Boxes.Box chpl) {
+    private List<Chapter> decodeChapters(Mp4Boxes.Box chpl) throws IOException, InterruptedException {
         var position = chpl.payload();
         var end = chpl.end();
         if (end - position < 5) {
@@ -1668,7 +1676,7 @@ final class Mp4TagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
         var rewrite = new Rewrite(newTags, options);
         var moovBox = topLevel.get(moovIndex);
         var slotStart = moovBox[0];
@@ -1801,12 +1809,15 @@ final class Mp4TagFile implements TagFile {
      * boxes uncompressed; {@code 0} for the boxes before it
      * @param neutralized the identifiers of the removed tracks that movie fragments name
      * @return the splices, each replacing a whole compressed fragment or a box inside a fragment
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a compressed fragment is not a gzip stream
      * @throws MediaException.Unsupported if a recompressed fragment outgrows the old one and precedes the movie box
      * or media data the movie box addresses, or a movie fragment is too large to correct
      * @throws MediaException.LimitExceeded if a decompressed fragment exceeds the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private List<Splice> fragmentSplices(int from, int to, long delta, Set<Long> neutralized) {
+    private List<Splice> fragmentSplices(int from, int to, long delta, Set<Long> neutralized) throws IOException,
+            InterruptedException {
         var result = new ArrayList<Splice>();
         var virtual = 0L;
         if (!neutralized.isEmpty()) {
@@ -2362,10 +2373,12 @@ final class Mp4TagFile implements TagFile {
          *
          * @param newTags the tags
          * @param options the write options
+         * @throws IOException if reading the source fails
          * @throws MediaException.Unsupported if an integer atom holds a value it cannot store, the timecode is no
          * time address the file's timecode track or video can count
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        Rewrite(MediaTags newTags, TagWriteOptions options) {
+        Rewrite(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
             this.keepOpaque = options.preserveUnknown();
             var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
             var fragmented = Mp4Boxes.find(children, "mvex") != null;
@@ -2559,16 +2572,16 @@ final class Mp4TagFile implements TagFile {
          *
          * @param text the tag value
          * @return the layout
+         * @throws IOException if reading the source fails
          * @throws MediaException.Unsupported if the value is no valid address at that rate, or there is no video
          * track with a frame rate and the address is not a drop-frame one
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        private Mp4TimecodeTrack timecodeLayout(String text) {
+        private Mp4TimecodeTrack timecodeLayout(String text) throws IOException, InterruptedException {
             Rational rate = null;
             try (var demuxer = Containers.openDemuxer(source)) {
                 var video = TimecodeTags.firstVideo(demuxer.tracks());
                 rate = video == null ? null : video.frameRate().orElse(null);
-            } catch (MediaException.Io exception) {
-                throw exception;
             } catch (MediaException exception) {
                 // a file the demuxer cannot read counts at no video rate
             }
@@ -2657,7 +2670,7 @@ final class Mp4TagFile implements TagFile {
          * @return the {@code mdat} of the new chapter and timecode samples, when there is one, and the new
          * {@code moov}
          */
-        byte[] build(long delta, long threshold) {
+        byte[] build(long delta, long threshold) throws IOException, InterruptedException {
             var children = Mp4Boxes.children(moov, moovPayload(), moov.length, limits);
             var lastTrak = -1;
             for (var index = 0; index < children.size(); index++) {
@@ -2723,7 +2736,7 @@ final class Mp4TagFile implements TagFile {
          * @param timescale the movie timescale
          * @return the box
          */
-        private byte[] timecodeTrak(Mp4Boxes.Box old, long timescale) {
+        private byte[] timecodeTrak(Mp4Boxes.Box old, long timescale) throws IOException, InterruptedException {
             var trak = timecodeTrack.trak(timecodeId, timescale, movieDuration(timescale), timecodeOffset,
                     timecodeOffset + Mp4TimecodeTrack.SAMPLE_SIZE > U32_MAX);
             if (old == null) {
@@ -2763,7 +2776,7 @@ final class Mp4TagFile implements TagFile {
          *
          * @param timescale the movie timescale
          */
-        private long movieDuration(long timescale) {
+        private long movieDuration(long timescale) throws IOException, InterruptedException {
             var units = movieDurationUnits();
             if (units > 0) {
                 return units;
@@ -3170,7 +3183,7 @@ final class Mp4TagFile implements TagFile {
      *
      * @return the identifiers
      */
-    private Set<Long> fragmentTracks() {
+    private Set<Long> fragmentTracks() throws IOException, InterruptedException {
         var ids = new HashSet<Long>();
         for (var index = 0; index < topLevel.size(); index++) {
             var box = topLevel.get(index);
@@ -3949,7 +3962,8 @@ final class Mp4TagFile implements TagFile {
         }
 
         @Override
-        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) {
+        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
+                InterruptedException {
             var position = start;
             var end = start + length;
             while (position < end) {
@@ -4018,7 +4032,8 @@ final class Mp4TagFile implements TagFile {
          * @param count the number of bytes
          * @param buffer the copy buffer
          */
-        private void copySpliced(MediaSource source, MediaSink sink, long from, long count, byte[] buffer) {
+        private void copySpliced(MediaSource source, MediaSink sink, long from, long count, byte[] buffer)
+                throws IOException, InterruptedException {
             var position = from;
             for (var splice : splices) {
                 if (splice.offset() < position || splice.offset() + splice.length() > from + count) {

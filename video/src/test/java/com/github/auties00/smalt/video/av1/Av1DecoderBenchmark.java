@@ -75,7 +75,7 @@ public class Av1DecoderBenchmark {
         }
     }
 
-    private int decodeAll() {
+    private int decodeAll() throws Exception {
         var count = new int[1];
         try (var decoder = new Av1Decoder(track)) {
             for (var packet : packets) {
@@ -87,26 +87,26 @@ public class Av1DecoderBenchmark {
 
     @Benchmark
     @Fork(value = 3, jvmArgsAppend = {"--add-modules", "jdk.incubator.vector", "-Xmx2g", "-Dsmalt.threads=1"})
-    public int singleThread() {
+    public int singleThread() throws Exception {
         return decodeAll();
     }
 
     @Benchmark
     @Fork(value = 3, jvmArgsAppend = {"--add-modules", "jdk.incubator.vector", "-Xmx2g"})
-    public int multiThread() {
+    public int multiThread() throws Exception {
         return decodeAll();
     }
 
     @Benchmark
     @Fork(value = 3, jvmArgsAppend = {"--add-modules", "jdk.incubator.vector", "-Xmx2g", "-Dsmalt.threads=1",
             "-Dsmalt.simd=false"})
-    public int singleThreadScalar() {
+    public int singleThreadScalar() throws Exception {
         return decodeAll();
     }
 
     @Benchmark
     @Fork(value = 3, jvmArgsAppend = {"--add-modules", "jdk.incubator.vector", "-Xmx2g", "-Dsmalt.simd=false"})
-    public int multiThreadScalar() {
+    public int multiThreadScalar() throws Exception {
         return decodeAll();
     }
 }

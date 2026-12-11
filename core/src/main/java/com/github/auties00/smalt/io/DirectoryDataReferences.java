@@ -45,7 +45,7 @@ record DirectoryDataReferences(Path root) implements DataReferenceResolver {
     }
 
     @Override
-    public Optional<MediaSource> resolve(DataReference reference) {
+    public Optional<MediaSource> resolve(DataReference reference) throws InterruptedException {
         var candidate = switch (reference.kind()) {
             case ALIAS -> plainName(reference.fileName());
             case URL, URN -> locate(reference);
@@ -86,7 +86,7 @@ record DirectoryDataReferences(Path root) implements DataReferenceResolver {
      * {@link DataReference.Kind#MATROSKA_NEXT_SEGMENT} reference
      * @return the first matching file in name order, or {@code null} when none matches
      */
-    private Path findSegment(DataReference reference) {
+    private Path findSegment(DataReference reference) throws InterruptedException {
         var candidates = new ArrayList<Path>();
         try (var listing = Files.newDirectoryStream(root)) {
             for (var path : listing) {
@@ -120,7 +120,7 @@ record DirectoryDataReferences(Path root) implements DataReferenceResolver {
      * @param reference the Matroska reference to match
      * @return {@code true} when the file is a regular file inside the directory whose first segment matches
      */
-    private boolean matches(Path path, DataReference reference) {
+    private boolean matches(Path path, DataReference reference) throws InterruptedException {
         try {
             var real = path.toRealPath();
             if (!real.startsWith(root.toRealPath()) || !Files.isRegularFile(real)) {

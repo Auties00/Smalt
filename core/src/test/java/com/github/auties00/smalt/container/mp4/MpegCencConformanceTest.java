@@ -7,6 +7,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,11 +43,12 @@ class MpegCencConformanceTest {
     // the first key of the multi-key files
     private static final String KEY_C = "5544694d47473326622665665a396b35";
 
-    private static List<Packet> demux(String name, DecryptionKeys keys) {
+    private static List<Packet> demux(String name, DecryptionKeys keys) throws IOException, InterruptedException {
         return demux(Conformance.vector("mpegff-" + name), name, keys);
     }
 
-    private static List<Packet> demux(Path file, String name, DecryptionKeys keys) {
+    private static List<Packet> demux(Path file, String name, DecryptionKeys keys) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             var packets = EncryptedFixtures.packets(demuxer);
@@ -74,7 +76,7 @@ class MpegCencConformanceTest {
     // video_cbcs.mp4, cbcs with per-sample initialization vectors, chains the blocks of a sample across its
     // subsamples, where ISO/IEC 23001-7 cbcs restarts the chain at each one as Shaka Packager and ffmpeg do
     @DisplayName("decrypts every video file to the packets of the 8-byte IV cenc file")
-    void video(String name, String key, boolean roll) {
+    void video(String name, String key, boolean roll) throws IOException, InterruptedException {
         var reference = demux("video_cenc_64iv.mp4", keys(KEY_1, false));
         EncryptedFixtures.assertSameData(name, reference, demux(name, keys(key, roll)));
     }
@@ -85,7 +87,7 @@ class MpegCencConformanceTest {
             "audio_cbcs_const_iv.mp4, " + KEY_2,
     })
     @DisplayName("decrypts every audio file to the packets of the cenc file")
-    void audio(String name, String key) {
+    void audio(String name, String key) throws IOException, InterruptedException {
         var reference = demux("audio_cenc_128iv.mp4", keys(KEY_1, false));
         EncryptedFixtures.assertSameData(name, reference, demux(name, keys(key, false)));
     }
@@ -100,7 +102,7 @@ class MpegCencConformanceTest {
     })
     // ffmpeg 7.1 decrypts the 10:1 pattern of the cens files otherwise than the cenc files' packets give
     @DisplayName("decrypts as ffmpeg does")
-    void ffmpeg(String name, String key) {
+    void ffmpeg(String name, String key) throws IOException, InterruptedException {
         var file = Conformance.vector("mpegff-" + name);
         var reference = EncryptedFixtures.ffmpegPacketHashes(file, HexFormat.of().parseHex(key), List.of());
         assertEquals(reference.get(0), EncryptedFixtures.md5s(demux(file, name, keys(key, false))), name);
@@ -119,7 +121,7 @@ class MpegCencConformanceTest {
     @ValueSource(strings = {"video_cenc_mkey_base.mp4", "video_cenc_mkey_roll.mp4", "video_cenc_mkey_subs.mp4",
             "video_cbcs_mkey_const_iv_subs.mp4"})
     @DisplayName("decrypts every multi-key file, subsample by subsample, to the packets of the 8-byte IV cenc file")
-    void multiKey(String name) {
+    void multiKey(String name) throws IOException, InterruptedException {
         var reference = demux("video_cenc_64iv.mp4", keys(KEY_1, false));
         var keys = DecryptionKeys.ofHex(Map.of(KID_A, KEY_1, KID_C, KEY_C));
         EncryptedFixtures.assertSameData(name, reference, demux(name, keys));

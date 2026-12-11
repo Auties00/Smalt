@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +70,7 @@ final class FlacEncoding {
     }
 
     /** Encodes planar integers in chunks of irregular sizes and flushes. */
-    static Encoded encode(FlacEncoderOptions options, int[][] samples) {
+    static Encoded encode(FlacEncoderOptions options, int[][] samples) throws Exception {
         var encoder = new FlacEncoder(options);
         var initial = encoder.codecConfig().orElseThrow();
         var packets = new ArrayList<Packet>();
@@ -95,7 +96,7 @@ final class FlacEncoding {
     }
 
     /** Decodes packets back to planar integers through {@link FlacDecoder}'s integer output. */
-    static int[][] decode(Encoded encoded, int rate, int channels) {
+    static int[][] decode(Encoded encoded, int rate, int channels) throws Exception {
         var decoder = new FlacDecoder(track(encoded.config(), rate));
         var total = 0;
         for (var packet : encoded.packets()) {
@@ -133,7 +134,7 @@ final class FlacEncoding {
     }
 
     /** Writes a native FLAC file through {@link RawMuxer}, storing the final configuration. */
-    static byte[] nativeFile(Encoded encoded, int rate) {
+    static byte[] nativeFile(Encoded encoded, int rate) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new RawMuxer(sink)) {
             muxer.addTrack(track(encoded.initialConfig(), rate));

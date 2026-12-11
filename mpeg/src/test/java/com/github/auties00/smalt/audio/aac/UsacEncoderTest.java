@@ -86,7 +86,7 @@ class UsacEncoderTest {
             "48000, 5, 240000, MUSIC", "48000, 4, 192000, TRANSIENTS", "96000, 2, 192000, NOISE",
             "8000, 1, 12000, SPEECH", "22050, 2, 32000, MUSIC"})
     @DisplayName("ffmpeg decodes the M4A file cleanly and as this decoder does, within the 16-bit criterion")
-    void ffmpeg(int rate, int channels, int bitrate, TestSignals.Kind kind) {
+    void ffmpeg(int rate, int channels, int bitrate, TestSignals.Kind kind) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var options = options(rate, layout(channels), bitrate, false);
         var encoded = HeAacEncoderTest.encode(options, TestSignals.generate(kind, rate, channels, 3));
@@ -110,7 +110,7 @@ class UsacEncoderTest {
     @CsvSource({"24000, 1, 24000, MUSIC", "48000, 2, 48000, TRANSIENTS", "16000, 1, 16000, SPEECH",
             "44100, 2, 40000, NOISE"})
     @DisplayName("with noise filling, ffmpeg decodes the M4A file cleanly and to this decoder's band energies")
-    void ffmpegNoiseFilling(int rate, int channels, int bitrate, TestSignals.Kind kind) {
+    void ffmpegNoiseFilling(int rate, int channels, int bitrate, TestSignals.Kind kind) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var options = options(rate, layout(channels), bitrate, true);
         var encoded = HeAacEncoderTest.encode(options, TestSignals.generate(kind, rate, channels, 3));
@@ -133,7 +133,7 @@ class UsacEncoderTest {
 
     @Test
     @DisplayName("ffmpeg decodes variable bitrate, retargeted and loudness-declaring streams as this decoder does")
-    void ffmpegModes() {
+    void ffmpegModes() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 4);
         var variable = AacEncoderOptions.builder().profile(AacProfile.USAC).format(48000, ChannelLayout.STEREO)
@@ -170,7 +170,8 @@ class UsacEncoderTest {
     }
 
     /** Writes an M4A file, checks that ffmpeg decodes it cleanly and returns ffmpeg's decode. */
-    private float[][] ffmpegDecode(String name, HeAacEncoderTest.Encoded encoded, AacEncoderOptions options) {
+    private float[][] ffmpegDecode(String name, HeAacEncoderTest.Encoded encoded, AacEncoderOptions options)
+            throws InterruptedException {
         var test = new HeAacEncoderTest();
         test.directory = directory;
         var file = test.mp4(name, encoded, options);
@@ -188,7 +189,7 @@ class UsacEncoderTest {
     @ParameterizedTest(name = "{0} channels")
     @CsvSource({"3", "6"})
     @DisplayName("3.0 and 5.1 streams decode every channel on its own loudspeaker")
-    void surround(int channels) {
+    void surround(int channels) throws Exception {
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, channels, 3);
         if (channels == 6) {
             for (var i = 0; i < input[3].length; i++) {
@@ -211,7 +212,7 @@ class UsacEncoderTest {
 
     @Test
     @DisplayName("an independent frame starts each second; a decoder started there joins the full decode")
-    void randomAccess() {
+    void randomAccess() throws Exception {
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 4);
         var encoded = HeAacEncoderTest.encode(options(48000, ChannelLayout.STEREO, 96000, false), input);
         var packets = encoded.packets();
@@ -236,7 +237,7 @@ class UsacEncoderTest {
     @ParameterizedTest(name = "{0} at {1} bit/s")
     @CsvSource({"MUSIC, 32000", "MUSIC, 64000", "MUSIC, 128000", "SPEECH, 48000", "TRANSIENTS, 96000"})
     @DisplayName("codes at least as well as AAC Low Complexity at the same bitrate")
-    void quality(TestSignals.Kind kind, int bitrate) {
+    void quality(TestSignals.Kind kind, int bitrate) throws Exception {
         var input = TestSignals.generate(kind, 48000, 2, 4);
         var usac = HeAacEncoderTest.encode(options(48000, ChannelLayout.STEREO, bitrate, false), input);
         var plain = HeAacEncoderTest.encode(AacEncoderOptions.builder().format(48000, ChannelLayout.STEREO)
@@ -251,7 +252,7 @@ class UsacEncoderTest {
     @ParameterizedTest(name = "{0} bit/s")
     @CsvSource({"24000", "64000", "160000"})
     @DisplayName("constant bitrate frames average the bitrate exactly")
-    void constantBitrate(int bitrate) {
+    void constantBitrate(int bitrate) throws Exception {
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 6);
         var encoded = HeAacEncoderTest.encode(options(48000, ChannelLayout.STEREO, bitrate, false), input);
         var seconds = encoded.packets().size() * 1024.0 / 48000;
@@ -266,7 +267,7 @@ class UsacEncoderTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"MUSIC", "NOISE", "SPEECH"})
     @DisplayName("noise filling leaves fewer spectral holes at a low bitrate, without raising the band energies")
-    void noiseFilling(TestSignals.Kind kind) {
+    void noiseFilling(TestSignals.Kind kind) throws Exception {
         var input = TestSignals.generate(kind, 48000, 1, 4);
         var plain = HeAacEncoderTest.encode(options(48000, ChannelLayout.MONO, 24000, false), input);
         var filled = HeAacEncoderTest.encode(options(48000, ChannelLayout.MONO, 24000, true), input);
@@ -314,7 +315,7 @@ class UsacEncoderTest {
     @ParameterizedTest(name = "{0} channels at {1} bit/s, noise filling {2}")
     @CsvSource({"1, 12000, true", "2, 32000, true", "2, 256000, true", "1, 64000, false", "2, 12000, false"})
     @DisplayName("abrupt and extreme content codes into frames that decode")
-    void robustness(int channels, int bitrate, boolean noiseFilling) {
+    void robustness(int channels, int bitrate, boolean noiseFilling) throws Exception {
         var random = new Random(bitrate + channels);
         var input = new float[channels][48000 * 3];
         for (var start = 0; start < input[0].length; start += 1024) {
@@ -346,7 +347,7 @@ class UsacEncoderTest {
 
     @Test
     @DisplayName("the program loudness goes into the configuration, and a decoder normalizes the program with it")
-    void programLoudness() {
+    void programLoudness() throws Exception {
         var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 3);
         for (var plane : input) {
             for (var i = 0; i < plane.length; i++) {

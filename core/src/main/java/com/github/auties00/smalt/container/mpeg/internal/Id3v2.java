@@ -7,6 +7,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -103,9 +104,11 @@ public final class Id3v2 {
      * @param end the offset of the end of the readable region
      * @param metadata receives the text frames, or {@code null} to skip decoding
      * @return the offset of the first byte after the tags, or {@code position} when none starts there
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static long skip(MediaSource source, long position, long end, Map<String, String> metadata) {
+    public static long skip(MediaSource source, long position, long end, Map<String, String> metadata)
+            throws IOException, InterruptedException {
         return read(source, position, end, metadata, null).end();
     }
 
@@ -119,11 +122,12 @@ public final class Id3v2 {
      * @param metadata receives the text frames, or {@code null} to skip decoding
      * @param annotations receives the pictures and chapters, or {@code null} to skip them
      * @return the offset of the first byte after the tags, or {@code position} when none starts there
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #read(MediaSource, long, long, Map, Annotations)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static long skip(MediaSource source, long position, long end, Map<String, String> metadata,
-                            Annotations annotations) {
+                            Annotations annotations) throws IOException, InterruptedException {
         return read(source, position, end, metadata, annotations).end();
     }
 
@@ -144,10 +148,11 @@ public final class Id3v2 {
      * the {@code SEEK} frames unread
      * @param annotations receives the pictures and chapters, or {@code null} to skip them
      * @return the end of the tags and the {@code SEEK} target
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Leading read(MediaSource source, long position, long end, Map<String, String> metadata,
-                               Annotations annotations) {
+                               Annotations annotations) throws IOException, InterruptedException {
         var header = new byte[Id3v2Tag.HEADER_SIZE];
         var seekTarget = -1L;
         for (var count = 0; count < MAX_CONSECUTIVE_TAGS && end - position >= Id3v2Tag.HEADER_SIZE; count++) {
@@ -181,7 +186,7 @@ public final class Id3v2 {
      * @return the parsed tag, or {@code null} when it was skipped
      */
     private static Id3v2Tag decode(MediaSource source, long position, long size, Map<String, String> metadata,
-                                   Annotations annotations) {
+                                   Annotations annotations) throws IOException, InterruptedException {
         var bodySize = size - Id3v2Tag.HEADER_SIZE;
         if (bodySize <= 0 || bodySize > (annotations != null ? MAX_PARSED_PICTURE_TAG : MAX_PARSED_TAG)) {
             return null;
@@ -260,7 +265,8 @@ public final class Id3v2 {
      * @param length the number of bytes
      * @return {@code true} when every byte was read
      */
-    private static boolean readAll(MediaSource source, long position, byte[] target, int length) {
+    private static boolean readAll(MediaSource source, long position, byte[] target, int length) throws IOException,
+            InterruptedException {
         var done = 0;
         while (done < length) {
             var read = source.read(position + done, target, done, length - done);

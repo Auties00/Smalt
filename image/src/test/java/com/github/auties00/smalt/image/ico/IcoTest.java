@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.support.ImageMagick;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -127,7 +128,7 @@ class IcoTest {
         @ParameterizedTest(name = "{0} bits per pixel")
         @ValueSource(ints = {1, 4, 8, 24, 32, 0})
         @DisplayName("decode with their AND mask, or their alpha when it is in use")
-        void depths(int depth) {
+        void depths(int depth) throws IOException, InterruptedException {
             var bits = depth == 0 ? 32 : depth;
             var width = 13;
             var height = 7;
@@ -183,7 +184,7 @@ class IcoTest {
         @ParameterizedTest(name = "{0} bits per pixel")
         @ValueSource(ints = {1, 4, 8, 16, 24, 32})
         @DisplayName("probe as possibly transparent, since any of them can carry an AND mask")
-        void probeAlpha(int bits) {
+        void probeAlpha(int bits) throws IOException, InterruptedException {
             var width = 4;
             var height = 2;
             var palette = bits <= 8 ? new int[1 << bits] : null;
@@ -200,7 +201,7 @@ class IcoTest {
 
         @Test
         @DisplayName("find the AND mask after the color table the bitmap header resolves")
-        void maskAfterResolvedPalette() {
+        void maskAfterResolvedPalette() throws IOException, InterruptedException {
             var width = 5;
             var height = 3;
             var palette = new int[256];
@@ -231,7 +232,7 @@ class IcoTest {
 
         @Test
         @DisplayName("ffmpeg-written icons decode to their source pixels")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var source = picture(48, 48, true, 3);
             var png = RasterTesting.write("ico-source.png", PngEncoder.encode(source));
@@ -266,7 +267,7 @@ class IcoTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"AUTO", "BMP", "PNG"})
         @DisplayName("round-trips through the decoder and through ffmpeg")
-        void roundTrip(String encoding) {
+        void roundTrip(String encoding) throws IOException, InterruptedException {
             var options = IcoEncoderOptions.builder().encoding(IcoEncoderOptions.Encoding.valueOf(encoding)).build();
             for (var source : new RgbaPicture[]{picture(32, 32, true, 1), picture(17, 5, false, 2), picture(256, 256, true, 3), picture(1, 1, true, 4)}) {
                 var ico = IcoEncoder.encode(source, options);
@@ -295,7 +296,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes one square entry per size and decodes the best fit")
-        void sizes() {
+        void sizes() throws IOException, InterruptedException {
             var source = picture(300, 200, true, 5);
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.windowsSizes());
             var entries = IcoDecoder.entries(MediaSource.of(ico));
@@ -315,7 +316,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes cursors whose hotspot scales with each entry")
-        void cursor() {
+        void cursor() throws IOException, InterruptedException {
             var source = picture(64, 64, true, 6);
             var cur = IcoEncoder.encode(source, IcoEncoderOptions.builder().sizes(32, 64).hotspot(10, 20).build());
             assertEquals(2, cur[2]);
@@ -375,7 +376,7 @@ class IcoTest {
         @org.junit.jupiter.params.provider.CsvSource({"2,false,1", "1,true,1", "16,false,4", "15,true,4",
                 "200,false,8", "255,true,8"})
         @DisplayName("writes color-mapped bitmap entries of the fewest bits, read alike by Smalt and ImageMagick")
-        void palette(int colors, boolean alpha, int depth) {
+        void palette(int colors, boolean alpha, int depth) throws IOException, InterruptedException {
             var source = fewColors(37, 21, colors, alpha, colors * 3L + (alpha ? 1 : 0));
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.builder()
                     .encoding(IcoEncoderOptions.Encoding.BMP_PALETTE).build());
@@ -391,7 +392,7 @@ class IcoTest {
 
         @Test
         @DisplayName("quantizes a color-mapped entry of more than 256 colors")
-        void quantizedPalette() {
+        void quantizedPalette() throws IOException, InterruptedException {
             var source = picture(40, 40, false, 12);
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.builder()
                     .encoding(IcoEncoderOptions.Encoding.BMP_PALETTE).build());
@@ -404,7 +405,7 @@ class IcoTest {
         @ParameterizedTest(name = "alpha {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("writes 24-bit bitmap entries whose mask carries the transparency, read alike by ImageMagick")
-        void twentyFourBit(boolean alpha) {
+        void twentyFourBit(boolean alpha) throws IOException, InterruptedException {
             var source = picture(19, 11, alpha, 13);
             var ico = IcoEncoder.encode(source, IcoEncoderOptions.builder()
                     .encoding(IcoEncoderOptions.Encoding.BMP_24).build());
@@ -417,7 +418,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes cursors whose entries have hotspots of their own")
-        void cursorEntries() {
+        void cursorEntries() throws IOException, InterruptedException {
             var pictures = List.of(fewColors(32, 32, 9, true, 1), fewColors(48, 40, 30, true, 2));
             var hotspots = List.of(new IcoEntry.Hotspot(3, 30), new IcoEntry.Hotspot(47, 0));
             var cur = IcoEncoder.encodeCursor(pictures, hotspots, IcoEncoderOptions.builder()
@@ -442,7 +443,7 @@ class IcoTest {
 
         @Test
         @DisplayName("writes icons and cursors page by page")
-        void pageWriter() {
+        void pageWriter() throws IOException, InterruptedException {
             var sink = com.github.auties00.smalt.io.MediaSink.memory();
             var first = picture(16, 16, true, 21);
             var second = picture(300, 150, false, 22);
@@ -475,7 +476,7 @@ class IcoTest {
 
         @Test
         @DisplayName("validates entries and options")
-        void validation() {
+        void validation() throws IOException, InterruptedException {
             assertThrows(IllegalArgumentException.class, () -> IcoEncoder.encode(picture(257, 10, false, 1)));
             assertThrows(IllegalArgumentException.class, () -> IcoEncoderOptions.builder().sizes(0).build());
             assertThrows(IllegalArgumentException.class, () -> IcoEncoderOptions.builder().sizes(16, 16).build());
@@ -489,7 +490,7 @@ class IcoTest {
 
         @Test
         @DisplayName("is reached through the registry, scaling pictures over 256 pixels")
-        void registry() {
+        void registry() throws IOException, InterruptedException {
             assertTrue(Images.isDecodable(ImageFormat.ICO));
             assertTrue(Images.isEncodable(ImageFormat.ICO));
             var big = Images.encode(picture(400, 100, false, 2), ImageFormat.ICO);
@@ -501,7 +502,7 @@ class IcoTest {
 
     @Test
     @DisplayName("rejects broken directories and survives mutations")
-    void robustness() {
+    void robustness() throws IOException, InterruptedException {
         assertThrows(MediaException.Malformed.class, () -> IcoDecoder.decode(MediaSource.of(new byte[]{0, 0, 1, 0, 0, 0})));
         assertThrows(MediaException.Malformed.class, () -> IcoDecoder.decode(MediaSource.of(new byte[]{0, 0, 1, 0, 1, 0, 16, 16})));
         var seeds = new ArrayList<byte[]>();
@@ -601,7 +602,7 @@ class IcoTest {
                 "ico-pillow-black_and_white.ico", "ico-pillow-hopper_256x256.ico", "ico-pillow-hopper_mask.ico",
                 "ico-pillow-python.ico", "ico-pillow-deerstalker.cur", "mei-ico-Icon_1.ico"})
         @DisplayName("decode every entry as ffmpeg does, with the transparency the file gives it")
-        void entries(String name) {
+        void entries(String name) throws IOException, InterruptedException {
             var file = read(name);
             var cursor = u16(file, 2) == 2;
             var asIcon = file.clone();
@@ -648,7 +649,7 @@ class IcoTest {
 
         @Test
         @DisplayName("decodes a BITMAPV5HEADER entry with its embedded ICC profile")
-        void v5WithIcc() {
+        void v5WithIcc() throws IOException, InterruptedException {
             var file = read("ico-imagers-bmp_v5_with_icc.ico");
             var offset = u32(file, 18);
             assertEquals(124, u32(file, offset));
@@ -704,7 +705,7 @@ class IcoTest {
     @Nested
     @DisplayName("openPages, entries with options and Builder.hotspot(int, int)")
     class PagesEntriesAndHotspot {
-        static byte[] twoEntries() {
+        static byte[] twoEntries() throws IOException, InterruptedException {
             return IcoEncoder.encode(List.of(picture(16, 16, true, 1), picture(32, 32, true, 2)),
                     IcoEncoderOptions.defaults());
         }
@@ -729,7 +730,7 @@ class IcoTest {
 
         @Test
         @DisplayName("entries(source, options) lists the entries and enforces the frame limit of the options")
-        void entriesWithOptions() {
+        void entriesWithOptions() throws IOException, InterruptedException {
             var ico = twoEntries();
             assertEquals(IcoDecoder.entries(MediaSource.of(ico)),
                     IcoDecoder.entries(MediaSource.of(ico), ImageDecoderOptions.defaults()));
@@ -740,7 +741,7 @@ class IcoTest {
 
         @Test
         @DisplayName("Builder.hotspot(x, y) equals hotspot(new Hotspot(x, y)) and writes a cursor")
-        void hotspot() {
+        void hotspot() throws IOException, InterruptedException {
             var options = IcoEncoderOptions.builder().hotspot(3, 5).build();
             assertEquals(IcoEncoderOptions.builder().hotspot(new IcoEntry.Hotspot(3, 5)).build(), options);
             assertTrue(options.isCursor());

@@ -75,7 +75,7 @@ final class AmrTestSupport {
      * Encodes 16-bit samples with the public encoder, returning one storage-format frame per
      * packet, the flush included.
      */
-    static List<Packet> encode(AmrEncoderOptions options, short[] pcm) {
+    static List<Packet> encode(AmrEncoderOptions options, short[] pcm) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new AmrEncoder(options)) {
             var block = 997;
@@ -97,7 +97,7 @@ final class AmrTestSupport {
     /**
      * Decodes packets with the public decoder to 16-bit samples.
      */
-    static short[] decode(Codec codec, List<Packet> packets) {
+    static short[] decode(Codec codec, List<Packet> packets) throws Exception {
         var track = track(codec);
         var output = new ArrayList<short[]>();
         try (var decoder = new AmrDecoder(track)) {
@@ -154,7 +154,7 @@ final class AmrTestSupport {
     /**
      * Reads the packets of an {@code .amr} storage file.
      */
-    static List<Packet> frames(byte[] file) {
+    static List<Packet> frames(byte[] file) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (Demuxer demuxer = new AmrDemuxer(MediaSource.of(file))) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {

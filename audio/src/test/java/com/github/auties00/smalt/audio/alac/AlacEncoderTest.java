@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("ALAC encoder")
 class AlacEncoderTest {
-    static List<Packet> encode(AlacEncoder encoder, int[][] samples) {
+    static List<Packet> encode(AlacEncoder encoder, int[][] samples) throws Exception {
         var packets = new ArrayList<Packet>();
         encoder.encode(samples, 0, samples[0].length);
         Codecs.drain(encoder, packets::add);
@@ -57,7 +57,7 @@ class AlacEncoderTest {
     }
 
     /** Decodes packets to integer planes, one per input channel, matched to the decoder's planes by speaker. */
-    static int[][] decode(AlacEncoder encoder, List<Packet> packets, List<Speaker> speakers) {
+    static int[][] decode(AlacEncoder encoder, List<Packet> packets, List<Speaker> speakers) throws Exception {
         var decoder = decoder(encoder);
         var channels = speakers.size();
         var total = 0;
@@ -100,7 +100,7 @@ class AlacEncoderTest {
     @ParameterizedTest(name = "{0}-bit {1} ch {2} {3} frames fast={4}")
     @MethodSource("roundTrips")
     @DisplayName("decodes to every input sample")
-    void roundTrip(int bits, int channels, Shape shape, int frames, boolean fast, long seed) {
+    void roundTrip(int bits, int channels, Shape shape, int frames, boolean fast, long seed) throws Exception {
         var layout = AlacSignals.bitstreamLayout(channels);
         var samples = AlacSignals.samples(shape, channels, frames, bits, seed);
         var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(44100, layout).bitsPerSample(bits)
@@ -116,7 +116,7 @@ class AlacEncoderTest {
     @ParameterizedTest(name = "frame length {0}")
     @ValueSource(ints = {16, 17, 100, 352, 1000, 4096, 8192, 65536})
     @DisplayName("decodes to every input sample at any frame length")
-    void frameLengths(int frameLength) {
+    void frameLengths(int frameLength) throws Exception {
         for (var channels : new int[]{1, 2, 6}) {
             for (var bits : new int[]{16, 24, 32}) {
                 var layout = AlacSignals.bitstreamLayout(channels);
@@ -146,7 +146,7 @@ class AlacEncoderTest {
     class Structure {
         @Test
         @DisplayName("timestamps count samples from zero and the last packet is a partial frame")
-        void timing() {
+        void timing() throws Exception {
             var samples = AlacSignals.samples(Shape.MUSIC, 2, 10_000, 16, 3);
             var encoder = new AlacEncoder();
             var packets = encode(encoder, samples);
@@ -168,7 +168,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("full-scale noise is sent as escaped elements of the raw size")
-        void escape() {
+        void escape() throws Exception {
             for (var bits : new int[]{16, 20, 24, 32}) {
                 for (var channels = 1; channels <= 2; channels++) {
                     for (var fast : new boolean[]{false, true}) {
@@ -193,7 +193,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("20-bit noise after a silent prefix, which the searches underestimate, is rewritten escaped")
-        void lateNoise() {
+        void lateNoise() throws Exception {
             for (var bits : new int[]{16, 20, 24, 32}) {
                 for (var channels = 1; channels <= 2; channels++) {
                     // the searches sample the first eighth of the frame, which is silent here, so the element is
@@ -223,7 +223,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("24- and 32-bit compressed elements shift off one and two low bytes")
-        void shiftedBytes() {
+        void shiftedBytes() throws Exception {
             for (var bits : new int[]{16, 20, 24, 32}) {
                 var encoder = new AlacEncoder(AlacEncoderOptions.builder().bitsPerSample(bits).build());
                 var packets = encode(encoder, AlacSignals.samples(Shape.MUSIC, 2, 4096, bits, 5));
@@ -235,7 +235,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("no packet is larger than its escaped form")
-        void bounded() {
+        void bounded() throws Exception {
             for (var shape : Shape.values()) {
                 for (var channels = 1; channels <= 8; channels++) {
                     for (var bits : new int[]{16, 20, 24, 32}) {
@@ -256,7 +256,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("fast coding decodes losslessly and the search is never larger on music")
-        void fastAndSearch() {
+        void fastAndSearch() throws Exception {
             var samples = AlacSignals.samples(Shape.MUSIC, 2, 40_000, 16, 11);
             var search = encode(new AlacEncoder(), samples);
             var fast = new AlacEncoder(AlacEncoderOptions.forSpeed());
@@ -270,7 +270,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("the packets do not depend on how the input is split into calls")
-        void chunking() {
+        void chunking() throws Exception {
             var samples = AlacSignals.samples(Shape.MUSIC, 3, 20_000, 24, 13);
             var whole = encode(new AlacEncoder(AlacEncoderOptions.of(48000, AlacSignals.bitstreamLayout(3), 24)),
                     samples);
@@ -299,7 +299,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("an empty stream produces no packets")
-        void empty() {
+        void empty() throws Exception {
             var encoder = new AlacEncoder();
             var packets = new ArrayList<Packet>();
             Codecs.finish(encoder, packets::add);
@@ -315,7 +315,7 @@ class AlacEncoderTest {
     class Configuration {
         @Test
         @DisplayName("the ALACSpecificConfig declares the format, and after the stream the largest packet and bitrate")
-        void config() {
+        void config() throws Exception {
             var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(96000, ChannelLayout.STEREO)
                     .bitsPerSample(24).frameLength(1024).build());
             var initial = ByteBuffer.wrap(encoder.codecConfig().orElseThrow());
@@ -406,7 +406,7 @@ class AlacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("layouts")
         @DisplayName("an input channel decodes as its speaker, or as the free speaker it takes in input order, in WAVE order")
-        void assignment(ChannelLayout layout, List<Speaker> decodedAs) {
+        void assignment(ChannelLayout layout, List<Speaker> decodedAs) throws Exception {
             var channels = layout.channels();
             var samples = new int[channels][3000];
             for (var c = 0; c < channels; c++) {
@@ -427,7 +427,7 @@ class AlacEncoderTest {
 
         @Test
         @DisplayName("planar, interleaved and float input of a reordered layout give the same packets")
-        void reorderedInputs() {
+        void reorderedInputs() throws Exception {
             var layout = new ChannelLayout(List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER,
                     Speaker.LOW_FREQUENCY, Speaker.SIDE_LEFT, Speaker.SIDE_RIGHT, Speaker.BACK_CENTER));
             var channels = layout.channels();
@@ -477,7 +477,7 @@ class AlacEncoderTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {16, 20, 24})
         @DisplayName("the decoder's float output encodes back to the same integers")
-        void inverseOfDecoder(int bits) {
+        void inverseOfDecoder(int bits) throws Exception {
             var samples = AlacSignals.samples(Shape.MUSIC, 2, 9000, bits, bits);
             samples[0][0] = -(1 << (bits - 1));
             samples[1][0] = (1 << (bits - 1)) - 1;
@@ -500,7 +500,7 @@ class AlacEncoderTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {16, 20, 24, 32})
         @DisplayName("samples outside the full scale clip, NaN becomes zero and ties round up")
-        void quantization(int bits) {
+        void quantization(int bits) throws Exception {
             var max = bits == 32 ? Integer.MAX_VALUE : (1 << (bits - 1)) - 1;
             var min = bits == 32 ? Integer.MIN_VALUE : -(1 << (bits - 1));
             float[] input = {1.5f, -2f, Float.NaN, 1f, -1f, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 0.5f,
@@ -523,7 +523,7 @@ class AlacEncoderTest {
     class Contract {
         @Test
         @DisplayName("input of another format, out-of-range samples and input after the flush are rejected")
-        void rejected() {
+        void rejected() throws Exception {
             var encoder = new AlacEncoder();
             var mono = new AudioBuffer(ChannelLayout.MONO, 44100, 16);
             var otherRate = new AudioBuffer(ChannelLayout.STEREO, 48000, 16);

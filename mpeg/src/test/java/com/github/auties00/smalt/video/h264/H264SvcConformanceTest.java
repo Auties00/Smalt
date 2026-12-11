@@ -184,7 +184,7 @@ class H264SvcConformanceTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("layers")
     @DisplayName("decodes the sub-bitstream of every layer bit-exactly at its highest layer")
-    void subBitstream(Vector vector, Layer layer) throws IOException {
+    void subBitstream(Vector vector, Layer layer) throws Exception {
         var output = H264SvcStreamsTest.decode(read(vector, layer),
                 H264DecoderOptions.builder().highestLayer().build());
         assertLayer(vector, layer, output);
@@ -193,7 +193,7 @@ class H264SvcConformanceTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("selectableLayers")
     @DisplayName("decodes every layer bit-exactly out of the sub-bitstream of the highest layer")
-    void selection(Vector vector, Layer layer) throws IOException {
+    void selection(Vector vector, Layer layer) throws Exception {
         var options = H264DecoderOptions.builder().targetLayer(layer.dqId() >> 4, layer.dqId() & 15)
                 .maxTemporalId(layer.temporalId()).build();
         var output = H264SvcStreamsTest.decode(read(vector, vector.top()), options);

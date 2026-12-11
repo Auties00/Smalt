@@ -10,17 +10,17 @@ import com.github.auties00.smalt.track.Codec;
  */
 class ImageVideoFuzzTest {
     @FuzzTest
-    void mjpeg(byte[] data) {
+    void mjpeg(byte[] data) throws Exception {
         FuzzMedia.video(Codec.MJPEG, data);
     }
 
     @FuzzTest
-    void vp8(byte[] data) {
+    void vp8(byte[] data) throws Exception {
         FuzzMedia.video(Codec.VP8, data);
     }
 
     @FuzzTest
-    void vp8Alpha(byte[] data) {
+    void vp8Alpha(byte[] data) throws Exception {
         FuzzMedia.videoAlpha(Codec.VP8, data);
     }
 }

@@ -21,6 +21,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -89,7 +90,7 @@ class ConfigChangeMuxingTest {
         return packets;
     }
 
-    static List<Packet> write(Muxer muxer, Track track, List<Packet> packets) {
+    static List<Packet> write(Muxer muxer, Track track, List<Packet> packets) throws IOException, InterruptedException {
         try (muxer) {
             muxer.addTrack(track);
             for (var packet : packets) {
@@ -100,7 +101,7 @@ class ConfigChangeMuxingTest {
         return packets;
     }
 
-    static List<Packet> read(Demuxer demuxer) {
+    static List<Packet> read(Demuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (demuxer) {
             Packet packet;
@@ -124,7 +125,7 @@ class ConfigChangeMuxingTest {
     class Video {
         @Test
         @DisplayName("round-trips a parameter set change through MPEG-TS")
-        void transportStream() {
+        void transportStream() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             write(new TsMuxer(sink), video(), videoPackets());
             var packets = read(new TsDemuxer(MediaSource.of(MuxSupport.validated("config-change", sink.toByteArray()))));
@@ -145,7 +146,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("writes the new parameter sets in band in Matroska")
-        void matroska() {
+        void matroska() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             write(new MatroskaMuxer(sink), video(), videoPackets());
             var packets = read(new MatroskaDemuxer(MediaSource.of(MuxSupport.validated("config-change", sink.toByteArray()))));
@@ -158,7 +159,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("marks decode-only packets invisible in Matroska")
-        void invisible() {
+        void invisible() throws IOException, InterruptedException {
             var packets = new ArrayList<Packet>();
             for (var packet : videoPackets()) {
                 var flags = EnumSet.noneOf(PacketFlag.class);
@@ -179,7 +180,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("is rejected by a fragmented MP4")
-        void fragmented() {
+        void fragmented() throws IOException {
             var muxer = new FragmentedMp4Muxer(MediaSink.memory());
             assertThrows(MediaException.Unsupported.class, () -> write(muxer, video(), videoPackets()));
         }
@@ -209,7 +210,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("switches the ADTS header at the change")
-        void adts() {
+        void adts() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             write(new AdtsMuxer(sink), track(), packets());
             var data = MuxSupport.validated("config-change", sink.toByteArray());
@@ -224,7 +225,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("round-trips an AudioSpecificConfig change through MPEG-TS")
-        void transportStream() {
+        void transportStream() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             write(new TsMuxer(sink), track(), packets());
             var packets = read(new TsDemuxer(MediaSource.of(MuxSupport.validated("config-change", sink.toByteArray()))));
@@ -245,7 +246,7 @@ class ConfigChangeMuxingTest {
 
         @Test
         @DisplayName("announces the change again after a seek, even when the probe already met it")
-        void transportStreamSeek() {
+        void transportStreamSeek() throws IOException, InterruptedException {
             // the video's first key frame comes after the audio change, so the probe reads past it
             var sink = MediaSink.memory();
             try (var muxer = new TsMuxer(sink)) {

@@ -3,7 +3,6 @@ package com.github.auties00.smalt.internal.subtitle;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -49,7 +48,7 @@ public final class HtmlEntities {
             var longest = 0;
             try (var in = HtmlEntities.class.getResourceAsStream("html-entities.tsv")) {
                 if (in == null) {
-                    throw new IllegalStateException("html-entities.tsv is missing");
+                    throw new InternalError("html-entities.tsv is missing");
                 }
                 var reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
                 String line;
@@ -66,7 +65,7 @@ public final class HtmlEntities {
                     longest = Math.max(longest, tab);
                 }
             } catch (IOException exception) {
-                throw new UncheckedIOException(exception);
+                throw new InternalError("cannot read html-entities.tsv", exception);
             }
             LONGEST = longest;
         }

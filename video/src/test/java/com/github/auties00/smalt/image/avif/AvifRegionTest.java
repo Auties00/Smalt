@@ -16,6 +16,7 @@ import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
@@ -87,7 +88,7 @@ class AvifRegionTest {
     }
 
     /** Rebuilds the grid of an encoded file with other grid properties, such as a clean aperture. */
-    static byte[] regrid(byte[] avif, HeifBuilder.Property... extra) {
+    static byte[] regrid(byte[] avif, HeifBuilder.Property... extra) throws IOException, InterruptedException {
         var source = MediaSource.of(avif);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
         var primary = file.primaryItem();
@@ -107,7 +108,8 @@ class AvifRegionTest {
         return grid.build();
     }
 
-    private static int copy(HeifBuilder builder, MediaSource source, HeifFile file, HeifItem tile) {
+    private static int copy(HeifBuilder builder, MediaSource source, HeifFile file, HeifItem tile) throws IOException,
+            InterruptedException {
         var extent = tile.property(HeifProperty.SpatialExtent.class);
         var config = tile.property(HeifProperty.Av1Configuration.class);
         var properties = new ArrayList<>(List.of(plain(HeifBuilder.ispe((int) extent.width(), (int) extent.height())),
@@ -122,7 +124,7 @@ class AvifRegionTest {
         return id;
     }
 
-    static Map<String, byte[]> rebuilt() {
+    static Map<String, byte[]> rebuilt() throws IOException, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var base = AvifEncoder.encode(picture(192, 160, false, 4), fast().build());
         files.put("clap centered odd", regrid(base, essential(HeifBuilder.clap(171, 1, 137, 1, 0, 1, 0, 1))));
@@ -152,14 +154,14 @@ class AvifRegionTest {
         return files.entrySet().stream().flatMap(entry -> optionSets.stream().map(options -> DynamicTest.dynamicTest(
                 entry.getKey() + " " + options.highBitDepth() + "/" + options.convertToSrgb(), () -> {
                     var data = entry.getValue();
-                    Function<ImageDecoderOptions, DecodedImage> decoder = o -> AvifDecoder.decode(MediaSource.of(data),
+                    Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> AvifDecoder.decode(MediaSource.of(data),
                             o);
                     var whole = decoder.apply(options);
                     var regions = RegionAsserts.regions(whole.sourceWidth(), whole.sourceHeight(), 8,
                             entry.getKey().hashCode());
                     RegionAsserts.assertRegions(entry.getKey(), decoder, options, regions);
                     RegionAsserts.assertOutsideRejected(decoder, options, whole.sourceWidth(), whole.sourceHeight());
-                    Function<ImageDecoderOptions, DecodedImage> dispatched = o -> Images.decode(MediaSource.of(data),
+                    Throwing.Function<ImageDecoderOptions, DecodedImage> dispatched = o -> Images.decode(MediaSource.of(data),
                             o);
                     RegionAsserts.assertRegions(entry.getKey() + " through Images", dispatched, options,
                             regions.subList(0, 3));
@@ -178,7 +180,7 @@ class AvifRegionTest {
 
     @TestFactory
     @DisplayName("a region of a grid with a clean aperture equals the crop of the whole image")
-    Stream<DynamicTest> cleanApertures() {
+    Stream<DynamicTest> cleanApertures() throws IOException, InterruptedException {
         return cases(rebuilt(), optionSets());
     }
 
@@ -190,16 +192,20 @@ class AvifRegionTest {
 
     @TestFactory
     @DisplayName("a region of a damaged grid equals the crop of its whole decode, or fails cleanly")
-    Stream<DynamicTest> damagedGrids() {
+    Stream<DynamicTest> damagedGrids() throws Exception {
         var files = encoded();
-        return Stream.of("420 grid", "alpha grid").flatMap(name -> {
+        var tests = new java.util.ArrayList<DynamicTest>();
+        for (var name : List.of("420 grid", "alpha grid")) {
             var data = files.get(name);
             var info = AvifDecoder.probe(MediaSource.of(data));
             var regions = RegionAsserts.damageRegions(info.width(), info.height());
-            return RegionAsserts.damaged(data).entrySet().stream().map(variant -> DynamicTest.dynamicTest(name + " "
-                    + variant.getKey(), () -> RegionAsserts.assertDamaged(name + " " + variant.getKey(),
-                    o -> AvifDecoder.decode(MediaSource.of(variant.getValue()), o), regions)));
-        });
+            for (var variant : RegionAsserts.damaged(data).entrySet()) {
+                tests.add(DynamicTest.dynamicTest(name + " " + variant.getKey(),
+                        () -> RegionAsserts.assertDamaged(name + " " + variant.getKey(),
+                                o -> AvifDecoder.decode(MediaSource.of(variant.getValue()), o), regions)));
+            }
+        }
+        return tests.stream();
     }
 
     @Test
@@ -211,7 +217,7 @@ class AvifRegionTest {
 
     @Test
     @DisplayName("a region of a grid reads only the grid images it intersects")
-    void readsIntersectingImages() {
+    void readsIntersectingImages() throws IOException, InterruptedException {
         var data = AvifEncoder.encode(picture(512, 512, true, 5), fast().build());
         var source = new CountingSource(data);
         var region = new Region(300, 200, 10, 10);
@@ -225,7 +231,7 @@ class AvifRegionTest {
 
     @Test
     @DisplayName("a region of a grid larger than the limits decodes under limits that bound its grid images")
-    void regionBoundsTheLimits() {
+    void regionBoundsTheLimits() throws IOException, InterruptedException {
         var data = AvifEncoder.encode(picture(320, 320, false, 6), fast().build());
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(200 * 200).build())
                 .build();

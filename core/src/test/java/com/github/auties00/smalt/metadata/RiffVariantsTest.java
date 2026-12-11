@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ class RiffVariantsTest {
         @ParameterizedTest(name = "placeholder {0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("turns a RIFF file the tags take past 4 GiB into an RF64 file with a ds64 chunk")
-        void promotes(boolean placeholder) {
+        void promotes(boolean placeholder) throws IOException, InterruptedException {
             var dataSize = 0xFFFFF000L;
             var input = sparseWav(placeholder, dataSize);
             var source = input.toSource();
@@ -76,7 +77,7 @@ class RiffVariantsTest {
 
         @Test
         @DisplayName("keeps a RIFF file that stays under 4 GiB a RIFF file")
-        void staysRiff() {
+        void staysRiff() throws IOException, InterruptedException {
             var input = sparseWav(true, 0xFFF00000L);
             var sink = new SparseSink();
             TagEditor.write(input.toSource(), sink, MediaTags.builder().set(StandardTag.TITLE, "Small").build(),
@@ -90,7 +91,7 @@ class RiffVariantsTest {
 
         @Test
         @DisplayName("edits the tags of an RF64 file ffmpeg wrote, which ffprobe reads back")
-        void rf64(@TempDir Path directory) {
+        void rf64(@TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(TagFixtures.audio("wav", List.of("-c:a", "pcm_s16le", "-rf64", "always")),
                     directory);
             var before = TagFixtures.packetHash(file);
@@ -157,14 +158,14 @@ class RiffVariantsTest {
         return result;
     }
 
-    static byte[] read(MediaSource source, long position, int length) {
+    static byte[] read(MediaSource source, long position, int length) throws IOException, InterruptedException {
         var bytes = new byte[length];
         source.readFully(position, bytes, 0, length);
         return bytes;
     }
 
     /** Finds the offset of the first top-level chunk of an identifier. */
-    static long find(MediaSource source, String id) {
+    static long find(MediaSource source, String id) throws IOException, InterruptedException {
         var position = 12L;
         while (position + 8 <= source.size()) {
             var header = read(source, position, 8);

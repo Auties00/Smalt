@@ -19,6 +19,7 @@ import com.github.auties00.smalt.subtitle.SubtitleReaderOptions;
 import com.github.auties00.smalt.subtitle.Subtitles;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.subtitle.CaptionScript;
 import com.github.auties00.smalt.track.Codec;
@@ -83,7 +84,8 @@ class HevcEncoderFieldSeiTest {
 
     /** Encodes frames stamped at 30 frames per second in the 90 kHz time base, each with its side data. */
     private static HevcEncoderHarness.Encoded encode(int width, int height, HevcEncoderOptions options,
-                                                     List<? extends Picture> pictures, List<FrameSideData> sides) {
+                                                     List<? extends Picture> pictures, List<FrameSideData> sides)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new HevcEncoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -267,7 +269,7 @@ class HevcEncoderFieldSeiTest {
         @ParameterizedTest(name = "{0} with {1} B pictures")
         @MethodSource("com.github.auties00.smalt.video.hevc.encoder.HevcEncoderFieldSeiTest#orders")
         @DisplayName("lossless field streams decode to their input frames in Smalt and HM, to their fields in ffmpeg")
-        void lossless(FieldOrder order, int bFrames) {
+        void lossless(FieldOrder order, int bFrames) throws Exception {
             var options = HevcEncoderOptions.builder().fieldOrder(order).lossless(true).bFrames(bFrames)
                     .keyframeInterval(4).pictureHash(HevcPictureHash.MD5).build();
             var width = 48;
@@ -292,7 +294,7 @@ class HevcEncoderFieldSeiTest {
         @ParameterizedTest(name = "{0} with {1} B pictures")
         @MethodSource("com.github.auties00.smalt.video.hevc.encoder.HevcEncoderFieldSeiTest#orders")
         @DisplayName("lossy field streams decode alike in Smalt, HM and ffmpeg and keep their quality")
-        void lossy(FieldOrder order, int bFrames) {
+        void lossy(FieldOrder order, int bFrames) throws Exception {
             var options = HevcEncoderOptions.builder().fieldOrder(order).bitDepth(10).profile(HevcProfile.MAIN_10)
                     .rateControl(HevcRateControl.CONSTANT_QUALITY).quality(26).bFrames(bFrames).keyframeInterval(5)
                     .pictureHash(HevcPictureHash.MD5).build();
@@ -333,7 +335,7 @@ class HevcEncoderFieldSeiTest {
 
         @Test
         @DisplayName("each field is a packet with its own timestamp and pic_struct, only first fields are IDR pictures")
-        void packets() {
+        void packets() throws Exception {
             var options = HevcEncoderOptions.builder().fieldOrder(FieldOrder.BOTTOM_FIRST).bFrames(0)
                     .keyframeInterval(3).packetFormat(HevcPacketFormat.ANNEX_B).build();
             var pictures = HevcEncoderHarness.sequence(32, 24, 6, 2);
@@ -379,7 +381,7 @@ class HevcEncoderFieldSeiTest {
 
         @Test
         @DisplayName("the profile_tier_level signals an interlaced source that is not frame-only")
-        void sourceFlags() {
+        void sourceFlags() throws Exception {
             var interlaced = HevcEncoderHarness.encode(32, 16, HevcEncoderOptions.builder()
                     .fieldOrder(FieldOrder.TOP_FIRST).build(), HevcEncoderHarness.sequence(32, 16, 1, 1));
             var progressive = HevcEncoderHarness.encode(32, 16, HevcEncoderOptions.builder().build(),
@@ -393,7 +395,7 @@ class HevcEncoderFieldSeiTest {
 
         @Test
         @DisplayName("RGB frames are split into fields before their conversion and come back exactly when lossless")
-        void rgb() {
+        void rgb() throws Exception {
             var width = 26;
             var height = 18;
             var random = new Random(9);
@@ -464,7 +466,7 @@ class HevcEncoderFieldSeiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HevcPacketFormat.class)
         @DisplayName("closed captions, frame packing and orientation come back from Smalt's decoder and ffprobe")
-        void sideData(HevcPacketFormat format) {
+        void sideData(HevcPacketFormat format) throws Exception {
             var pictures = HevcEncoderHarness.sequence(40, 24, 6, 8);
             var packing = new FramePacking(FramePacking.Arrangement.SIDE_BY_SIDE, FramePacking.Interpretation.FRAME0_LEFT);
             var sides = List.of(
@@ -519,7 +521,7 @@ class HevcEncoderFieldSeiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(FieldOrder.class)
         @DisplayName("a caption script comes back from the packets, Smalt's decoder, the caption reader and cc_dec")
-        void captionScript(FieldOrder order) {
+        void captionScript(FieldOrder order) throws Exception {
             var frames = new CaptionScript().command(2, 1, 0x20).command(4, 1, 0x2E).preamble(6, 1, 15, 0)
                     .text(8, 1, "Encoded by Smalt").command(20, 1, 0x2F).command(50, 1, 0x2C).build(60, 2);
             // 30000/1001 frames per second in the 90 kHz time base, so that each field has its own timestamp
@@ -549,7 +551,7 @@ class HevcEncoderFieldSeiTest {
             var output = MediaSink.memory();
             try (var muxer = new MatroskaMuxer(output)) {
                 muxer.addTrack(track);
-                packets.forEach(packet -> muxer.writePacket(packet.withTrackId(track.id())));
+                Throwing.forEach(packets, packet -> muxer.writePacket(packet.withTrackId(track.id())));
                 muxer.finish();
             }
             var file = HevcEncoderHarness.write("captions-" + order + ".mkv", output.toByteArray());
@@ -586,7 +588,7 @@ class HevcEncoderFieldSeiTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("every orientation comes back from Smalt's decoder")
-        void orientations(Orientation orientation) {
+        void orientations(Orientation orientation) throws Exception {
             var pictures = HevcEncoderHarness.sequence(24, 16, 1, 5);
             var side = FrameSideData.builder().orientation(orientation).build();
             var decoded = HevcEncoderHarness.decode(encode(24, 16, HevcEncoderOptions.builder().build(), pictures,
@@ -596,7 +598,7 @@ class HevcEncoderFieldSeiTest {
 
         @Test
         @DisplayName("the captions of an interlaced frame travel once, with its first field")
-        void interlacedCaptions() {
+        void interlacedCaptions() throws Exception {
             var pictures = HevcEncoderHarness.sequence(32, 20, 3, 6);
             var data = captions(20, 7);
             var sides = List.of(FrameSideData.builder().closedCaptions(data).orientation(Orientation.ROTATE_180)

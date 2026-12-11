@@ -8,10 +8,8 @@ import com.github.auties00.smalt.internal.io.LocalSource;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Implements {@link MediaSource} over an {@link InputStream}, which is read once, front to back.
@@ -29,8 +27,8 @@ import java.util.function.Supplier;
  * that reaches a dropped chunk fails with {@link MediaException.Unsupported}. The kept ranges are
  * {@linkplain LocalSource#isLocal(long, long) local}; the bytes past the frontier are not.
  *
- * <p>A stream that ends before its declared length fails every read past its end with
- * {@link MediaException.Io} caused by an {@link EOFException}; bytes past the declared length are
+ * <p>A stream that ends before its declared length fails every read past its end with an
+ * {@link EOFException}; bytes past the declared length are
  * never read. A stream of unknown length ends where the stream does.
  */
 final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySource {
@@ -73,7 +71,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     /**
      * Opens the stream on first use, or {@code null} when the stream was given.
      */
-    private final Supplier<? extends InputStream> supplier;
+    private final StreamOpener opener;
 
     /**
      * Whether {@link #close()} closes the stream.
@@ -117,7 +115,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     private final ArrayDeque<Long> freeSlots;
 
     /**
-     * The stream, or {@code null} before the supplier is called; guarded by {@link #lock}.
+     * The stream, or {@code null} before the opener is called; guarded by {@link #lock}.
      */
     private InputStream stream;
 
@@ -172,7 +170,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * The failure that stopped reading the stream, rethrown by every later read past the
      * frontier, or {@code null}.
      */
-    private volatile RuntimeException failure;
+    private volatile Exception failure;
 
     /**
      * Whether {@link #close()} already ran.
@@ -180,41 +178,41 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     private volatile boolean closed;
 
     /**
-     * Constructs a source over a stream or a stream supplier.
+     * Constructs a source over a stream or a stream opener.
      *
-     * @param stream the stream, or {@code null} when {@code supplier} opens it
-     * @param supplier the supplier of the stream, or {@code null} when {@code stream} is given
+     * @param stream the stream, or {@code null} when {@code opener} opens it
+     * @param opener opens the stream, or {@code null} when {@code stream} is given
      * @param length the declared length, or {@code -1} when unknown
      * @param options the memory budget and spill directory
      * @param strict whether a read below the watermark always fails
      * @throws IllegalArgumentException if {@code length} is below {@code -1}
      */
-    StreamMediaSource(InputStream stream, Supplier<? extends InputStream> supplier, long length,
+    StreamMediaSource(InputStream stream, StreamOpener opener, long length,
                       StreamSourceOptions options, boolean strict) {
-        this(stream, supplier, stream == null, length, options, strict);
+        this(stream, opener, stream == null, length, options, strict);
     }
 
     /**
-     * Constructs a source over a stream or a stream supplier, stating whether {@link #close()} closes the stream.
+     * Constructs a source over a stream or a stream opener, stating whether {@link #close()} closes the stream.
      *
-     * @param stream the stream, or {@code null} when {@code supplier} opens it
-     * @param supplier the supplier of the stream, or {@code null} when {@code stream} is given
+     * @param stream the stream, or {@code null} when {@code opener} opens it
+     * @param opener opens the stream, or {@code null} when {@code stream} is given
      * @param ownsStream whether {@link #close()} closes the stream
      * @param length the declared length, or {@code -1} when unknown
      * @param options the memory budget and spill directory
      * @param strict whether a read below the watermark always fails
      * @throws IllegalArgumentException if {@code length} is below {@code -1}
      */
-    StreamMediaSource(InputStream stream, Supplier<? extends InputStream> supplier, boolean ownsStream, long length,
+    StreamMediaSource(InputStream stream, StreamOpener opener, boolean ownsStream, long length,
                       StreamSourceOptions options, boolean strict) {
         if (stream == null) {
-            Objects.requireNonNull(supplier, "supplier");
+            Objects.requireNonNull(opener, "opener");
         }
         if (length < -1) {
             throw new IllegalArgumentException("length " + length + " is below -1");
         }
         this.stream = stream;
-        this.supplier = supplier;
+        this.opener = opener;
         this.ownsStream = ownsStream;
         this.length = length;
         this.options = Objects.requireNonNull(options, "options");
@@ -234,7 +232,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -255,7 +253,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
         if (available <= position) {
             var failure = this.failure;
             if (failure != null) {
-                throw failure;
+                throw rethrow(failure);
             }
             return -1;
         }
@@ -264,7 +262,8 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     }
 
     @Override
-    public int readOnce(long position, byte[] buffer, int offset, int length) {
+    public int readOnce(long position, byte[] buffer, int offset, int length)
+            throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -286,7 +285,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             var done = (int) Math.max(0, Math.min(end, frontier) - position);
             var failure = this.failure;
             if (done < end - position && failure != null) {
-                throw failure;
+                throw rethrow(failure);
             }
             return done;
         }
@@ -311,10 +310,12 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @param buffer the destination
      * @param offset the index of the first byte written
      * @param count the number of bytes, all below the frontier
-     * @throws MediaException.Unsupported if a byte was released
      * @throws IllegalStateException if this source is closed
+     * @throws IOException if reading the spill file fails
+     * @throws MediaException.Unsupported if a byte was released
+     * @throws InterruptedException if the thread is interrupted while it reads the spill file
      */
-    private void copy(long position, byte[] buffer, int offset, int count) {
+    private void copy(long position, byte[] buffer, int offset, int count) throws IOException, InterruptedException {
         if (closed) {
             throw new IllegalStateException("the stream source is closed");
         }
@@ -368,8 +369,11 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @param sinkStart the offset of the first byte of the sink range
      * @param sinkLength the length of the sink range
      * @throws IllegalStateException if this source is closed
+     * @throws InterruptedException if the thread is interrupted while a chunk is spilled; the spill file is then
+     * closed, which is recorded as the failure of the later reads
      */
-    private void pull(long target, byte[] sink, int sinkOffset, long sinkStart, int sinkLength) {
+    private void pull(long target, byte[] sink, int sinkOffset, long sinkStart, int sinkLength)
+            throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("the stream source is closed");
         }
@@ -396,15 +400,14 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             try {
                 read = stream.read(tail, within, want);
             } catch (IOException exception) {
-                fail(new MediaException.Io("cannot read the stream at offset " + position, exception));
+                fail(exception);
                 return;
             }
             if (read < 0) {
                 ended = true;
                 if (length >= 0 && position < length) {
-                    fail(new MediaException.Io("the stream ended after " + position + " bytes, before its"
-                            + " declared length of " + length + " bytes",
-                            new EOFException("stream ended at " + position + " of " + length + " bytes")));
+                    fail(new EOFException("the stream ended after " + position + " bytes, before its declared length"
+                            + " of " + length + " bytes"));
                 }
                 return;
             }
@@ -427,24 +430,23 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     }
 
     /**
-     * Returns the stream, calling the supplier on first use.
+     * Returns the stream, calling the opener on first use.
      *
-     * <p>A supplier that fails with an {@link UncheckedIOException} records a
-     * {@link MediaException.Io}, one that returns {@code null} a {@link NullPointerException}, in
-     * {@link #failure}. Must be called while holding {@link #lock}.
+     * <p>The {@link IOException} of an opener that fails, or a {@link NullPointerException} for one that returns
+     * {@code null}, is recorded in {@link #failure}. Must be called while holding {@link #lock}.
      *
-     * @return the stream, or {@code null} when the supplier failed
+     * @return the stream, or {@code null} when the opener failed
      */
     private InputStream open() {
         if (stream == null) {
             try {
-                stream = supplier.get();
-            } catch (UncheckedIOException exception) {
-                fail(new MediaException.Io("cannot open the stream", exception.getCause()));
+                stream = opener.open();
+            } catch (IOException exception) {
+                fail(exception);
                 return null;
             }
             if (stream == null) {
-                fail(new NullPointerException("the stream supplier returned null"));
+                fail(new NullPointerException("the stream opener returned null"));
             }
         }
         return stream;
@@ -453,10 +455,24 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     /**
      * Records the failure that stops reading the stream.
      *
-     * @param exception the failure
+     * @param exception the failure, an {@link IOException} or a {@link RuntimeException}
      */
-    private void fail(RuntimeException exception) {
+    private void fail(Exception exception) {
         failure = exception;
+    }
+
+    /**
+     * Returns the recorded failure for a read to throw.
+     *
+     * @param failure the failure recorded by {@link #fail(Exception)}
+     * @return the failure, when it is an {@link IOException}
+     * @throws RuntimeException the failure, when it is one
+     */
+    private static IOException rethrow(Exception failure) {
+        if (failure instanceof IOException io) {
+            return io;
+        }
+        throw (RuntimeException) failure;
     }
 
     /**
@@ -498,8 +514,9 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      *
      * @param chunk the index of the chunk, the one {@link #tail} holds
      * @return {@code false} when the commit failed and reading the stream must stop
+     * @throws InterruptedException if the thread is interrupted while the chunk is spilled
      */
-    private boolean commit(long chunk) {
+    private boolean commit(long chunk) throws InterruptedException {
         var full = tail;
         tail = null;
         if ((chunk + 1) << chunkShift <= watermark) {
@@ -513,8 +530,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
         if (options.isMemoryOnly()) {
             var message = "the stream source would keep more than its memory budget of " + options.memoryBudget()
                     + " bytes; raise StreamSourceOptions.memoryBudget or allow spilling to disk";
-            fail(new MediaException.Io(message,
-                    new MemoryBudgetExceededException(memoryUsed, options.memoryBudget(), message)));
+            fail(new MemoryBudgetExceededException(memoryUsed, options.memoryBudget(), message));
             return false;
         }
         try {
@@ -526,9 +542,12 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             publish(chunk, new Spilled(slot));
             memoryUsed -= chunkSize;
             return true;
-        } catch (MediaException exception) {
+        } catch (IOException exception) {
             fail(exception);
             return false;
+        } catch (InterruptedException exception) {
+            fail(new IOException("the spill file was closed by an interrupt", exception));
+            throw exception;
         }
     }
 
@@ -628,29 +647,20 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             directory = new Directory(0, new Object[0]);
             tail = null;
             memoryUsed = 0;
-            RuntimeException failure = null;
             if (spill != null) {
                 try {
                     spill.close();
-                } catch (RuntimeException exception) {
-                    failure = exception;
+                } catch (IOException _) {
+                    // a spill file left behind holds only bytes encrypted with a key that dies with this source
                 }
                 spill = null;
             }
             if (ownsStream && stream != null) {
                 try {
                     stream.close();
-                } catch (IOException exception) {
-                    var closeFailure = new MediaException.Io("cannot close the stream", exception);
-                    if (failure != null) {
-                        failure.addSuppressed(closeFailure);
-                    } else {
-                        failure = closeFailure;
-                    }
+                } catch (IOException _) {
+                    // nothing read depends on the release of the stream
                 }
-            }
-            if (failure != null) {
-                throw failure;
             }
         }
     }

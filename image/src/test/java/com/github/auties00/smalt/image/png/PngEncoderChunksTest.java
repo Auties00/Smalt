@@ -20,6 +20,7 @@ import com.github.auties00.smalt.image.color.RenderingIntent;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -134,7 +135,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("leaves the samples unchanged and is absent by default")
-        void samplesUnchanged() {
+        void samplesUnchanged() throws IOException, InterruptedException {
             var picture = wide(20, 10, false, (x, y) -> wideColor(x << 6 << 6, y << 6 << 4, 1023 << 6, 0xFFFF));
             var plain = PngEncoder.encode(picture);
             var marked = PngEncoder.encode(picture, PngEncoderOptions.builder().significantBits(10).build());
@@ -150,7 +151,7 @@ class PngEncoderChunksTest {
     class ColorSpace {
         @Test
         @DisplayName("writes gAMA and cHRM with the values libpng and this decoder read back")
-        void gammaAndChromaticities() {
+        void gammaAndChromaticities() throws IOException, InterruptedException {
             var chroma = new PngChromaticities(new Chromaticity(0.3457, 0.3585), new Chromaticity(0.7347, 0.2653),
                     new Chromaticity(0.1596, 0.8404), new Chromaticity(0.0366, 0.0001));
             var png = PngEncoder.encode(colorPhoto(), PngEncoderOptions.builder().gamma(1 / 1.8).chromaticities(chroma)
@@ -175,7 +176,7 @@ class PngEncoderChunksTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.png.PngEncoderChunksTest#intents")
         @DisplayName("writes sRGB with the prescribed gAMA and cHRM, which decodes as sRGB")
-        void srgb(RenderingIntent intent) {
+        void srgb(RenderingIntent intent) throws IOException, InterruptedException {
             var png = PngEncoder.encode(colorPhoto(), PngEncoderOptions.builder().srgbIntent(intent).build());
             assertEquals(List.of("IHDR", "sRGB", "gAMA", "cHRM", "IDAT", "IEND"), types(png));
             assertEquals(intent.ordinal(), chunk(png, "sRGB").data()[0]);
@@ -195,7 +196,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("embeds an RGB ICC profile and keeps a gray picture in a color type")
-        void rgbProfile() {
+        void rgbProfile() throws IOException, InterruptedException {
             var png = PngEncoder.encode(grayPhoto(), PngEncoderOptions.builder().colorProfile(ColorProfile.displayP3())
                     .build());
             assertEquals(PngHeader.PALETTE, png[25], "a grayscale type would contradict the RGB profile");
@@ -213,7 +214,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("embeds a gray ICC profile in a grayscale type and rejects a picture with color")
-        void grayProfile() {
+        void grayProfile() throws IOException, InterruptedException {
             var options = PngEncoderOptions.builder().colorProfile(ColorProfile.grayGamma22()).build();
             var png = PngEncoder.encode(grayPhoto(), options);
             assertEquals(PngHeader.GRAY, png[25]);
@@ -316,7 +317,7 @@ class PngEncoderChunksTest {
     class HighDynamicRange {
         @Test
         @DisplayName("writes a PQ profile as cICP, mDCV, cLLI and iCCP that libpng and this decoder read back exactly")
-        void pq() {
+        void pq() throws IOException, InterruptedException {
             var profile = ColorProfile.of(pqColor());
             var picture = wide(30, 20, false, (x, y) -> wideColor(x * 2000, y * 3000, 40000, 0xFFFF));
             var png = PngEncoder.encode(picture, PngEncoderOptions.builder().colorProfile(profile).build());
@@ -354,7 +355,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("writes an HLG profile without metadata as cICP and its ICC form")
-        void hlg() {
+        void hlg() throws IOException, InterruptedException {
             var profile = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED,
                     ColorPrimaries.BT2020, TransferCharacteristics.HLG));
             var png = PngEncoder.encode(colorPhoto(), PngEncoderOptions.builder().colorProfile(profile).build());
@@ -368,7 +369,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("writes the BT.709 code point for a profile whose primaries are unspecified")
-        void unspecifiedPrimaries() {
+        void unspecifiedPrimaries() throws IOException, InterruptedException {
             var profile = ColorProfile.of(new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED,
                     ColorPrimaries.UNSPECIFIED, TransferCharacteristics.HLG));
             var png = PngEncoder.encode(colorPhoto(), PngEncoderOptions.builder().colorProfile(profile).build());
@@ -378,7 +379,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("keeps a gray picture grayscale under a high-dynamic-range profile, without the RGB iCCP")
-        void gray() {
+        void gray() throws IOException, InterruptedException {
             var png = PngEncoder.encode(grayPhoto(), PngEncoderOptions.builder().colorProfile(ColorProfile.of(pqColor())).build());
             assertEquals(PngHeader.GRAY, png[25]);
             assertEquals(List.of("IHDR", "cICP", "mDCV", "cLLI", "IDAT", "IEND"), types(png));
@@ -408,7 +409,7 @@ class PngEncoderChunksTest {
         @ParameterizedTest(name = "{0} and {1}")
         @CsvSource({"mDCV, cLLI", "mDCv, cLLi"})
         @DisplayName("reads mDCV and cLLI, in either spelling, into the cICP description")
-        void reads(String mdcvType, String clliType) {
+        void reads(String mdcvType, String clliType) throws IOException, InterruptedException {
             var color = PngDecoder.decode(MediaSource.of(hdrFile(mdcvType, clliType, false, false))).colorProfile()
                     .orElseThrow().colorInfo().orElseThrow();
             assertEquals(ColorPrimaries.BT2020, color.primaries());
@@ -425,7 +426,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("ignores mDCV and cLLI after PLTE or with a bad CRC")
-        void ignoresMisplaced() {
+        void ignoresMisplaced() throws IOException, InterruptedException {
             for (var file : List.of(hdrFile("mDCV", "cLLI", false, true))) {
                 var color = PngDecoder.decode(MediaSource.of(file)).colorProfile().orElseThrow().colorInfo().orElseThrow();
                 assertTrue(color.masteringDisplay().isEmpty());
@@ -448,7 +449,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("keeps the first valid mDCV and cLLI, skipping a corrupt one before it and ignoring later ones")
-        void firstValid() {
+        void firstValid() throws IOException, InterruptedException {
             var first = new byte[24];
             PngFiles.put32(first, 16, 4_000_000);
             var second = new byte[24];
@@ -467,7 +468,7 @@ class PngEncoderChunksTest {
 
         @Test
         @DisplayName("ignores mDCV and cLLI without a high-dynamic-range cICP")
-        void withoutCicp() {
+        void withoutCicp() throws IOException, InterruptedException {
             var mdcv = new byte[24];
             PngFiles.put32(mdcv, 16, 4_000_000);
             var file = PngFiles.create().ihdr(1, 1, 8, 2, 0).chunk("mDCV", mdcv).chunk("cLLI", new byte[8])
@@ -540,7 +541,7 @@ class PngEncoderChunksTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("suiteImages")
     @DisplayName("re-encodes every valid PngSuite image so that libpng reads the source samples back")
-    void pngSuite(String name) {
+    void pngSuite(String name) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.PNGDUMP);
         var source = suite().get(name + ".png");
         var picture = PngDecoder.decode(MediaSource.of(source), HIGH).picture();
@@ -565,7 +566,7 @@ class PngEncoderChunksTest {
             "basn4a16, 4, 16", "basn6a16, 6, 16", "tbbn0g04, 0, 4", "tbrn2c08, 2, 8", "tbwn0g16, 0, 16"
     })
     @DisplayName("writes the basic PngSuite images in their own color type and bit depth")
-    void pngSuiteFormats(String name, int colorType, int bitDepth) {
+    void pngSuiteFormats(String name, int colorType, int bitDepth) throws IOException, InterruptedException {
         var source = suite().get(name + ".png");
         var png = PngEncoder.encode(PngDecoder.decode(MediaSource.of(source), HIGH).picture());
         assertEquals(colorType, png[25], name);

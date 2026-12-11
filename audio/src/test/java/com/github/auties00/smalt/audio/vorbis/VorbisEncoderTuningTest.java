@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.vorbis;
 
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +48,7 @@ class VorbisEncoderTuningTest {
     })
     @DisplayName("produces libvorbis's packets byte for byte")
     void matchesLibvorbis(String name, String shape, int channels, int rate, int length, long seed, String spec,
-                          String digest) {
+                          String digest) throws Exception {
         var encoder = new VorbisEncoder(VorbisBitrateManagementTest.options(rate, channels, spec));
         var packets = VorbisEncoding.encode(encoder,
                 VorbisBitrateManagementTest.signal(shape, channels, rate, length, seed), 1);
@@ -56,7 +57,7 @@ class VorbisEncoderTuningTest {
 
     @Test
     @DisplayName("a lowpass leaves the decoded signal empty above it, and ffmpeg decodes the stream cleanly")
-    void lowpassBandLimits() {
+    void lowpassBandLimits() throws Exception {
         var rate = 44_100;
         var length = 88_200;
         var input = VorbisEncoding.signal(VorbisEncoding.Shape.NOISE, 2, rate, length, 12);
@@ -137,7 +138,7 @@ class VorbisEncoderTuningTest {
 
     @Test
     @DisplayName("coupling changes nothing for a channel count the settings never couple")
-    void couplingOnlyStereoAnd51() {
+    void couplingOnlyStereoAnd51() throws Exception {
         var input = VorbisEncoding.signal(VorbisEncoding.Shape.MUSIC, 3, 48_000, 24_000, 13);
         var coupled = VorbisEncoderOptions.builder().format(48_000, VorbisEncoding.layout(3)).quality(4).build();
         var a = new VorbisEncoder(coupled);

@@ -876,9 +876,9 @@ public final class HeifUncompressed {
      *
      * @param size the number of bytes already inflated into {@link #inflated}
      * @param limits the bound of the decompressed size
-     * @throws DataFormatException if the excess data is corrupt
      * @throws MediaException.Malformed if the compressed data ends before its end marker
      * @throws MediaException.LimitExceeded if the decompressed data exceeds {@link MediaLimits#maxBytes()}
+     * @throws DataFormatException if the excess data is corrupt
      */
     private void discardExcess(long size, MediaLimits limits) throws DataFormatException {
         var total = size;

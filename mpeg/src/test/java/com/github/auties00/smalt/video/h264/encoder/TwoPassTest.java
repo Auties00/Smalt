@@ -91,7 +91,8 @@ class TwoPassTest {
     }
 
     /** Encodes pictures, one frame per time base unit, and returns the packets. */
-    static List<Packet> encode(int width, int height, H264EncoderOptions options, List<? extends Picture> pictures) {
+    static List<Packet> encode(int width, int height, H264EncoderOptions options, List<? extends Picture> pictures)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new H264Encoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -138,7 +139,7 @@ class TwoPassTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("the second pass lands within 2% of the bitrate times the measured duration")
-    void targetSize(Case test) {
+    void targetSize(Case test) throws Exception {
         var pictures = varied(WIDTH, HEIGHT);
         var stats = firstPass(WIDTH, HEIGHT, test.options(), pictures);
         assertEquals(pictures.size(), stats.frameCount());
@@ -155,7 +156,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("the second pass may change the speed and the bitrate and still lands within 2% of the new target")
-    void otherSpeedAndBitrate() {
+    void otherSpeedAndBitrate() throws Exception {
         var pictures = varied(WIDTH, HEIGHT);
         var first = base(300_000).speed(H264EncoderSpeed.FAST).build();
         var stats = firstPass(WIDTH, HEIGHT, first, pictures);
@@ -166,7 +167,7 @@ class TwoPassTest {
     }
 
     /** Returns the quantizer of every coded frame by presentation timestamp. */
-    static double[] quantizers(H264EncoderOptions options, List<YuvPicture> pictures) {
+    static double[] quantizers(H264EncoderOptions options, List<YuvPicture> pictures) throws Exception {
         var qps = new double[pictures.size()];
         try (var encoder = new H264Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -188,7 +189,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("over a calm half and a complex half, the two-pass quantizers differ less than the single-pass ones")
-    void spendsOverTheWholeVideo() {
+    void spendsOverTheWholeVideo() throws Exception {
         var pictures = new ArrayList<YuvPicture>();
         for (var i = 0; i < 150; i++) {
             pictures.add(EncoderHarness.synthetic(WIDTH, HEIGHT, i, 3, 0.3));
@@ -208,7 +209,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("the first pass records the picture types the second pass codes")
-    void sameStructure() {
+    void sameStructure() throws Exception {
         var pictures = varied(WIDTH, HEIGHT);
         var options = base(400_000).build();
         var stats = firstPass(WIDTH, HEIGHT, options, pictures);
@@ -234,7 +235,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("the statistics and the second pass do not depend on the thread count")
-    void threadInvariance() {
+    void threadInvariance() throws Exception {
         var pictures = varied(WIDTH, HEIGHT).subList(40, 160);
         var options = base(500_000).build();
         var single = firstPass(WIDTH, HEIGHT, options.toBuilder().threads(1).build(), pictures);
@@ -251,7 +252,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("frames beyond the measured ones are coded as in a single pass")
-    void beyondTheStatistics() {
+    void beyondTheStatistics() throws Exception {
         var pictures = varied(WIDTH, HEIGHT);
         var options = base(400_000).build();
         var stats = firstPass(WIDTH, HEIGHT, options, pictures.subList(0, 100));
@@ -265,7 +266,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("a new target bitrate in the second pass governs the bits of the frames not yet coded")
-    void retarget() {
+    void retarget() throws Exception {
         var pictures = varied(WIDTH, HEIGHT);
         var options = base(300_000).build();
         var stats = firstPass(WIDTH, HEIGHT, options, pictures);
@@ -295,7 +296,7 @@ class TwoPassTest {
         }
     }
 
-    static List<byte[]> decode(int width, int height, List<Packet> packets, byte[] avcC) {
+    static List<byte[]> decode(int width, int height, List<Packet> packets, byte[] avcC) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, FPS)).width(width)
                 .height(height).codecConfig(avcC).build();
         var decoded = new ArrayList<byte[]>();
@@ -327,7 +328,7 @@ class TwoPassTest {
 
     @Test
     @DisplayName("the second pass decodes in Smalt and in ffmpeg to exactly the encoder's reconstruction")
-    void decodesToTheReconstruction() {
+    void decodesToTheReconstruction() throws Exception {
         var pictures = varied(WIDTH, HEIGHT).subList(30, 150);
         var options = base(350_000).build();
         var stats = firstPass(WIDTH, HEIGHT, options, pictures);
@@ -544,7 +545,7 @@ class TwoPassTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("extremes")
         @DisplayName("keep every quantizer of the second pass inside the window and its stream decodable")
-        void quantizerWindow(String name, H264FirstPassStats stats) {
+        void quantizerWindow(String name, H264FirstPassStats stats) throws Exception {
             var options = base(200_000).quantizers(14, 45).firstPassStats(stats).build();
             var pictures = EncoderHarness.sequence(64, 48, FRAMES + 6, 31, 4.0);
             var qps = new ArrayList<Integer>();

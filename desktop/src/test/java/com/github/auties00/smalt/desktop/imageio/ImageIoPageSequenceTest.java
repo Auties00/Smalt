@@ -138,7 +138,7 @@ class ImageIoPageSequenceTest {
 
     @Test
     @DisplayName("icon entries of several sizes read back as images of the icon")
-    void iconEntries() throws IOException {
+    void iconEntries() throws IOException, InterruptedException {
         var images = List.of(image(16, 16, BufferedImage.TYPE_INT_ARGB, 1), image(32, 32, BufferedImage.TYPE_INT_ARGB, 2),
                 image(48, 48, BufferedImage.TYPE_INT_ARGB, 3));
         var file = sequence("ico", images.stream().map(image -> new IIOImage(image, null, null)).toList());

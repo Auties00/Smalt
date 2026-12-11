@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 class Av1HighBitDepthTest {
     @Test
     @DisplayName("hands out 10-bit frames whose reduction equals the default 8-bit output")
-    void tenBit() {
+    void tenBit() throws Exception {
         var stream = Av1RobustnessTest.vector("av1-1-b10-00-quantizer-10.ivf");
         var count = 0;
         try (var narrow = new Av1Decoder(stream.track());
@@ -49,7 +49,7 @@ class Av1HighBitDepthTest {
 
     @Test
     @DisplayName("keeps 8-bit streams in 8-bit pictures")
-    void eightBit() {
+    void eightBit() throws Exception {
         var stream = Av1RobustnessTest.vector("av1-1-b8-01-size-66x66.ivf");
         var frames = new ArrayList<VideoFrame>();
         try (var decoder = new Av1Decoder(stream.track(), Av1DecoderOptions.builder().highBitDepth(true).build())) {

@@ -94,11 +94,11 @@ class H264AuxiliaryAlphaTest {
     record Decoded(byte[] color, byte[] alpha, boolean damaged) {
     }
 
-    static List<Decoded> decode(byte[] stream, H264DecoderOptions options) {
+    static List<Decoded> decode(byte[] stream, H264DecoderOptions options) throws Exception {
         return decode(H264TestStreams.splitAnnexB(stream), options, false);
     }
 
-    static List<Decoded> decode(List<byte[]> packets, H264DecoderOptions options, boolean checked) {
+    static List<Decoded> decode(List<byte[]> packets, H264DecoderOptions options, boolean checked) throws Exception {
         var frames = new ArrayList<Decoded>();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(copy(frame, damaged));
@@ -215,7 +215,7 @@ class H264AuxiliaryAlphaTest {
         @ParameterizedTest(name = "threads={0}")
         @ValueSource(ints = {1, 4})
         @DisplayName("attaches each auxiliary picture as the alpha of its frame, bit-exactly")
-        void alpha(int threads) throws IOException {
+        void alpha(int threads) throws Exception {
             var archive = archive();
             var frames = decode(archive.stream(), H264DecoderOptions.builder().threads(threads).build());
             assertEquals(40, frames.size());
@@ -227,7 +227,7 @@ class H264AuxiliaryAlphaTest {
 
         @Test
         @DisplayName("skips the auxiliary pictures with alpha(false)")
-        void disabled() throws IOException {
+        void disabled() throws Exception {
             var archive = archive();
             var frames = decode(archive.stream(), H264DecoderOptions.builder().alpha(false).build());
             assertEquals(40, frames.size());
@@ -245,7 +245,7 @@ class H264AuxiliaryAlphaTest {
         @ParameterizedTest(name = "incr={0} opaque={1} transparent={2}")
         @MethodSource("interpretations")
         @DisplayName("interprets the auxiliary samples as its sequence parameter set extension says")
-        void interpretation(boolean incr, int opaque, int transparent) throws IOException {
+        void interpretation(boolean incr, int opaque, int transparent) throws Exception {
             var archive = archive();
             var stream = withExtension(archive.stream(), extension(1, 8, incr, opaque, transparent));
             var frames = decode(stream, H264DecoderOptions.defaults());
@@ -263,7 +263,7 @@ class H264AuxiliaryAlphaTest {
 
         @Test
         @DisplayName("divides premultiplied color back by the alpha")
-        void premultiplied() throws IOException {
+        void premultiplied() throws Exception {
             var archive = archive();
             var stream = withExtension(archive.stream(), extension(2, 8, false, 255, 0));
             var frames = decode(stream, H264DecoderOptions.defaults());
@@ -303,7 +303,7 @@ class H264AuxiliaryAlphaTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"unspecified use", "equal values", "no auxiliary pictures", "no extension"})
         @DisplayName("leaves frames opaque when the extension declares no alpha")
-        void noAlpha(String variant) throws IOException {
+        void noAlpha(String variant) throws Exception {
             var archive = archive();
             var extension = switch (variant) {
                 case "unspecified use" -> extension(3, 8, false, 255, 0);
@@ -321,7 +321,7 @@ class H264AuxiliaryAlphaTest {
 
         @Test
         @DisplayName("outputs a frame whose auxiliary picture is lost opaque, and the others with their alpha")
-        void lostAuxiliary() throws IOException {
+        void lostAuxiliary() throws Exception {
             var archive = archive();
             var nals = new ArrayList<byte[]>();
             var auxiliary = 0;
@@ -347,7 +347,7 @@ class H264AuxiliaryAlphaTest {
 
         @Test
         @DisplayName("keeps outputting frames, the one whose auxiliary picture is undecodable damaged, without waiting for the flush")
-        void undecodableAuxiliary() throws IOException {
+        void undecodableAuxiliary() throws Exception {
             var archive = archive();
             var packets = new ArrayList<byte[]>();
             var auxiliary = 0;
@@ -387,7 +387,7 @@ class H264AuxiliaryAlphaTest {
 
         @Test
         @DisplayName("outputs each frame with its alpha in low-delay mode")
-        void lowDelay() throws IOException {
+        void lowDelay() throws Exception {
             var archive = archive();
             var units = H264TestStreams.accessUnits(H264TestStreams.nalUnits(archive.stream()));
             var packets = new ArrayList<byte[]>();
@@ -471,7 +471,7 @@ class H264AuxiliaryAlphaTest {
 
     @Test
     @DisplayName("rounds the alpha of a deeper stream to 8 bits with its color")
-    void narrowedAlpha() {
+    void narrowedAlpha() throws Exception {
         var stream = assembled().stream().filter(entry -> entry.colorDepth() > 8).findFirst().orElseThrow();
         var wide = decode(resource(stream.name() + ".264"), H264DecoderOptions.builder().highBitDepth(true).build());
         var narrow = decode(resource(stream.name() + ".264"), H264DecoderOptions.defaults());

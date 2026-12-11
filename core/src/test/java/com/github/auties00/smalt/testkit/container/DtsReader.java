@@ -20,6 +20,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -147,9 +148,9 @@ public final class DtsReader implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @throws MediaException.Malformed if no valid DTS frame starts the stream
-     * @throws MediaException.Io if reading fails
+     * @throws IOException if reading fails
      */
-    public DtsReader(MediaSource source) {
+    public DtsReader(MediaSource source) throws IOException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -160,9 +161,9 @@ public final class DtsReader implements Demuxer {
      * @param options the demuxing options
      * @throws MediaException.Malformed if no valid DTS frame starts the stream
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws IOException if reading fails
      */
-    public DtsReader(MediaSource source, DemuxerOptions options) {
+    public DtsReader(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         this.limits = options.limits();
         if (startsRepacked(source)) {
@@ -256,7 +257,7 @@ public final class DtsReader implements Demuxer {
      * @param source the input
      * @return {@code true} when it does
      */
-    private static boolean startsRepacked(MediaSource source) {
+    private static boolean startsRepacked(MediaSource source) throws IOException, InterruptedException {
         var lead = new byte[16];
         var read = 0;
         while (read < lead.length) {
@@ -318,7 +319,7 @@ public final class DtsReader implements Demuxer {
      *
      * @return the frame length, or {@code -1} when no valid frame starts there
      */
-    private int peekFrame() {
+    private int peekFrame() throws IOException, InterruptedException {
         var position = reader.position();
         var available = (int) Math.min(HEADER, reader.remaining(HEADER));
         if (available < DtsConfigs.HEADER_SIZE + 1) {
@@ -341,7 +342,7 @@ public final class DtsReader implements Demuxer {
      *
      * @return the offset, or {@code -1} when none is found
      */
-    private long findUnit(long from, long limit) {
+    private long findUnit(long from, long limit) throws IOException, InterruptedException {
         var position = from;
         var end = from + limit;
         while (position < end) {
@@ -375,7 +376,7 @@ public final class DtsReader implements Demuxer {
      *
      * @return the unit, or {@code null} when no complete frame starts there
      */
-    private byte[] readUnit() {
+    private byte[] readUnit() throws IOException, InterruptedException {
         var unitStart = reader.position();
         var length = peekFrame();
         if (length < 0 || reader.remaining(length) < length) {
@@ -453,7 +454,7 @@ public final class DtsReader implements Demuxer {
      *
      * @return the number of complete access units
      */
-    private long walk() {
+    private long walk() throws IOException, InterruptedException {
         var count = 0L;
         reader.seek(start);
         while (true) {
@@ -505,7 +506,7 @@ public final class DtsReader implements Demuxer {
     }
 
     @Override
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         if (repacked != null) {
             return repacked.durationMicros();
         }
@@ -535,7 +536,7 @@ public final class DtsReader implements Demuxer {
      * @throws MediaException.Unsupported if the size of the source is unknown
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (repacked != null) {
             repacked.seek(micros);
             return;
@@ -557,7 +558,7 @@ public final class DtsReader implements Demuxer {
         }
     }
 
-    private void locate(long micros) {
+    private void locate(long micros) throws IOException, InterruptedException {
         var clockRate = track.timeBase().denominator();
         var target = Math.max(0, micros) * clockRate / 1_000_000 / unitSamples;
         if (index != null) {
@@ -592,7 +593,7 @@ public final class DtsReader implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         if (repacked != null) {
             return repacked.read();
         }

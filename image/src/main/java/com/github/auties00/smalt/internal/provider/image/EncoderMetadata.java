@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.tiff.TiffEncoderOptions;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import java.io.IOException;
 
 /**
  * Maps the metadata of {@link ImageEncoderOptions} onto the options of the encoders that take parsed EXIF
@@ -27,7 +28,7 @@ final class EncoderMetadata {
      * @param tiff the block
      * @param thumbnail whether the thumbnail is kept
      */
-    static ExifData exif(byte[] tiff, boolean thumbnail) {
+    static ExifData exif(byte[] tiff, boolean thumbnail) throws IOException, InterruptedException {
         try {
             var exif = ExifData.parse(tiff);
             return thumbnail ? exif : exif.withoutThumbnail();
@@ -61,13 +62,14 @@ final class EncoderMetadata {
      * @return the page options
      */
     static TiffEncoderOptions tiff(TiffEncoderOptions base, ImageEncoderOptions options,
-                                   EncodeMetadata.Prepared prepared) {
+                                   EncodeMetadata.Prepared prepared) throws IOException, InterruptedException {
         var builder = base.toBuilder();
         if (prepared.profile() != null) {
             builder.colorProfile(prepared.profile());
         }
         var orientation = EncodeMetadata.displayOrientation(options);
-        var exif = options.exif().map(block -> exif(block, false)).orElse(null);
+        var block = options.exif().orElse(null);
+        var exif = block == null ? null : exif(block, false);
         if (exif != null) {
             builder.exif(exif.withOrientation(orientation));
         }

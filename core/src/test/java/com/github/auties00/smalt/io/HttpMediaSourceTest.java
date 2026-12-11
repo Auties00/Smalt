@@ -83,7 +83,7 @@ class HttpMediaSourceTest {
         return data;
     }
 
-    static List<String> packets(MediaSource source) {
+    static List<String> packets(MediaSource source) throws IOException, InterruptedException {
         return StreamSourceDemuxTest.packets(source);
     }
 
@@ -106,7 +106,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("demuxes and probes as the file does, fetching each byte at most once")
         void demux(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException {
+                throws IOException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/demux/" + name.replace(' ', '_') + "." + extension;
             server.put(path, data).etag = "\"" + Arrays.hashCode(data) + "\"";
@@ -128,7 +128,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("seeks as the file does, with a cache far smaller than the file")
         void seek(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException {
+                throws IOException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/seek/" + name.replace(' ', '_') + "." + extension;
             server.put(path, data);
@@ -163,7 +163,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reads front to back in a growing window: few requests with read-ahead, one per block without")
-        void readAhead() {
+        void readAhead() throws IOException, InterruptedException {
             var data = random(3 << 20, 1);
             server.put("/sequential.bin", data);
             var chunk = new byte[4096];
@@ -186,7 +186,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("serves one large read with few requests, each at most half the cache")
-        void largeRead() {
+        void largeRead() throws IOException, InterruptedException {
             var data = random(5 << 20, 2);
             server.put("/large.bin", data);
             var options = FAST.toBuilder().cacheSize(1 << 20).build();
@@ -235,7 +235,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("follows the source contract at the edges and after close")
-        void contract() {
+        void contract() throws IOException, InterruptedException {
             var data = random(10_000, 4);
             server.put("/edges.bin", data);
             var source = MediaSource.of(server.uri("/edges.bin"), FAST);
@@ -251,13 +251,13 @@ class HttpMediaSourceTest {
             assertTrue(LocalSource.isLocal(source, 0, data.length), "the probe holds the whole file");
             source.close();
             source.close();
-            assertThrows(MediaException.Io.class, () -> source.read(0, buffer, 0, 1));
+            assertThrows(IOException.class, () -> source.read(0, buffer, 0, 1));
             assertEquals(1, server.requests());
         }
 
         @Test
         @DisplayName("serves reads of cached blocks without allocating")
-        void cachedReadsAllocateNothing() throws ReflectiveOperationException {
+        void cachedReadsAllocateNothing() throws IOException, ReflectiveOperationException, InterruptedException {
             var data = random(1 << 20, 24);
             server.put("/hits.bin", data);
             // the management modules are not read by the patched test module at run time, hence reflection
@@ -290,7 +290,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reports the cached ranges as local and the others as not")
-        void local() {
+        void local() throws IOException, InterruptedException {
             var data = random(200_000, 5);
             server.put("/local.bin", data);
             try (var source = MediaSource.of(server.uri("/local.bin"), FAST.toBuilder().blockSize(4096).build())) {
@@ -306,7 +306,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("opens an empty resource as an empty source")
-        void empty() {
+        void empty() throws IOException, InterruptedException {
             server.put("/empty.bin", new byte[0]);
             try (var source = MediaSource.of(server.uri("/empty.bin"), FAST)) {
                 assertEquals(0, source.size());
@@ -316,7 +316,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("sends later requests to the URI the first one was redirected to")
-        void redirect() {
+        void redirect() throws IOException, InterruptedException {
             var data = random(300_000, 6);
             server.put("/final.bin", data);
             server.put("/moved.bin", new byte[0]).redirect = "/final.bin";
@@ -331,12 +331,12 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("adds the headers of the options to every request")
-        void headers() {
+        void headers() throws IOException, InterruptedException {
             var data = random(200_000, 7);
             var resource = server.put("/private.bin", data);
             resource.requiredHeader = "Authorization";
             resource.requiredValue = "Bearer secret";
-            var failure = assertThrows(MediaException.Io.class, () -> MediaSource.of(server.uri("/private.bin"), FAST));
+            var failure = assertThrows(IOException.class, () -> MediaSource.of(server.uri("/private.bin"), FAST));
             assertTrue(failure.getMessage().contains("401"), failure.getMessage());
             var options = FAST.toBuilder().header("Authorization", "Bearer secret").build();
             var read = new byte[data.length];
@@ -348,7 +348,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("uses the client of the options")
-        void client() {
+        void client() throws IOException, InterruptedException {
             var data = random(70_000, 8);
             server.put("/client.bin", data);
             try (var client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
@@ -367,7 +367,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("falls back to one front-to-back response when the server ignores the range")
         void ignored(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException {
+                throws IOException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/whole/" + name.replace(' ', '_') + "." + extension;
             server.put(path, data).ranges = false;
@@ -384,7 +384,7 @@ class HttpMediaSourceTest {
         @MethodSource("com.github.auties00.smalt.io.HttpMediaSourceTest#containers")
         @DisplayName("reads a chunked response of unknown length front to back")
         void chunked(String name, List<String> options, String extension, double seconds, int boundKiB)
-                throws IOException {
+                throws IOException, InterruptedException {
             var data = fixture(new Object[]{name, options, extension, seconds});
             var path = "/chunked/" + name.replace(' ', '_') + "." + extension;
             var resource = server.put(path, data);
@@ -401,7 +401,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("decodes a gzip body and rejects a content coding it cannot decode")
-        void contentCoding() {
+        void contentCoding() throws IOException, InterruptedException {
             var data = random(200_000, 17);
             var gzip = server.put("/gzip.bin", data);
             gzip.ranges = false;
@@ -426,12 +426,12 @@ class HttpMediaSourceTest {
             var brotli = server.put("/br.bin", data);
             brotli.ranges = false;
             brotli.encoding = "br";
-            assertThrows(MediaException.Io.class, () -> MediaSource.of(server.uri("/br.bin"), FAST));
+            assertThrows(IOException.class, () -> MediaSource.of(server.uri("/br.bin"), FAST));
         }
 
         @Test
         @DisplayName("reads the whole resource front to back when a part states no total length")
-        void unknownTotal() {
+        void unknownTotal() throws IOException, InterruptedException {
             var data = random(150_000, 18);
             server.put("/star.bin", data).unknownTotal = true;
             var read = new byte[data.length];
@@ -446,13 +446,13 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("keeps the stream options of the fallback")
-        void streamOptions() {
+        void streamOptions() throws IOException, InterruptedException {
             var data = random(1 << 20, 9);
             server.put("/budget.bin", data).ranges = false;
             var options = FAST.toBuilder().streamOptions(StreamSourceOptions.memoryOnly().toBuilder()
                     .memoryBudget(64 << 10).build()).build();
             try (var source = MediaSource.of(server.uri("/budget.bin"), options)) {
-                var failure = assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[1 << 20], 0,
+                var failure = assertThrows(IOException.class, () -> source.readFully(0, new byte[1 << 20], 0,
                         1 << 20));
                 assertInstanceOf(com.github.auties00.smalt.exception.MemoryBudgetExceededException.class,
                         failure.getCause());
@@ -465,7 +465,7 @@ class HttpMediaSourceTest {
     class Failures {
         @Test
         @DisplayName("retries transient statuses, then fails once the retries are spent")
-        void transientStatuses() {
+        void transientStatuses() throws IOException, InterruptedException {
             var data = random(100_000, 10);
             server.put("/flaky.bin", data).fail(503, 502);
             try (var source = MediaSource.of(server.uri("/flaky.bin"), FAST)) {
@@ -482,7 +482,7 @@ class HttpMediaSourceTest {
             }
             server.reset();
             server.put("/down.bin", data).fail(503, 503, 503);
-            var failure = assertThrows(MediaException.Io.class,
+            var failure = assertThrows(IOException.class,
                     () -> MediaSource.of(server.uri("/down.bin"), FAST.toBuilder().retries(2).build()));
             assertTrue(failure.getMessage().contains("503"), failure.getMessage());
             assertEquals(3, server.requests());
@@ -490,7 +490,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("waits for a short Retry-After and fails at once on a long one")
-        void retryAfter() {
+        void retryAfter() throws IOException, InterruptedException {
             var data = random(10_000, 11);
             var resource = server.put("/later.bin", data).fail(503);
             resource.retryAfter = "1";
@@ -502,20 +502,20 @@ class HttpMediaSourceTest {
             server.reset();
             var closed = server.put("/closed.bin", data).fail(503);
             closed.retryAfter = "3600";
-            assertThrows(MediaException.Io.class, () -> MediaSource.of(server.uri("/closed.bin"), FAST));
+            assertThrows(IOException.class, () -> MediaSource.of(server.uri("/closed.bin"), FAST));
             assertEquals(1, server.requests());
         }
 
         @Test
         @DisplayName("fails at once on a final status")
         void finalStatus() {
-            assertThrows(MediaException.Io.class, () -> MediaSource.of(server.uri("/missing.bin"), FAST));
+            assertThrows(IOException.class, () -> MediaSource.of(server.uri("/missing.bin"), FAST));
             assertEquals(1, server.requests());
         }
 
         @Test
         @DisplayName("resumes a response that ends early")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var data = random(400_000, 12);
             var resource = server.put("/cut.bin", data);
             resource.truncations.set(3);
@@ -529,13 +529,13 @@ class HttpMediaSourceTest {
             try (var source = MediaSource.of(server.uri("/broken.bin"), FAST.toBuilder().blockSize(4096).retries(2)
                     .readAhead(0).build())) {
                 always.truncations.set(Integer.MAX_VALUE);
-                assertThrows(MediaException.Io.class, () -> source.readFully(100_000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.readFully(100_000, new byte[10], 0, 10));
             }
         }
 
         @Test
         @DisplayName("continues a response that ends inside a block from where it stopped")
-        void resumedInsideBlock() {
+        void resumedInsideBlock() throws IOException, InterruptedException {
             var data = random(200_000, 21);
             var resource = server.put("/half.bin", data);
             var options = FAST.toBuilder().blockSize(4096).readAhead(0).build();
@@ -552,7 +552,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reads a server that sends shorter parts than a block")
-        void cappedParts() {
+        void cappedParts() throws IOException, InterruptedException {
             var data = random(150_000, 22);
             server.put("/capped.bin", data).maxPart = 1000;
             var read = new byte[data.length];
@@ -566,7 +566,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("times out a stalled body and resumes it, or fails a forward-only read")
-        void stalled() {
+        void stalled() throws IOException, InterruptedException {
             var data = random(200_000, 23);
             var resource = server.put("/stall.bin", data);
             var options = FAST.toBuilder().blockSize(4096).readAhead(0).requestTimeout(Duration.ofMillis(300)).build();
@@ -586,7 +586,7 @@ class HttpMediaSourceTest {
             whole.stalls.set(1);
             var forward = System.nanoTime();
             try (var source = MediaSource.of(server.uri("/stall-whole.bin"), options)) {
-                assertThrows(MediaException.Io.class, () -> source.readFully(0, new byte[data.length], 0,
+                assertThrows(IOException.class, () -> source.readFully(0, new byte[data.length], 0,
                         data.length));
             }
             assertTrue(System.nanoTime() - forward < 2_500_000_000L, "the stalled body was not timed out");
@@ -594,14 +594,14 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("fails a read of a resource that changed, by entity tag, by date and by length")
-        void changed() {
+        void changed() throws IOException, InterruptedException {
             var data = random(300_000, 13);
             var tagged = server.put("/tagged.bin", data);
             tagged.etag = "\"v1\"";
             try (var source = MediaSource.of(server.uri("/tagged.bin"), FAST)) {
                 tagged.data = random(300_000, 14);
                 tagged.etag = "\"v2\"";
-                var failure = assertThrows(MediaException.Io.class, () -> source.readFully(200_000, new byte[10], 0,
+                var failure = assertThrows(IOException.class, () -> source.readFully(200_000, new byte[10], 0,
                         10));
                 assertTrue(failure.getMessage().contains("changed"), failure.getMessage());
             }
@@ -612,23 +612,23 @@ class HttpMediaSourceTest {
             dated.etag = "W/\"weak\"";
             try (var source = MediaSource.of(server.uri("/dated.bin"), FAST)) {
                 dated.lastModified = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC));
-                assertThrows(MediaException.Io.class, () -> source.readFully(200_000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.readFully(200_000, new byte[10], 0, 10));
             }
             var plain = server.put("/plain.bin", data);
             try (var source = MediaSource.of(server.uri("/plain.bin"), FAST)) {
                 plain.data = random(250_000, 15);
-                assertThrows(MediaException.Io.class, () -> source.readFully(200_000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.readFully(200_000, new byte[10], 0, 10));
             }
             var stopped = server.put("/stopped.bin", data);
             try (var source = MediaSource.of(server.uri("/stopped.bin"), FAST)) {
                 stopped.ranges = false;
-                assertThrows(MediaException.Io.class, () -> source.readFully(200_000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.readFully(200_000, new byte[10], 0, 10));
             }
         }
 
         @Test
         @DisplayName("sends the strong entity tag, or a strong date without an entity tag, as If-Range")
-        void ifRange() {
+        void ifRange() throws IOException, InterruptedException {
             var data = random(200_000, 19);
             var dayAgo = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1));
             var strong = server.put("/strong.bin", data);
@@ -652,22 +652,22 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("rejects a compressed part and a part that starts elsewhere, and reads a part longer than asked")
-        void malformedParts() {
+        void malformedParts() throws IOException, InterruptedException {
             var data = random(300_000, 20);
             server.put("/coded.bin", data).encodeRanges = true;
-            var coded = assertThrows(MediaException.Io.class, () -> MediaSource.of(server.uri("/coded.bin"), FAST));
+            var coded = assertThrows(IOException.class, () -> MediaSource.of(server.uri("/coded.bin"), FAST));
             assertTrue(coded.getMessage().contains("gzip"), coded.getMessage());
             server.put("/shifted.bin", data).rangeShift = 1;
-            assertThrows(MediaException.Io.class, () -> MediaSource.of(server.uri("/shifted.bin"), FAST));
+            assertThrows(IOException.class, () -> MediaSource.of(server.uri("/shifted.bin"), FAST));
             var later = server.put("/later-shift.bin", data);
             try (var source = MediaSource.of(server.uri("/later-shift.bin"), FAST)) {
                 later.rangeShift = 1;
-                assertThrows(MediaException.Io.class, () -> source.readFully(200_000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.readFully(200_000, new byte[10], 0, 10));
             }
             var laterCoded = server.put("/later-coded.bin", data);
             try (var source = MediaSource.of(server.uri("/later-coded.bin"), FAST)) {
                 laterCoded.encodeRanges = true;
-                assertThrows(MediaException.Io.class, () -> source.readFully(200_000, new byte[10], 0, 10));
+                assertThrows(IOException.class, () -> source.readFully(200_000, new byte[10], 0, 10));
             }
             server.reset();
             server.put("/over.bin", data).overDeliver = true;
@@ -698,7 +698,7 @@ class HttpMediaSourceTest {
             try (var socket = new java.net.ServerSocket(0)) {
                 port = socket.getLocalPort();
             }
-            var failure = assertThrows(MediaException.Io.class,
+            var failure = assertThrows(IOException.class,
                     () -> MediaSource.of(URI.create("http://127.0.0.1:" + port + "/x"), FAST.toBuilder().retries(1)
                             .build()));
             assertInstanceOf(IOException.class, failure.getCause());
@@ -838,7 +838,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reads an HLS presentation over HTTP as from disk")
-        void hls() throws IOException {
+        void hls() throws IOException, InterruptedException {
             var input = StreamSourceDemuxTest.video("mp4", 6.0, List.of("-c:v", "libx264", "-preset", "ultrafast",
                     "-g", "25", "-c:a", "aac"));
             var result = Packager.pack(input, directory, PackagingOptions.hls());
@@ -857,7 +857,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("reads a DASH presentation over HTTP as from disk")
-        void dash() throws IOException {
+        void dash() throws IOException, InterruptedException {
             var input = StreamSourceDemuxTest.video("mp4", 6.0, List.of("-c:v", "libx264", "-preset", "ultrafast",
                     "-g", "25", "-c:a", "aac"));
             var result = Packager.pack(input, directory, PackagingOptions.dash());
@@ -874,7 +874,8 @@ class HttpMediaSourceTest {
             }
         }
 
-        private static List<String> packets(com.github.auties00.smalt.container.Demuxer demuxer) {
+        private static List<String> packets(com.github.auties00.smalt.container.Demuxer demuxer) throws IOException,
+                InterruptedException {
             var lines = new ArrayList<String>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 lines.add(packet.trackId() + " " + packet.pts() + " " + packet.dts() + " " + packet.flags() + " "
@@ -885,7 +886,7 @@ class HttpMediaSourceTest {
 
         @Test
         @DisplayName("resolves relative and same-origin locations only, unless a filter accepts the URI")
-        void origin() {
+        void origin() throws IOException, InterruptedException {
             var data = random(5000, 16);
             server.put("/media/a.bin", data);
             server.put("/b.bin", data);
@@ -917,7 +918,7 @@ class HttpMediaSourceTest {
             }
             assertTrue(filtered.resolve(new DataReference(DataReference.Kind.URL, "a.bin", "")).isEmpty(),
                     "the filter replaces the origin rule");
-            assertThrows(MediaException.Io.class, () -> resolver.resolve(new DataReference(DataReference.Kind.URL,
+            assertThrows(IOException.class, () -> resolver.resolve(new DataReference(DataReference.Kind.URL,
                     "missing.bin", "")));
             var noPath = DataReferenceResolver.http(URI.create("http://localhost:" + server.uri("/").getPort()), FAST);
             try (var source = noPath.resolve(new DataReference(DataReference.Kind.URL, "b.bin", "")).orElseThrow()) {

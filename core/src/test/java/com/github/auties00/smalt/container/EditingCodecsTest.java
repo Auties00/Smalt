@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoDecoders;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -92,7 +93,7 @@ class EditingCodecsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Sample.class)
     @DisplayName("demuxes every packet as ffmpeg does and refuses to decode, naming the codec")
-    void demux(Sample sample) {
+    void demux(Sample sample) throws IOException, InterruptedException {
         var file = Conformance.vector(sample.vector);
         var demuxed = MuxSupport.demux(Fixtures.read(file));
         var track = (VideoTrack) demuxed.tracks().stream().filter(candidate -> candidate instanceof VideoTrack video

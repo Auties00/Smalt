@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -65,7 +67,7 @@ final class TiffTiles {
      * @param source the file
      * @return the directories in chain order; empty when the file is no TIFF
      */
-    static List<Directory> read(MediaSource source) {
+    static List<Directory> read(MediaSource source) throws IOException {
         var result = new ArrayList<Directory>();
         try {
             var header = new byte[16];
@@ -164,16 +166,20 @@ final class TiffTiles {
      *
      * @return the number of bytes read
      */
-    private static int readFully(MediaSource source, long position, byte[] buffer, int length) {
-        var done = 0;
-        while (done < length) {
-            var read = source.read(position + done, buffer, done, length - done);
-            if (read <= 0) {
-                break;
+    private static int readFully(MediaSource source, long position, byte[] buffer, int length) throws IOException {
+        try {
+            var done = 0;
+            while (done < length) {
+                var read = source.read(position + done, buffer, done, length - done);
+                if (read <= 0) {
+                    break;
+                }
+                done += read;
             }
-            done += read;
+            return done;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return done;
     }
 
     /**

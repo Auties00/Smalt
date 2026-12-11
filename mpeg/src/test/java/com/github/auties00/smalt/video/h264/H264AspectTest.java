@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.h264.internal.H264Sps;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
  */
 @DisplayName("H.264 VUI sample aspect ratio")
 class H264AspectTest {
-    static byte[] avcC(String sar) {
+    static byte[] avcC(String sar) throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                 List.of("-vf", "setsar=" + sar, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-x264-params", "threads=1"));
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
@@ -35,7 +36,7 @@ class H264AspectTest {
     @ParameterizedTest(name = "setsar {0}")
     @CsvSource({"64/45, 64, 45", "12/11, 12, 11", "40/33, 40, 33", "7/5, 7, 5", "1/1, 1, 1", "300/200, 3, 2"})
     @DisplayName("reports the ratio of the sequence parameter set in lowest terms")
-    void sampleAspect(String sar, long width, long height) {
+    void sampleAspect(String sar, long width, long height) throws IOException, InterruptedException {
         var config = avcC(sar);
         var expected = new Rational(width, height);
         var info = H264StreamInfo.probe(config);

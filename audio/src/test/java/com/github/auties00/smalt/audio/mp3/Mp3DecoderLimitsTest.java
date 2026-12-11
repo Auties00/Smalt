@@ -36,7 +36,7 @@ class Mp3DecoderLimitsTest {
 
     @Test
     @DisplayName("checks the channel count of every frame against the limits")
-    void limits() {
+    void limits() throws Exception {
         try (var decoder = new Mp3Decoder(track(), AudioDecoderOptions.defaults())) {
             var frames = new int[1];
             Codecs.decode(decoder, stereoFrame(), buffer -> frames[0] += buffer.frames());

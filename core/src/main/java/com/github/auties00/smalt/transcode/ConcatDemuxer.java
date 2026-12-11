@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -121,8 +122,10 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      *
      * @param files the demuxers, in playing order, each at its start
      * @throws IllegalArgumentException if a file's tracks do not match the first file's
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    ConcatDemuxer(List<Demuxer> files) {
+    ConcatDemuxer(List<Demuxer> files) throws IOException, InterruptedException {
         this.files = List.copyOf(files);
         var first = this.files.getFirst().tracks();
         this.fileTracks = new ArrayList<>();
@@ -217,7 +220,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     /**
      * Reads the start of the current file ahead to find its earliest timestamp.
      */
-    private void startFile() {
+    private void startFile() throws IOException, InterruptedException {
         var demuxer = files.get(file);
         var own = demuxer.tracks();
         var origin = Long.MAX_VALUE;
@@ -292,7 +295,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * the files after one without a declared duration are left out.
      */
     @Override
-    public List<Chapter> chapters() {
+    public List<Chapter> chapters() throws IOException, InterruptedException {
         var result = new ArrayList<Chapter>();
         var offset = 0L;
         for (var demuxer : files) {
@@ -343,7 +346,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * <p>The sum of the files' durations, or {@code -1} when a file declares none.
      */
     @Override
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         var total = 0L;
         for (var demuxer : files) {
             var duration = demuxer.durationMicros();
@@ -356,7 +359,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         while (true) {
             var packet = ahead.isEmpty() ? files.get(file).read() : ahead.poll();
             if (packet != null) {
@@ -381,7 +384,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * @param packet a packet of the current file
      * @return the moved packet, or {@code null} for a packet of a track the file does not match
      */
-    private Packet map(Packet packet) {
+    private Packet map(Packet packet) throws IOException, InterruptedException {
         var position = positions.get(file).get(packet.trackId());
         if (position == null) {
             return null;

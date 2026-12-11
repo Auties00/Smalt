@@ -4,10 +4,12 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -38,7 +40,8 @@ public final class ThirdPartyDemux {
      * @param factory the demuxer
      * @return what the demuxer read
      */
-    public static ContainerProbe.Demuxed assertMatchesFfprobe(String vector, Function<MediaSource, Demuxer> factory) {
+    public static ContainerProbe.Demuxed assertMatchesFfprobe(String vector, Throwing.Function<MediaSource, Demuxer> factory)
+            throws Exception {
         return assertMatchesFfprobe(Conformance.vector(vector), factory, Options.DEFAULT);
     }
 
@@ -50,8 +53,8 @@ public final class ThirdPartyDemux {
      * @param options what is compared
      * @return what the demuxer read
      */
-    public static ContainerProbe.Demuxed assertMatchesFfprobe(String vector, Function<MediaSource, Demuxer> factory,
-                                                              Options options) {
+    public static ContainerProbe.Demuxed assertMatchesFfprobe(String vector, Throwing.Function<MediaSource, Demuxer> factory,
+                                                              Options options) throws Exception {
         return assertMatchesFfprobe(Conformance.vector(vector), factory, options);
     }
 
@@ -63,8 +66,8 @@ public final class ThirdPartyDemux {
      * @param options what is compared
      * @return what the demuxer read
      */
-    public static ContainerProbe.Demuxed assertMatchesFfprobe(Path file, Function<MediaSource, Demuxer> factory,
-                                                              Options options) {
+    public static ContainerProbe.Demuxed assertMatchesFfprobe(Path file, Throwing.Function<MediaSource, Demuxer> factory,
+                                                              Options options) throws Exception {
         var probed = ContainerProbe.probe(file, options.ffprobeOptions());
         // ffmpeg lists Matroska attachments as streams; demuxers report them as attachments, not tracks
         var probe = new ContainerProbe.Probe(probed.streams().stream()
@@ -112,7 +115,8 @@ public final class ThirdPartyDemux {
      * Reads the packets of a cut file: every packet up to the point where the demuxer reports the file's end as
      * malformed (a sample or element running past it).
      */
-    private static ContainerProbe.Demuxed demuxCut(Path file, Function<MediaSource, Demuxer> factory) {
+    private static ContainerProbe.Demuxed demuxCut(Path file, Throwing.Function<MediaSource, Demuxer> factory)
+            throws Exception {
         try (var source = MediaSource.of(file); var demuxer = factory.apply(source)) {
             var packets = new LinkedHashMap<Integer, List<Packet>>();
             var order = new ArrayList<Packet>();
@@ -227,7 +231,7 @@ public final class ThirdPartyDemux {
      * @param vector the vector name
      * @return what the demuxer read
      */
-    public static ContainerProbe.Demuxed assertTransportStream(String vector) {
+    public static ContainerProbe.Demuxed assertTransportStream(String vector) throws Exception {
         return assertTransportStream(Conformance.vector(vector), Containers::openDemuxer);
     }
 
@@ -239,7 +243,8 @@ public final class ThirdPartyDemux {
      * @param factory the demuxer, such as one that exposes every program
      * @return what the demuxer read
      */
-    public static ContainerProbe.Demuxed assertTransportStream(Path file, Function<MediaSource, Demuxer> factory) {
+    public static ContainerProbe.Demuxed assertTransportStream(Path file, Throwing.Function<MediaSource, Demuxer> factory)
+            throws Exception {
         var vector = file.getFileName().toString();
         var probe = ContainerProbe.probe(file);
         var ours = ContainerProbe.demux(file, factory);
@@ -393,7 +398,8 @@ public final class ThirdPartyDemux {
      * @param factory the demuxer
      * @return what the demuxer read
      */
-    public static ContainerProbe.Demuxed assertSamples(String vector, Function<MediaSource, Demuxer> factory) {
+    public static ContainerProbe.Demuxed assertSamples(String vector, Throwing.Function<MediaSource, Demuxer> factory)
+            throws Exception {
         var file = Conformance.vector(vector);
         var probe = ContainerProbe.probe(file);
         var ours = ContainerProbe.demux(file, factory);
@@ -425,7 +431,7 @@ public final class ThirdPartyDemux {
      * @param factory the demuxer
      * @return the packets read, or {@code -1} when the demuxer rejected the file
      */
-    public static int assertRobust(String vector, Function<MediaSource, Demuxer> factory) {
+    public static int assertRobust(String vector, Throwing.Function<MediaSource, Demuxer> factory) throws Exception {
         try (var source = MediaSource.of(Conformance.vector(vector)); var demuxer = factory.apply(source)) {
             var count = 0;
             while (demuxer.read() != null) {

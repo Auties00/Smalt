@@ -199,14 +199,14 @@ class Mp4CompressedMovieTest {
         }
     }
 
-    private static ContainerProbe.Demuxed demux(byte[] file) {
+    private static ContainerProbe.Demuxed demux(byte[] file) throws IOException, InterruptedException {
         return ContainerProbe.demuxAll(new Mp4Demuxer(MediaSource.of(file)));
     }
 
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("a compressed movie box demuxes like the movie box it replaces")
-    void samePackets(boolean fastStart) {
+    void samePackets(boolean fastStart) throws IOException, InterruptedException {
         var file = fastStart ? Fixtures.read(Mp4Fixtures.h264Aac(true, List.of("-movflags", "+faststart"), "mp4"))
                 : original();
         var compressed = compress(file, Set.of("moov"));
@@ -243,7 +243,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("fragmentCases")
     @DisplayName("compressed movie fragments demux like the fragments they replace, under every I/O behavior")
-    void fragments(String name, Fixture fixture, Set<String> types) {
+    void fragments(String name, Fixture fixture, Set<String> types) throws Exception {
         var file = fixture.bytes();
         var compressed = compress(file, types);
         for (var type : types) {
@@ -262,7 +262,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("behaviorCases")
     @DisplayName("compressed samples dump like their originals under every I/O behavior")
-    void behaviors(String sample, Set<String> types) {
+    void behaviors(String sample, Set<String> types) throws Exception {
         DemuxerAsserts.of(sample, compress(sample(sample), types)).run();
     }
 
@@ -276,7 +276,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("tags of a compressed movie are read and written, the movie stored uncompressed")
-    void tags(boolean fastStart) {
+    void tags(boolean fastStart) throws IOException, InterruptedException {
         var file = fastStart ? Fixtures.read(Mp4Fixtures.h264Aac(true, List.of("-movflags", "+faststart",
                 "-metadata", "artist=Smalt"), "mp4")) : Fixtures.read(Mp4Fixtures.h264Aac(true,
                 List.of("-metadata", "artist=Smalt"), "mp4"));
@@ -286,7 +286,7 @@ class Mp4CompressedMovieTest {
     }
 
     /** Writes new tags into a compressed file and checks the movie is stored uncompressed with the same packets. */
-    private static void assertRewritten(byte[] original, byte[] compressed) {
+    private static void assertRewritten(byte[] original, byte[] compressed) throws IOException, InterruptedException {
         var edited = MediaTags.builder().set(StandardTag.TITLE, "compressed").set(StandardTag.ARTIST, "Smalt").build();
         var written = TagEditor.write(compressed, edited, TagWriteOptions.builder().build());
         find(written, "moov");
@@ -299,14 +299,14 @@ class Mp4CompressedMovieTest {
 
     @Test
     @DisplayName("writing the tags of a compressed movie moves the explicit offsets of the fragments after it")
-    void tagsMoveFragments() {
+    void tagsMoveFragments() throws IOException, InterruptedException {
         var file = explicitFragments();
         assertRewritten(file, compress(file, Set.of("moov")));
     }
 
     @Test
     @DisplayName("writing tags into the free space after a compressed movie moves the explicit offsets back")
-    void tagsInFreeSpace() {
+    void tagsInFreeSpace() throws IOException, InterruptedException {
         var file = insertAfterMovie(explicitFragments(), box("free", new byte[64 << 10]));
         var compressed = compress(file, Set.of("moov"));
         var written = TagEditor.write(compressed, MediaTags.builder().set(StandardTag.TITLE, "compressed").build(),
@@ -317,7 +317,7 @@ class Mp4CompressedMovieTest {
 
     @Test
     @DisplayName("tags are written into a file with compressed fragments whose offsets are relative")
-    void tagsRelativeFragments() {
+    void tagsRelativeFragments() throws IOException, InterruptedException {
         var file = sample("mp4/fragmented.mp4");
         var compressed = compress(file, Set.of("moof"));
         var written = TagEditor.write(compressed, MediaTags.builder().set(StandardTag.TITLE, "fragments").build(),
@@ -335,7 +335,7 @@ class Mp4CompressedMovieTest {
     @ParameterizedTest(name = "{0}, title of {1} characters")
     @MethodSource("explicitCompressedCases")
     @DisplayName("writing tags that move compressed fragments with explicit offsets recompresses them in their boxes")
-    void tagsExplicitFragments(Set<String> types, int titleLength) {
+    void tagsExplicitFragments(Set<String> types, int titleLength) throws Exception {
         var file = explicitFragments();
         var compressed = compress(file, types);
         var title = "x".repeat(titleLength);
@@ -404,7 +404,7 @@ class Mp4CompressedMovieTest {
 
     @Test
     @DisplayName("a compressed segment index that runs past the end of the file is ignored")
-    void truncatedIndex() {
+    void truncatedIndex() throws IOException, InterruptedException {
         var file = sample("mp4/fragmented.mp4");
         var compressed = compress(file, Set.of("moof"));
         var tail = box("!six", gzip(new byte[32], 0, 32));

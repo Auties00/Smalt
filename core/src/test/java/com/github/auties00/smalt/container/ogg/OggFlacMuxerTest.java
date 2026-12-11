@@ -7,9 +7,11 @@ import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +50,7 @@ class OggFlacMuxerTest {
         }
     }
 
-    static Source source(int channels, String sampleFormat) {
+    static Source source(int channels, String sampleFormat) throws IOException, InterruptedException {
         var expressions = channels == 1 ? "0.6*sin(2*PI*330*t)" : "0.5*sin(2*PI*440*t)|0.3*sin(2*PI*660*t)";
         var file = Fixtures.ffmpeg("flac", List.of("-f", "lavfi", "-i", "aevalsrc=exprs=" + expressions + ":s=44100:d=2.3"),
                 List.of("-c:a", "flac", "-sample_fmt", sampleFormat));
@@ -58,21 +60,24 @@ class OggFlacMuxerTest {
         return new Source(track, demuxed.packetsOf(track));
     }
 
-    static Source source() {
+    static Source source() throws IOException, InterruptedException {
         return source(2, "s16");
     }
 
     static void mux(MediaSink sink, OggMuxerOptions options, AudioTrack track, List<Packet> packets,
-                    Consumer<OggMuxer> beforeFinish) {
+                    Throwing.Consumer<OggMuxer> beforeFinish) throws Exception {
         try (var muxer = new OggMuxer(sink, options)) {
             muxer.addTrack(track);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             beforeFinish.accept(muxer);
             muxer.finish();
         }
     }
 
-    static byte[] toMemory(AudioTrack track, List<Packet> packets, Consumer<OggMuxer> beforeFinish) {
+    static byte[] toMemory(AudioTrack track, List<Packet> packets, Throwing.Consumer<OggMuxer> beforeFinish)
+            throws Exception {
         var sink = MediaSink.memory();
         mux(sink, OggMuxerOptions.defaults(), track, packets, beforeFinish);
         return sink.toByteArray();
@@ -125,7 +130,7 @@ class OggFlacMuxerTest {
     @ParameterizedTest(name = "{0} channels")
     @ValueSource(ints = {1, 2})
     @DisplayName("remuxes ffmpeg's FLAC to the same configuration, packets and PCM, with the mapping's header pages")
-    void remux(int channels) {
+    void remux(int channels) throws Exception {
         var source = source(channels, channels == 1 ? "s32" : "s16");
         var output = toMemory(source.track(), source.packets(), muxer -> {
         });
@@ -195,7 +200,9 @@ class OggFlacMuxerTest {
             try (var muxer = new OggMuxer(sink)) {
                 muxer.addTrack(track);
                 muxer.updateCodecConfig(track.id(), source.config());
-                source.packets().forEach(muxer::writePacket);
+                for (var element : source.packets()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             output = sink.toByteArray();
@@ -225,7 +232,7 @@ class OggFlacMuxerTest {
 
     @Test
     @DisplayName("drops SEEKTABLE and PADDING, keeps the other blocks after VORBIS_COMMENT and counts them")
-    void blocks() {
+    void blocks() throws Exception {
         var source = source();
         var application = block(2, 12, 0x41);
         var config = withBlocks(source.config(), block(3, 36, 0), block(1, 100, 0), application);
@@ -243,13 +250,15 @@ class OggFlacMuxerTest {
 
     @Test
     @DisplayName("builds the comment block from the tags, the configuration's own, or the configured vendor and comments")
-    void comments() {
+    void comments() throws Exception {
         var source = source();
         var tagged = new ByteArrayOutputStream();
         try (var muxer = new OggMuxer(MediaSink.of(tagged))) {
             muxer.addTrack(source.track());
             muxer.setTags(MediaTags.builder().add(StandardTag.TITLE, "Smalt FLAC").build());
-            source.packets().forEach(muxer::writePacket);
+            for (var element : source.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var taggedPages = OggMuxerTest.pages(tagged.toByteArray());
@@ -319,7 +328,7 @@ class OggFlacMuxerTest {
 
     @Test
     @DisplayName("ends a truncated block chain at its last complete block")
-    void truncatedBlocks() {
+    void truncatedBlocks() throws Exception {
         var source = source();
         var application = block(2, 12, 0x41);
         var truncated = withBlocks(Arrays.copyOf(source.config(), 42), application, block(6, 100, 0));
@@ -343,7 +352,7 @@ class OggFlacMuxerTest {
 
     @Test
     @DisplayName("rejects invalid frames and configurations, and a final configuration of another stream")
-    void rejections() {
+    void rejections() throws IOException, InterruptedException {
         var source = source();
         try (var muxer = new OggMuxer(MediaSink.memory())) {
             assertThrows(IllegalArgumentException.class,
@@ -368,7 +377,9 @@ class OggFlacMuxerTest {
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), otherChannels));
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), new byte[4]));
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(42, source.config()));
-            source.packets().forEach(muxer::writePacket);
+            for (var element : source.packets()) {
+                muxer.writePacket(element);
+            }
             // after the header pages the STREAMINFO is copied into the identification page, so a block
             // of another length must still be refused
             assertThrows(IllegalArgumentException.class, () -> muxer.updateCodecConfig(source.track().id(), badLength));

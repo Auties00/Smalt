@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.ReaderAsserts;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -64,7 +65,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class H264ExtendedProfileTest {
     private static final Map<String, List<String>> GOLDEN = loadGolden();
 
-    private static final Consumer<VideoFrame> NONE = frame -> {
+    private static final Throwing.Consumer<VideoFrame> NONE = frame -> {
     };
 
     private static Map<String, List<String>> loadGolden() {
@@ -122,9 +123,9 @@ class H264ExtendedProfileTest {
     }
 
     /** Decodes packets and returns the hash of every frame. */
-    static List<String> hashes(List<Packet> packets, H264DecoderOptions options) {
+    static List<String> hashes(List<Packet> packets, H264DecoderOptions options) throws Exception {
         var result = new ArrayList<String>();
-        Consumer<VideoFrame> sink = frame -> result.add(md5(H264TestStreams.serialize((YuvPicture) frame.picture())));
+        Throwing.Consumer<VideoFrame> sink = frame -> result.add(md5(H264TestStreams.serialize((YuvPicture) frame.picture())));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var packet : packets) {
                 Codecs.decode(decoder, packet, sink);
@@ -139,7 +140,7 @@ class H264ExtendedProfileTest {
     }
 
     /** Decodes packets reporting integrity and returns every frame. */
-    static List<Reported> reported(List<Packet> packets, boolean[] keyframeNeeded) {
+    static List<Reported> reported(List<Packet> packets, boolean[] keyframeNeeded) throws Exception {
         var result = new ArrayList<Reported>();
         TolerantDecoding.Sink sink = (frame, damaged) -> result.add(
                 new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
@@ -181,21 +182,21 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#streams")
         @DisplayName("decode bit-exactly, one access unit per packet")
-        void bitExact(String name) {
+        void bitExact(String name) throws Exception {
             assertGolden(name, hashes(annexBUnits(units(name)), H264DecoderOptions.builder().threads(1).build()));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#streams")
         @DisplayName("decode bit-exactly with four frame threads")
-        void threaded(String name) {
+        void threaded(String name) throws Exception {
             assertGolden(name, hashes(annexBUnits(units(name)), H264DecoderOptions.builder().threads(4).build()));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#streams")
         @DisplayName("decode bit-exactly with every NAL unit in a packet of its own")
-        void perNal(String name) {
+        void perNal(String name) throws Exception {
             var packets = new ArrayList<Packet>();
             for (var nal : H264TestStreams.nalUnits(resource(name))) {
                 packets.add(packet(H264TestStreams.annexB(List.of(nal))));
@@ -207,10 +208,12 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#streams")
         @DisplayName("decode bit-exactly from length-prefixed samples with an avcC record")
-        void lengthPrefixed(String name) {
+        void lengthPrefixed(String name) throws Exception {
             var units = units(name);
             var all = new ArrayList<byte[]>();
-            units.forEach(all::addAll);
+            for (var element : units) {
+                all.addAll(element);
+            }
             var config = H264TestStreams.avcC(all, 4, true);
             var packets = new ArrayList<Packet>();
             for (var unit : units) {
@@ -220,7 +223,7 @@ class H264ExtendedProfileTest {
                 }
             }
             var result = new ArrayList<String>();
-            Consumer<VideoFrame> sink = frame -> result.add(md5(H264TestStreams.serialize((YuvPicture) frame.picture())));
+            Throwing.Consumer<VideoFrame> sink = frame -> result.add(md5(H264TestStreams.serialize((YuvPicture) frame.picture())));
             try (var decoder = new H264Decoder(H264TestStreams.track(Optional.of(config), Optional.empty()),
                     H264DecoderOptions.builder().threads(2).build())) {
                 for (var packet : packets) {
@@ -234,7 +237,7 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#lowDelayStreams")
         @DisplayName("decode bit-exactly and intact in low-delay mode, every picture finished with its packet")
-        void lowDelay(String name) {
+        void lowDelay(String name) throws Exception {
             // without bitstream_restriction an Extended sequence may reorder, so output waits for the
             // reordering limit, while every picture is still finished before its decode call returns
             var expected = GOLDEN.get(name);
@@ -258,7 +261,7 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"dp-slices", "dp-field", "sp-dp-chroma"})
         @DisplayName("may interleave across the slices of a picture: every A, then every B, then every C")
-        void interleaved(String name) {
+        void interleaved(String name) throws Exception {
             var reordered = new ArrayList<List<byte[]>>();
             for (var unit : units(name)) {
                 var order = new ArrayList<byte[]>();
@@ -278,7 +281,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("are ignored when repeated")
-        void repeated() {
+        void repeated() throws Exception {
             var doubled = new ArrayList<List<byte[]>>();
             for (var unit : units("dp-slices")) {
                 var copy = new ArrayList<byte[]>();
@@ -298,7 +301,7 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "threads {0}")
         @ValueSource(ints = {1, 4})
         @DisplayName("are ignored with their partition A when a slice is repeated, waiting or complete")
-        void repeatedSlices(int threads) {
+        void repeatedSlices(int threads) throws Exception {
             // every slice but the first of a picture is sent as A, A again, B, C, then A, B and C once more
             var repeated = new ArrayList<List<byte[]>>();
             var copies = 0;
@@ -378,7 +381,7 @@ class H264ExtendedProfileTest {
          * decoded before it are intact and exact, the frame of that unit is damaged and that a key
          * frame is needed.
          */
-        private void assertDamagedFrom(List<List<byte[]>> units, int lost) {
+        private void assertDamagedFrom(List<List<byte[]>> units, int lost) throws Exception {
             var keyframeNeeded = new boolean[1];
             var frames = reported(annexBUnits(units), keyframeNeeded);
             var expected = GOLDEN.get("dp-cip");
@@ -393,7 +396,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("lost C partitions leave their macroblocks without residual and damage the picture")
-        void lostC() {
+        void lostC() throws Exception {
             var units = new ArrayList<>(units("dp-cip"));
             var lost = unitWith(units, 4);
             units.set(lost, units.get(lost).stream().filter(nal -> type(nal) != 4).toList());
@@ -402,7 +405,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("lost B partitions leave their macroblocks without residual and damage the picture")
-        void lostB() {
+        void lostB() throws Exception {
             var units = new ArrayList<>(units("dp-cip"));
             var lost = unitWith(units, 3);
             units.set(lost, units.get(lost).stream().filter(nal -> type(nal) != 3).toList());
@@ -411,7 +414,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("partitions B and C whose partition A was lost damage the picture")
-        void lostA() {
+        void lostA() throws Exception {
             var units = new ArrayList<>(units("dp-cip"));
             var lost = unitWith(units, 3);
             var unit = new ArrayList<>(units.get(lost));
@@ -426,7 +429,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("a truncated partition C fails its packet and damages the picture")
-        void truncatedC() {
+        void truncatedC() throws Exception {
             var units = new ArrayList<>(units("dp-cip"));
             var lost = unitWith(units, 4);
             var unit = new ArrayList<byte[]>();
@@ -591,7 +594,8 @@ class H264ExtendedProfileTest {
         }
 
         /** Decodes the IDR access unit then the given P access unit, reporting integrity. */
-        private static List<byte[]> decode(List<byte[]> pUnit, List<Boolean> damage, boolean[] failed) {
+        private static List<byte[]> decode(List<byte[]> pUnit, List<Boolean> damage, boolean[] failed)
+                throws Exception {
             var frames = new ArrayList<byte[]>();
             TolerantDecoding.Sink sink = (frame, damaged) -> {
                 frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
@@ -617,7 +621,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("reads I_PCM samples from partition B")
-        void primary() {
+        void primary() throws Exception {
             var damage = new ArrayList<Boolean>();
             var frames = decode(List.of(partitionA(0), partitionB(0, 10, 768)), damage, null);
             assertEquals(2, frames.size());
@@ -629,11 +633,11 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "threads {0}")
         @ValueSource(ints = {1, 3})
         @DisplayName("drops the partitions of a redundant coded picture")
-        void redundant(int threads) {
+        void redundant(int threads) throws Exception {
             var unit = List.of(partitionA(0), partitionB(0, 10, 768), partitionA(1), partitionB(1, 90, 768));
             var frames = new ArrayList<byte[]>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(threads).build())) {
-                Consumer<VideoFrame> sink = frame -> frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
+                Throwing.Consumer<VideoFrame> sink = frame -> frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                 Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
                 Codecs.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
                 Codecs.finish(decoder, sink);
@@ -645,7 +649,7 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "threads {0}")
         @ValueSource(ints = {1, 3})
         @DisplayName("drops the partitions of a redundant coded picture that follows a complete primary picture")
-        void redundantAfterComplete(int threads) {
+        void redundantAfterComplete(int threads) throws Exception {
             // partition C completes the primary picture before the redundant picture, whose slice_id differs
             var unit = List.of(partitionA(0, 0), partitionB(0, 0, 10, 768), partitionC(0, 0), partitionA(1, 2),
                     partitionB(1, 2, 90, 768), partitionC(1, 2));
@@ -670,7 +674,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("drops a partition A that repeats macroblocks of a complete picture, with its partitions B and C")
-        void overlappingSlice() {
+        void overlappingSlice() throws Exception {
             // partition C completes the picture; a slice with slice_id 1 then restarts at its third macroblock
             var overlap = H264BitWriter.nal(2, 2, new H264BitWriter().ue(2).ue(5).ue(0).bits(1, 4).ue(0).bit(0).bit(0)
                     .bit(0).se(0).ue(1).ue(1).ue(0).ue(30).ue(1).trailing());
@@ -704,7 +708,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("does not take partition B from a redundant picture when the primary one is lost")
-        void redundantOnly() {
+        void redundantOnly() throws Exception {
             var damage = new ArrayList<Boolean>();
             var frames = decode(List.of(partitionA(0), partitionA(1), partitionB(1, 90, 768)), damage, null);
             assertEquals(2, frames.size());
@@ -714,7 +718,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("damages the picture for a partition B naming another slice")
-        void foreignSlice() {
+        void foreignSlice() throws Exception {
             var damage = new ArrayList<Boolean>();
             var other = H264BitWriter.nal(2, 3, new H264BitWriter().ue(1).ue(0).trailing());
             var frames = decode(List.of(partitionA(0), partitionB(0, 10, 768), other), damage, null);
@@ -724,7 +728,7 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("keeps the samples a truncated partition B holds and fills the rest with gray")
-        void truncated() {
+        void truncated() throws Exception {
             var damage = new ArrayList<Boolean>();
             var failed = new boolean[1];
             var frames = decode(List.of(partitionA(0), partitionB(0, 10, 384 + 100)), damage, failed);
@@ -735,10 +739,10 @@ class H264ExtendedProfileTest {
 
         @Test
         @DisplayName("decodes the same picture when partition B arrives in a later packet")
-        void separatePackets() {
+        void separatePackets() throws Exception {
             var frames = new ArrayList<byte[]>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
-                Consumer<VideoFrame> sink = frame -> frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
+                Throwing.Consumer<VideoFrame> sink = frame -> frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                 Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
                 Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(partitionA(0)))), sink);
                 Codecs.decode(decoder, packet(H264TestStreams.annexB(List.of(partitionB(0, 10, 768)))), sink);
@@ -761,7 +765,7 @@ class H264ExtendedProfileTest {
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#spConformance")
         @DisplayName("of the SP conformance streams decode bit-exactly against their reference YUV on one and three "
                 + "threads")
-        void conformance(H264ConformanceTest.Vector vector) throws IOException {
+        void conformance(H264ConformanceTest.Vector vector) throws Exception {
             H264ConformanceTest.check(vector, 1);
             H264ConformanceTest.check(vector, 3);
         }
@@ -810,10 +814,13 @@ class H264ExtendedProfileTest {
      * Muxes a stream without B pictures into a container, one access unit per sample at 25 frames per
      * second, with the parameter sets in the codec configuration.
      */
-    static byte[] mux(String name, ContainerFormat format, Function<MediaSink, Muxer> factory) {
+    static byte[] mux(String name, ContainerFormat format, Throwing.Function<MediaSink, Muxer> factory)
+            throws Exception {
         var units = units(name);
         var all = new ArrayList<byte[]>();
-        units.forEach(all::addAll);
+        for (var element : units) {
+            all.addAll(element);
+        }
         var config = H264TestStreams.avcC(all, 4, true);
         var first = H264TestStreams.decode(H264ConformanceTest.track(), annexBUnits(units), 1).getFirst();
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000))
@@ -847,7 +854,7 @@ class H264ExtendedProfileTest {
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#containerStreams")
         @DisplayName("decode bit-exactly from MP4, Matroska and MPEG-TS through the video reader, one packet per access "
                 + "unit")
-        void reader(String name) {
+        void reader(String name) throws Exception {
             var files = List.of(mux(name, ContainerFormat.MP4, Mp4Muxer::new),
                     mux(name, ContainerFormat.MATROSKA, MatroskaMuxer::new),
                     mux(name, ContainerFormat.MPEG_TS, TsMuxer::new));
@@ -873,7 +880,7 @@ class H264ExtendedProfileTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264ExtendedProfileTest#containerStreams")
         @DisplayName("muxed into MP4: identical frames under every source behavior and clean faults")
-        void ioBehaviors(String name) {
+        void ioBehaviors(String name) throws Exception {
             ReaderAsserts.video("h264-extended/" + name, mux(name, ContainerFormat.MP4, Mp4Muxer::new)).run();
         }
     }

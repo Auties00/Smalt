@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import org.junit.jupiter.api.DisplayName;
@@ -86,7 +87,7 @@ class H264Avc3dSyntaxTest {
         return lut;
     }
 
-    static Map<String, List<byte[]>> decode(H264DecoderOptions options) throws IOException {
+    static Map<String, List<byte[]>> decode(H264DecoderOptions options) throws Exception {
         return decode(stream(), options, null);
     }
 
@@ -94,10 +95,11 @@ class H264Avc3dSyntaxTest {
      * Decodes a stream to the luma samples of each view's pictures, collecting the failures the decoder reports
      * when {@code failures} is not {@code null}.
      */
-    static Map<String, List<byte[]>> decode(byte[] stream, H264DecoderOptions options, List<MediaException> failures) {
+    static Map<String, List<byte[]>> decode(byte[] stream, H264DecoderOptions options, List<MediaException> failures)
+            throws Exception {
         var frames = new TreeMap<String, List<byte[]>>();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
-            java.util.function.Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 var layer = frame.sideData().layer().orElse(null);
                 var key = layer == null ? "base" : (layer.type() == VideoLayer.Type.DEPTH ? "d" : "v") + layer.viewId();
                 var picture = (YuvPicture) frame.picture();
@@ -148,7 +150,7 @@ class H264Avc3dSyntaxTest {
     @ParameterizedTest(name = "threads {0}")
     @ValueSource(ints = {1, 4})
     @DisplayName("decodes every texture and depth view component to the samples the generator coded")
-    void allViews(int threads) throws IOException {
+    void allViews(int threads) throws Exception {
         var frames = decode(H264DecoderOptions.builder().allViews().depth(true).threads(threads).build());
         assertEquals(List.of("d0", "d1", "v0", "v1"), List.copyOf(frames.keySet()));
         var texture = luma(1);
@@ -165,7 +167,7 @@ class H264Avc3dSyntaxTest {
     @ParameterizedTest(name = "threads {0}")
     @ValueSource(ints = {1, 4})
     @DisplayName("drops the texture views whose profile_idc 139 set codes 10-bit samples as malformed")
-    void highBitDepthTexture(int threads) throws IOException, NoSuchAlgorithmException {
+    void highBitDepthTexture(int threads) throws Exception {
         // make-stream.py --high-bit-depth-texture: the texture views' subset sequence parameter set codes 10-bit
         // samples and their P slices set dmvp_flag, which ITU-T H.264 I.10.1.1 forbids
         var stream = resource("avc3d/syntax-high-bit-depth-texture.264");
@@ -198,7 +200,7 @@ class H264Avc3dSyntaxTest {
 
     @Test
     @DisplayName("outputs the base texture view alone by default")
-    void baseView() throws IOException {
+    void baseView() throws Exception {
         var frames = decode(H264DecoderOptions.defaults());
         assertEquals(List.of("base"), List.copyOf(frames.keySet()));
         assertEquals(2, frames.get("base").size());
@@ -207,7 +209,7 @@ class H264Avc3dSyntaxTest {
 
     @Test
     @DisplayName("reports a predicted slice header whose source view component is missing as malformed")
-    void missingSource() throws IOException {
+    void missingSource() throws Exception {
         var nals = H264TestStreams.splitAnnexB(stream());
         // NAL unit 6 is the base view's slice, which every predicted header of the first access unit
         // copies from directly or through another view component

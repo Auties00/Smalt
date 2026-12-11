@@ -6,6 +6,7 @@ import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +56,8 @@ class HeifDataReferenceTest {
                 }
 
                 @Override
-                public int read(long position, byte[] buffer, int offset, int length) {
+                public int read(long position, byte[] buffer, int offset, int length) throws IOException,
+                        InterruptedException {
                     return inner.read(position, buffer, offset, length);
                 }
 
@@ -86,7 +88,7 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("reads an item from the file its url entry names, and closes it after the read")
-    void external() {
+    void external() throws IOException, InterruptedException {
         var extents = new HeifBuilder.Extent[]{new HeifBuilder.Extent(10, 20, 0), new HeifBuilder.Extent(150, 33, 0)};
         var data = file(HeifBuilder.urlEntry("media/external.bin"), 1, extents);
         var recorder = new Recorder();
@@ -103,7 +105,7 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("an item in another file is unsupported without a resolver that supplies it")
-    void unresolved() {
+    void unresolved() throws IOException, InterruptedException {
         var data = file(HeifBuilder.urlEntry("missing.bin"), 1, new HeifBuilder.Extent(0, 8, 0));
         try (var source = MediaSource.of(data)) {
             var plain = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -121,7 +123,7 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("a self-contained entry reads the item from the file itself")
-    void selfContained() {
+    void selfContained() throws IOException, InterruptedException {
         var builder = new HeifBuilder().brands("mif1", "mif1");
         var payload = new byte[]{9, 8, 7, 6, 5, 4};
         var id = builder.item("unci", payload);
@@ -135,7 +137,7 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("an index past the dref box and an extent past the referenced file are malformed")
-    void malformed() {
+    void malformed() throws IOException, InterruptedException {
         var data = file(HeifBuilder.urlEntry("external.bin"), 2, new HeifBuilder.Extent(0, 8, 0));
         try (var source = MediaSource.of(data)) {
             var heif = HeifFile.parse(source, MediaLimits.DEFAULT, true, new Recorder());
@@ -152,7 +154,7 @@ class HeifDataReferenceTest {
 
     @Test
     @DisplayName("a damaged dref box fails only the items stored in other files")
-    void damagedDref() {
+    void damagedDref() throws IOException, InterruptedException {
         // the dref box declares one entry whose box claims 64 bytes of the 8 that follow
         var damaged = HeifBuilder.box("dinf", HeifBuilder.fullBox("dref", 0, 0,
                 new byte[]{0, 0, 0, 1, 0, 0, 0, 64, 'u', 'r', 'l', ' '}));

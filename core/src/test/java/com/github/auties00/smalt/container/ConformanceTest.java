@@ -5,6 +5,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +48,7 @@ class ConformanceTest {
         @ParameterizedTest(name = "test{0}.mkv")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 8})
         @DisplayName("demuxes like ffprobe")
-        void demuxes(int number) {
+        void demuxes(int number) throws Exception {
             var file = Conformance.vector("matroska-test" + number + ".mkv");
             var probe = ContainerProbe.probe(file);
             var ours = ContainerProbe.demux(file, source -> new MatroskaDemuxer(source));
@@ -59,7 +60,7 @@ class ConformanceTest {
         @ParameterizedTest(name = "test{0}.mkv")
         @ValueSource(ints = 7)
         @DisplayName("recovers from the junk elements and damage of test 7")
-        void damaged(int number) {
+        void damaged(int number) throws Exception {
             var file = Conformance.vector("matroska-test" + number + ".mkv");
             var probe = ContainerProbe.probe(file);
             var ours = ContainerProbe.demux(file, source -> new MatroskaDemuxer(source));

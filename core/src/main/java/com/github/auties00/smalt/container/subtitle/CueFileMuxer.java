@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
@@ -95,7 +96,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     }
 
     @Override
-    public void writePacket(Packet packet) {
+    public void writePacket(Packet packet) throws IOException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -112,7 +113,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -129,7 +130,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     /**
      * Writes the file header once.
      */
-    private void start() {
+    private void start() throws IOException, InterruptedException {
         if (started) {
             return;
         }
@@ -145,7 +146,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
      *
      * @param cue the cue, its overlapping cues already joined
      */
-    private void writeCue(SubtitleCue cue) {
+    private void writeCue(SubtitleCue cue) throws IOException, InterruptedException {
         write(format(cue));
     }
 
@@ -153,9 +154,10 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
      * Writes text in UTF-8.
      *
      * @param text the text to write
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void write(String text) {
+    private void write(String text) throws IOException, InterruptedException {
         output.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
     }
 

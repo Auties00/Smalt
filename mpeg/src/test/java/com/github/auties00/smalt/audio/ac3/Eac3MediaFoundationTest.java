@@ -52,11 +52,11 @@ class Eac3MediaFoundationTest {
         }
     }
 
-    private static float[] smalt(byte[] stream) {
+    private static float[] smalt(byte[] stream) throws Exception {
         return Ac3TestSupport.decode(stream, Ac3DecoderOptions.fullRange()).interleaved();
     }
 
-    private static float[] smalt(byte[] stream, Ac3DecoderOptions options) {
+    private static float[] smalt(byte[] stream, Ac3DecoderOptions options) throws Exception {
         return Ac3TestSupport.decode(stream, options).interleaved();
     }
 
@@ -91,7 +91,7 @@ class Eac3MediaFoundationTest {
     @ParameterizedTest(name = "{0} kbit/s")
     @ValueSource(strings = {"96", "88"})
     @DisplayName("decode the transient pre-noise processing of Dolby's encoder as Dolby's decoder does")
-    void auditionStreams(String rate) {
+    void auditionStreams(String rate) throws Exception {
         var driver = MediaFoundation.driver();
         var stream = DitherClearing.clear(ticket(rate));
         var mf = MediaFoundation.decode(driver, MediaFoundation.write(directory, "ticket.ec3", stream), directory,
@@ -149,7 +149,7 @@ class Eac3MediaFoundationTest {
      * Encodes 16 frames of stereo noise at a high rate and returns the frames, the plain stream and
      * a copy whose frames from 3 on, every other one, carry transient data for channel 0.
      */
-    private static byte[][] forged(int location, int length) {
+    private static byte[][] forged(int location, int length) throws Exception {
         var random = new Random(7);
         var samples = 16 * FRAME;
         var planes = new float[2][samples];
@@ -176,7 +176,7 @@ class Eac3MediaFoundationTest {
             "639, 200, false", "300, 100, true", "639, 200, true", "448, 37, true", "480, 100, true", "450, 255, true",
             "511, 1, true"})
     @DisplayName("place the time scaling synthesis and cross-fade it as Dolby's decoder does")
-    void forgedData(int location, int length, boolean holdback) {
+    void forgedData(int location, int length, boolean holdback) throws Exception {
         var driver = MediaFoundation.driver();
         var streams = forged(location, length);
         var mf = MediaFoundation.decode(driver, MediaFoundation.write(directory, "forged.ec3", streams[1]), directory,
@@ -197,7 +197,7 @@ class Eac3MediaFoundationTest {
     @ParameterizedTest(name = "transprocloc {0}")
     @CsvSource({"192", "255", "640", "1023"})
     @DisplayName("ignore the locations Dolby's decoder ignores")
-    void ignoredLocations(int location) {
+    void ignoredLocations(int location) throws Exception {
         var driver = MediaFoundation.driver();
         var streams = forged(location, 100);
         var mf = MediaFoundation.decode(driver, MediaFoundation.write(directory, "forged.ec3", streams[1]), directory,
@@ -211,7 +211,7 @@ class Eac3MediaFoundationTest {
     @ParameterizedTest(name = "{0} blocks per frame")
     @CsvSource({"6", "3"})
     @DisplayName("send transient pre-noise processing data Dolby's decoder applies as Smalt's does")
-    void encodedPreNoise(int blocks) {
+    void encodedPreNoise(int blocks) throws Exception {
         var driver = MediaFoundation.driver();
         var input = Eac3EncoderTest.onsets(ChannelLayout.STEREO, 4);
         var options = Eac3EncoderOptions.defaults().toBuilder().bitrate(128000).blockSwitching(false)
@@ -274,7 +274,7 @@ class Eac3MediaFoundationTest {
 
     @Test
     @DisplayName("code enhanced coupling that Dolby's decoder reads as Smalt's does")
-    void enhancedCoupling() {
+    void enhancedCoupling() throws Exception {
         var driver = MediaFoundation.driver();
         var input = coupledStereo(6);
         var options = Eac3EncoderOptions.defaults().toBuilder().bitrate(96000).spectralExtension(false)
@@ -332,7 +332,7 @@ class Eac3MediaFoundationTest {
             "E-AC-3 Lo/Ro -4.5 dB and -3 dB, true, MINUS_6_DB, SILENT, MINUS_4_5_DB, MINUS_3_DB, -4.5, -3"})
     @DisplayName("declare the downmix levels Dolby's decoder mixes with")
     void downmixLevels(String name, boolean enhanced, Ac3MixLevel center, Ac3MixLevel surround, Ac3MixLevel loroCenter,
-                       Ac3MixLevel loroSurround, double centerDb, double surroundDb) {
+                       Ac3MixLevel loroSurround, double centerDb, double surroundDb) throws Exception {
         var driver = MediaFoundation.driver();
         var builder = Ac3Metadata.builder().centerMixLevel(center).surroundMixLevel(surround);
         if (loroCenter != null) {
@@ -362,7 +362,7 @@ class Eac3MediaFoundationTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"FILM_STANDARD", "MUSIC_LIGHT", "SPEECH"})
     @DisplayName("write dynamic range words Dolby's decoder applies in line mode as Smalt's does")
-    void dynamicRange(Ac3DynamicRangeProfile profile) {
+    void dynamicRange(Ac3DynamicRangeProfile profile) throws Exception {
         var driver = MediaFoundation.driver();
         var input = Ac3EncoderTest.stereoMusic(48000, 8);
         var metadata = Ac3Metadata.builder().lineModeProfile(profile).build();
@@ -383,7 +383,7 @@ class Eac3MediaFoundationTest {
 
     @Test
     @DisplayName("let Dolby's decoder render the 5.1 core of a 9.1 program")
-    void programBeyondSevenOne() {
+    void programBeyondSevenOne() throws Exception {
         var driver = MediaFoundation.driver();
         var speakers = List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT, Speaker.FRONT_CENTER, Speaker.LOW_FREQUENCY,
                 Speaker.BACK_LEFT, Speaker.BACK_RIGHT, Speaker.SIDE_LEFT, Speaker.SIDE_RIGHT, Speaker.WIDE_LEFT,

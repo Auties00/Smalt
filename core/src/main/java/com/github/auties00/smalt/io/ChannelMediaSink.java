@@ -1,9 +1,8 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
-
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.SeekableByteChannel;
 import java.util.Objects;
 
@@ -41,24 +40,16 @@ final class ChannelMediaSink implements MediaSink {
     }
 
     @Override
-    public long position() {
-        try {
-            return channel.position();
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot read the output position", exception);
-        }
+    public long position() throws IOException {
+        return channel.position();
     }
 
     @Override
-    public void position(long position) {
+    public void position(long position) throws IOException {
         if (position < 0) {
             throw new IllegalArgumentException("negative position " + position);
         }
-        try {
-            channel.position(position);
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot move the output to offset " + position, exception);
-        }
+        channel.position(position);
     }
 
     /**
@@ -72,30 +63,25 @@ final class ChannelMediaSink implements MediaSink {
     }
 
     @Override
-    public void write(ByteBuffer data) {
+    public void write(ByteBuffer data) throws IOException, InterruptedException {
         Objects.requireNonNull(data, "data");
         try {
             while (data.hasRemaining()) {
                 channel.write(data);
             }
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot write the output", exception);
+        } catch (ClosedByInterruptException exception) {
+            throw Interrupts.of(exception, "interrupted while writing the output; the channel is closed");
         }
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         if (closed) {
             return;
         }
         closed = true;
-        if (!owned) {
-            return;
-        }
-        try {
+        if (owned) {
             channel.close();
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot close the output", exception);
         }
     }
 }

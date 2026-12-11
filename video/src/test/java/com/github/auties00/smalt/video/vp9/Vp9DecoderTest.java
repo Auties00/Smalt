@@ -49,11 +49,11 @@ class Vp9DecoderTest {
                 .build();
     }
 
-    static List<byte[]> packets(String name) throws IOException {
+    static List<byte[]> packets(String name) throws IOException, InterruptedException {
         return Vp9Vectors.packets(name, Files.readAllBytes(Vp9Vectors.stream(name)));
     }
 
-    static List<VideoFrame> decodeAll(Vp9Decoder decoder, List<byte[]> packets) {
+    static List<VideoFrame> decodeAll(Vp9Decoder decoder, List<byte[]> packets) throws Exception {
         var frames = new ArrayList<VideoFrame>();
         for (var i = 0; i < packets.size(); i++) {
             Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false), frame -> {
@@ -81,7 +81,7 @@ class Vp9DecoderTest {
     @CsvSource({"vp90-2-03-size-196x198.webm, YUV420", "vp91-2-04-yuv422.webm, YUV422", "vp91-2-04-yuv444.webm, YUV444",
             "vp91-2-04-yuv440.webm, YUV440", "vp92-2-20-10bit-yuv420.webm, YUV420", "vp93-2-20-12bit-yuv444.webm, YUV444"})
     @DisplayName("produces 8-bit pictures of the stream's chroma format and coded size")
-    void formats(String name, ChromaFormat format) throws IOException {
+    void formats(String name, ChromaFormat format) throws Exception {
         var packets = packets(name);
         var reference = new Vp9FrameDecoder(Vp9ConformanceTest.LIMITS, false);
         try (var decoder = new Vp9Decoder(track(Optional.empty()),
@@ -112,7 +112,7 @@ class Vp9DecoderTest {
     @CsvSource({"vp92-2-20-10bit-yuv420.webm, 1", "vp92-2-20-12bit-yuv420.webm, 1", "vp93-2-20-10bit-yuv422.webm, 1",
             "vp92-2-20-10bit-yuv420.webm, 4", "vp93-2-20-12bit-yuv444.webm, 4"})
     @DisplayName("rounds high bit depth samples to 8 bits as documented, whatever the thread count")
-    void highBitDepthRounding(String name, int threads) throws IOException {
+    void highBitDepthRounding(String name, int threads) throws Exception {
         var packets = packets(name);
         try (var decoder = new Vp9Decoder(track(Optional.empty()),
                 VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(threads).build())) {
@@ -147,7 +147,7 @@ class Vp9DecoderTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"vp92-2-20-10bit-yuv420.webm, 10", "vp92-2-20-12bit-yuv420.webm, 12", "vp93-2-20-10bit-yuv422.webm, 10"})
     @DisplayName("hands out high bit depth frames on request, whose reduction equals the default output")
-    void highBitDepthOutput(String name, int depth) throws IOException {
+    void highBitDepthOutput(String name, int depth) throws Exception {
         var packets = packets(name);
         try (var narrow = new Vp9Decoder(track(Optional.empty()),
                 VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).build());
@@ -173,7 +173,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("keeps 8-bit frames in 8-bit pictures when high bit depth output is requested")
-    void highBitDepthEightBitStream() throws IOException {
+    void highBitDepthEightBitStream() throws Exception {
         var packets = packets("vp90-2-03-size-196x198.webm");
         try (var decoder = new Vp9Decoder(track(Optional.empty()),
                 VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).highBitDepth(true).build())) {
@@ -199,7 +199,7 @@ class Vp9DecoderTest {
     @CsvSource({"vp91-2-04-yuv440.webm, false", "vp93-2-20-10bit-yuv440.webm, true",
             "vp93-2-20-12bit-yuv440.webm, true"})
     @DisplayName("hands out 4:4:0 frames whose planes match libvpx's MD5 of every frame")
-    void yuv440(String name, boolean wide) throws IOException {
+    void yuv440(String name, boolean wide) throws Exception {
         var packets = packets(name);
         var actual = new ArrayList<String>();
         try (var decoder = new Vp9Decoder(track(Optional.empty()),
@@ -229,7 +229,7 @@ class Vp9DecoderTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"vp91-2-04-yuv440.webm, 8", "vp93-2-20-10bit-yuv440.webm, 10"})
     @DisplayName("probing a 4:4:0 stream reports the 4:4:0 chroma format")
-    void yuv440Probe(String name, int depth) throws IOException {
+    void yuv440Probe(String name, int depth) throws IOException, InterruptedException {
         var info = com.github.auties00.smalt.Media.probe(com.github.auties00.smalt.io.MediaSource.of(
                 Files.readAllBytes(Vp9Vectors.stream(name))));
         var video = info.videoStreams().getFirst();
@@ -239,7 +239,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("rounds 4:4:0 high bit depth frames to the 8-bit reduction of their full-precision planes")
-    void yuv440Narrowed() throws IOException {
+    void yuv440Narrowed() throws Exception {
         var packets = packets("vp93-2-20-10bit-yuv440.webm");
         try (var narrow = new Vp9Decoder(track(Optional.empty()));
              var wide = new Vp9Decoder(track(Optional.empty()),
@@ -304,7 +304,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("carries the packet timestamps and flags key frames only")
-    void timestampsAndKeyFrames() throws IOException {
+    void timestampsAndKeyFrames() throws Exception {
         try (var decoder = new Vp9Decoder(track(Optional.empty()))) {
             var frames = decodeAll(decoder, packets("vp90-2-03-size-196x198.webm"));
             assertTrue(frames.getFirst().keyframe());
@@ -319,7 +319,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("shows one frame per packet holding hidden frames in superframes")
-    void hiddenFrames() throws IOException {
+    void hiddenFrames() throws Exception {
         var name = "vp90-2-22-svc_1280x720_3.ivf";
         var packets = packets(name);
         try (var decoder = new Vp9Decoder(track(Optional.empty()))) {
@@ -331,7 +331,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("prefers the track's color description and otherwise maps the header's color space")
-    void colors() throws IOException {
+    void colors() throws Exception {
         var packets = packets("vp90-2-03-size-196x198.webm");
         var declared = new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.BT709);
@@ -351,7 +351,7 @@ class Vp9DecoderTest {
     @CsvSource({"0, BT601, SMPTE170M", "1, BT470BG, SMPTE170M", "2, BT709, BT709", "3, BT601, SMPTE170M",
             "4, SMPTE240M, SMPTE240M", "5, BT2020_NCL, BT2020", "6, BT601, SMPTE170M"})
     @DisplayName("maps each header color space to the documented color description")
-    void colorSpaces(int colorSpace, MatrixCoefficients matrix, ColorPrimaries primaries) {
+    void colorSpaces(int colorSpace, MatrixCoefficients matrix, ColorPrimaries primaries) throws Exception {
         var picture = YuvPicture.allocate(64, 64, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
         byte[] data;
         try (var encoder = new Vp9Encoder(64, 64, Vp9EncoderOptions.defaults())) {
@@ -372,7 +372,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("is created by the video decoder factory")
-    void factory() throws IOException {
+    void factory() throws Exception {
         assertTrue(VideoDecoders.isSupported(Codec.VP9));
         var packets = packets("vp90-2-03-size-196x198.webm");
         try (var decoder = VideoDecoders.create(track(Optional.empty()), VideoDecoderOptions.builder().threads(4)
@@ -389,7 +389,7 @@ class Vp9DecoderTest {
 
     @Test
     @DisplayName("decodes multithreaded frames for an interrupted caller and keeps its interrupt status")
-    void interrupted() throws IOException {
+    void interrupted() throws Exception {
         var packets = packets("vp90-2-08-tile_1x8.webm");
         List<VideoFrame> expected;
         try (var decoder = new Vp9Decoder(track(Optional.empty()),

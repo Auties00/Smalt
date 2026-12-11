@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import java.io.IOException;
 
 /**
  * Encodes an animation frame by frame into a sink, the writing counterpart of
@@ -27,7 +28,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
  * @implSpec Implementations must reject a frame of another size with
  * {@link IllegalArgumentException}, a write or a finish after {@link #finish()} with
  * {@link IllegalStateException}, and must translate output failures into
- * {@link MediaException.Io}. A format that stores durations at a coarser precision than
+ * {@link IOException}. A format that stores durations at a coarser precision than
  * microseconds rounds the running end time of each frame, not each duration, so the rounding
  * never accumulates over the animation.
  */
@@ -62,7 +63,7 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      */
     void write(RgbaPicture picture, long durationMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded;
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Adds a frame, using its picture and duration; its timestamp is ignored, since frames are
@@ -80,7 +81,8 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      */
-    default void write(AnimationFrame frame) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    default void write(AnimationFrame frame) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         write(ImageOps.toRgba(frame.picture()), frame.durationMicros());
     }
 
@@ -88,11 +90,12 @@ public interface AnimationWriter extends AutoCloseable {
      * Completes the animation and writes the rest of the file to the sink.
      *
      * @throws IllegalStateException if no frame was written or the writer is already finished
+     * @throws IOException     if writing the sink fails
      * @throws MediaException.Unsupported if the format cannot code the frames held back under the writer's options
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws MediaException.Io     if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws MediaException.Unsupported, MediaException.CapacityExceeded;
+    void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

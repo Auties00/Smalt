@@ -35,7 +35,7 @@ public final class FuzzSeedConverter {
      * @param args the output directory, the byte cap and the packet cap of one seed, then the media files
      * @throws IOException if a seed cannot be written
      */
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, InterruptedException {
         if (args.length < 3) {
             System.err.println("usage: FuzzSeedConverter <output directory> <max bytes> <max packets> <file>...");
             System.exit(2);
@@ -55,7 +55,8 @@ public final class FuzzSeedConverter {
         System.out.println("wrote " + written + " seeds");
     }
 
-    private static int convert(Path file, Path output, long maxBytes, int maxPackets) throws IOException {
+    private static int convert(Path file, Path output, long maxBytes, int maxPackets) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var tracks = new HashMap<Integer, Track>();
             var parts = new HashMap<Integer, List<FuzzPackets.Part>>();

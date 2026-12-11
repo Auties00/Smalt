@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.exif;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 
+import java.io.IOException;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Collections;
@@ -382,10 +383,12 @@ public record ExifData(Map<Integer, ExifValue> ifd0, Map<Integer, ExifValue> exi
      *
      * @param tiff the EXIF block, starting with its byte-order mark
      * @return the parsed directories
+     * @throws IOException if reading the source fails
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the block has no valid TIFF header
      * or its IFD0 offset lies outside the block
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ExifData parse(byte[] tiff) throws MediaException {
+    public static ExifData parse(byte[] tiff) throws IOException, MediaException, InterruptedException {
         return ExifReader.parse(tiff);
     }
 

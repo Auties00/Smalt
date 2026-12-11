@@ -55,7 +55,7 @@ class LoudnessFfmpegTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("agrees on integrated loudness, loudness range and true peak")
-    void agrees(String name, String vector, @TempDir Path directory) throws IOException {
+    void agrees(String name, String vector, @TempDir Path directory) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var wav = directory.resolve("input.wav");
         if (vector == null) {

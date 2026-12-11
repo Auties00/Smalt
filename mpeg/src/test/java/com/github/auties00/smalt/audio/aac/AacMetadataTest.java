@@ -91,7 +91,9 @@ class AacMetadataTest {
         byte[] raw() {
             var out = new ByteArrayOutputStream();
             out.writeBytes(config);
-            units.forEach(out::writeBytes);
+            for (var element : units) {
+                out.writeBytes(element);
+            }
             return out.toByteArray();
         }
 
@@ -103,7 +105,7 @@ class AacMetadataTest {
         }
     }
 
-    static Encoded encode(AacEncoderOptions options, float[][] planes) {
+    static Encoded encode(AacEncoderOptions options, float[][] planes) throws Exception {
         var units = new ArrayList<byte[]>();
         try (var encoder = new AacEncoder(options)) {
             var buffer = new AudioBuffer(options.layout(), options.sampleRate(), planes, planes[0].length);
@@ -174,7 +176,7 @@ class AacMetadataTest {
     /**
      * The streams this test pins: Smalt's encodes with metadata and the MPEG-D DRC streams.
      */
-    static Map<String, Encoded> pinnedStreams() {
+    static Map<String, Encoded> pinnedStreams() throws Exception {
         var streams = new LinkedHashMap<String, Encoded>();
         streams.put("aacmeta-smalt-51-metadata", encode(AacEncoderOptions.builder()
                 .format(RATE, ChannelLayout.SURROUND_5_1).bitrate(320000).programLoudness(-20)
@@ -213,7 +215,7 @@ class AacMetadataTest {
         }
     }
 
-    static Decoded decode(Stream stream, AacDecoderOptions options) {
+    static Decoded decode(Stream stream, AacDecoderOptions options) throws Exception {
         try (var decoder = new AacDecoder(stream.track(), options)) {
             return AacTestSupport.decodeAll(decoder, stream.frames());
         }
@@ -255,7 +257,7 @@ class AacMetadataTest {
         };
     }
 
-    static void assertMatchesOracle(String stream, String variant) {
+    static void assertMatchesOracle(String stream, String variant) throws Exception {
         assertMatchesOracle(stream, variant, Double.NaN);
     }
 
@@ -269,7 +271,7 @@ class AacMetadataTest {
      * program reference level from the frame after the one that carries it, so its first block is not normalized, and
      * the comparison starts after the first two blocks the transform overlaps join
      */
-    static void assertMatchesOracle(String stream, String variant, double programLoudness) {
+    static void assertMatchesOracle(String stream, String variant, double programLoudness) throws Exception {
         var reference = vectorWav(stream + "." + variant + ".wav");
         var options = variant(variant);
         if (!Double.isNaN(programLoudness) && options.targetLevel().isPresent()) {
@@ -303,14 +305,14 @@ class AacMetadataTest {
                 "aacmeta-fdk-71back-dvbext, mono", "aacmeta-fdk-71front-dvbext, stereo",
                 "aacmeta-fdk-71front, stereo"})
         @DisplayName("follows the ETSI TS 101 154 downmixing levels and their extension as the FDK AAC decoder does")
-        void levels(String stream, String variant) {
+        void levels(String stream, String variant) throws Exception {
             assertMatchesOracle(stream, variant);
         }
 
         @ParameterizedTest(name = "matrix_mixdown_idx {0}, pseudo surround {1}")
         @CsvSource({"0, 0", "1, 0", "2, 0", "3, 0", "0, 1", "1, 1", "2, 1", "3, 1"})
         @DisplayName("applies the matrix mixdown of a program configuration element (ISO/IEC 14496-3 4.5.1.2.2)")
-        void matrixMixdown(int index, int pseudo) {
+        void matrixMixdown(int index, int pseudo) throws Exception {
             var withProgram = withProgram(vectorStream("aacmeta-fdk-51-default"), index * 2 + pseudo);
             var multichannel = decode(withProgram, AacDecoderOptions.defaults());
             assertEquals(ChannelLayout.SURROUND_5_1, multichannel.layout());
@@ -335,7 +337,7 @@ class AacMetadataTest {
 
         @Test
         @DisplayName("prefers the downmixing levels of the ancillary data to the matrix mixdown")
-        void levelsBeforeMatrix() {
+        void levelsBeforeMatrix() throws Exception {
             var withProgram = withProgram(vectorStream("aacmeta-fdk-51-dvb"), 2);
             var reference = vectorWav("aacmeta-fdk-51-dvb.stereo.wav");
             var decoded = decode(withProgram, AacDecoderOptions.builder().downmix(AacDownmix.STEREO).build());
@@ -345,7 +347,7 @@ class AacMetadataTest {
 
         @Test
         @DisplayName("leaves a layout with no more channels than the downmix as it is, and reports the downmix layout")
-        void layouts() {
+        void layouts() throws Exception {
             var stereoStream = vectorStream("aacmeta-fdk-20-drc");
             var plain = decode(stereoStream, AacDecoderOptions.defaults());
             var stereo = decode(stereoStream, AacDecoderOptions.builder().downmix(AacDownmix.STEREO).build());
@@ -392,7 +394,7 @@ class AacMetadataTest {
         @CsvSource({"11, NONE, -1", "11, NIGHT, -1", "11, GENERAL_COMPRESSION, -1", "11, NONE, 96",
                 "11, GENERAL_COMPRESSION, 96", "15, NIGHT, -1", "15, GENERAL_COMPRESSION, 124", "15, LIMITED, 64"})
         @DisplayName("applies the uniDrc() payloads of the fill elements as the conformance-verified DRC decoder does")
-        void matchesDrcDecoder(String item, AacDrcEffect effect, int target) {
+        void matchesDrcDecoder(String item, AacDrcEffect effect, int target) throws Exception {
             var payloads = conformancePayloads(item);
             var audio = conformanceAudio();
             var stream = encodeWithUniDrc(audio, payloads).stream();
@@ -437,7 +439,7 @@ class AacMetadataTest {
 
         @Test
         @DisplayName("emits every sample: the block the DRC starts with is shorter by its delay, flush emits the rest")
-        void delay() {
+        void delay() throws Exception {
             var stream = encodeWithUniDrc(conformanceAudio(), conformancePayloads("11")).stream();
             var lengths = new ArrayList<Integer>();
             try (var decoder = new AacDecoder(stream.track(), AacDecoderOptions.defaults())) {
@@ -458,7 +460,7 @@ class AacMetadataTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8})
         @DisplayName("decodes corrupt uniDrc() payloads or rejects them as malformed")
-        void corruptPayloads(long seed) {
+        void corruptPayloads(long seed) throws Exception {
             var random = new Random(seed);
             var payloads = new ArrayList<InBandFrames.Payload>();
             for (var i = 0; i < 40; i++) {
@@ -481,7 +483,7 @@ class AacMetadataTest {
     class Encoder {
         @Test
         @DisplayName("writes the pinned streams bit for bit")
-        void pinned() throws IOException {
+        void pinned() throws Exception {
             var target = System.getProperty("smalt.test.writeAacMetadata");
             for (var entry : pinnedStreams().entrySet()) {
                 var name = entry.getKey();
@@ -505,7 +507,7 @@ class AacMetadataTest {
                 "aacmeta-smalt-51-metadata, norm96, -20", "aacmeta-smalt-he-loudness, plain, -16",
                 "aacmeta-smalt-he-loudness, norm96, -16"})
         @DisplayName("writes metadata the FDK AAC decoder applies as this decoder does")
-        void matchesFdk(String stream, String variant, double programLoudness) {
+        void matchesFdk(String stream, String variant, double programLoudness) throws Exception {
             assertMatchesOracle(stream, variant, programLoudness);
         }
 
@@ -513,13 +515,13 @@ class AacMetadataTest {
         @CsvSource({"aacmeta-fdk-20-drc, plain", "aacmeta-fdk-20-drc, light", "aacmeta-fdk-20-drc, heavy",
                 "aacmeta-fdk-20-drc, norm96"})
         @DisplayName("reads the dynamic_range_info and heavy compression the FDK AAC encoder writes as the FDK decoder")
-        void readsFdkMetadata(String stream, String variant) {
+        void readsFdkMetadata(String stream, String variant) throws Exception {
             assertMatchesOracle(stream, variant);
         }
 
         @Test
         @DisplayName("declares the program loudness that normalizes the program to the decoder's target")
-        void loudness() {
+        void loudness() throws Exception {
             var options = AacEncoderOptions.builder().format(RATE, ChannelLayout.STEREO).bitrate(128000)
                     .programLoudness(-18).build();
             var stream = encode(options, signal(2, 2)).stream();
@@ -531,7 +533,7 @@ class AacMetadataTest {
 
         @Test
         @DisplayName("compresses quiet passages up and loud ones down with the light compression profile")
-        void compression() {
+        void compression() throws Exception {
             var options = AacEncoderOptions.builder().format(RATE, ChannelLayout.MONO).bitrate(96000)
                     .dynamicRangeProfile(AacDynamicRangeProfile.FILM_STANDARD).build();
             // a second at -8 dBFS, then four at -48 dBFS, for a program at the -31 LKFS the profile assumes

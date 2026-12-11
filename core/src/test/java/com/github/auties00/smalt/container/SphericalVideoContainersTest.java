@@ -11,11 +11,13 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.SphericalVideo;
 import com.github.auties00.smalt.track.StereoMode;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +50,7 @@ class SphericalVideoContainersTest {
     private static final SphericalVideo MESH = new SphericalVideo(SphericalVideo.Mesh.of(new byte[]{1, 2, 3, 4, 5, 6, 7}),
             0, 12.5, -0.25, "");
 
-    private static ContainerProbe.Demuxed source() {
+    private static ContainerProbe.Demuxed source() throws IOException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("mkv", 64, 48, 1, List.of("-c:v", "mpeg4", "-an"))));
     }
 
@@ -71,7 +73,7 @@ class SphericalVideoContainersTest {
         return result;
     }
 
-    private static VideoTrack video(byte[] file, Function<MediaSource, Demuxer> factory) {
+    private static VideoTrack video(byte[] file, Throwing.Function<MediaSource, Demuxer> factory) throws Exception {
         try (var demuxer = factory.apply(MediaSource.of(file))) {
             return demuxer.tracks().stream().filter(VideoTrack.class::isInstance).map(VideoTrack.class::cast)
                     .findFirst().orElseThrow();
@@ -79,7 +81,7 @@ class SphericalVideoContainersTest {
     }
 
     private static byte[] mux(List<Track> tracks, List<com.github.auties00.smalt.track.Packet> packets,
-                              Function<MediaSink, Muxer> factory) {
+                              Throwing.Function<MediaSink, Muxer> factory) throws Exception {
         return MuxSupport.toMemory(tracks, packets, factory);
     }
 
@@ -104,7 +106,7 @@ class SphericalVideoContainersTest {
     @ParameterizedTest
     @MethodSource("projections")
     @DisplayName("round trips a projection through Matroska, MP4 and fragmented MP4")
-    void roundTrip(SphericalVideo spherical) {
+    void roundTrip(SphericalVideo spherical) throws Exception {
         var source = source();
         var tracks = with(source.tracks(), spherical, StereoMode.TOP_BOTTOM_LEFT_FIRST);
         var matroska = mux(tracks, source.order(), MatroskaMuxer::new);
@@ -123,7 +125,7 @@ class SphericalVideoContainersTest {
     @ParameterizedTest
     @EnumSource(StereoMode.class)
     @DisplayName("writes every stereo mode to Matroska, and those st3d holds to MP4 under their codes")
-    void stereoModes(StereoMode mode) {
+    void stereoModes(StereoMode mode) throws Exception {
         var source = source();
         var tracks = with(source.tracks(), null, mode);
         assertEquals(mode, video(mux(tracks, source.order(), MatroskaMuxer::new), MatroskaDemuxer::new).stereoMode()
@@ -151,7 +153,7 @@ class SphericalVideoContainersTest {
     @ParameterizedTest
     @EnumSource(StereoMode.class)
     @DisplayName("writes to WebM only the stereo modes the WebM specification allows")
-    void webmStereoModes(StereoMode mode) {
+    void webmStereoModes(StereoMode mode) throws Exception {
         var source = MuxSupport.demux(Fixtures.read(Fixtures.testVideo("webm", 64, 48, 1,
                 List.of("-c:v", "libvpx", "-an"))));
         var tracks = with(source.tracks(), null, mode);
@@ -166,7 +168,7 @@ class SphericalVideoContainersTest {
 
     @Test
     @DisplayName("writes st3d and sv3d before pasp, as Spherical Video V2 places them")
-    void boxOrder() {
+    void boxOrder() throws Exception {
         var source = source();
         var tracks = new ArrayList<Track>();
         for (var track : with(source.tracks(), EQUIRECTANGULAR, StereoMode.SIDE_BY_SIDE_LEFT_FIRST)) {
@@ -184,7 +186,7 @@ class SphericalVideoContainersTest {
 
     @Test
     @DisplayName("reads a Matroska Projection without ProjectionPrivate as a full equirectangular or default cubemap projection")
-    void missingPrivate() {
+    void missingPrivate() throws Exception {
         var source = source();
         for (var spherical : List.of(SphericalVideo.of(SphericalVideo.Equirectangular.FULL),
                 new SphericalVideo(new SphericalVideo.Cubemap(0, 0), 0, 0, 0, ""))) {
@@ -224,7 +226,7 @@ class SphericalVideoContainersTest {
 
     @Test
     @DisplayName("ffprobe reads the projection and stereo mode of both containers, and ffmpeg copies carry them over")
-    void ffprobe() {
+    void ffprobe() throws Exception {
         var source = source();
         var tracks = with(source.tracks(), EQUIRECTANGULAR, StereoMode.SIDE_BY_SIDE_LEFT_FIRST);
         var matroska = MuxSupport.save("spherical.mkv", mux(tracks, source.order(), MatroskaMuxer::new));
@@ -251,7 +253,7 @@ class SphericalVideoContainersTest {
 
     @Test
     @DisplayName("ffprobe reads a cubemap projection")
-    void ffprobeCubemap() {
+    void ffprobeCubemap() throws Exception {
         var source = source();
         var tracks = with(source.tracks(), CUBEMAP, null);
         for (var file : List.of(MuxSupport.save("cubemap.mkv", mux(tracks, source.order(), MatroskaMuxer::new)),
@@ -266,7 +268,7 @@ class SphericalVideoContainersTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"fate-mkv-spherical.mkv", "fate-mov-spherical.mov",
             "fate-mov-spherical-vexu-orientation.mp4"})
     @DisplayName("reads the spherical projection of third-party files as ffprobe does")
-    void fate(String name) {
+    void fate(String name) throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var ours = com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe(name,
                 com.github.auties00.smalt.container.Containers::openDemuxer);

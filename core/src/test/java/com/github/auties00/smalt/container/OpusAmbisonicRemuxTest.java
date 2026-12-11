@@ -10,8 +10,10 @@ import com.github.auties00.smalt.internal.header.OpusHeader;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +39,7 @@ class OpusAmbisonicRemuxTest {
     private static final ChannelLayout HEAD_LOCKED = ChannelLayout.ofAmbisonics(Ambisonics.of(1),
             List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT));
 
-    private static final Map<String, Function<MediaSink, Muxer>> MUXERS = Map.of(
+    private static final Map<String, Throwing.Function<MediaSink, Muxer>> MUXERS = Map.of(
             "ogg", OggMuxer::new, "mkv", MatroskaMuxer::new, "mp4", Mp4Muxer::new);
 
     private static Path family2(int channels) {
@@ -56,7 +58,7 @@ class OpusAmbisonicRemuxTest {
     @ParameterizedTest
     @ValueSource(ints = {4, 6, 9})
     @DisplayName("reports and keeps the ambisonic layout of family 2 through Ogg, Matroska and MP4")
-    void remux(int channels) {
+    void remux(int channels) throws Exception {
         Oracle.assumeEncoder("libopus");
         var expected = channels == 6 ? HEAD_LOCKED : ChannelLayout.ofAmbisonics(channels == 4 ? 1 : 2);
         var source = MuxSupport.demux(Fixtures.read(family2(channels)));

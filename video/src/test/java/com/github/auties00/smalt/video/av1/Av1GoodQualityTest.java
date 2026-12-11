@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class Av1GoodQualityTest {
     private static final Rational TIME_BASE = new Rational(1, 90_000);
 
-    private static List<Packet> encodeAll(Av1Encoder encoder, List<YuvPicture> pictures, int first) {
+    private static List<Packet> encodeAll(Av1Encoder encoder, List<YuvPicture> pictures, int first) throws Exception {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < pictures.size(); i++) {
             Codecs.encode(encoder, new VideoFrame(pictures.get(i), (first + i) * 3000L, 3000, false), packets::add);
@@ -51,7 +51,8 @@ class Av1GoodQualityTest {
         return packets;
     }
 
-    private static List<YuvPicture> decode(Av1Encoder encoder, List<Packet> packets, int width, int height) {
+    private static List<YuvPicture> decode(Av1Encoder encoder, List<Packet> packets, int width, int height)
+            throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE)
                 .codecConfig(encoder.codecConfig().orElse(null)).width(width).height(height).build();
         var out = new ArrayList<YuvPicture>();
@@ -171,7 +172,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("nothing is released until the lookahead fills, and the frame-level call is refused")
-        void lookahead() {
+        void lookahead() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 64, 6);
             try (var encoder = new Av1Encoder(64, 64, Av1EncoderOptions.ofQuality(50).toBuilder().lookahead(8)
                     .build())) {
@@ -193,7 +194,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("odd picture sizes and short streams decode")
-        void oddSizes() {
+        void oddSizes() throws Exception {
             for (var size : new int[][]{{99, 67}, {8, 8}, {130, 18}}) {
                 var pictures = Vp9TestVideo.synthesize(size[0], size[1], 3);
                 try (var encoder = new Av1Encoder(size[0], size[1], Av1EncoderOptions.ofQuality(60))) {
@@ -206,7 +207,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("key frames of screen content, which the stream's sequence header codes without screen content tools, decode")
-        void screenContentKeyFrames() {
+        void screenContentKeyFrames() throws Exception {
             var pictures = new ArrayList<YuvPicture>();
             for (var i = 0; i < 6; i++) {
                 var picture = YuvPicture.allocate(320, 240, ChromaFormat.YUV420, false,
@@ -237,7 +238,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("a requested key frame and the key frame interval place key frames")
-        void keyFrames() {
+        void keyFrames() throws Exception {
             var pictures = Vp9TestVideo.synthesize(96, 64, 30);
             try (var encoder = new Av1Encoder(96, 64, Av1EncoderOptions.ofQuality(50)
                     .toBuilder()
@@ -261,7 +262,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("a flushed encoder continues the stream with later pictures")
-        void flushThenContinue() {
+        void flushThenContinue() throws Exception {
             var pictures = Vp9TestVideo.synthesize(96, 64, 20);
             try (var encoder = new Av1Encoder(96, 64, Av1EncoderOptions.ofQuality(50))) {
                 var packets = new ArrayList<>(encodeAll(encoder, pictures.subList(0, 9), 0));
@@ -279,7 +280,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("a higher constant quality spends more bits for a higher fidelity")
-        void constantQuality() {
+        void constantQuality() throws Exception {
             var pictures = Vp9TestVideo.synthesize(176, 144, 20);
             var sizes = new long[2];
             var fidelity = new double[2];
@@ -301,7 +302,7 @@ class Av1GoodQualityTest {
         @ParameterizedTest
         @CsvSource({"150000", "600000"})
         @DisplayName("a variable bitrate stream lands near its target")
-        void variableBitrate(long bitrate) {
+        void variableBitrate(long bitrate) throws Exception {
             var pictures = Vp9TestVideo.synthesize(176, 144, 90);
             try (var encoder = new Av1Encoder(176, 144, Av1EncoderOptions.ofBitrate(bitrate)
                     .toBuilder()
@@ -316,7 +317,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("the stream does not depend on the thread count")
-        void threads() {
+        void threads() throws Exception {
             var pictures = Vp9TestVideo.synthesize(352, 160, 12);
             for (var tiles = 0; tiles <= 1; tiles++) {
                 List<Packet> one;
@@ -338,7 +339,7 @@ class Av1GoodQualityTest {
 
         @Test
         @DisplayName("pictures in other formats are converted to 8-bit 4:2:0")
-        void converts() {
+        void converts() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 48, 4).stream()
                     .map(p -> ImageOps.toYuv(p, ChromaFormat.YUV444,
                             p.color()))

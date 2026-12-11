@@ -118,18 +118,18 @@ class HevcRextConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes every picture bit-exactly")
-    void bitExact(Vector vector) throws IOException {
+    void bitExact(Vector vector) throws Exception {
         check(vector, 1);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("threaded")
     @DisplayName("decodes bit-exactly on several threads")
-    void bitExactThreaded(Vector vector) throws IOException {
+    void bitExactThreaded(Vector vector) throws Exception {
         check(vector, 4);
     }
 
-    private static void check(Vector vector, int threads) throws IOException {
+    private static void check(Vector vector, int threads) throws Exception {
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).threads(threads).build();
         // 4:4:4 of 12-bit luma and 8-bit chroma (A) and the reverse (B): the decoder scales the
         // 8-bit component up to 12 bits.

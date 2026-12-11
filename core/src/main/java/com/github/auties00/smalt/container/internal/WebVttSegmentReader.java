@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,13 +45,14 @@ public final class WebVttSegmentReader {
      * @param originTicks the 90 kHz media timestamp of presentation time zero
      * @return a demuxer of one {@link com.github.auties00.smalt.track.Codec#WEBVTT} track, its header the first
      * segment's without the timestamp map
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if a segment is not a WebVTT file or its timestamp map is invalid
      * @throws MediaException.Unsupported if a segment file cannot be resolved
      * @throws MediaException.LimitExceeded if the cues exceed the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Demuxer open(List<SegmentSource.Part> segments, DataReferenceResolver resolver,
-                               DemuxerOptions options, long originTicks) {
+                               DemuxerOptions options, long originTicks) throws IOException, InterruptedException {
         var origins = new long[segments.size()];
         Arrays.fill(origins, originTicks);
         return open(segments, resolver, options, origins, new long[segments.size()]);
@@ -68,13 +70,15 @@ public final class WebVttSegmentReader {
      * @return a demuxer of one {@link com.github.auties00.smalt.track.Codec#WEBVTT} track, its header the first
      * segment's without the timestamp map
      * @throws IllegalArgumentException if the arrays do not hold one value per segment
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if a segment is not a WebVTT file or its timestamp map is invalid
      * @throws MediaException.Unsupported if a segment file cannot be resolved
      * @throws MediaException.LimitExceeded if the cues exceed the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Demuxer open(List<SegmentSource.Part> segments, DataReferenceResolver resolver,
-                               DemuxerOptions options, long[] originTicks, long[] shiftMicros) {
+                               DemuxerOptions options, long[] originTicks, long[] shiftMicros) throws IOException,
+            InterruptedException {
         if (originTicks.length != segments.size() || shiftMicros.length != segments.size()) {
             throw new IllegalArgumentException("one origin and one shift per segment");
         }

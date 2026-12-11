@@ -57,7 +57,7 @@ class Vp9GoodQualityTest {
         return Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
     }
 
-    static List<Packet> encode(Vp9EncoderOptions options, List<? extends Picture> pictures) {
+    static List<Packet> encode(Vp9EncoderOptions options, List<? extends Picture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -101,11 +101,11 @@ class Vp9GoodQualityTest {
         return total / decoded.size();
     }
 
-    static List<Picture> decode(List<Packet> packets) {
+    static List<Picture> decode(List<Packet> packets) throws Exception {
         return decode(packets, false);
     }
 
-    static List<Picture> decode(List<Packet> packets, boolean highBitDepth) {
+    static List<Picture> decode(List<Packet> packets, boolean highBitDepth) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.VP9).timeBase(new Rational(1, 90_000)).width(WIDTH)
                 .height(HEIGHT).build();
         var options = highBitDepth ? VideoDecoderOptions.builder().highBitDepth(true).build()
@@ -260,7 +260,7 @@ class Vp9GoodQualityTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Vp9EncoderSpeed.class, names = {"SPEED_0", "SPEED_1", "SPEED_2", "SPEED_3", "SPEED_4"})
         @DisplayName("every speed codes one packet per picture with hidden alternate references")
-        void speeds(Vp9EncoderSpeed speed) {
+        void speeds(Vp9EncoderSpeed speed) throws Exception {
             var pictures = clip(FRAMES);
             var packets = encode(Vp9EncoderOptions.ofQuality(32).toBuilder().speed(speed).build(), pictures);
             assertEquals(FRAMES, packets.size());
@@ -277,7 +277,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("the best quality codes a decodable stream of its own, with hidden alternate references")
-        void bestQuality() {
+        void bestQuality() throws Exception {
             var pictures = clip(24);
             var good = Vp9EncoderOptions.ofQuality(32).toBuilder().speed(Vp9EncoderSpeed.SPEED_0).build();
             var bestPackets = encode(good.toBuilder().usage(Vp9EncoderUsage.BEST_QUALITY).build(), pictures);
@@ -298,7 +298,7 @@ class Vp9GoodQualityTest {
         @ParameterizedTest(name = "seed {0}")
         @CsvSource({"1", "2", "3", "4"})
         @DisplayName("well-formed first-pass statistics holding arbitrary finite values still code a decodable stream")
-        void hostileStatistics(long seed) {
+        void hostileStatistics(long seed) throws Exception {
             var pictures = clip(10);
             var options = Vp9EncoderOptions.ofBitrate(300_000).toBuilder().speed(Vp9EncoderSpeed.SPEED_4).build();
             var bytes = firstPass(options, pictures).toByteArray();
@@ -320,7 +320,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("finer quality levels code larger, closer streams")
-        void qualityLevels() {
+        void qualityLevels() throws Exception {
             var pictures = clip(24);
             var coarse = encode(Vp9EncoderOptions.ofQuality(50).toBuilder().speed(Vp9EncoderSpeed.SPEED_3).build(),
                     pictures);
@@ -333,7 +333,7 @@ class Vp9GoodQualityTest {
         @ParameterizedTest(name = "{0} kbit/s, two pass {1}")
         @CsvSource({"150, false", "400, false", "150, true", "400, true"})
         @DisplayName("the variable bitrate meets its target over the clip")
-        void bitrate(int kbit, boolean twoPass) {
+        void bitrate(int kbit, boolean twoPass) throws Exception {
             var pictures = clip(60);
             var options = Vp9EncoderOptions.ofBitrate(kbit * 1000L).toBuilder().speed(Vp9EncoderSpeed.SPEED_3).build();
             if (twoPass) {
@@ -347,7 +347,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("constrained quality stays at or below the bitrate and never codes coarser than its level asks")
-        void constrainedQuality() {
+        void constrainedQuality() throws Exception {
             var pictures = clip(30);
             var options = Vp9EncoderOptions.ofBitrate(2_000_000).toBuilder().rateControl(Vp9RateControl.CONSTRAINED_QUALITY)
                     .cqLevel(40).speed(Vp9EncoderSpeed.SPEED_3).build();
@@ -358,7 +358,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("a two-pass encode is deterministic and independent of the thread count")
-        void deterministic() {
+        void deterministic() throws Exception {
             var pictures = clip(30);
             var options = Vp9EncoderOptions.ofBitrate(300_000).toBuilder().speed(Vp9EncoderSpeed.SPEED_2).threads(1)
                     .build();
@@ -373,7 +373,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("a two-pass encode rejects more pictures than its first pass measured")
-        void tooManyPictures() {
+        void tooManyPictures() throws Exception {
             var pictures = clip(6);
             var options = Vp9EncoderOptions.ofBitrate(300_000);
             options = options.toBuilder().firstPassStats(firstPass(options, pictures.subList(0, 3))).build();
@@ -388,7 +388,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("requested key frames are coded as key frames")
-        void requestedKey() {
+        void requestedKey() throws Exception {
             var pictures = clip(20);
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.ofQuality(36).toBuilder()

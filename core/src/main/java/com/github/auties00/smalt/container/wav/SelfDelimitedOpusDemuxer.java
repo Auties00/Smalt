@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -163,12 +164,14 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @param inputRate the sampling rate of the format, informational
      * @param extra the extra bytes of the format
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first packet is invalid or the {@code OpusHead} is malformed
      * @throws MediaException.Unsupported if the channel count is above 8 and the format holds no {@code OpusHead}
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     SelfDelimitedOpusDemuxer(MediaSource source, long dataStart, long dataEnd, int channels, long inputRate,
-                             byte[] extra, MediaLimits limits) {
+                             byte[] extra, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.dataStart = dataStart;
         this.dataEnd = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;
@@ -233,9 +236,11 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      *
      * @param at the offset of the packet
      * @return {@code false} at the end of the data, or when the packet is cut short by it
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the packet breaks the framing rules
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean parse(long at) {
+    private boolean parse(long at) throws IOException, InterruptedException {
         var available = cache.readUpTo(at, header, 0, MAX_HEADER);
         if (available <= 0) {
             return false;
@@ -373,7 +378,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
     /**
      * Walks the packet headers of the data, counting the samples and indexing every sixteenth packet.
      */
-    private void walk() {
+    private void walk() throws IOException, InterruptedException {
         var walkIndex = new SeekIndex();
         var at = dataStart;
         var time = (long) -preSkip;
@@ -430,10 +435,12 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * <p>Every packet is a key frame for this demuxer; the next packet is the one that holds the sample
      * presented at {@code micros}, with its exact timestamp.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the end of the data is unknown
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("Opus in a WAVE file of unknown size cannot seek");
         }
@@ -453,7 +460,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             while (position < dataEnd && parse(position)) {
                 var at = position;

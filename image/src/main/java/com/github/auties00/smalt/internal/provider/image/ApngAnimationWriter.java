@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.png.ApngEncoder;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -119,7 +120,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         encoder.finish(sink);
     }
 

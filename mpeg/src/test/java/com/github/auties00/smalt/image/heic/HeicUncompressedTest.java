@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,7 @@ class HeicUncompressedTest {
     class Stills {
         @Test
         @DisplayName("an RGB item decodes to identity-matrix 4:4:4 planes holding its samples")
-        void rgb() {
+        void rgb() throws IOException, InterruptedException {
             var random = new Random(1);
             var data = new byte[24 * 10 * 3];
             random.nextBytes(data);
@@ -100,7 +101,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("an RGBA item carries its own alpha plane, and its color properties keep the identity matrix")
-        void rgba() {
+        void rgba() throws IOException, InterruptedException {
             var data = HeicUncompressedTest.rgba(new Random(2), 16, 8);
             var builder = unif();
             builder.primary(builder.item("unci", data, plain(HeifBuilder.ispe(16, 8)), essential(profile("rgba")),
@@ -118,7 +119,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a 10-bit 4:2:0 item keeps its depth, and reduces to the 8-bit decode")
-        void deep() {
+        void deep() throws IOException, InterruptedException {
             var random = new Random(3);
             var width = 12;
             var height = 6;
@@ -156,7 +157,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a grid of RGBA tiles carries the alpha of each tile")
-        void grid() {
+        void grid() throws IOException, InterruptedException {
             var random = new Random(4);
             var builder = unif();
             var ids = new int[4];
@@ -184,7 +185,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("a grid mixing RGBA and RGB tiles is opaque over the RGB tiles")
-        void mixedGrid() {
+        void mixedGrid() throws IOException, InterruptedException {
             var random = new Random(6);
             var builder = unif();
             var ids = new int[4];
@@ -216,7 +217,7 @@ class HeicUncompressedTest {
 
         @Test
         @DisplayName("an uncompressed monochrome alpha item gives the alpha plane of an RGB item")
-        void alphaItem() {
+        void alphaItem() throws IOException, InterruptedException {
             var random = new Random(5);
             var color = new byte[8 * 4 * 3];
             random.nextBytes(color);

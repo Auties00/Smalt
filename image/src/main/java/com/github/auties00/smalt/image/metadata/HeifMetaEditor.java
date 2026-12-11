@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -127,12 +128,14 @@ final class HeifMetaEditor {
      *
      * @param source the HEIF file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the boxes are corrupt or {@code meta} is missing from a
      * file without tracks
      * @throws MediaException.Unsupported if the file is an image sequence without a {@code meta}
      * box
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    HeifMetaEditor(MediaSource source, MediaLimits limits) {
+    HeifMetaEditor(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         this.tracks = new ArrayList<>();
@@ -211,7 +214,8 @@ final class HeifMetaEditor {
      * @return the superbox of the store, or {@code null} when the box is not a C2PA box of purpose
      * {@code manifest} holding a well-formed store
      */
-    static JumbfBox c2paStore(MediaSource source, long offset, long size, MediaLimits limits) {
+    static JumbfBox c2paStore(MediaSource source, long offset, long size, MediaLimits limits) throws IOException,
+            InterruptedException {
         var head = ImageFiles.readAvailable(source, offset, 16);
         var header = head.length >= 8 && u32(head, 0) == 1 ? 16 : 8;
         var purposeStart = header + 16 + 4;
@@ -265,13 +269,15 @@ final class HeifMetaEditor {
      * @param replaceC2pa whether the C2PA manifest store changes
      * @param store the superbox of the new store, or {@code null} to remove it
      * @return the plan
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if an item box or a track box is corrupt
      * @throws MediaException.Unsupported if the file has no primary item, or a track holds item
      * locations of its own
      * @throws MediaException.LimitExceeded if a moved offset no longer fits its field
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     EditPlan plan(boolean replaceExif, byte[] exif, boolean replaceXmp, byte[] xmp, boolean replaceIcc, byte[] icc,
-                  boolean replaceC2pa, byte[] store) {
+                  boolean replaceC2pa, byte[] store) throws IOException, InterruptedException {
         var iloc = Iloc.parse(child("iloc"), limits);
         var infos = parseInfos(child("iinf"), limits);
         var pitm = child("pitm");

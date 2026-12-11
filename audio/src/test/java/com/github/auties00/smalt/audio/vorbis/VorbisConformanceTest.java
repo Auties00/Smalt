@@ -97,7 +97,7 @@ class VorbisConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("matches libvorbis to within one 16-bit step (two on at most 0.001% of samples) on every link")
-    void libvorbis(Vector vector) throws IOException {
+    void libvorbis(Vector vector) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var links = OggVorbis.read(Files.readAllBytes(vector.file()));
         for (var index = 0; index < links.size(); index++) {
@@ -131,7 +131,7 @@ class VorbisConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nativeVectors")
     @DisplayName("matches ffmpeg's float decoder with an SNR of at least 90 dB and equal length")
-    void ffmpeg(Vector vector) throws IOException {
+    void ffmpeg(Vector vector) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var links = OggVorbis.read(Files.readAllBytes(vector.file()));
         for (var index = 0; index < links.size(); index++) {

@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.webp;
 
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSink;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -95,7 +96,7 @@ class WebpAnimationEncoderTest {
 
         @Test
         @DisplayName("openAnimationWriter writes the file of the native calls on finish")
-        void writer() {
+        void writer() throws IOException, InterruptedException {
             var sink = MediaSink.memory();
             try (var writer = WebpAnimationEncoder.openAnimationWriter(8, 8, WebpAnimationEncoderOptions.defaults(),
                     sink)) {

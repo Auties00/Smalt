@@ -51,7 +51,7 @@ class OpusDownmixTest {
     }
 
     /** Decodes a track through {@link OpusDecoder#decode(Packet, java.util.function.Consumer)} into planes. */
-    static float[][] decodeTrack(byte[] head, List<byte[]> packets, OpusDecoderOptions options) {
+    static float[][] decodeTrack(byte[] head, List<byte[]> packets, OpusDecoderOptions options) throws Exception {
         var decoder = new OpusDecoder(OpusProjectionGoldenTest.track(head, options.sampleRate()), options);
         var channels = decoder.layout().channels();
         var planes = new ArrayList<float[]>();
@@ -103,7 +103,7 @@ class OpusDownmixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("goldens")
     @DisplayName("mixes Vorbis-order surround to stereo like opusfile's op_read_float_stereo")
-    void opusfile(String line) {
+    void opusfile(String line) throws Exception {
         var f = line.split(" ");
         var head = new byte[1][];
         var packets = encode(line, head);
@@ -164,7 +164,7 @@ class OpusDownmixTest {
                 "a6 surround6_4_nolfe 48000 6 2 audio 160000 vbr 10 20000 auto auto 0 0 0 0",
                 "a4 surround4_4 48000 4 2 audio 128000 vbr 10 20000 auto auto 0 0 0 0"})
         @DisplayName("mix to stereo and mono by RFC 8486")
-        void downmix(String line) {
+        void downmix(String line) throws Exception {
             var head = new byte[1][];
             var packets = encode(line, head);
             var full = decodeTrack(head[0], packets, OpusDecoderOptions.defaults());
@@ -204,7 +204,7 @@ class OpusDownmixTest {
 
     @Test
     @DisplayName("mixes 5.1 to mono as the average of the stereo rows and discrete channels by index")
-    void monoAndDiscrete() {
+    void monoAndDiscrete() throws Exception {
         var head = new byte[1][];
         var packets = encode("o51 surround6_4 48000 6 1 audio 256000 vbr 10 20000 auto auto 0 0 0 0", head);
         var coded = decodeTrack(head[0], packets, OpusDecoderOptions.defaults());
@@ -241,7 +241,7 @@ class OpusDownmixTest {
     @ParameterizedTest(name = "{0} channels")
     @ValueSource(ints = {1, 2})
     @DisplayName("gives the per-packet methods the downmix of the track decoder, rounded for 16-bit output")
-    void perPacket(int target) {
+    void perPacket(int target) throws Exception {
         for (var line : new String[]{"o51 surround6_4 48000 6 1 audio 256000 vbr 10 20000 auto auto 0 0 0 0",
                 "p9_192 amb9_2 48000 9 3 audio 192000 vbr 10 20000 auto auto 0 0 0 0",
                 "p6_160 amb6_4 48000 6 3 audio 160000 vbr 10 20000 auto auto 0 0 0 0",
@@ -315,7 +315,7 @@ class OpusDownmixTest {
 
     @Test
     @DisplayName("mixes a real film 5.1 Opus track to stereo with the RFC 7845 matrix over its decoded channels")
-    void realFilm() {
+    void realFilm() throws Exception {
         // the first 1500 packets (30 s at 20 ms) of opusenc's 5.1 Sintel mix
         var stream = OggOpusIO.read(com.github.auties00.smalt.testkit.Fixtures.read(
                 com.github.auties00.smalt.testkit.Conformance.vector("xiph-sintel-master-51.opus")));

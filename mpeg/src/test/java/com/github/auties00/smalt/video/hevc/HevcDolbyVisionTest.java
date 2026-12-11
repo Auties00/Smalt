@@ -15,6 +15,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DolbyVision;
@@ -65,7 +66,7 @@ class HevcDolbyVisionTest {
     private record Stream(VideoTrack track, List<Packet> packets) {
     }
 
-    private static Stream read(String name) {
+    private static Stream read(String name) throws InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(SAMPLES.resolve(name))))) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packets = new ArrayList<Packet>();
@@ -97,9 +98,9 @@ class HevcDolbyVisionTest {
         return out.toByteArray();
     }
 
-    private static List<String> decode(VideoDecoder decoder, List<Packet> packets) {
+    private static List<String> decode(VideoDecoder decoder, List<Packet> packets) throws Exception {
         var hashes = new ArrayList<String>();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var digest = HevcTestStreams.md5();
             HevcTestStreams.hash(digest, frame.picture());
             hashes.add(HexFormat.of().formatHex(digest.digest()));
@@ -113,13 +114,13 @@ class HevcDolbyVisionTest {
         return hashes;
     }
 
-    private static List<String> baseLayer(Stream stream) {
+    private static List<String> baseLayer(Stream stream) throws Exception {
         return decode(new HevcDecoder(stream.track().toBuilder().noDolbyVision().build()), withoutRpus(stream.packets()));
     }
 
     @Test
     @DisplayName("decodes a profile 8.4 stream to the pictures of its base layer, its RPUs ignored")
-    void compatible() {
+    void compatible() throws Exception {
         var stream = read("mp4/dolby-vision-p84.mp4");
         assertEquals(DolbyVision.of(8, 1, 4), stream.track().dolbyVision().orElseThrow());
         var expected = baseLayer(stream);
@@ -134,7 +135,7 @@ class HevcDolbyVisionTest {
 
     @Test
     @DisplayName("decodes dovi_tool's mkvmerge profile 8.1 sample to the pictures of its base layer")
-    void mkvmerge() throws IOException {
+    void mkvmerge() throws Exception {
         Stream stream;
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Files.readAllBytes(
                 com.github.auties00.smalt.testkit.Conformance.vector("dovi-tool-regular.mkv"))))) {
@@ -160,7 +161,7 @@ class HevcDolbyVisionTest {
     class Profile5 {
         @Test
         @DisplayName("is reconstructed when the container declares it, and refused by the decoder itself")
-        void declared() {
+        void declared() throws Exception {
             var stream = read("mp4/dolby-vision-p5.mp4");
             assertFalse(stream.track().dolbyVision().orElseThrow().isBackwardCompatible());
             assertEquals(6, assertReconstructed(stream.track(), stream.packets()));
@@ -170,7 +171,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("is reconstructed from its first RPU when only the bitstream declares it")
-        void inBandReconstructed() {
+        void inBandReconstructed() throws Exception {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var plain = stream.track().toBuilder().noDolbyVision().build();
             assertEquals(6, assertReconstructed(plain, stream.packets()));
@@ -180,14 +181,14 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("gives the same pictures in 8 and in 12 bits, and with any thread count")
-        void depths() {
+        void depths() throws Exception {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var serial = hashes(VideoDecoders.create(stream.track(), HIGH.toBuilder().threads(1).build()), stream.packets());
             assertEquals(serial, hashes(VideoDecoders.create(stream.track(), HIGH.toBuilder().threads(4).build()),
                     stream.packets()));
             var frames = new ArrayList<Integer>();
             try (var decoder = VideoDecoders.create(stream.track())) {
-                Consumer<VideoFrame> sink = frame -> frames.add(frame.picture().bitDepth());
+                Throwing.Consumer<VideoFrame> sink = frame -> frames.add(frame.picture().bitDepth());
                 for (var packet : stream.packets()) {
                     Codecs.decode(decoder, packet, sink);
                 }
@@ -198,7 +199,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("is reconstructed through VideoReader, also after a seek back to the start")
-        void reader() throws IOException {
+        void reader() throws Exception {
             var bytes = Files.readAllBytes(SAMPLES.resolve("mp4/dolby-vision-p5.mp4"));
             try (var reader = com.github.auties00.smalt.video.VideoReader.open(MediaSource.of(bytes))) {
                 var first = new ArrayList<Long>();
@@ -220,7 +221,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("transcodes to a stream of its reconstructed colors that no longer claims to be Dolby Vision")
-        void transcode() throws IOException {
+        void transcode() throws Exception {
             var bytes = Files.readAllBytes(SAMPLES.resolve("mp4/dolby-vision-p5.mp4"));
             var output = com.github.auties00.smalt.io.MediaSink.memory();
             com.github.auties00.smalt.transcode.Transcoder.transcode(MediaSource.of(bytes), output,
@@ -255,7 +256,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("decodes to its base layer when the options ask for it")
-        void baseLayerOption() {
+        void baseLayerOption() throws Exception {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var expected = baseLayer(stream);
             assertEquals(6, expected.size());
@@ -269,7 +270,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("is refused by the decoder itself at its first RPU when only the bitstream declares it")
-        void inBand() {
+        void inBand() throws InterruptedException {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var plain = stream.track().toBuilder().noDolbyVision().build();
             try (var decoder = new HevcDecoder(plain)) {
@@ -285,7 +286,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("decodes when its RPUs are damaged, since only a valid RPU declares the profile")
-        void damagedRpus() {
+        void damagedRpus() throws Exception {
             var stream = read("mp4/dolby-vision-p5.mp4");
             var damaged = stream.packets().stream().map(packet -> {
                 var data = packet.data().clone();
@@ -301,7 +302,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("is reconstructed exactly as the equations say from a Smalt-encoded stream of known coefficients")
-        void smaltEncoded() {
+        void smaltEncoded() throws Exception {
             var options = HevcEncoderOptions.builder().profile(HevcProfile.MAIN_10).bitDepth(10).build();
             var color = new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.FULL, ColorPrimaries.UNSPECIFIED,
                     TransferCharacteristics.UNSPECIFIED);
@@ -344,7 +345,7 @@ class HevcDolbyVisionTest {
 
         @Test
         @DisplayName("agrees with libplacebo within two 10-bit codes, on synthetic and on real RPUs")
-        void libplacebo() throws IOException {
+        void libplacebo() throws Exception {
             var directory = Path.of("src", "test", "resources", "dolbyvision");
             com.github.auties00.smalt.testkit.io.BehaviorSamples.assertPinned(directory);
             byte[] raw;
@@ -463,9 +464,9 @@ class HevcDolbyVisionTest {
         return new DolbyVisionReference.Mapping(mapping.rpuId(), mapping.denominatorBits(), curves);
     }
 
-    private static List<Rgb> pictures(VideoDecoder decoder, List<Packet> packets) {
+    private static List<Rgb> pictures(VideoDecoder decoder, List<Packet> packets) throws Exception {
         var outputs = new ArrayList<Rgb>();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var picture = (Yuv16Picture) frame.picture();
             assertEquals(ChromaFormat.YUV444, picture.chromaFormat());
             assertEquals(MatrixCoefficients.IDENTITY, picture.color().matrix());
@@ -495,7 +496,7 @@ class HevcDolbyVisionTest {
         return outputs;
     }
 
-    private static List<String> hashes(VideoDecoder decoder, List<Packet> packets) {
+    private static List<String> hashes(VideoDecoder decoder, List<Packet> packets) throws Exception {
         return decode(decoder, packets);
     }
 
@@ -505,9 +506,9 @@ class HevcDolbyVisionTest {
      *
      * @return the number of pictures
      */
-    private static int assertReconstructed(VideoTrack track, List<Packet> packets) {
+    private static int assertReconstructed(VideoTrack track, List<Packet> packets) throws Exception {
         var bases = new ArrayList<DolbyVisionReference.Planes>();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var picture = (Yuv16Picture) frame.picture();
             var chromaWidth = picture.chromaWidth();
             var chromaHeight = picture.chromaHeight();

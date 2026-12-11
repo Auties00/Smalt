@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.FramePacking;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -66,10 +67,10 @@ class HevcSeiTest {
     }
 
     /** Decodes an Annex B stream fed one access unit per packet, keeping copies of the frames' samples. */
-    static List<VideoFrame> decode(byte[] stream, HevcDecoderOptions options, List<byte[]> samples) {
+    static List<VideoFrame> decode(byte[] stream, HevcDecoderOptions options, List<byte[]> samples) throws Exception {
         var frames = new ArrayList<VideoFrame>();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            java.util.function.Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 frames.add(frame);
                 samples.add(SeiWriter.raw(frame.picture()));
             };
@@ -118,7 +119,7 @@ class HevcSeiTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.hevc.HevcSeiTest#grainCases")
         @DisplayName("matches ffmpeg's RDD 5 renderer")
-        void ffmpeg(GrainCase c) {
+        void ffmpeg(GrainCase c) throws Exception {
             var clean = Fixtures.read(x265(c.size(), c.frames(), "yuv420p", c.parameters()));
             var stream = SeiWriter.insert(clean, true, false, picture -> List.of(grainSei(0)));
             var reference = ffmpegDecode(write("grain-" + c.name().hashCode() + ".hevc", stream));
@@ -144,7 +145,7 @@ class HevcSeiTest {
 
         @Test
         @DisplayName("is left out when the option is clear, and decoded picture hashes check the plain samples")
-        void disabled() {
+        void disabled() throws Exception {
             var clean = Fixtures.read(x265("176x144", 6, "yuv420p", "bframes=2:hash=1"));
             var stream = SeiWriter.insert(clean, true, false, picture -> List.of(grainSei(0)));
             var plain = new ArrayList<byte[]>();
@@ -162,7 +163,7 @@ class HevcSeiTest {
 
         @Test
         @DisplayName("a message with the persistence flag lasts in output order until a cancel or a new sequence")
-        void persistence() {
+        void persistence() throws Exception {
             var clean = Fixtures.read(x265("176x144", 16, "yuv420p", "bframes=2:keyint=12:min-keyint=12:scenecut=0:open-gop=0"));
             IntFunction<List<byte[]>> persisting = picture -> switch (picture) {
                 case 0, 13 -> List.of(grainSei(1));
@@ -188,7 +189,7 @@ class HevcSeiTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("renders the other chroma formats and bit depths on each picture with its picture order count")
-        void formats(String pixelFormat) {
+        void formats(String pixelFormat) throws Exception {
             var clean = Fixtures.read(x265("64x48", 4, pixelFormat, "bframes=0"));
             var stream = SeiWriter.insert(clean, true, false, picture -> List.of(grainSei(0)));
             var params = SeiWriter.parseFilmGrain(SeiWriter.filmGrain(true, 3, 0, GRAIN), true);
@@ -228,7 +229,7 @@ class HevcSeiTest {
     class Display {
         @Test
         @DisplayName("frame packing and display orientation persist until cancelled")
-        void packingAndOrientation() {
+        void packingAndOrientation() throws Exception {
             var clean = Fixtures.read(x265("96x64", 6, "yuv420p", "bframes=0"));
             var packing = SeiWriter.nal(true, 45, SeiWriter.framePacking(true, 2, 3, false, 1, true, false, false,
                     false, true, true, new int[]{4, 8, 4, 8}, 1, true));
@@ -254,7 +255,7 @@ class HevcSeiTest {
 
         @Test
         @DisplayName("x265's alternative transfer characteristics last until an IDR picture that does not repeat them")
-        void alternativeTransferSequence() {
+        void alternativeTransferSequence() throws Exception {
             var options = "bframes=0:colorprim=bt2020:transfer=bt2020-10:colormatrix=bt2020nc";
             var hlg = Fixtures.read(x265("64x64", 3, "yuv420p", options + ":atc-sei=18"));
             var plain = Fixtures.read(x265("64x64", 3, "yuv420p", options));
@@ -272,7 +273,7 @@ class HevcSeiTest {
 
         @Test
         @DisplayName("frame pictures report the scan and repetition of their pic_struct")
-        void frameTiming() {
+        void frameTiming() throws Exception {
             var vector = HevcRandomVectors.named("frame-timing");
             int[] picStructs = {7, 8, 5, 6, 3, 0};
             var units = HevcRandomVectors.withPicStructs(vector.accessUnits(), picStructs);
@@ -293,7 +294,7 @@ class HevcSeiTest {
 
         @Test
         @DisplayName("frames woven from fields report the parity of their first field")
-        void wovenFields() {
+        void wovenFields() throws Exception {
             for (var name : List.of("field-ld-bff-10", "field-ra-tff")) {
                 var vector = HevcRandomVectors.named(name);
                 var frames = new ArrayList<VideoFrame>();

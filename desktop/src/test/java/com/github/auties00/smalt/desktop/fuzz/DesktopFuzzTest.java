@@ -55,7 +55,7 @@ class DesktopFuzzTest {
     }
 
     /** Runs a step, unwrapping the {@link MediaException} an ImageIO or Java Sound failure carries. */
-    static boolean step(FuzzRun run, String name, Action action) {
+    static boolean step(FuzzRun run, String name, Action action) throws Exception {
         return run.step(name, () -> {
             try {
                 action.run();
@@ -82,7 +82,7 @@ class DesktopFuzzTest {
         return new MediaException.Malformed(name + " declined the input: " + exception.getMessage());
     }
 
-    private static void readImages(FuzzRun run, byte[] data, boolean thumbnailsOnly) throws IOException {
+    private static void readImages(FuzzRun run, byte[] data, boolean thumbnailsOnly) throws Exception {
         ImageReader reader = new SmaltImageReaderSpi().createReaderInstance(null);
         try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
             reader.setInput(input);
@@ -140,7 +140,7 @@ class DesktopFuzzTest {
     }
 
     @FuzzTest
-    void imageio(byte[] data) throws IOException {
+    void imageio(byte[] data) throws Exception {
         var run = Fuzz.start("imageio");
         try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
             new JpegImageReaderSpi().canDecodeInput(input);
@@ -153,7 +153,7 @@ class DesktopFuzzTest {
     }
 
     @FuzzTest
-    void exifThumbnail(byte[] data) throws IOException {
+    void exifThumbnail(byte[] data) throws Exception {
         var run = Fuzz.start("exifThumbnail");
         if (data.length < 8 || !(data[0] == 'I' && data[1] == 'I' || data[0] == 'M' && data[1] == 'M')) {
             run.skip("not a TIFF structure");
@@ -183,7 +183,7 @@ class DesktopFuzzTest {
     }
 
     @FuzzTest
-    void sound(byte[] data) {
+    void sound(byte[] data) throws Exception {
         var run = Fuzz.start("sound");
         var reader = new SmaltAudioFileReader();
         step(run, "decode", () -> {
@@ -200,7 +200,7 @@ class DesktopFuzzTest {
     }
 
     @FuzzTest
-    void sampled(byte[] data) {
+    void sampled(byte[] data) throws Exception {
         var run = Fuzz.start("sampled");
         if (data.length < 2) {
             run.skip("no format byte");

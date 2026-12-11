@@ -16,6 +16,7 @@ import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.testkit.audio.PerceptualDistortion;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0} Hz, {1} channels, {2} kbit/s")
         @MethodSource("com.github.auties00.smalt.audio.mp3.Mp3EncoderTest#formats")
         @DisplayName("decodes with Smalt and ffmpeg alike, at the encoder delay and with the frame count of the input")
-        void everyFormat(int rate, int channels, int kbps) {
+        void everyFormat(int rate, int channels, int kbps) throws Exception {
             var options = cbr(rate, channels, kbps);
             var length = rate * 2 + 123;
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, channels, rate, length, rate + channels);
@@ -122,7 +123,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Mp3StereoMode.class)
         @DisplayName("codes every stereo mode")
-        void stereoModes(Mp3StereoMode mode) {
+        void stereoModes(Mp3StereoMode mode) throws Exception {
             var options = Mp3EncoderOptions.defaults().toBuilder().stereoMode(mode).build();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100, 7);
             var packets = Mp3Encoding.encode(options, input);
@@ -141,7 +142,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Mp3Encoding.Shape.class)
         @DisplayName("codes every signal shape, including silence, full scale and transients")
-        void shapes(Mp3Encoding.Shape shape) {
+        void shapes(Mp3Encoding.Shape shape) throws Exception {
             var options = Mp3EncoderOptions.defaults();
             var input = Mp3Encoding.signal(shape, 2, 44100, 44100 + 17, 3);
             var packets = Mp3Encoding.encode(options, input);
@@ -162,7 +163,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"128", "64", "V2"})
         @DisplayName("perceptual distortion stays within 1.5 dB of LAME's at the same setting")
-        void versusLame(String setting) {
+        void versusLame(String setting) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var length = 44100 * 4;
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, length, 53);
@@ -190,7 +191,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("writes a CRC that ffmpeg verifies")
-        void crc() {
+        void crc() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var options = Mp3EncoderOptions.defaults().toBuilder().crc(true).build();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, 44100, 44100, 5);
@@ -205,7 +206,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("without the bit reservoir every frame starts its own main data")
-        void noReservoir() {
+        void noReservoir() throws Exception {
             var options = Mp3EncoderOptions.forRealtime();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, 44100, 44100, 9);
             for (var packet : Mp3Encoding.encode(options, input)) {
@@ -222,7 +223,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0} kbit/s")
         @ValueSource(ints = {32, 64, 128, 256, 320})
         @DisplayName("constant bitrate keeps the exact average frame size with padding slots")
-        void constant(int kbps) {
+        void constant(int kbps) throws Exception {
             var options = Mp3EncoderOptions.ofConstantBitrate(kbps * 1000);
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100 * 3, 11);
             var packets = Mp3Encoding.encode(options, input);
@@ -233,7 +234,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("variable bitrate grows with the quality and uses several bitrates")
-        void variable() {
+        void variable() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100 * 3, 13);
             var previous = Integer.MAX_VALUE;
             for (var quality = 0; quality <= 9; quality += 3) {
@@ -254,7 +255,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0} kbit/s")
         @ValueSource(ints = {96, 160})
         @DisplayName("average bitrate lands within 15% of the target")
-        void average(int kbps) {
+        void average(int kbps) throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 44100 * 8, 17);
             var packets = Mp3Encoding.encode(Mp3EncoderOptions.ofAverageBitrate(kbps * 1000), input);
             var bits = Mp3Encoding.concatenate(packets).length * 8.0;
@@ -269,7 +270,7 @@ class Mp3EncoderTest {
     class Containers {
         @Test
         @DisplayName("an .mp3 file gets an Info tag frame with the exact frame count and a LAME tag giving the input length")
-        void constantBitrateFile() {
+        void constantBitrateFile() throws Exception {
             var options = Mp3EncoderOptions.defaults();
             var length = 44100 * 2 + 5;
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, length, 19);
@@ -292,7 +293,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("a variable bitrate .mp3 gets a Xing tag whose seek table points at the right frames")
-        void variableBitrateSeekTable() {
+        void variableBitrateSeekTable() throws Exception {
             var options = Mp3EncoderOptions.ofVariableBitrate(2);
             var length = 44100 * 20;
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, 44100, length, 23);
@@ -339,7 +340,7 @@ class Mp3EncoderTest {
         @ParameterizedTest(name = "{0} Hz, {1} channel(s)")
         @org.junit.jupiter.params.provider.CsvSource({"44100, 2, 128", "48000, 1, 64", "22050, 2, 64", "8000, 1, 16"})
         @DisplayName("an .mp3 file trims the encoder delay and padding with its LAME tag, in Smalt and in ffmpeg")
-        void lameTagGapless(int rate, int channels, int kbps) {
+        void lameTagGapless(int rate, int channels, int kbps) throws Exception {
             var options = cbr(rate, channels, kbps);
             var length = rate + 777;
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.IMPULSE, channels, rate, length, 0);
@@ -369,7 +370,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("an MP4 file trims the encoder delay with its edit list, restoring the input timing")
-        void mp4EditList() {
+        void mp4EditList() throws Exception {
             var options = Mp3EncoderOptions.defaults();
             var length = 44100 + 777;
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.IMPULSE, 2, 44100, length, 0);
@@ -393,7 +394,7 @@ class Mp3EncoderTest {
             assertTrue(Math.abs(peak - length / 3) <= 2, "impulse at " + peak + " instead of " + length / 3);
         }
 
-        private float[] decodeMp4(byte[] file) {
+        private float[] decodeMp4(byte[] file) throws IOException, InterruptedException {
             try (var reader = com.github.auties00.smalt.audio.AudioReader.open(MediaSource.of(file))) {
                 var out = new java.util.ArrayList<Float>();
                 AudioBuffer buffer;
@@ -431,7 +432,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("the decoded output is the input delayed by exactly delay() samples")
-        void delay() {
+        void delay() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.IMPULSE, 1, 44100, 20000, 0);
             var decoded = Mp3Encoding.decode(Mp3Encoding.concatenate(
                     Mp3Encoding.encode(Mp3EncoderOptions.of(44100, ChannelLayout.MONO), input))).interleaved();
@@ -446,7 +447,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("produces the same bytes whatever the input chunking, and on a second run")
-        void deterministic() {
+        void deterministic() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.TRANSIENTS, 2, 44100, 44100 * 2, 29);
             var reference = Mp3Encoding.concatenate(Mp3Encoding.encode(new Mp3Encoder(), input, 44100 * 2));
             for (var chunk : new int[]{1, 575, 576, 1153}) {
@@ -456,7 +457,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("clips out-of-range samples and codes NaN and infinities as silence or full scale")
-        void hostileSamples() {
+        void hostileSamples() throws Exception {
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 44100, 20000, 31);
             for (var i = 0; i < 20000; i += 7) {
                 input[0][i] = Float.NaN;
@@ -471,7 +472,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("an empty stream produces no frames, one sample produces a full stream")
-        void tinyInputs() {
+        void tinyInputs() throws Exception {
             var encoder = new Mp3Encoder();
             var packets = new ArrayList<Packet>();
             Codecs.finish(encoder, packets::add);
@@ -482,7 +483,7 @@ class Mp3EncoderTest {
 
         @Test
         @DisplayName("rejects a mismatched input and input after flush")
-        void misuse() {
+        void misuse() throws Exception {
             var encoder = new Mp3Encoder();
             assertThrows(IllegalArgumentException.class, () -> Codecs.encode(encoder,
                     new AudioBuffer(ChannelLayout.MONO, 44100, 16), packet -> {

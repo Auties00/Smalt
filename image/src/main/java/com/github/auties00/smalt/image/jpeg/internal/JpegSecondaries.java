@@ -5,13 +5,14 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.jpeg.JpegMarkerCopy;
 import com.github.auties00.smalt.image.jpeg.JpegTransformOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.io.IoFunction;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -81,10 +82,13 @@ final class JpegSecondaries {
      * @param transform transforms one image, given as a file of its own, or returns {@code null} when it cannot
      * transform it as the primary image is
      * @return the transformed images, or {@code null} when the output carries none
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if {@link JpegTransformOptions#perfect()} is set and the transform is not
      * perfect for an image
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static JpegSecondaries transform(byte[] data, JpegTransformOptions options, UnaryOperator<byte[]> transform) {
+    static JpegSecondaries transform(byte[] data, JpegTransformOptions options, IoFunction<byte[], byte[]> transform)
+            throws IOException, InterruptedException {
         if (options.wipe().isPresent() || options.dropImage().isPresent()) {
             return null;
         }

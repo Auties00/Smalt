@@ -79,7 +79,7 @@ class AvifSequenceAlphaDifferentialTest {
     @ParameterizedTest(name = "alpha samples of {0} ms")
     @ValueSource(ints = {0, 40, 230})
     @DisplayName("every frame read in order and after a seek pairs color and alpha as libavif does")
-    void matchesLibavif(int alphaDelta) throws IOException {
+    void matchesLibavif(int alphaDelta) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.AVIFDEC);
         Oracle.assume(Oracle.Tool.FFMPEG);
         var color = AvifSequenceAlphaTest.color(3);

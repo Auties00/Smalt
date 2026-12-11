@@ -15,6 +15,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -189,7 +190,8 @@ public final class AssMuxer implements Muxer {
 
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }

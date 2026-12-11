@@ -64,7 +64,7 @@ class Av1EncoderTwoPassTest {
         return pass.statistics();
     }
 
-    static List<Packet> encode(List<YuvPicture> pictures, Av1EncoderOptions options) {
+    static List<Packet> encode(List<YuvPicture> pictures, Av1EncoderOptions options) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -86,7 +86,7 @@ class Av1EncoderTwoPassTest {
     @ParameterizedTest(name = "{0} bit/s")
     @ValueSource(longs = {150_000, 400_000})
     @DisplayName("the second pass's size is within 2% of its bitrate over the video")
-    void size(long bitrate) {
+    void size(long bitrate) throws Exception {
         var frames = 90;
         var pictures = video(frames);
         var options = Av1EncoderOptions.ofBitrate(bitrate).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(20)
@@ -101,7 +101,7 @@ class Av1EncoderTwoPassTest {
 
     @Test
     @DisplayName("places a key frame at a scene cut beyond the lookahead")
-    void sceneCut() {
+    void sceneCut() throws Exception {
         var frames = 40;
         var first = Vp9TestVideo.synthesize(WIDTH, HEIGHT, frames);
         var pictures = new ArrayList<YuvPicture>();
@@ -199,7 +199,7 @@ class Av1EncoderTwoPassTest {
 
     @Test
     @DisplayName("codes the frames past the measured ones as a single pass would")
-    void beyondStatistics() {
+    void beyondStatistics() throws Exception {
         var pictures = video(30);
         var options = Av1EncoderOptions.ofBitrate(250_000).toBuilder().lookahead(8).timeBase(TIME_BASE).build();
         var statistics = firstPass(pictures.subList(0, 12), options);

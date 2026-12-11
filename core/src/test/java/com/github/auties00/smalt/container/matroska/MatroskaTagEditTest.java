@@ -7,6 +7,7 @@ import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -42,7 +43,7 @@ class MatroskaTagEditTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("keeps every seek entry and cue point valid after a rewrite and an in-place edit")
-    void structure(String name, java.nio.file.Path file) {
+    void structure(String name, java.nio.file.Path file) throws IOException, InterruptedException {
         var original = Fixtures.read(file);
         var before = MatroskaStructure.check(original);
         var cover = AttachedPicture.of(AttachedPicture.Type.FRONT_COVER, "image/png", "",

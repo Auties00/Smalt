@@ -16,6 +16,7 @@ import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.metadata.TrackTags;
 import com.github.auties00.smalt.track.TrackDisposition;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -187,9 +188,11 @@ final class MatroskaTagFile implements TagFile {
      *
      * @param source the Matroska file; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the EBML header or the segment is missing
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    MatroskaTagFile(MediaSource source, MediaLimits limits) {
+    MatroskaTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -411,7 +414,7 @@ final class MatroskaTagFile implements TagFile {
      * @param position the offset
      * @return the header, or {@code null} when malformed
      */
-    private Ebml.Header headerAt(long position) {
+    private Ebml.Header headerAt(long position) throws IOException, InterruptedException {
         var bytes = TagIo.readAvailable(source, position, 12);
         return Ebml.header(bytes, 0, bytes.length);
     }
@@ -424,7 +427,7 @@ final class MatroskaTagFile implements TagFile {
      * {@value #MAX_EBML_HEADER} bytes, or belongs to a file whose {@code DocType} is not {@code matroska}), the
      * width of its data, its value, and 1 when the {@code DocType} is {@code webm} (else 0)
      */
-    private long[] findDocTypeVersion(Ebml.Header header) {
+    private long[] findDocTypeVersion(Ebml.Header header) throws IOException, InterruptedException {
         var none = new long[]{-1, 0, 0, 0};
         var total = header.length() + header.size();
         if (total > MAX_EBML_HEADER) {
@@ -489,7 +492,7 @@ final class MatroskaTagFile implements TagFile {
      * @param id the identifier
      * @return the element bytes, or {@code null} when absent
      */
-    private byte[] readFirst(int id) {
+    private byte[] readFirst(int id) throws IOException, InterruptedException {
         for (var element : elements) {
             if ((int) element[2] == id) {
                 return TagIo.read(source, element[0], element[1], limits);
@@ -501,7 +504,7 @@ final class MatroskaTagFile implements TagFile {
     /**
      * {@return the segment duration from {@code Info}, in microseconds, or {@code -1} when unknown}
      */
-    private long durationMicros() {
+    private long durationMicros() throws IOException, InterruptedException {
         var info = readFirst(EbmlIds.INFO);
         if (info == null) {
             return -1;
@@ -553,7 +556,7 @@ final class MatroskaTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
         var keepOpaque = options.preserveUnknown();
         var replacements = new ArrayList<Replacement>();
         var title = newTags.get(StandardTag.TITLE).orElse(null);
@@ -658,7 +661,8 @@ final class MatroskaTagFile implements TagFile {
      * @param version the new {@code DocTypeVersion} data, or {@code null}
      * @return the plan, or {@code null} when an element does not fit
      */
-    private EditPlan planInPlace(List<Replacement> replacements, DocTypeVersionWrite version) {
+    private EditPlan planInPlace(List<Replacement> replacements, DocTypeVersionWrite version) throws IOException,
+            InterruptedException {
         var writes = new ArrayList<long[]>();
         var contents = new ArrayList<byte[]>();
         if (version != null) {
@@ -783,7 +787,7 @@ final class MatroskaTagFile implements TagFile {
      * @param id the identifier of the element
      * @return the file offset and size of the {@code Seek} element, or {@code null}
      */
-    private long[] seekEntry(int id) {
+    private long[] seekEntry(int id) throws IOException, InterruptedException {
         var index = indexOf(EbmlIds.SEEK_HEAD);
         if (index < 0) {
             return null;
@@ -808,9 +812,12 @@ final class MatroskaTagFile implements TagFile {
      * @param version the new {@code DocTypeVersion} data, or {@code null}
      * @param options the write options
      * @return the plan
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the cues exceed the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private EditPlan planRewrite(List<Replacement> replacements, DocTypeVersionWrite version, TagWriteOptions options) {
+    private EditPlan planRewrite(List<Replacement> replacements, DocTypeVersionWrite version, TagWriteOptions options)
+            throws IOException, InterruptedException {
         var firstCluster = indexOf(EbmlIds.CLUSTER);
         var headerEnd = firstCluster >= 0 ? firstCluster : elements.size();
         var replaced = new HashMap<Integer, byte[]>();
@@ -981,7 +988,7 @@ final class MatroskaTagFile implements TagFile {
     /**
      * {@return the offset of the end of a segment of known size}
      */
-    private long segmentEnd() {
+    private long segmentEnd() throws IOException, InterruptedException {
         var bytes = TagIo.readAvailable(source, segmentOffset, 12);
         return segmentData + Ebml.header(bytes, 0, bytes.length).size();
     }

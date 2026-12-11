@@ -50,6 +50,7 @@ import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoEncoders;
 import com.github.auties00.smalt.video.VideoFrame;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -296,7 +297,7 @@ final class AvTranscode {
      *
      * @return what was written
      */
-    TranscodeResult run() {
+    TranscodeResult run() throws IOException, InterruptedException {
         return runAll().getFirst();
     }
 
@@ -306,10 +307,12 @@ final class AvTranscode {
      * @return what was written, one result per output in order
      * @throws IllegalArgumentException if the options select a track the input lacks or ask for
      * something the container cannot carry
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the input is not recognized or a needed codec or
      * container feature is missing
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    List<TranscodeResult> runAll() {
+    List<TranscodeResult> runAll() throws IOException, InterruptedException {
         cancellation.check();
         ContainerFormat format = null;
         for (var input = 0; input < inputs.size(); input++) {
@@ -344,7 +347,7 @@ final class AvTranscode {
      *
      * @return the demuxer of the one file, or a {@link ConcatDemuxer} or {@link MergedDemuxer} of several
      */
-    private Demuxer openDemuxer() {
+    private Demuxer openDemuxer() throws IOException, InterruptedException {
         if (plain()) {
             return Containers.openDemuxer(firstSource(), demuxerOptions(shared));
         }
@@ -396,7 +399,7 @@ final class AvTranscode {
      * @param demuxer the open demuxer of the inputs
      * @return what was written, one result per output
      */
-    private List<TranscodeResult> runDemuxed(ContainerFormat format, Demuxer demuxer) {
+    private List<TranscodeResult> runDemuxed(ContainerFormat format, Demuxer demuxer) throws IOException, InterruptedException {
         merged = demuxer instanceof MergedDemuxer mergedDemuxer ? mergedDemuxer : null;
         concat = demuxer instanceof ConcatDemuxer concatDemuxer ? concatDemuxer : null;
         var tracks = demuxer.tracks();
@@ -589,7 +592,8 @@ final class AvTranscode {
      * @return the receivers of the track, or {@code null} when no output takes it
      */
     private List<TrackReceiver> adoptLate(Demuxer demuxer, int trackId, List<OutputMuxer> muxers,
-                                          Map<Integer, List<TrackReceiver>> byTrack) {
+                                          Map<Integer, List<TrackReceiver>> byTrack) throws IOException,
+            InterruptedException {
         Track found = null;
         for (var track : demuxer.tracks()) {
             if (track.id() == trackId) {
@@ -633,9 +637,11 @@ final class AvTranscode {
      * @param demuxer the demuxer of the job, not read yet
      * @throws IllegalArgumentException if the job selects no audio stream, or pauses are shortened in an output with
      * video or subtitles
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a file of the job is read once, so it cannot be read twice
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void trimSilence(SilenceTrim trim, Demuxer demuxer) {
+    private void trimSilence(SilenceTrim trim, Demuxer demuxer) throws IOException, InterruptedException {
         AudioTrack track = null;
         for (var output : outputs) {
             if (!output.audio.isEmpty()) {
@@ -799,7 +805,7 @@ final class AvTranscode {
      * @param demuxer the demuxer, at the start of the input
      * @param stages the stages of every output, none of which received a packet
      */
-    private void seek(Demuxer demuxer, List<Stage> stages) {
+    private void seek(Demuxer demuxer, List<Stage> stages) throws IOException, InterruptedException {
         if (forwardOnly() && stages.stream().anyMatch(SubtitleStage.class::isInstance)) {
             // a source read once cannot be read again from its start for the cues shown at the start
             return;
@@ -848,7 +854,7 @@ final class AvTranscode {
      *
      * @param stages the stages, none of which received a packet
      */
-    private void primeSubtitles(List<Stage> stages) {
+    private void primeSubtitles(List<Stage> stages) throws IOException, InterruptedException {
         var subtitles = new HashMap<Integer, List<SubtitleStage>>();
         for (var stage : stages) {
             if (stage instanceof SubtitleStage subtitle) {
@@ -900,7 +906,7 @@ final class AvTranscode {
      *
      * @param stages the stages of every output, none of which received a packet
      */
-    private void normalizeLoudness(List<Stage> stages) {
+    private void normalizeLoudness(List<Stage> stages) throws IOException, InterruptedException {
         for (var output : outputs) {
             var normalization = output.options.audio().loudnessNormalization();
             if (normalization.isEmpty() || output.options.audio().singlePassNormalization()) {
@@ -1275,7 +1281,7 @@ final class AvTranscode {
          * @param muxer the output
          * @param tracks the tracks of the job's demuxer
          */
-        void createStages(OutputMuxer muxer, List<Track> tracks) {
+        void createStages(OutputMuxer muxer, List<Track> tracks) throws IOException, InterruptedException {
             if (videoPlan != null) {
                 var stage = createVideoStage(videoPlan, muxer.reserve(), muxer, tracks);
                 stages.add(stage);
@@ -1307,10 +1313,12 @@ final class AvTranscode {
          * track
          * @throws IllegalArgumentException if the container carries one audio track, or the track's codec cannot be
          * written to it
+         * @throws IOException if writing the sink fails
          * @throws MediaException.Unsupported if the output's muxer takes no track after its first packet, the track
          * must be copied but cannot be, or two-pass loudness normalization would re-encode it
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        Stage adoptLate(Track track, OutputMuxer muxer) {
+        Stage adoptLate(Track track, OutputMuxer muxer) throws IOException, InterruptedException {
             var settings = options.audio();
             if (!(track instanceof AudioTrack audioTrack) || settings.mode() == StreamMode.DROP
                     || settings.trackId().isPresent() || !settings.allTracks()
@@ -1380,7 +1388,7 @@ final class AvTranscode {
                 }
 
                 @Override
-                public void accept(Packet packet) {
+                public void accept(Packet packet) throws IOException, InterruptedException {
                     stage.accept(retime(packet, timed));
                 }
 
@@ -1397,7 +1405,7 @@ final class AvTranscode {
          * @param muxer the output
          * @return what was written
          */
-        TranscodeResult finish(OutputMuxer muxer) {
+        TranscodeResult finish(OutputMuxer muxer) throws IOException, InterruptedException {
             for (var stage : stages) {
                 cancellation.check();
                 stage.finish();
@@ -1460,7 +1468,7 @@ final class AvTranscode {
          * @param muxer the output, with no track reserved yet
          * @param demuxer the demuxer of the job, at its start
          */
-        void setTags(OutputMuxer muxer, Demuxer demuxer) {
+        void setTags(OutputMuxer muxer, Demuxer demuxer) throws IOException, InterruptedException {
             if (!options.container().supportsTags()) {
                 return;
             }
@@ -1477,7 +1485,7 @@ final class AvTranscode {
          * @param demuxer the demuxer of the job, at its start
          * @return the tags
          */
-        private MediaTags readTags(Demuxer demuxer) {
+        private MediaTags readTags(Demuxer demuxer) throws IOException, InterruptedException {
             var limits = shared.limits();
             if (merged == null) {
                 return withChapters(TagCarry.read(firstSource(), demuxer, limits), demuxer, inputs.getFirst());
@@ -1505,7 +1513,8 @@ final class AvTranscode {
          * @param demuxer the input's demuxer
          * @param input the index of the input
          */
-        private MediaTags withChapters(MediaTags tags, Demuxer demuxer, TranscodeInput input) {
+        private MediaTags withChapters(MediaTags tags, Demuxer demuxer, TranscodeInput input)
+                throws IOException, InterruptedException {
             return input.isConcatenation() ? tags.toBuilder().chapters(demuxer.chapters()).build() : tags;
         }
 
@@ -1959,8 +1968,11 @@ final class AvTranscode {
          * @return the stage
          * @throws IllegalArgumentException if the subtitles burned in come from a track the input lacks or
          * that is not a text subtitle track
+         * @throws IOException if writing the sink fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        private Stage createVideoStage(VideoPlan plan, int outputId, OutputMuxer muxer, List<Track> tracks) {
+        private Stage createVideoStage(VideoPlan plan, int outputId, OutputMuxer muxer, List<Track> tracks)
+                throws IOException, InterruptedException {
             if (plan.copy()) {
                 return new CopyStage(plan.track(), outputId, muxer, start, end);
             }
@@ -2047,7 +2059,7 @@ final class AvTranscode {
          * @param track the subtitle track to read
          * @return the cues, in file order, in a list the caller may modify
          */
-        private List<SubtitleCue> readCues(Track track) {
+        private List<SubtitleCue> readCues(Track track) throws IOException, InterruptedException {
             var cues = new ArrayList<SubtitleCue>();
             try (var demuxer = openDemuxer()) {
                 Track found = null;
@@ -2085,7 +2097,8 @@ final class AvTranscode {
          * @param muxer the output
          * @return the stage
          */
-        private Stage createAudioStage(AudioPlan plan, int outputId, OutputMuxer muxer) {
+        private Stage createAudioStage(AudioPlan plan, int outputId, OutputMuxer muxer) throws IOException,
+                InterruptedException {
             if (plan.copy()) {
                 var format = options.container().format();
                 var track = format == ContainerFormat.MATROSKA || format == ContainerFormat.MP4
@@ -2119,7 +2132,7 @@ final class AvTranscode {
          *
          * @return what was written
          */
-        TranscodeResult remux() {
+        TranscodeResult remux() throws IOException, InterruptedException {
             var brand = remuxBrand(options.container());
             var builder = RemuxOptions.builder()
                     .limits(shared.limits())
@@ -2182,9 +2195,11 @@ final class AvTranscode {
          *
          * @return what was written
          * @throws IllegalArgumentException if the options drop video or the container cannot carry it
+         * @throws IOException if writing the sink fails
          * @throws MediaException.Unsupported if the options ask to copy the animation
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        TranscodeResult runAnimation() {
+        TranscodeResult runAnimation() throws IOException, InterruptedException {
             var settings = options.video();
             var container = options.container();
             if (settings.mode() == StreamMode.DROP) {
@@ -2342,12 +2357,12 @@ final class AvTranscode {
         }
 
         @Override
-        public long position() {
+        public long position() throws IOException {
             return delegate.position();
         }
 
         @Override
-        public void position(long position) {
+        public void position(long position) throws IOException, InterruptedException {
             delegate.position(position);
         }
 
@@ -2357,7 +2372,7 @@ final class AvTranscode {
         }
 
         @Override
-        public void write(ByteBuffer data) {
+        public void write(ByteBuffer data) throws IOException, InterruptedException {
             cancellation.check();
             var length = data.remaining();
             delegate.write(data);

@@ -82,7 +82,7 @@ public class Vp9DecoderBenchmark {
     }
 
     @Setup(Level.Trial)
-    public void setUp() throws IOException {
+    public void setUp() throws IOException, InterruptedException {
         packets = Vp9DifferentialTest.webmPackets(clip(stream));
         decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, parallel);
     }

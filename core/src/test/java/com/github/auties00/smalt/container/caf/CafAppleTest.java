@@ -75,7 +75,7 @@ class CafAppleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("formats")
     @DisplayName("Core Audio's file is read, written again, and decoded by Core Audio to the same samples")
-    void roundTrip(String name, int channels, Codec codec, List<String> encoder) throws IOException {
+    void roundTrip(String name, int channels, Codec codec, List<String> encoder) throws Exception {
         var source = Files.write(directory.resolve(name + "-source.wav"), wav(channels, channels == 2 ? 24_000 : 9600,
                 name.contains("24") ? 24 : 16));
         var apple = directory.resolve(name + "-apple.caf");
@@ -104,7 +104,7 @@ class CafAppleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("formats")
     @DisplayName("afinfo counts the packets and frames of Smalt's file as of Core Audio's")
-    void afinfo(String name, int channels, Codec codec, List<String> encoder) throws IOException {
+    void afinfo(String name, int channels, Codec codec, List<String> encoder) throws Exception {
         var afinfo = Oracle.find("afinfo").orElseThrow(() -> new AssertionError("macOS without afinfo"));
         var source = Files.write(directory.resolve(name + "-source.wav"), wav(channels, 4800,
                 name.contains("24") ? 24 : 16));
@@ -124,7 +124,7 @@ class CafAppleTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("mp4Formats")
     @DisplayName("Core Audio's AAC and ALAC in MP4, written as CAF, decode as the MP4 file does")
-    void fromMp4(String name, List<String> encoder) throws IOException {
+    void fromMp4(String name, List<String> encoder) throws Exception {
         var source = Files.write(directory.resolve(name + "-source.wav"), wav(2, 24_000, 16));
         var m4a = directory.resolve(name + "-apple.m4a");
         var arguments = new ArrayList<>(List.of("-f", "m4af"));

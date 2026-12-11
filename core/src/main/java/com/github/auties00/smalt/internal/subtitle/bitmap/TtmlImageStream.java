@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.subtitle.BitmapRegion;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -61,7 +62,7 @@ public final class TtmlImageStream implements BitmapStream {
     }
 
     @Override
-    public void decode(byte[] data, long micros, Sink sink) {
+    public void decode(byte[] data, long micros, Sink sink) throws IOException, InterruptedException {
         var document = TtmlDocument.parse(data, limits);
         var images = document.images();
         if (images.isEmpty()) {
@@ -141,7 +142,8 @@ public final class TtmlImageStream implements BitmapStream {
      * @param cache the pictures decoded so far, by reference
      * @return the picture, 8-bit RGBA with alpha
      */
-    private RgbaPicture picture(TtmlDocument.Image image, List<byte[]> resources, Map<String, RgbaPicture> cache) {
+    private RgbaPicture picture(TtmlDocument.Image image, List<byte[]> resources, Map<String, RgbaPicture> cache)
+            throws IOException, InterruptedException {
         if (image.data() != null) {
             return decodePicture(image.data());
         }

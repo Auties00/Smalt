@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
@@ -159,9 +160,9 @@ class H264HighBitDepthTest {
     /**
      * Decodes an Annex B stream one NAL unit per packet and returns the MD5 of every frame.
      */
-    static List<String> decodeHashes(byte[] stream, H264DecoderOptions options) {
+    static List<String> decodeHashes(byte[] stream, H264DecoderOptions options) throws Exception {
         var hashes = new ArrayList<String>();
-        Consumer<VideoFrame> sink = frame -> hashes.add(md5(frame.picture()));
+        Throwing.Consumer<VideoFrame> sink = frame -> hashes.add(md5(frame.picture()));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
                 Codecs.decode(decoder, new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);
@@ -195,7 +196,8 @@ class H264HighBitDepthTest {
      * Decodes NAL units one per packet through the integrity-reporting API and returns copies of
      * the frames with their damage flags.
      */
-    static List<Map.Entry<Picture, Boolean>> decodeChecked(List<byte[]> nals, H264DecoderOptions options) {
+    static List<Map.Entry<Picture, Boolean>> decodeChecked(List<byte[]> nals, H264DecoderOptions options)
+            throws Exception {
         var frames = new ArrayList<Map.Entry<Picture, Boolean>>();
         TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(Map.entry(copy(frame.picture()), damaged));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
@@ -284,7 +286,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("ignores the chroma bit depth of a monochrome stream")
-        void monochromeChromaDepth() {
+        void monochromeChromaDepth() throws Exception {
             var stream = Fixtures.read(Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i",
                     "testsrc2=size=64x48:rate=25"), List.of("-frames:v", "4", "-pix_fmt", "gray", "-c:v", "libx264",
                     "-x264-params", "bframes=1:qp=20", "-f", "h264")));
@@ -313,7 +315,7 @@ class H264HighBitDepthTest {
     class Damage {
         @Test
         @DisplayName("conceals a lost slice of the first picture with mid-gray at the stream's depth")
-        void concealedSlice() {
+        void concealedSlice() throws Exception {
             var nals = H264TestStreams.splitAnnexB(resource("hd14-mbaff-slices"));
             var lastSliceOfFirstPicture = -1;
             for (var i = 0; i < nals.size(); i++) {
@@ -345,7 +347,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("conceals a lost slice of a later picture from the previous picture at the stream's depth")
-        void concealedFromReference() {
+        void concealedFromReference() throws Exception {
             var nals = H264TestStreams.splitAnnexB(resource("hd14-mbaff-slices"));
             var pictureStarts = new ArrayList<Integer>();
             for (var i = 0; i < nals.size(); i++) {
@@ -389,7 +391,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("fills the field a lone field picture lacks with mid-gray at the stream's depth")
-        void missingField() {
+        void missingField() throws Exception {
             var nals = H264TestStreams.splitAnnexB(resource("hd10-fields"));
             var options = H264DecoderOptions.builder().highBitDepth(true).build();
             var complete = decodeChecked(nals, options);
@@ -414,7 +416,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("hands out mixed-depth streams at the larger depth, the shallower component shifted up")
-        void mixedDepth() {
+        void mixedDepth() throws Exception {
             var options = H264DecoderOptions.builder().highBitDepth(true).build();
             var luma10 = decodePictures(resource("hd10-8-paff"), options);
             var chroma12 = decodePictures(resource("hd8-12-spatial"), options);
@@ -453,7 +455,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("follows a stream that switches between 8 and 10 bits at IDR pictures")
-        void depthSwitch() {
+        void depthSwitch() throws Exception {
             var eight = Fixtures.read(Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i",
                     "testsrc2=size=192x128:rate=25"), List.of("-frames:v", "6", "-c:v", "libx264", "-bf", "2", "-f",
                     "h264")));
@@ -480,7 +482,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("starts a new picture when an identical IDR follows under a sequence of another depth")
-        void depthChangeBetweenIdenticalIdrs() {
+        void depthChangeBetweenIdenticalIdrs() throws Exception {
             var nals = H264TestStreams.nalUnits(resource("hd8-12-spatial"));
             var units = H264TestStreams.accessUnits(nals);
             var first = new ArrayList<byte[]>();
@@ -520,7 +522,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("hands out 16-bit frames when the registry options ask for high bit depth")
-        void registry() {
+        void registry() throws Exception {
             var stream = resource("hd12-cabac-wp");
             for (var wide : new boolean[]{true, false}) {
                 var options = VideoDecoderOptions.builder().highBitDepth(wide).build();
@@ -540,7 +542,7 @@ class H264HighBitDepthTest {
 
         @Test
         @DisplayName("hands out 8-bit streams as YuvPicture even with highBitDepth")
-        void eightBitStream() {
+        void eightBitStream() throws Exception {
             var stream = Fixtures.ffmpeg("h264", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=25"),
                     List.of("-frames:v", "2", "-c:v", "libx264", "-f", "h264"));
             var pictures = decodePictures(stream, H264DecoderOptions.builder().highBitDepth(true).build());
@@ -579,7 +581,7 @@ class H264HighBitDepthTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264HighBitDepthTest#encoded")
         @DisplayName("decodes every frame bit-exactly at 16 bits")
-        void bitExact(String name) {
+        void bitExact(String name) throws Exception {
             var options = H264DecoderOptions.builder().highBitDepth(true).build();
             assertGolden(name, decodeHashes(resource(name), options));
         }
@@ -587,7 +589,7 @@ class H264HighBitDepthTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264HighBitDepthTest#encoded")
         @DisplayName("decodes bit-exactly with four frame threads")
-        void threaded(String name) {
+        void threaded(String name) throws Exception {
             var options = H264DecoderOptions.builder().highBitDepth(true).threads(4).build();
             assertGolden(name, decodeHashes(resource(name), options));
         }
@@ -701,7 +703,7 @@ class H264HighBitDepthTest {
      * Decodes a stream with the given options, one access unit per packet, and returns a copy of
      * each frame's picture.
      */
-    static List<Picture> decodePictures(Path stream, H264DecoderOptions options) {
+    static List<Picture> decodePictures(Path stream, H264DecoderOptions options) throws Exception {
         return decodePictures(Fixtures.read(stream), options);
     }
 
@@ -709,9 +711,9 @@ class H264HighBitDepthTest {
      * Decodes an Annex B stream with the given options, one access unit per packet, and returns a
      * copy of each frame's picture.
      */
-    static List<Picture> decodePictures(byte[] stream, H264DecoderOptions options) {
+    static List<Picture> decodePictures(byte[] stream, H264DecoderOptions options) throws Exception {
         var pictures = new ArrayList<Picture>();
-        Consumer<VideoFrame> sink = frame -> pictures.add(copy(frame.picture()));
+        Throwing.Consumer<VideoFrame> sink = frame -> pictures.add(copy(frame.picture()));
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var unit : H264TestStreams.accessUnits(H264TestStreams.nalUnits(stream))) {
                 Codecs.decode(decoder,
@@ -750,19 +752,19 @@ class H264HighBitDepthTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264HighBitDepthTest#x264Settings")
         @DisplayName("decodes every frame as FFmpeg does, with one and four threads")
-        void matchesFfmpeg(String name, String pixelFormat, String parameters) {
+        void matchesFfmpeg(String name, String pixelFormat, String parameters) throws Exception {
             assertMatchesFfmpeg(name, pixelFormat, parameters, 192, 128);
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264HighBitDepthTest#croppedSettings")
         @DisplayName("decodes cropped pictures as FFmpeg does, with one and four threads")
-        void croppedMatchesFfmpeg(String name, String pixelFormat, String parameters) {
+        void croppedMatchesFfmpeg(String name, String pixelFormat, String parameters) throws Exception {
             assertMatchesFfmpeg(name, pixelFormat, parameters, 202, 116);
         }
 
         private static void assertMatchesFfmpeg(String name, String pixelFormat, String parameters, int width,
-                                                int height) {
+                                                int height) throws Exception {
             var stream = x264(pixelFormat, parameters, width, height);
             var expected = oracleFrames(stream, pixelFormat, width, height);
             assertEquals(12, expected.size(), "frames FFmpeg decoded");
@@ -787,7 +789,7 @@ class H264HighBitDepthTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264HighBitDepthTest#x264Settings")
         @DisplayName("rounds to 8 bits by default as min((v + 2) >> 2, 255)")
-        void roundsToEightBits(String name, String pixelFormat, String parameters) {
+        void roundsToEightBits(String name, String pixelFormat, String parameters) throws Exception {
             var stream = x264(pixelFormat, parameters);
             var wide = decodePictures(stream, H264DecoderOptions.builder().highBitDepth(true).build());
             var narrow = decodePictures(stream, H264DecoderOptions.defaults());
@@ -823,7 +825,7 @@ class H264HighBitDepthTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264HighBitDepthTest#conformance")
         @DisplayName("decodes every frame bit-exactly at 16 bits")
-        void bitExact(Vector vector) {
+        void bitExact(Vector vector) throws Exception {
             var options = H264DecoderOptions.builder().highBitDepth(true).build();
             assertGolden(vector.name(), decodeHashes(bitstream(vector), options));
         }

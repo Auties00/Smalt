@@ -38,12 +38,12 @@ public class JpegDecodeBenchmark {
     }
 
     @Benchmark
-    public Object decodeFull() {
+    public Object decodeFull() throws IOException, InterruptedException {
         return JpegDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults()).picture();
     }
 
     @Benchmark
-    public Object decodeEighth() {
+    public Object decodeEighth() throws IOException, InterruptedException {
         return JpegDecoder.decode(MediaSource.of(data), ImageDecoderOptions.ofMinimumSize(504, 378)).picture();
     }
 

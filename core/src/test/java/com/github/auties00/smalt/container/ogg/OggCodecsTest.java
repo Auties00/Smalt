@@ -68,7 +68,7 @@ class OggCodecsTest {
                 Arguments.of("speex ultra-wideband vbr", speex(32000, List.of("-vbr", "1"))));
     }
 
-    static List<Packet> readAll(OggDemuxer demuxer) {
+    static List<Packet> readAll(OggDemuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -97,7 +97,7 @@ class OggCodecsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("identifies the codec and returns exactly the packets and timestamps ffprobe reports")
-    void matchesFfprobe(String name, Path file) {
+    void matchesFfprobe(String name, Path file) throws IOException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var packets = readAll(demuxer);
             var audio = 0;
@@ -125,7 +125,7 @@ class OggCodecsTest {
 
     @Test
     @DisplayName("remuxes Theora into Matroska as V_THEORA, which ffprobe reads with the same frames")
-    void theoraToMatroska() {
+    void theoraToMatroska() throws IOException, InterruptedException {
         var file = theora(1.5, 10);
         var output = new ByteArrayOutputStream();
         List<Packet> video;
@@ -157,7 +157,7 @@ class OggCodecsTest {
 
     @Test
     @DisplayName("seeks a Theora stream to the key frame its granule positions name")
-    void theoraSeek() {
+    void theoraSeek() throws IOException, InterruptedException {
         var bytes = Fixtures.read(theora(4.0, 40));
         List<Packet> linear;
         try (var demuxer = new OggDemuxer(MediaSource.of(bytes))) {
@@ -191,7 +191,7 @@ class OggCodecsTest {
 
     @Test
     @DisplayName("refuses Theora and Speex tracks, which it does not write")
-    void rejects() {
+    void rejects() throws IOException, InterruptedException {
         assertFalse(OggMuxer.supports(Codec.THEORA));
         assertFalse(OggMuxer.supports(Codec.SPEEX));
         var theora = theora(0.5, 5);
@@ -265,7 +265,7 @@ class OggCodecsTest {
 
     @Test
     @DisplayName("applies Skeleton fisbone fields, languages and granule mappings to the streams they describe")
-    void skeleton() {
+    void skeleton() throws IOException, InterruptedException {
         var vorbisFile = Fixtures.read(Fixtures.tone("ogg", 440, 48000, 1, 0.4, List.of("-c:a", "libvorbis",
                 "-serial_offset", "100")));
         var vorbisSerial = (vorbisFile[14] & 0xFF) | (vorbisFile[15] & 0xFF) << 8 | (vorbisFile[16] & 0xFF) << 16
@@ -328,7 +328,7 @@ class OggCodecsTest {
 
     @Test
     @DisplayName("reads VP8 in Ogg (OVP80) with ffprobe's packets, timestamps and frame size")
-    void vp8() {
+    void vp8() throws Exception {
         var demuxed = com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe("chromium-sync2.ogv",
                 OggDemuxer::new);
         var video = demuxed.tracks().stream().filter(track -> track instanceof VideoTrack).map(VideoTrack.class::cast)

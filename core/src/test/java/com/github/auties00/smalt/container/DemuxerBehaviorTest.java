@@ -82,7 +82,7 @@ class DemuxerBehaviorTest {
             "chromium-bear-320x240-v-vp9_subsample_enc-v.webm, 30313233343536373839303132333435, ebdd62f16814d27b68ef122afce4ae3c",
     })
     @DisplayName("protected vectors: identical decrypted packets under every source behavior, clean faults, contract seeks")
-    void encrypted(String name, String keyId, String key) throws IOException {
+    void encrypted(String name, String keyId, String key) throws Exception {
         var data = Files.readAllBytes(Conformance.vector(name));
         var options = DemuxerOptions.builder().decryptionKeys(DecryptionKeys.ofHex(Map.of(keyId, key))).build();
         DemuxerAsserts.of("encrypted/" + name, data)
@@ -101,7 +101,7 @@ class DemuxerBehaviorTest {
             "matroskaEncrypted/valid-webm-video.webm", "matroskaEncrypted/valid-webm-audio.webm",
     })
     @DisplayName("protected seeds: identical decrypted packets under every source behavior, clean faults, contract seeks")
-    void encryptedSeeds(String name) throws IOException {
+    void encryptedSeeds(String name) throws Exception {
         var data = Files.readAllBytes(Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "fuzz",
                 "DemuxerFuzzTestInputs").resolve(name));
         var options = DemuxerOptions.builder().decryptionKeys(DecryptionKeys.ofHex(Map.of(
@@ -121,7 +121,7 @@ class DemuxerBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("samples")
     @DisplayName("samples: identical packets under every source behavior, clean faults, contract seeks")
-    void sample(String sample) throws IOException {
+    void sample(String sample) throws Exception {
         var data = Files.readAllBytes(SAMPLES.resolve(sample));
         var asserts = DemuxerAsserts.of(sample, data)
                 .seekPrecision(PRECISION.getOrDefault(sample, SeekPrecision.EXACT));
@@ -134,7 +134,7 @@ class DemuxerBehaviorTest {
 
     @Test
     @DisplayName("Matroska with a damaged cluster identifier: identical resynchronization under every source behavior")
-    void damagedMatroska() throws IOException {
+    void damagedMatroska() throws Exception {
         var data = Files.readAllBytes(SAMPLES.resolve("matroska/vp9-vorbis.webm"));
         var cluster = new byte[]{0x1F, 0x43, (byte) 0xB6, 0x75};
         var first = indexOf(data, cluster, 0);
@@ -146,7 +146,7 @@ class DemuxerBehaviorTest {
 
     @Test
     @DisplayName("WAVE with an odd-sized chunk missing its pad byte: identical packets under every source behavior")
-    void unpaddedWave() {
+    void unpaddedWave() throws Exception {
         var out = new ByteArrayOutputStream();
         var samples = new byte[4096];
         for (var i = 0; i < samples.length; i++) {
@@ -189,7 +189,7 @@ class DemuxerBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("smoke vectors: identical packets under every source behavior, clean faults, contract seeks")
-    void vector(String name) throws IOException {
+    void vector(String name) throws Exception {
         var data = Files.readAllBytes(Conformance.vector(name));
         DemuxerAsserts.of("vectors/" + name, data)
                 .seekPrecision(PRECISION.getOrDefault(name, SeekPrecision.EXACT))

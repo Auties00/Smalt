@@ -353,8 +353,8 @@ public final class FlacEncoder implements AudioEncoder {
      * @throws NullPointerException if a channel array is {@code null}
      * @throws IllegalArgumentException if the channel count differs from the layout's or a sample
      * is outside the sample size's range
-     * @throws IndexOutOfBoundsException if the range exceeds a channel array
      * @throws IllegalStateException if the encoder was finished
+     * @throws IndexOutOfBoundsException if the range exceeds a channel array
      */
     public void encode(int[][] samples, int offset, int count) {
         Objects.requireNonNull(samples, "samples");
@@ -448,8 +448,8 @@ public final class FlacEncoder implements AudioEncoder {
      * @param offset the index of the first sample
      * @param count the number of sample frames
      * @throws IllegalArgumentException if a sample is outside the sample size's range
-     * @throws IndexOutOfBoundsException if the range exceeds the array
      * @throws IllegalStateException if the encoder was finished
+     * @throws IndexOutOfBoundsException if the range exceeds the array
      */
     public void encodeInterleaved(int[] samples, int offset, int count) {
         Objects.requireNonNull(samples, "samples");

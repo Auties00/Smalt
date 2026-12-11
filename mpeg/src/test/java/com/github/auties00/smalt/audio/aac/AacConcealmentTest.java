@@ -53,7 +53,7 @@ class AacConcealmentTest {
         return packets;
     }
 
-    static PacketLoss.Encoded encode(int rate, int channels, int bitrate, double seconds) {
+    static PacketLoss.Encoded encode(int rate, int channels, int bitrate, double seconds) throws Exception {
         try (var encoder = new AacEncoder(AacEncoderOptions.of(rate, ChannelLayout.defaultFor(channels), bitrate))) {
             return PacketLoss.encode(encoder, PacketLoss.signal(rate, channels, seconds));
         }
@@ -65,7 +65,7 @@ class AacConcealmentTest {
         @ParameterizedTest(name = "{0} Hz {1} channels {2} bit/s")
         @CsvSource({"48000, 2, 128000", "44100, 1, 64000", "16000, 1, 24000", "48000, 6, 320000"})
         @DisplayName("conceal bursts and a random trace keeping the length, without clicks, and recover exactly")
-        void traces(int rate, int channels, int bitrate) {
+        void traces(int rate, int channels, int bitrate) throws Exception {
             var encoded = encode(rate, channels, bitrate, 4);
             var packets = encoded.packets();
             var bounds = new PacketLoss.Bounds(true, 2.5, 6, 512, 10, 1, 120);
@@ -78,7 +78,7 @@ class AacConcealmentTest {
         @ParameterizedTest(name = "{0} Hz {1} channels")
         @CsvSource({"48000, 2, 128000", "32000, 1, 48000"})
         @DisplayName("agree with ffmpeg decoding the stream without its lost blocks, two blocks after each loss")
-        void againstFfmpeg(int rate, int channels, int bitrate) throws IOException {
+        void againstFfmpeg(int rate, int channels, int bitrate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var encoded = encode(rate, channels, bitrate, 3);
             var packets = encoded.packets();
@@ -115,7 +115,7 @@ class AacConcealmentTest {
 
         @Test
         @DisplayName("round the span to whole blocks, conceal with silence before the first, and fade to silence")
-        void units() {
+        void units() throws Exception {
             var encoded = encode(48000, 2, 96000, 1);
             var decoder = new AacDecoder(encoded.track());
             var handed = new int[1];
@@ -145,7 +145,7 @@ class AacConcealmentTest {
     @Nested
     @DisplayName("ISO/IEC 14496-26 conformance streams")
     class ConformanceStreams {
-        static void check(AacTestSupport.Stream stream, int recoveryPackets, double recoverySnr) {
+        static void check(AacTestSupport.Stream stream, int recoveryPackets, double recoverySnr) throws Exception {
             var track = stream.track();
             int frameLength;
             try (var probe = new AacDecoder(track)) {
@@ -164,7 +164,7 @@ class AacConcealmentTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"al_sbr_e_48_2, 12, 6", "al_sbr_cm_48_5.1, 12, 6", "al_sbr_ps_00, 12, 3"})
         @DisplayName("conceal HE-AAC and HE-AAC v2 blocks, the high band repeating its last envelope")
-        void spectralBandReplication(String name, int recoveryPackets, double recoverySnr) {
+        void spectralBandReplication(String name, int recoveryPackets, double recoverySnr) throws Exception {
             check(AacTestSupport.parseMp4(Fixtures.read(HeAacConformanceTest.file(name))), recoveryPackets,
                     recoverySnr);
         }
@@ -176,7 +176,7 @@ class AacConcealmentTest {
 
         @Test
         @DisplayName("report concealment for USAC and conceal whole blocks of its frame length")
-        void usac() {
+        void usac() throws Exception {
             byte[] seed;
             try (var input = AacConcealmentTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/mpeg/fuzz/MpegFuzzTestInputs/aac/valid-usac-fd-stereo.bin")) {

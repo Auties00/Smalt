@@ -6,12 +6,14 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.testkit.audio.ProbedPacket;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -60,7 +62,7 @@ class WavDemuxerTest {
         return arguments.stream();
     }
 
-    static AudioPipeline.Decoded decode(byte[] data) {
+    static AudioPipeline.Decoded decode(byte[] data) throws Exception {
         try (var demuxer = new WavDemuxer(MediaSource.of(data))) {
             return AudioPipeline.decode(demuxer, PcmDecoder::new);
         }
@@ -69,7 +71,7 @@ class WavDemuxerTest {
     @ParameterizedTest(name = "{0} {1}ch {2}Hz")
     @MethodSource("formats")
     @DisplayName("decodes ffmpeg's WAVE output bit-exactly and splits packets like ffprobe")
-    void ffmpeg(String codec, int channels, int rate) {
+    void ffmpeg(String codec, int channels, int rate) throws Exception {
         var file = Fixtures.tone("wav", 997, rate, channels, 0.37, List.of("-c:a", codec));
         var bytes = Fixtures.read(file);
         var decoded = decode(bytes);
@@ -86,7 +88,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("maps the extensible channel mask to speakers")
-    void channelMask() {
+    void channelMask() throws IOException, InterruptedException {
         var file = Fixtures.tone("wav", 440, 48000, 6, 0.1, List.of("-c:a", "pcm_s16le", "-channel_layout", "5.1(side)"));
         try (var demuxer = new WavDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var layout = ((AudioTrack) demuxer.tracks().getFirst()).layout().orElseThrow();
@@ -97,7 +99,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("hands MP3 stored in WAVE to the MPEG audio demuxer and decodes it like ffmpeg")
-    void mpegInWave() {
+    void mpegInWave() throws Exception {
         var codec = Codec.MP3;
         var file = Fixtures.tone("wav", 440, 44100, 2, 0.8, List.of("-c:a", "libmp3lame"));
         var bytes = Fixtures.read(file);
@@ -118,7 +120,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("reads RF64 files written by ffmpeg")
-    void rf64() {
+    void rf64() throws Exception {
         var file = Fixtures.tone("wav", 440, 48000, 2, 0.5, List.of("-c:a", "pcm_s16le", "-rf64", "always"));
         var bytes = Fixtures.read(file);
         assertEquals("RF64", new String(bytes, 0, 4, StandardCharsets.US_ASCII));
@@ -200,7 +202,7 @@ class WavDemuxerTest {
     class HandBuilt {
         @Test
         @DisplayName("decodes 24-bit samples in 32-bit extensible containers, left-justified")
-        void extensible24in32() {
+        void extensible24in32() throws Exception {
             var builder = new WavBuilder();
             var data = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN).putInt(0x40000000).putInt(0xC0000000)
                     .putInt(0x12345600).putInt(0).array();
@@ -217,7 +219,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("assigns speakers from a sparse mask and unknown speakers beyond it")
-        void sparseMask() {
+        void sparseMask() throws IOException, InterruptedException {
             var builder = new WavBuilder();
             var bytes = builder.chunk("fmt ", builder.extensible(1, 3, 8000, 6, 16, 16, 0x104))
                     .chunk("data", s16(false, 1, 2, 3)).build();
@@ -229,7 +231,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("treats data sizes 0 and 0xFFFFFFFF as streaming headers that run to the end")
-        void streaming() {
+        void streaming() throws Exception {
             for (var size : new long[]{0, 0xFFFFFFFFL}) {
                 var builder = new WavBuilder().riffSize(0xFFFFFFFFL);
                 var bytes = builder.chunk("fmt ", builder.format(1, 1, 8000, 2, 16))
@@ -240,7 +242,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("clamps a data size larger than the file and drops a trailing partial frame")
-        void truncated() {
+        void truncated() throws Exception {
             var builder = new WavBuilder();
             var data = s16(false, 1, 2, 3, 4, 5, 6, 7);
             var bytes = builder.chunk("fmt ", builder.format(1, 2, 8000, 4, 16)).chunk("data", 1_000_000, data, false).build();
@@ -252,7 +254,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("honors the pad byte after odd chunks and tolerates writers that omit it")
-        void padding() {
+        void padding() throws Exception {
             var info = infoList("INAM", "Odd title");
             var padded = new WavBuilder();
             var bytes = padded.chunk("fmt ", padded.format(1, 1, 8000, 2, 16)).chunk("junk", new byte[3])
@@ -269,7 +271,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("reads metadata from a LIST chunk after the data")
-        void trailingList() {
+        void trailingList() throws IOException, InterruptedException {
             var builder = new WavBuilder();
             var bytes = builder.chunk("fmt ", builder.format(1, 1, 8000, 2, 16)).chunk("data", s16(false, 1, 2, 3))
                     .chunk("LIST", infoList("IART", "Artist")).build();
@@ -281,7 +283,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("reads a hand-built RF64 file whose sizes live in ds64")
-        void handRf64() {
+        void handRf64() throws Exception {
             var builder = new WavBuilder().riff("RF64", false).riffSize(0xFFFFFFFFL);
             var ds64 = ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN).putLong(100).putLong(6).putLong(3).putInt(0).array();
             var bytes = builder.chunk("ds64", ds64).chunk("fmt ", builder.format(1, 1, 8000, 2, 16))
@@ -291,7 +293,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("rejects unsupported and malformed files with the right exception")
-        void rejects() {
+        void rejects() throws IOException, InterruptedException {
             // DSP Group TrueSpeech, a format tag no reader of Smalt handles: its blocks pass through, timed by the
             // average byte rate, and without one the data cannot be timed
             var trueSpeech = new WavBuilder();
@@ -339,7 +341,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("reads the sample data of a file source in blocks that never reach the chunks after it")
-    void blockReads() {
+    void blockReads() throws IOException, InterruptedException {
         var samples = new byte[2_000_002];
         new java.util.SplittableRandom(5).nextBytes(samples);
         var builder = new WavBuilder();
@@ -383,7 +385,8 @@ class WavDemuxerTest {
         System.out.println("WavDemuxer mutation outcomes: " + stats);
     }
 
-    static AudioPipeline.Decoded decodeAny(byte[] data, java.util.function.Function<MediaSource, com.github.auties00.smalt.container.Demuxer> factory) {
+    static AudioPipeline.Decoded decodeAny(byte[] data, Throwing.Function<MediaSource, com.github.auties00.smalt.container.Demuxer> factory)
+            throws Exception {
         try (var demuxer = factory.apply(MediaSource.of(data))) {
             return AudioPipeline.decode(demuxer, com.github.auties00.smalt.audio.AudioDecoders::create);
         }
@@ -393,7 +396,7 @@ class WavDemuxerTest {
      * Decodes a raw AC-3 or E-AC-3 stream that ffmpeg wrote, through a Matroska copy of its frames, since Smalt reads
      * no elementary AC-3 file.
      */
-    static AudioPipeline.Decoded decodeAc3(Path raw) {
+    static AudioPipeline.Decoded decodeAc3(Path raw) throws Exception {
         var copy = Fixtures.ffmpeg("mka", List.of("-i", raw.toString()), List.of("-c", "copy"));
         return decodeAny(Fixtures.read(copy), com.github.auties00.smalt.container.matroska.MatroskaDemuxer::new);
     }
@@ -410,7 +413,7 @@ class WavDemuxerTest {
         @ParameterizedTest(name = "{0}")
         @org.junit.jupiter.params.provider.CsvSource({"ac3, 48000", "eac3, 192000"})
         @DisplayName("decodes IEC 61937 bursts to the samples of the raw stream")
-        void iec61937(String codec, int rate) {
+        void iec61937(String codec, int rate) throws Exception {
             var raw = Fixtures.tone(codec, 440, 48000, 2, 0.9, List.of("-c:a", codec));
             var expected = decodeAc3(raw);
             var actual = decodeAny(spdifWav(raw, rate), WavDemuxer::new);
@@ -424,7 +427,7 @@ class WavDemuxerTest {
         @org.junit.jupiter.params.provider.CsvSource({"mp3, libmp3lame, 44100", "mp3, libmp3lame, 22050",
                 "aac, aac, 48000"})
         @DisplayName("decodes IEC 61937 bursts of MPEG audio and AAC to the samples of the raw stream")
-        void iec61937Mpeg(String extension, String encoder, int rate) {
+        void iec61937Mpeg(String extension, String encoder, int rate) throws Exception {
             var raw = Fixtures.tone(extension, 440, rate, 2, 0.9, List.of("-c:a", encoder));
             var expected = extension.equals("aac")
                     ? decodeAny(Fixtures.read(raw), com.github.auties00.smalt.container.adts.AdtsDemuxer::new)
@@ -438,7 +441,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("decodes ffmpeg's FLAC in WAVE bit-exactly like ffmpeg")
-        void flac() {
+        void flac() throws Exception {
             var file = Fixtures.tone("wav", 997, 44100, 2, 0.7, List.of("-c:a", "flac", "-sample_fmt", "s16"));
             var decoded = decodeAny(Fixtures.read(file), WavDemuxer::new);
             assertArrayEquals(Oracle.decodeAudio(file), decoded.interleaved());
@@ -446,7 +449,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("decodes ffmpeg's AC-3 and AMR-NB in WAVE like the raw streams")
-        void rawStreams() {
+        void rawStreams() throws Exception {
             var ac3 = decodeAny(Fixtures.read(Fixtures.tone("wav", 440, 48000, 2, 0.5, List.of("-c:a", "ac3"))), WavDemuxer::new);
             var ac3Raw = decodeAc3(Fixtures.tone("ac3", 440, 48000, 2, 0.5, List.of("-c:a", "ac3")));
             assertArrayEquals(ac3Raw.interleaved(), ac3.interleaved());
@@ -460,7 +463,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("decodes AAC in LOAS framing like the ADTS stream of the same encode")
-        void loas() {
+        void loas() throws Exception {
             var latm = Fixtures.read(Fixtures.tone("latm", 440, 44100, 2, 0.8, List.of("-c:a", "aac", "-b:a", "96k")));
             var adts = Fixtures.read(Fixtures.tone("aac", 440, 44100, 2, 0.8, List.of("-c:a", "aac", "-b:a", "96k")));
             var builder = new WavBuilder();
@@ -481,7 +484,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("seeks implicit HE-AAC v2 as raw blocks, ADTS and IEC 61937 bursts in the time base of the core rate")
-        void heAacSeek() {
+        void heAacSeek() throws IOException, InterruptedException {
             // implicit signaling: a 22.05 kHz mono Low Complexity configuration that decodes to 44.1 kHz stereo
             var mp4 = com.github.auties00.smalt.container.Mpeg4AudioStreams.file("al_sbr_i_44_1.mp4");
             byte[] config;
@@ -541,7 +544,7 @@ class WavDemuxerTest {
         @ParameterizedTest(name = "{0} Hz, {1} channels")
         @org.junit.jupiter.params.provider.CsvSource({"44100, 2, 128k", "22050, 1, 32k", "48000, 6, 320k"})
         @DisplayName("decodes ffmpeg's raw AAC in WAVE like the ADTS stream of the same encode")
-        void rawAac(int rate, int channels, String bitrate) {
+        void rawAac(int rate, int channels, String bitrate) throws Exception {
             var options = List.of("-c:a", "aac", "-b:a", bitrate);
             var wav = Fixtures.read(Fixtures.tone("wav", 440, rate, channels, 0.8, options));
             var adts = Fixtures.read(Fixtures.tone("aac", 440, rate, channels, 0.8, options));
@@ -574,7 +577,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("decodes an ADIF stream through the program configuration of its header")
-        void adif() {
+        void adif() throws Exception {
             var options = List.of("-c:a", "aac", "-b:a", "128k");
             var adts = Fixtures.read(Fixtures.tone("aac", 440, 44100, 2, 0.8, options));
             var wav = Fixtures.read(Fixtures.tone("wav", 440, 44100, 2, 0.8, options));
@@ -606,7 +609,7 @@ class WavDemuxerTest {
 
         @Test
         @DisplayName("decodes self-delimited Opus like the Ogg stream its packets come from")
-        void opus() {
+        void opus() throws Exception {
             var ogg = Fixtures.read(Fixtures.tone("opus", 440, 48000, 2, 0.8, List.of("-c:a", "libopus", "-b:a", "64k")));
             var data = new ByteArrayOutputStream();
             byte[] head;
@@ -654,7 +657,7 @@ class WavDemuxerTest {
 
     @Test
     @DisplayName("maps ffmpeg's 7.1 channel mask to known speakers")
-    void surround71() {
+    void surround71() throws IOException, InterruptedException {
         Path file = Fixtures.tone("wav", 440, 48000, 8, 0.1, List.of("-c:a", "pcm_s16le"));
         try (var demuxer = new WavDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var layout = ((AudioTrack) demuxer.tracks().getFirst()).layout().orElseThrow();

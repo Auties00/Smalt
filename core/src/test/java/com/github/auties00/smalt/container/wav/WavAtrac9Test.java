@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -88,7 +89,7 @@ class WavAtrac9Test {
     record Read(AudioTrack track, List<Packet> packets) {
     }
 
-    static Read demux(byte[] file) {
+    static Read demux(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             return new Read(track, AudioPipeline.packets(demuxer, track.id()));
@@ -100,7 +101,7 @@ class WavAtrac9Test {
     class Wave {
         @Test
         @DisplayName("reads the configuration, encoder delay, sample count, layout and superframes")
-        void reads() {
+        void reads() throws IOException, InterruptedException {
             var data = superframes(5, 1536, 1);
             var file = at9(CONFIG, 2, 48000, 3, 1536, 1024, 4000, 256, data);
             var read = demux(file);
@@ -122,7 +123,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("takes the superframe size from the configuration, not the block alignment")
-        void blockAlignment() {
+        void blockAlignment() throws IOException, InterruptedException {
             var data = superframes(3, 1536, 2);
             var file = at9(CONFIG, 2, 48000, 3, 1536, 1024, 3000, 0, data);
             // a wrong nBlockAlign, which some files carry
@@ -133,7 +134,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("takes the sampling rate and channels from the configuration, not the format's fields")
-        void formatFields() {
+        void formatFields() throws IOException, InterruptedException {
             var data = superframes(2, 1536, 8);
             var read = demux(at9(CONFIG, 1, 44100, 4, 1536, 1024, 2048, 0, data));
             assertEquals(48000, read.track().sampleRate());
@@ -143,7 +144,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("seeks to the superframe holding the target sample")
-        void seek() {
+        void seek() throws IOException, InterruptedException {
             var data = superframes(5, 1536, 9);
             var file = at9(CONFIG, 2, 48000, 3, 1536, 1024, 5000, 0, data);
             try (var demuxer = new WavDemuxer(MediaSource.of(file))) {
@@ -161,7 +162,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("keeps a truncated last superframe and counts the data without a fact chunk")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var data = superframes(3, 1536, 3);
             var file = at9(config(2, 0, 100, 0), 1, 16000, 4, 100, 128, -1, 0, Arrays.copyOf(data, 250));
             var read = demux(file);
@@ -189,7 +190,7 @@ class WavAtrac9Test {
     @Nested
     @DisplayName("Matroska")
     class Matroska {
-        static Read remux(AudioTrack track, List<Packet> packets) {
+        static Read remux(AudioTrack track, List<Packet> packets) throws Exception {
             var file = MuxSupport.toMemory(List.of(track), packets, MatroskaMuxer::new);
             try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
                 var read = (AudioTrack) demuxer.tracks().getFirst();
@@ -199,7 +200,7 @@ class WavAtrac9Test {
 
         @Test
         @DisplayName("carries ATRAC1 as A_ATRAC/AT1")
-        void atrac1() {
+        void atrac1() throws Exception {
             var track = AudioTrack.builder().codec(Codec.ATRAC1).timeBase(Rational.timeBaseOf(44100)).sampleRate(44100)
                     .layout(ChannelLayout.STEREO).build();
             var packets = new ArrayList<Packet>();

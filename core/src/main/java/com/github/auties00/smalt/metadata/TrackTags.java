@@ -54,9 +54,9 @@ public record TrackTags(int trackId, MediaTags tags, Set<TrackDisposition> dispo
     /**
      * Validates and copies the components.
      *
+     * @throws NullPointerException if {@code disposition} holds {@code null}
      * @throws IllegalArgumentException if {@code tags} holds pictures, attachments, chapter editions, track tags,
      * Matroska tags or an XMP packet
-     * @throws NullPointerException if {@code disposition} holds {@code null}
      */
     public TrackTags {
         Objects.requireNonNull(tags, "tags");

@@ -472,9 +472,9 @@ public final class ColorProfile {
      * @param space the color space the link reads and writes
      * @param curves the curves, one per channel of the space, in channel order
      * @return the profile
+     * @throws NullPointerException if {@code curves} holds a {@code null} element
      * @throws IllegalArgumentException if the space is {@link ProfileColorSpace#OTHER}, or the number of curves is
      * not its channel count or, for {@link ProfileColorSpace#INK}, not 2 to 15
-     * @throws NullPointerException if {@code curves} holds a {@code null} element
      */
     public static ColorProfile linearization(ProfileColorSpace space, List<ProfileCurve> curves) {
         Objects.requireNonNull(space, "space");

@@ -43,7 +43,7 @@ public class VorbisEncoderBenchmark {
     }
 
     @Benchmark
-    public long encode() {
+    public long encode() throws Exception {
         var bytes = new long[1];
         var encoder = new VorbisEncoder(VorbisEncoderOptions.ofQuality(quality));
         for (var block : blocks) {

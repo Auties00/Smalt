@@ -5,6 +5,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -121,7 +122,7 @@ class TranscodeMatrixTest {
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("matrix")
     @DisplayName("transcodes every input into every output that can carry one of its streams")
-    void transcodes(Input input, Target target, @TempDir Path directory) {
+    void transcodes(Input input, Target target, @TempDir Path directory) throws Exception {
         var source = input.file().get();
         var output = directory.resolve("out." + target.container().extension());
         TranscodeResult result;

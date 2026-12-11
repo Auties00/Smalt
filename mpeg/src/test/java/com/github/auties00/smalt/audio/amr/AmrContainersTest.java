@@ -11,6 +11,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -18,6 +19,7 @@ import com.github.auties00.smalt.transcode.AudioTranscodeOptions;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,7 +51,7 @@ class AmrContainersTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
     @DisplayName("writes an .amr storage file ffmpeg decodes cleanly and to the same samples")
-    void storageFile(Codec codec) {
+    void storageFile(Codec codec) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var mode = AmrMode.highest(codec);
         var packets = AmrTestSupport.encode(AmrEncoderOptions.of(mode).toBuilder().dtx(true).build(), AmrTestSupport.signal(mode.sampleRate()));
@@ -69,11 +71,11 @@ class AmrContainersTest {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"AMR_NB, false", "AMR_WB, false", "AMR_NB, true", "AMR_WB, true"})
     @DisplayName("writes samr and sawb sample entries in MP4, read back by ffmpeg and Smalt")
-    void mp4(Codec codec, boolean fragmented) {
+    void mp4(Codec codec, boolean fragmented) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var mode = AmrMode.highest(codec);
         var packets = AmrTestSupport.encode(AmrEncoderOptions.of(mode), AmrTestSupport.signal(mode.sampleRate()));
-        Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a());
+        Throwing.Function<MediaSink, Muxer> factory = fragmented ? FragmentedMp4Muxer::new : sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a());
         var file = mux(ContainerFormat.MP4, codec, packets, factory);
         var path = AmrTestSupport.write(directory, "out.m4a", file);
         AmrTestSupport.assertDecodesCleanly(codec, path);
@@ -93,7 +95,7 @@ class AmrContainersTest {
     @ParameterizedTest(name = "{0} in {1}")
     @CsvSource({"AMR_NB, 3gp", "AMR_WB, 3gp", "AMR_NB, mkv", "AMR_WB, mkv"})
     @DisplayName("decodes AMR that ffmpeg muxed into 3GP and Matroska")
-    void foreignContainers(Codec codec, String extension) {
+    void foreignContainers(Codec codec, String extension) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var mode = AmrMode.highest(codec);
         var amr = AmrTestSupport.ffmpegEncode(mode, false, AmrTestSupport.signal(mode.sampleRate()), directory);
@@ -113,7 +115,7 @@ class AmrContainersTest {
 
     @Test
     @DisplayName("transcodes 44.1 kHz stereo to the single-channel 8 kHz .amr file the Cloud API accepts")
-    void transcodeToAmr() {
+    void transcodeToAmr() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = Fixtures.tone("wav", 440, 44100, 2, 2.0, List.of("-c:a", "pcm_s16le"));
         var output = directory.resolve("voice.amr");
@@ -133,7 +135,7 @@ class AmrContainersTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"AMR_NB, 7400", "AMR_WB, 12650"})
     @DisplayName("transcodes to AMR in M4A at the requested bitrate and back to AAC")
-    void transcodeThroughMp4(Codec codec, int bitrate) {
+    void transcodeThroughMp4(Codec codec, int bitrate) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = Fixtures.tone("wav", 440, 48000, 1, 1.5, List.of("-c:a", "pcm_s16le"));
         var amr = directory.resolve("voice.m4a");
@@ -156,7 +158,8 @@ class AmrContainersTest {
         }
     }
 
-    private static byte[] mux(ContainerFormat format, Codec codec, List<Packet> packets, Function<MediaSink, Muxer> factory) {
+    private static byte[] mux(ContainerFormat format, Codec codec, List<Packet> packets, Throwing.Function<MediaSink, Muxer> factory)
+            throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = factory.apply(sink)) {
             muxer.addTrack(AmrTestSupport.track(codec));
@@ -169,7 +172,7 @@ class AmrContainersTest {
         return sink.toByteArray();
     }
 
-    private static List<Packet> readAll(byte[] file) {
+    private static List<Packet> readAll(byte[] file) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {

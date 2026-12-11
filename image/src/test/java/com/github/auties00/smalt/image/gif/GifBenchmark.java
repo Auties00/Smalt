@@ -34,7 +34,7 @@ public class GifBenchmark {
     }
 
     @Benchmark
-    public int decodeAllFrames() {
+    public int decodeAllFrames() throws IOException, InterruptedException {
         var checksum = 0;
         try (var reader = GifDecoder.openAnimation(MediaSource.of(data), ImageDecoderOptions.defaults())) {
             for (var current = reader.read(); current != null; current = reader.read()) {

@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.ac3.internal.PreNoiseReference;
 import com.github.auties00.smalt.audio.ac3.internal.TransientForging;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -81,7 +82,7 @@ class Ac3PreNoiseHoldbackTest {
         return new AudioBuffer(layout, 48000, planes, samples);
     }
 
-    private static List<Packet> encode(ChannelLayout layout, int blocks, int frames, long seed) {
+    private static List<Packet> encode(ChannelLayout layout, int blocks, int frames, long seed) throws Exception {
         var options = Eac3EncoderOptions.of(48000, layout).toBuilder().channelCoupling(false).spectralExtension(false)
                 .blocksPerFrame(blocks).build();
         return Eac3EncoderTest.encode(options, noise(layout, frames * 256 * blocks, seed));
@@ -111,11 +112,11 @@ class Ac3PreNoiseHoldbackTest {
         return out;
     }
 
-    private static Decode decode(List<Packet> packets, Ac3DecoderOptions options) {
+    private static Decode decode(List<Packet> packets, Ac3DecoderOptions options) throws Exception {
         return decode(packets, options, Codec.EAC3);
     }
 
-    private static Decode decode(List<Packet> packets, Ac3DecoderOptions options, Codec codec) {
+    private static Decode decode(List<Packet> packets, Ac3DecoderOptions options, Codec codec) throws Exception {
         var runs = new ArrayList<Run>();
         var calls = new ArrayList<Integer>();
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(codec), options)) {
@@ -127,7 +128,8 @@ class Ac3PreNoiseHoldbackTest {
         }
     }
 
-    private static int collect(List<Run> runs, java.util.function.Consumer<java.util.function.Consumer<AudioBuffer>> step) {
+    private static int collect(List<Run> runs, Throwing.Consumer<Throwing.Consumer<AudioBuffer>> step)
+            throws Exception {
         var emitted = new int[1];
         step.accept(buffer -> {
             emitted[0] += buffer.frames();
@@ -180,7 +182,7 @@ class Ac3PreNoiseHoldbackTest {
     @ParameterizedTest(name = "{0} channels, {1} blocks per frame")
     @CsvSource({"1, 6", "2, 6", "6, 6", "8, 6", "2, 3", "2, 2", "2, 1", "6, 1", "8, 3"})
     @DisplayName("emit the samples of a plain decode 512 samples later")
-    void unchangedWithoutData(int channels, int blocks) {
+    void unchangedWithoutData(int channels, int blocks) throws Exception {
         var layout = switch (channels) {
             case 1 -> ChannelLayout.MONO;
             case 2 -> ChannelLayout.STEREO;
@@ -199,7 +201,7 @@ class Ac3PreNoiseHoldbackTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"STEREO", "MATRIX_STEREO", "MONO"})
     @DisplayName("emit the samples of a plain downmix 512 samples later")
-    void unchangedDownmix(Ac3Downmix downmix) {
+    void unchangedDownmix(Ac3Downmix downmix) throws Exception {
         var packets = encode(L51, 6, 16, 3);
         var plain = decode(packets, Ac3DecoderOptions.fullRange().toBuilder().downmix(downmix).build());
         var held = decode(packets, HELD.toBuilder().downmix(downmix).build());
@@ -209,7 +211,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("keep the layout of each sample across a change of channel configuration")
-    void layoutChange() {
+    void layoutChange() throws Exception {
         var packets = new ArrayList<Packet>();
         packets.addAll(encode(ChannelLayout.STEREO, 6, 6, 1));
         var change = packets.size();
@@ -227,7 +229,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("hold back nothing for AC-3 tracks or without the option")
-    void notHeld() {
+    void notHeld() throws Exception {
         var packets = Ac3EncoderTest.encode(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO),
                 noise(ChannelLayout.STEREO, 8 * 1536, 9));
         var ac3 = decode(packets, HELD, Codec.AC3);
@@ -259,7 +261,7 @@ class Ac3PreNoiseHoldbackTest {
             "6, 4, 300, 100",
             "6, 4, 600, 255"})
     @DisplayName("correct every sample the pseudo-code corrects")
-    void correctsEverySample(int blocks, int frame, int location, int length) {
+    void correctsEverySample(int blocks, int frame, int location, int length) throws Exception {
         var unit = 256 * blocks;
         var packets = encode(ChannelLayout.STEREO, blocks, 48, 21);
         var forged = forge(packets, Map.of(frame, new int[]{location, length}));
@@ -289,7 +291,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("correct samples of earlier frames for several frames carrying data")
-    void severalFrames() {
+    void severalFrames() throws Exception {
         var packets = encode(ChannelLayout.STEREO, 6, 32, 5);
         var data = Map.of(3, new int[]{480, 200}, 5, new int[]{450, 255}, 9, new int[]{300, 50}, 11, new int[]{500, 1});
         var forged = forge(packets, data);
@@ -306,7 +308,7 @@ class Ac3PreNoiseHoldbackTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"MONO", "STEREO"})
     @DisplayName("downmix the corrected samples of earlier frames")
-    void downmixedCorrection(Ac3Downmix downmix) {
+    void downmixedCorrection(Ac3Downmix downmix) throws Exception {
         var packets = encode(ChannelLayout.STEREO, 6, 16, 8);
         var forged = forge(packets, Map.of(4, new int[]{480, 255}));
         var native_ = decode(forged, HELD);
@@ -357,7 +359,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("correct the core channels of a program with dependent substreams")
-    void dependentSubstreams() {
+    void dependentSubstreams() throws Exception {
         var packets = encode(L71, 6, 16, 12);
         var forged = forge(packets, Map.of(5, new int[]{480, 200}));
         var plain = decode(packets, HELD);
@@ -434,7 +436,7 @@ class Ac3PreNoiseHoldbackTest {
     @ParameterizedTest(name = "coded channel {0} into plane {1}")
     @CsvSource({"0, 0", "1, 2", "2, 1", "3, 4", "4, 5"})
     @DisplayName("write a late correction into the plane its coded channel feeds")
-    void correctsMappedPlane(int channel, int plane) {
+    void correctsMappedPlane(int channel, int plane) throws Exception {
         var packets = encode(L51, 6, 12, 31);
         var forged = new ArrayList<>(packets);
         forged.set(4, edit(packets.get(4), 0, channel, new int[]{480, 200}));
@@ -444,7 +446,7 @@ class Ac3PreNoiseHoldbackTest {
     @ParameterizedTest(name = "coded channel {0}")
     @CsvSource({"0", "1"})
     @DisplayName("write a late correction of a dependent substream into the plane it feeds")
-    void correctsDependentPlane(int channel) {
+    void correctsDependentPlane(int channel) throws Exception {
         var packets = encode(L71, 6, 12, 32);
         assertEquals(2, frames(packets.getFirst().data()).size());
         var forged = new ArrayList<>(packets);
@@ -455,7 +457,7 @@ class Ac3PreNoiseHoldbackTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"MONO", "STEREO", "MATRIX_STEREO"})
     @DisplayName("downmix the late correction of the center channel with that channel's coefficient")
-    void downmixedSurroundCorrection(Ac3Downmix downmix) {
+    void downmixedSurroundCorrection(Ac3Downmix downmix) throws Exception {
         var packets = encode(L51, 6, 12, 33);
         var forged = new ArrayList<>(packets);
         forged.set(4, edit(packets.get(4), 0, 1, new int[]{480, 255}));
@@ -485,7 +487,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("leave the held samples alone when silence follows a frame reporting a late correction")
-    void silenceAfterLateCorrection() {
+    void silenceAfterLateCorrection() throws Exception {
         var packets = encode(ChannelLayout.STEREO, 6, 12, 41);
         var forged = new ArrayList<>(packets);
         forged.set(4, edit(packets.get(4), 0, 0, new int[]{480, 200}));
@@ -511,14 +513,14 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("drop a pending correction at a silent concealment instead of applying it across the silence")
-    void pendingAcrossSilence() {
+    void pendingAcrossSilence() throws Exception {
         var packets = encode(ChannelLayout.STEREO, 6, 12, 42);
         var forged = new ArrayList<>(packets);
         forged.set(4, edit(packets.get(4), 0, 0, new int[]{480, 200}));
         assertArrayEquals(silenceAfterFrame4(packets), silenceAfterFrame4(forged));
     }
 
-    private static float[] silenceAfterFrame4(List<Packet> packets) {
+    private static float[] silenceAfterFrame4(List<Packet> packets) throws Exception {
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), HELD)) {
             var runs = new ArrayList<Run>();
             for (var index = 0; index <= 4; index++) {
@@ -538,7 +540,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("drop a pending correction at an AC-3 frame instead of writing it over that frame")
-    void pendingAcrossAc3Frame() {
+    void pendingAcrossAc3Frame() throws Exception {
         var enhanced = encode(ChannelLayout.STEREO, 6, 12, 43);
         var core = Ac3EncoderTest.encode(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO),
                 noise(ChannelLayout.STEREO, 4 * 1536, 44));
@@ -552,7 +554,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("drop a pending correction of a dependent substream an access unit lacks")
-    void pendingAcrossMissingDependent() {
+    void pendingAcrossMissingDependent() throws Exception {
         var packets = encode(L71, 1, 40, 45);
         // data in frame 8: the buffer ends 1024 samples after the start of that frame, at the end of frame 11
         var data = new int[]{256, 255};
@@ -568,7 +570,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("correct the samples after a flush and leave the flushed ones as emitted")
-    void flushWithPendingCorrection() {
+    void flushWithPendingCorrection() throws Exception {
         var packets = encode(ChannelLayout.STEREO, 6, 12, 46);
         var forged = new ArrayList<>(packets);
         forged.set(4, edit(packets.get(4), 0, 0, new int[]{480, 200}));
@@ -596,11 +598,11 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("return the samples a concealment hands over")
-    void concealReturnsHanded() {
+    void concealReturnsHanded() throws Exception {
         try (var plain = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), Ac3DecoderOptions.fullRange());
              var held = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), HELD)) {
             var handed = new int[1];
-            java.util.function.Consumer<AudioBuffer> count = buffer -> handed[0] += buffer.frames();
+            Throwing.Consumer<AudioBuffer> count = buffer -> handed[0] += buffer.frames();
             assertEquals(1536, Codecs.conceal(plain, 1536, count));
             assertEquals(1536, handed[0]);
             handed[0] = 0;
@@ -614,7 +616,7 @@ class Ac3PreNoiseHoldbackTest {
 
     @Test
     @DisplayName("hold back concealed samples and drop the held samples on reset")
-    void concealAndReset() {
+    void concealAndReset() throws Exception {
         var packets = encode(ChannelLayout.STEREO, 6, 8, 6);
         try (var decoder = new Ac3Decoder(Ac3TestSupport.track(Codec.EAC3), HELD)) {
             var runs = new ArrayList<Run>();

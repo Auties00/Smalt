@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.AudioTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -39,7 +40,7 @@ class HeAacContainersTest {
     private record Decoded(AudioTrack track, float[][] planes) {
     }
 
-    private static Decoded read(byte[] file) {
+    private static Decoded read(byte[] file) throws Exception {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             var chunks = new ArrayList<float[][]>();
@@ -62,7 +63,7 @@ class HeAacContainersTest {
     /**
      * Writes the AAC track of a file as CAF, with its {@code ldsc} chunk or with that chunk renamed {@code free}.
      */
-    private static byte[] caf(byte[] file, boolean layers) {
+    private static byte[] caf(byte[] file, boolean layers) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file)); var muxer = new CafMuxer(sink)) {
             var track = demuxer.tracks().getFirst();
@@ -113,7 +114,7 @@ class HeAacContainersTest {
             "al_sbr_cm_48_5, caf, 48000, 5", "al_sbr_cm_48_5, caf-core, 48000, 5"
     })
     @DisplayName("declares the extended output and decodes it within the conformance criterion")
-    void remuxed(String name, String extension, int rate, int channels) {
+    void remuxed(String name, String extension, int rate, int channels) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var original = HeAacConformanceTest.file(name);
         // ffmpeg writes no AAC in CAF, so Smalt's muxer writes those files
@@ -157,7 +158,7 @@ class HeAacContainersTest {
      * ffmpeg's decode is read back from a file in order, and the decode is kept only up to the length it may have,
      * so that a feature-length 5.1 stream (750 MB of float samples per decode) fits the test heap.
      */
-    static void assertLikeFfmpeg(String label, byte[] data, int rate, int channels) {
+    static void assertLikeFfmpeg(String label, byte[] data, int rate, int channels) throws Exception {
         assertLikeFfmpeg(label, data, rate, channels, 0, 0, 0);
     }
 
@@ -168,7 +169,7 @@ class HeAacContainersTest {
      * wrong.
      */
     private static void assertLikeFfmpeg(String label, byte[] data, int rate, int channels, int first, int fixedFrom,
-                                         int fixedTo) {
+                                         int fixedTo) throws Exception {
         var file = StreamingVectors.write(label.replaceAll("[^A-Za-z0-9._-]", "_"), data);
         try (var reference = FfmpegPcm.decode(file, file.resolveSibling(file.getFileName() + ".f32"), List.of());
              var fixed = fixedTo > fixedFrom ? FfmpegPcm.decode(file, file.resolveSibling(file.getFileName()
@@ -241,7 +242,7 @@ class HeAacContainersTest {
      * Decodes a file as {@link #read(byte[])} does, keeping at most {@code capacity} samples of each channel, with
      * the channel count of the first buffer.
      */
-    private static Bounded read(byte[] data, int capacity) {
+    private static Bounded read(byte[] data, int capacity) throws Exception {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             var planes = new float[1][][];
@@ -280,7 +281,7 @@ class HeAacContainersTest {
             "dashif-mca-fhg-heaac-8chID-en-14s-8-heaac-256000bps_seg.mp4, 48000, 8"
     })
     @DisplayName("decodes the fragmented MP4 of production encoders within the conformance criterion")
-    void production(String vector, int rate, int channels) {
+    void production(String vector, int rate, int channels) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = vector.endsWith(".zip") ? StreamingVectors.cmaf(vector)
                 : Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
@@ -303,7 +304,7 @@ class HeAacContainersTest {
      */
     @org.junit.jupiter.api.Test
     @DisplayName("decodes the 653 s HE-AAC 5.1 stream within the conformance criterion")
-    void productionFeatureLength() {
+    void productionFeatureLength() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var vector = "dashif-mca-fhg-heaac-ED-CM-5.1-DVD_length_fixed-en-653s-6-heaac-67000bps_seg.mp4";
         assertLikeFfmpeg(vector, Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector)), 48000, 6,

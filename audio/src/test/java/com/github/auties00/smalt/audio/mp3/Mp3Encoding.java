@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -66,12 +67,12 @@ final class Mp3Encoding {
     }
 
     /** Encodes planar samples in chunks of growing irregular sizes and flushes. */
-    static List<Packet> encode(Mp3EncoderOptions options, float[][] samples) {
+    static List<Packet> encode(Mp3EncoderOptions options, float[][] samples) throws Exception {
         return encode(new Mp3Encoder(options), samples, 1);
     }
 
     /** Encodes planar samples with an encoder, starting with chunks of {@code chunk} samples. */
-    static List<Packet> encode(Mp3Encoder encoder, float[][] samples, int chunk) {
+    static List<Packet> encode(Mp3Encoder encoder, float[][] samples, int chunk) throws Exception {
         var packets = new ArrayList<Packet>();
         var length = samples[0].length;
         var layout = encoder.layout();
@@ -107,7 +108,8 @@ final class Mp3Encoding {
     }
 
     /** Writes an {@code .mp3} file through {@link RawMuxer}, with its Xing tag frame. */
-    static byte[] file(Mp3EncoderOptions options, List<Packet> packets, long samples) {
+    static byte[] file(Mp3EncoderOptions options, List<Packet> packets, long samples) throws IOException,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new RawMuxer(sink)) {
             muxer.addTrack(track(options, samples));
@@ -120,7 +122,7 @@ final class Mp3Encoding {
     }
 
     /** Decodes an elementary stream with Smalt's demuxer and decoder, untrimmed. */
-    static AudioPipeline.Decoded decode(byte[] stream) {
+    static AudioPipeline.Decoded decode(byte[] stream) throws Exception {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(stream))) {
             return AudioPipeline.decode(demuxer, Mp3Decoder::new);
         }

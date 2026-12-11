@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.tiff.internal;
 
 import com.github.auties00.smalt.image.Orientation;
+import java.io.IOException;
 
 /**
  * Holds the sample layout of a directory, as both its description and its decoder read it.
@@ -29,10 +30,12 @@ public record TiffLayout(int samples, int photometric, int colorChannels, int al
      *
      * @param directory the directory whose tags are read
      * @return the layout
+     * @throws IOException if reading the source fails
      * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a tag it reads has an invalid type or
      * truncated values
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffLayout of(TiffDirectory directory) {
+    public static TiffLayout of(TiffDirectory directory) throws IOException, InterruptedException {
         var samples = (int) Math.clamp(directory.longValue(TiffTags.SAMPLES_PER_PIXEL, 1), 0, 0xFFFF);
         var extrasIndex = directory.find(TiffTags.EXTRA_SAMPLES);
         var extras = extrasIndex < 0 ? 0 : (int) Math.min(64, directory.valueCount(extrasIndex));

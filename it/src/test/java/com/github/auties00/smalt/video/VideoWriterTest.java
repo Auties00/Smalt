@@ -66,7 +66,7 @@ class VideoWriterTest {
     @ParameterizedTest(name = "{0} {2}")
     @MethodSource("profiles")
     @DisplayName("returns every frame written at the nominal rate, in order and at its timestamp")
-    void constantRate(OutputContainer container, Codec codec, Codec expected, double minimumPsnr) {
+    void constantRate(OutputContainer container, Codec codec, Codec expected, double minimumPsnr) throws Exception {
         var rate = new Rational(25, 1);
         var builder = VideoWriterOptions.of(WIDTH, HEIGHT, rate).toBuilder().bitrate(2_000_000);
         if (codec != null) {
@@ -120,7 +120,7 @@ class VideoWriterTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("variableRates")
     @DisplayName("places frames at the requested times and durations, continuing the nominal grid after them")
-    void variableRate(OutputContainer container, Codec codec) {
+    void variableRate(OutputContainer container, Codec codec) throws Exception {
         var rate = new Rational(30_000, 1001);
         var pictures = pictures(8);
         var sink = MediaSink.memory();
@@ -169,7 +169,7 @@ class VideoWriterTest {
 
     @Test
     @DisplayName("writes through a caller's live Matroska muxer to a stream")
-    void callerMuxer() {
+    void callerMuxer() throws Exception {
         var stream = new ByteArrayOutputStream();
         var muxer = new MatroskaMuxer(MediaSink.of(stream), MatroskaMuxerOptions.matroska().toBuilder().live(true).build());
         var pictures = pictures(6);
@@ -191,7 +191,7 @@ class VideoWriterTest {
 
     @Test
     @DisplayName("writes the orientation, color, language and a requested key frame")
-    void metadataAndKeyframes() {
+    void metadataAndKeyframes() throws IOException, InterruptedException {
         var options = VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(24, 1)).toBuilder().codec(Codec.H264)
                 .noPeriodicKeyframes().orientation(Orientation.ROTATE_90).color(ColorInfo.BT709_LIMITED)
                 .language("deu").build();
@@ -227,7 +227,7 @@ class VideoWriterTest {
 
     @Test
     @DisplayName("takes the size from the first picture and accepts any picture representation")
-    void automaticSize() {
+    void automaticSize() throws Exception {
         var sink = MediaSink.memory();
         var rgba = RgbaPicture.allocate(64, 48, false);
         try (var writer = VideoWriter.open(sink, OutputContainer.WEBM, VideoWriterOptions.builder().codec(Codec.VP8).build())) {
@@ -255,7 +255,7 @@ class VideoWriterTest {
     class Rejects {
         @Test
         @DisplayName("timestamps that do not advance, bad durations and calls after finishing")
-        void misuse() {
+        void misuse() throws IOException, InterruptedException {
             var pictures = pictures(2);
             try (var writer = VideoWriter.open(MediaSink.memory(), OutputContainer.MATROSKA,
                     VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(25, 1)).toBuilder().codec(Codec.VP8).build())) {
@@ -278,7 +278,7 @@ class VideoWriterTest {
 
         @Test
         @DisplayName("a profile without video or orientation, a muxer writer without a codec, and finishing with no size")
-        void invalidSetup() {
+        void invalidSetup() throws IOException, InterruptedException {
             assertThrows(IllegalArgumentException.class, () -> VideoWriter.open(MediaSink.memory(), OutputContainer.OGG));
             assertThrows(IllegalArgumentException.class, () -> VideoWriter.open(MediaSink.memory(), OutputContainer.WEBM,
                     VideoWriterOptions.builder().codec(Codec.H264).build()));

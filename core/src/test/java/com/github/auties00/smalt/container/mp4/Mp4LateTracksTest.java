@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,16 +63,20 @@ class Mp4LateTracksTest {
     @ParameterizedTest(name = "fast start {0}")
     @ValueSource(booleans = {true, false})
     @DisplayName("lists a track declared after the first packet in the movie header")
-    void lateTrack(boolean fastStart) {
+    void lateTrack(boolean fastStart) throws IOException, InterruptedException {
         var first = packets(1, 300, 0, 1);
         var second = packets(2, 200, 300 * 960L, 2);
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(fastStart).build())) {
             muxer.addTrack(opus(1, 2));
-            first.forEach(muxer::writePacket);
+            for (var element : first) {
+                muxer.writePacket(element);
+            }
             assertTrue(muxer.supportsLateTracks());
             muxer.addTrack(opus(2, 1));
-            second.forEach(muxer::writePacket);
+            for (var element : second) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var file = MuxSupport.validated("mp4-late-tracks", sink.toByteArray());
@@ -89,15 +94,19 @@ class Mp4LateTracksTest {
 
     @Test
     @DisplayName("lists a late track on a stream too")
-    void stream() {
+    void stream() throws IOException, InterruptedException {
         var first = packets(1, 50, 0, 3);
         var second = packets(2, 50, 50 * 960L, 4);
         var output = new ByteArrayOutputStream();
         try (var sink = MediaSink.of(output); var muxer = new Mp4Muxer(sink)) {
             muxer.addTrack(opus(1, 2));
-            first.forEach(muxer::writePacket);
+            for (var element : first) {
+                muxer.writePacket(element);
+            }
             muxer.addTrack(opus(2, 2));
-            second.forEach(muxer::writePacket);
+            for (var element : second) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var demuxed = MuxSupport.demux(MuxSupport.validated("mp4-late-stream", output.toByteArray()));

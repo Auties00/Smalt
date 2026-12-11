@@ -85,7 +85,7 @@ class Mp3DeemphasisTest {
     }
 
     /** Encodes an MP3 stream and sets the emphasis field of every frame header, which no CRC covers here. */
-    private static List<Packet> stream(int emphasis) {
+    private static List<Packet> stream(int emphasis) throws Exception {
         var options = Mp3EncoderOptions.builder().format(48000, ChannelLayout.STEREO).cbr(256_000).build();
         var input = Mp3Encoding.signal(Mp3Encoding.Shape.MUSIC, 2, 48000, 48000, 61);
         var encoder = new Mp3Encoder(options);
@@ -101,7 +101,7 @@ class Mp3DeemphasisTest {
         return out;
     }
 
-    private static List<float[][]> decode(List<Packet> packets, boolean deemphasis) {
+    private static List<float[][]> decode(List<Packet> packets, boolean deemphasis) throws Exception {
         var decoder = new Mp3Decoder(Mp3Encoding.track(Mp3EncoderOptions.defaults(), 48000),
                 Mp3DecoderOptions.builder().deemphasis(deemphasis).build());
         var buffers = new ArrayList<float[][]>();
@@ -122,7 +122,7 @@ class Mp3DeemphasisTest {
     @ParameterizedTest(name = "emphasis {0}")
     @CsvSource({"1", "3"})
     @DisplayName("with de-emphasis on, the decoder filters its output by the characteristic of the header")
-    void decoder(int emphasis) {
+    void decoder(int emphasis) throws Exception {
         var packets = stream(emphasis);
         var plain = decode(packets, false);
         var unflagged = decode(stream(0), false);
@@ -151,7 +151,7 @@ class Mp3DeemphasisTest {
     @ParameterizedTest(name = "emphasis {0}")
     @CsvSource({"0", "2"})
     @DisplayName("no emphasis and the reserved value leave the output as decoded")
-    void noEmphasis(int emphasis) {
+    void noEmphasis(int emphasis) throws Exception {
         var packets = stream(emphasis);
         var plain = decode(packets, false);
         var filtered = decode(packets, true);

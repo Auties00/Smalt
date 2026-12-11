@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Optional;
 import java.util.ServiceLoader;
 
@@ -72,11 +73,12 @@ public interface ImageCodecProvider {
      *
      * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
      * @return the summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default ImageInfo probe(MediaSource source) throws MediaException {
+    default ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
@@ -89,12 +91,14 @@ public interface ImageCodecProvider {
      * @param source the input, of a format {@link #decodes(ImageFormat)} accepts
      * @param options the limits and the reduced-size hint
      * @return the decoded image in its format's native picture representation
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    default DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
+            InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
@@ -130,13 +134,14 @@ public interface ImageCodecProvider {
      * @param options the limits; the reduced-size hint is ignored
      * @return the reader, which the caller closes, or an empty {@link Optional} when the format
      * has no animated form
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         return Optional.empty();
     }
 
@@ -156,12 +161,14 @@ public interface ImageCodecProvider {
      * page
      * @return the reader, which the caller closes, or an empty {@link Optional} when the format
      * holds a single image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    default Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    default Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         return Optional.empty();
     }
 
@@ -198,13 +205,15 @@ public interface ImageCodecProvider {
      * @param sink the output, written from its position
      * @throws IllegalArgumentException if the color profile does not describe the picture, or the EXIF
      * block exceeds what the format stores
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the format cannot honor the options (lossless JPEG)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     default void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no format");
     }
 

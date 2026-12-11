@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TsCarriageTest {
     @Test
     @DisplayName("writes AAC as LOAS/LATM that ffmpeg decodes as the ADTS carriage, and reads it back")
-    void latm() {
+    void latm() throws Exception {
         var adts = TsTesting.tone("aac", 48_000, 2, 3, List.of("-c:a", "aac", "-b:a", "96k", "-f", "adts"));
         var source = MuxSupport.demux(Fixtures.read(adts));
         var latmOptions = TsMuxerOptions.builder().aacFraming(TsMuxerOptions.AacFraming.LATM).build();
@@ -73,7 +74,7 @@ class TsCarriageTest {
 
     @Test
     @DisplayName("refuses SAMPLE-AES for AAC in LATM")
-    void latmSampleAes() {
+    void latmSampleAes() throws IOException, InterruptedException {
         var source = MuxSupport.demux(Fixtures.read(TsTesting.tone("aac", 48_000, 2, 1,
                 List.of("-c:a", "aac", "-f", "adts"))));
         var options = TsMuxerOptions.builder().aacFraming(TsMuxerOptions.AacFraming.LATM)
@@ -122,7 +123,9 @@ class TsCarriageTest {
         var probe = ContainerProbe.probe(file);
         assertEquals("klv", probe.streams().get(1).codecName());
         var expected = new ByteArrayOutputStream();
-        items.forEach(expected::writeBytes);
+        for (var element : items) {
+            expected.writeBytes(element);
+        }
         var extracted = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-i",
                 file.toString(), "-map", "0:d", "-c", "copy", "-f", "data", "-"));
         assertArrayEquals(expected.toByteArray(), extracted, "ffmpeg extracts the KLV items without the cell headers");

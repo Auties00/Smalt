@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.video.VideoReader;
 import org.junit.jupiter.api.AfterEach;
@@ -66,7 +67,7 @@ class SourceKindsDecodeTest {
         }
     }
 
-    record Kind(String name, Function<Path, MediaSource> open) {
+    record Kind(String name, Throwing.Function<Path, MediaSource> open) {
         @Override
         public String toString() {
             return name;
@@ -197,7 +198,8 @@ class SourceKindsDecodeTest {
         }
     }
 
-    static List<String> decode(Fixture fixture, Function<Path, MediaSource> open) {
+    static List<String> decode(Fixture fixture, Throwing.Function<Path, MediaSource> open)
+            throws Exception {
         var digest = new ArrayList<String>();
         if (fixture.image()) {
             try (var source = open.apply(fixture.path())) {
@@ -298,8 +300,12 @@ class SourceKindsDecodeTest {
     @ParameterizedTest(name = "{0} through {1}")
     @MethodSource("cases")
     @DisplayName("decodes exactly as from a byte array")
-    void decodes(Fixture fixture, Kind kind) {
-        var expected = EXPECTED.computeIfAbsent(fixture.name(), _ -> decode(fixture, path -> MediaSource.of(read(path))));
+    void decodes(Fixture fixture, Kind kind) throws Exception {
+        var expected = EXPECTED.get(fixture.name());
+        if (expected == null) {
+            expected = decode(fixture, path -> MediaSource.of(read(path)));
+            EXPECTED.put(fixture.name(), expected);
+        }
         assertFalse(expected.isEmpty(), "the reference decode produced nothing");
         assertEquals(expected, decode(fixture, kind.open()));
     }

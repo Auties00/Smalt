@@ -7,6 +7,7 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.image.heic.HeicDecoder;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
@@ -46,12 +47,12 @@ public class HeicDecoderBenchmark {
     }
 
     @Benchmark
-    public Picture decode() {
+    public Picture decode() throws IOException, InterruptedException {
         return HeicDecoder.decode(MediaSource.of(data)).picture();
     }
 
     @Benchmark
-    public int tiles() {
+    public int tiles() throws IOException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT, false);
         var decoder = new HevcItemDecoder(MediaLimits.DEFAULT, 1);

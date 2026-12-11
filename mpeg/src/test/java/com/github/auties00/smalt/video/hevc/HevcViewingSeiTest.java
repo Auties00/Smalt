@@ -16,7 +16,7 @@ import java.util.List;
  */
 @DisplayName("HEVC viewing SEI messages")
 class HevcViewingSeiTest {
-    private static List<VideoFrame> decode(byte[] stream) {
+    private static List<VideoFrame> decode(byte[] stream) throws Exception {
         return HevcSeiTest.decode(stream, HevcDecoderOptions.defaults(), new ArrayList<>());
     }
 
@@ -26,28 +26,28 @@ class HevcViewingSeiTest {
 
     @Test
     @DisplayName("follow the persistence, cancellation and ignore rules of their kind")
-    void persistence() {
+    void persistence() throws Exception {
         ViewingSeiCases.persistence(true, stream(8, "bframes=0:keyint=4:min-keyint=4:scenecut=0:open-gop=0"),
                 HevcViewingSeiTest::decode);
     }
 
     @Test
     @DisplayName("a message for one picture follows it into output order")
-    void outputOrder() {
+    void outputOrder() throws Exception {
         ViewingSeiCases.outputOrder(true, stream(12, "bframes=3:b-adapt=0:keyint=12:scenecut=0"),
                 bytes -> HevcSeiTest.write("viewing-order.hevc", bytes), HevcViewingSeiTest::decode);
     }
 
     @Test
     @DisplayName("the ambient viewing environment matches ffprobe")
-    void ambientMatchesFfprobe() {
+    void ambientMatchesFfprobe() throws Exception {
         ViewingSeiCases.ambientMatchesFfprobe(true, stream(9, "bframes=0:keyint=3:min-keyint=3:scenecut=0:open-gop=0"),
                 bytes -> HevcSeiTest.write("viewing-ambient.hevc", bytes), HevcViewingSeiTest::decode);
     }
 
     @Test
     @DisplayName("random payloads never break decoding")
-    void randomPayloads() {
+    void randomPayloads() throws Exception {
         ViewingSeiCases.randomPayloads(true, stream(4, "bframes=1"), HevcViewingSeiTest::decode);
     }
 }

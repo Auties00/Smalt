@@ -72,7 +72,7 @@ class Eac3MultiProgramEncoderTest {
         }
     }
 
-    private static byte[] alone(Eac3EncoderOptions options, AudioBuffer input) {
+    private static byte[] alone(Eac3EncoderOptions options, AudioBuffer input) throws Exception {
         return Ac3EncoderTest.concatenate(Eac3EncoderTest.encode(options, input));
     }
 
@@ -106,7 +106,7 @@ class Eac3MultiProgramEncoderTest {
 
     @Test
     @DisplayName("code each program as an Eac3Encoder codes it alone, in its own independent substream")
-    void programsAsAlone() {
+    void programsAsAlone() throws Exception {
         var programs = mainAndCommentary();
         var inputs = List.of(Ac3EncoderTest.signal(SURROUND_5_1, 48000, 1),
                 Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 1));
@@ -132,7 +132,7 @@ class Eac3MultiProgramEncoderTest {
 
     @Test
     @DisplayName("follow a program beyond 5.1 with its dependent substreams before the next program")
-    void dependentSubstreams() {
+    void dependentSubstreams() throws Exception {
         var main = Eac3EncoderOptions.of(48000, ChannelLayout.SURROUND_7_1);
         var second = Eac3EncoderOptions.of(48000, ChannelLayout.MONO);
         var packets = encode(List.of(main, second), List.of(Ac3EncoderTest.signal(ChannelLayout.SURROUND_7_1, 48000,
@@ -152,7 +152,7 @@ class Eac3MultiProgramEncoderTest {
 
     @Test
     @DisplayName("decode each program of the stream as the program coded alone, with its metadata")
-    void decodePrograms() {
+    void decodePrograms() throws Exception {
         var programs = mainAndCommentary();
         var inputs = List.of(Ac3EncoderTest.signal(SURROUND_5_1, 48000, 1),
                 Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 1));
@@ -182,7 +182,7 @@ class Eac3MultiProgramEncoderTest {
      */
     @Test
     @DisplayName("decode in Dolby's decoder to the main program, as it decodes the main program alone")
-    void dolbyMainProgram() {
+    void dolbyMainProgram() throws Exception {
         var driver = MediaFoundation.driver();
         var programs = mainAndCommentary();
         var inputs = List.of(Ac3EncoderTest.signal(SURROUND_5_1, 48000, 1),

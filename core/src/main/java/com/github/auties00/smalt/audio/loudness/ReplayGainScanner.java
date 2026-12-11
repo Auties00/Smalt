@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -59,11 +60,12 @@ public final class ReplayGainScanner {
      * @param source the input, read and not closed
      * @return the track's gains, without album values
      * @throws IllegalArgumentException if the track's sampling rate is below 8 kHz
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public ReplayGain addTrack(MediaSource source) throws MediaException {
+    public ReplayGain addTrack(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var reader = AudioReader.open(source)) {
             var meter = new LoudnessMeter(reader.layout(), reader.sampleRate());

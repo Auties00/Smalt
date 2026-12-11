@@ -39,7 +39,7 @@ class Vp8ConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every shown frame matches libvpx's MD5")
-    void vector(String name) throws IOException {
+    void vector(String name) throws Exception {
         var ivfPath = Conformance.vector(name);
         var md5Path = Conformance.vector(name + ".md5");
         var expected = new ArrayList<String>();
@@ -74,7 +74,7 @@ class Vp8ConformanceTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"vp8-fate-RRSF49-short.webm",
             "vp8-fate-frame_size_change.webm", "vp8-fate-sintel-signbias.ivf", "tos_vp8.webm", "chromium-sync2.ogv"})
     @DisplayName("every shown frame of third-party streams matches ffmpeg's MD5")
-    void thirdParty(String name) throws IOException {
+    void thirdParty(String name) throws Exception {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var path = Conformance.vector(name);
         var framemd5 = new String(com.github.auties00.smalt.testkit.Oracle.run(
@@ -120,7 +120,8 @@ class Vp8ConformanceTest {
      * documented contract), where the stream ends for the comparison, as it does for ffmpeg, which drops the cut
      * block.
      */
-    private static Packet read(com.github.auties00.smalt.container.Demuxer demuxer, String name) {
+    private static Packet read(com.github.auties00.smalt.container.Demuxer demuxer, String name) throws IOException,
+            InterruptedException {
         try {
             return demuxer.read();
         } catch (com.github.auties00.smalt.exception.MediaException.Malformed exception) {

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.MediaInfo;
 import com.github.auties00.smalt.probe.ProbeOptions;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -26,8 +27,10 @@ public final class ProbeAccess {
          * @param source the input
          * @param options the probe options
          * @return the description
+         * @throws IOException if reading the source fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        MediaInfo probe(MediaSource source, ProbeOptions options);
+        MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, InterruptedException;
     }
 
     /**
@@ -57,8 +60,10 @@ public final class ProbeAccess {
      * @param source the input
      * @param options the probe options, whose class initialization registered the implementation
      * @return the description
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaInfo probe(MediaSource source, ProbeOptions options) {
+    public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, InterruptedException {
         Objects.requireNonNull(options, "options");
         return probe.probe(source, options);
     }

@@ -15,6 +15,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -302,7 +303,7 @@ final class WavCodedWriter {
      * @param stored the size {@code prepare} returned for it
      * @param sink the destination
      */
-    void write(Packet packet, int stored, MediaSink sink) {
+    void write(Packet packet, int stored, MediaSink sink) throws IOException, InterruptedException {
         var data = packet.data();
         stats.add(data, stored);
         switch (codec) {

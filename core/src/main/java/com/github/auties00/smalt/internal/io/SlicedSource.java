@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -49,7 +50,7 @@ public final class SlicedSource implements MediaSource, LocalSource, ForwardOnly
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -80,7 +81,7 @@ public final class SlicedSource implements MediaSource, LocalSource, ForwardOnly
     }
 
     @Override
-    public int readOnce(long position, byte[] buffer, int offset, int length) {
+    public int readOnce(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         var count = this.length >= 0 ? (int) Math.max(0, Math.min(length, this.length - position)) : length;
         return ForwardOnlySource.readOnce(parent, start + position, buffer, offset, count);
     }

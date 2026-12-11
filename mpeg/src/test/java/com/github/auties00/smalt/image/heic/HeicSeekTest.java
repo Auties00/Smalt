@@ -37,14 +37,14 @@ class HeicSeekTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"C027.heic", "C028.heic", "C041.heic"})
     @DisplayName("Nokia sequences: frames read after a seek equal the frames read from the start")
-    void nokia(String name) throws IOException {
+    void nokia(String name) throws Exception {
         var data = Files.readAllBytes(HeicVectors.nokia(name));
         AnimationSeeks.assertMatchesSequential(() -> HeicDecoder.openAnimation(MediaSource.of(data)), name.hashCode());
     }
 
     /** The samples, sync flags and configuration of the HEVC track of an MP4 file. */
     private record Samples(List<byte[]> data, int[] sync, byte[] config, int width, int height) {
-        static Samples of(byte[] file) {
+        static Samples of(byte[] file) throws IOException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
@@ -62,7 +62,7 @@ class HeicSeekTest {
     }
 
     /** Encodes an x265 sequence without B-frames and with a sync sample every {@code interval} frames. */
-    private static Samples x265(int frames, int interval, String pixelFormat) {
+    private static Samples x265(int frames, int interval, String pixelFormat) throws IOException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=64x48:rate=10"), List.of("-frames:v", Integer.toString(frames), "-pix_fmt", pixelFormat,
                 "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=" + interval + ":min-keyint="
@@ -85,7 +85,7 @@ class HeicSeekTest {
 
     @Test
     @DisplayName("x265 sequences restart at their sync samples, with and without alpha")
-    void x265() {
+    void x265() throws Exception {
         var color = x265(13, 4, "yuv420p");
         assertTrue(color.sync().length > 2, "several sync samples");
         var plain = sequence(color, null);
@@ -99,7 +99,7 @@ class HeicSeekTest {
 
     @Test
     @DisplayName("a seek restarts at the sync sample before the target, so corrupt samples before it are never decoded")
-    void restartsAtSyncSample() {
+    void restartsAtSyncSample() throws Exception {
         // a seek on a fresh reader decodes the first picture to find the time origin, and the frame-threaded engine
         // feeds up to about one sample per thread before it outputs that picture, so the first group of pictures
         // stays intact and is longer than that; the second group is corrupt
@@ -120,7 +120,7 @@ class HeicSeekTest {
 
     @Test
     @DisplayName("a still image seeks as one frame shown for zero microseconds")
-    void still() {
+    void still() throws IOException, InterruptedException {
         var builder = HeicStructureTest.heic();
         builder.primary(HeicStructureTest.still(builder, HeicStructureTest.tile(0, 0, "yuv420p")));
         var data = builder.build();

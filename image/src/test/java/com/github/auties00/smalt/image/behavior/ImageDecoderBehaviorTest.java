@@ -133,35 +133,35 @@ class ImageDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("samples")
     @DisplayName("samples: identical pictures under every source behavior and clean faults")
-    void sample(String sample) throws IOException {
+    void sample(String sample) throws Exception {
         ImageDecoderAsserts.of(sample, Files.readAllBytes(SAMPLES.resolve(sample))).run();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("samples")
     @DisplayName("samples decoded by region: identical pictures under every source behavior and clean faults")
-    void sampleRegion(String sample) throws IOException {
+    void sampleRegion(String sample) throws Exception {
         RegionAsserts.behaviors("region/" + sample, Files.readAllBytes(SAMPLES.resolve(sample)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("resources")
     @DisplayName("codec vectors decoded by region: identical pictures under every source behavior")
-    void resourceRegion(String file) throws IOException {
+    void resourceRegion(String file) throws Exception {
         RegionAsserts.behaviors("region/resources/" + file, Files.readAllBytes(RESOURCES.resolve(file)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("resources")
     @DisplayName("codec vectors: identical pictures under every source behavior and clean faults")
-    void resource(String file) throws IOException {
+    void resource(String file) throws Exception {
         ImageDecoderAsserts.of("resources/" + file, Files.readAllBytes(RESOURCES.resolve(file))).run();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("jxlFeatures")
     @DisplayName("JPEG XL features: identical pictures, previews, gain maps and boxes under every source behavior")
-    void jxlFeature(String file) throws IOException {
+    void jxlFeature(String file) throws Exception {
         ImageDecoderAsserts.of("resources/" + file, Files.readAllBytes(RESOURCES.resolve(file)))
                 .decoder("preview", source -> JxlDecoder.decodePreview(source).orElse(null))
                 .decoder("gain map", source -> JxlDecoder.decodeGainMap(source).map(JxlGainMap::image).orElse(null))
@@ -173,7 +173,7 @@ class ImageDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("pngSuite")
     @DisplayName("PngSuite: identical pictures under every source behavior and clean faults")
-    void pngSuite(String name) {
+    void pngSuite(String name) throws Exception {
         var files = RasterTesting.untarGz(Conformance.vector("PngSuite-2017jul19.tgz"));
         ImageDecoderAsserts.of("pngsuite/" + name, files.get(name)).run();
     }
@@ -181,7 +181,7 @@ class ImageDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bmpSuite")
     @DisplayName("BMP Suite: identical pictures under every source behavior and clean faults")
-    void bmpSuite(String name) throws IOException {
+    void bmpSuite(String name) throws Exception {
         var files = new HashMap<String, byte[]>();
         try (var input = new ZipInputStream(Files.newInputStream(Conformance.vector("bmpsuite-2.8.zip")))) {
             for (var entry = input.getNextEntry(); entry != null; entry = input.getNextEntry()) {
@@ -195,7 +195,7 @@ class ImageDecoderBehaviorTest {
     @ValueSource(strings = {"T83_process14/O1.JPG", "T83_process14/O2.JPG", "T83_process15/P1.JPG",
             "T83_process15/P2.JPG"})
     @DisplayName("ITU-T T.83 lossless streams: identical pictures under every source behavior and clean faults")
-    void t83(String entry) throws IOException {
+    void t83(String entry) throws Exception {
         try (var zip = new ZipFile(Conformance.vector("itu-t83-data-files.zip").toFile());
              var input = zip.getInputStream(zip.getEntry(entry))) {
             ImageDecoderAsserts.of("t83/" + entry.substring(entry.indexOf('/') + 1), input.readAllBytes()).run();
@@ -205,7 +205,7 @@ class ImageDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("smoke vectors: identical pictures under every source behavior and clean faults")
-    void vector(String name) throws IOException {
+    void vector(String name) throws Exception {
         ImageDecoderAsserts.of("vectors/" + name, Files.readAllBytes(Conformance.vector(name))).run();
     }
 
@@ -214,7 +214,7 @@ class ImageDecoderBehaviorTest {
             "ImageFuzzTestInputs/jpegGainMap/valid-ultrahdr-gray.jpg",
             "ImageFuzzTestInputs/jpegGainMap/valid-ultrahdr-multichannel.jpg"})
     @DisplayName("JPEG gain maps: identical pictures, gain maps and auxiliary images under every source behavior")
-    void jpegGainMap(String name) throws IOException {
+    void jpegGainMap(String name) throws Exception {
         var data = name.startsWith("libavif-") ? Files.readAllBytes(Conformance.vector(name))
                 : Files.readAllBytes(Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "image",
                 "fuzz").resolve(name));

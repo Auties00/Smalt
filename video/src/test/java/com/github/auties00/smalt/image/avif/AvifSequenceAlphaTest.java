@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
 import com.github.auties00.smalt.testkit.image.AnimationSeeks;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,7 +39,7 @@ class AvifSequenceAlphaTest {
 
     /** The samples, sync flags and configuration of the AV1 track of a sequence. */
     record Samples(List<byte[]> data, int[] sync, byte[] config, int width, int height) {
-        static Samples of(byte[] file) {
+        static Samples of(byte[] file) throws IOException, InterruptedException {
             var data = new ArrayList<byte[]>();
             var sync = new ArrayList<Integer>();
             try (var demuxer = new Mp4Demuxer(MediaSource.of(file))) {
@@ -59,7 +60,7 @@ class AvifSequenceAlphaTest {
     }
 
     /** Encodes a libaom color sequence with a key frame every {@code interval} frames. */
-    static Samples color(int interval) {
+    static Samples color(int interval) throws IOException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=48x32:rate=10"), List.of("-frames:v", Integer.toString(FRAMES), "-pix_fmt", "yuv420p",
                 "-c:v", "libaom-av1", "-cpu-used", "8", "-g", Integer.toString(interval), "-keyint_min",
@@ -67,7 +68,7 @@ class AvifSequenceAlphaTest {
     }
 
     /** Encodes a libaom monochrome alpha sequence whose frame {@code i} is the flat level {@link #level(int)}. */
-    static Samples alpha(int interval) {
+    static Samples alpha(int interval) throws IOException, InterruptedException {
         return Samples.of(Fixtures.read(Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i",
                 "nullsrc=size=48x32:rate=10,geq=lum='20+N*16':cb=128:cr=128,format=gray"),
                 List.of("-frames:v", Integer.toString(FRAMES), "-pix_fmt", "gray", "-color_range", "pc",
@@ -121,7 +122,7 @@ class AvifSequenceAlphaTest {
                 "alpha " + mean + " of " + what + " is not the level of alpha sample " + sample);
     }
 
-    private static void assertPairedByIndex(byte[] file) {
+    private static void assertPairedByIndex(byte[] file) throws IOException, InterruptedException {
         try (var reader = AvifDecoder.openAnimation(MediaSource.of(file))) {
             for (var frame = 0; frame < FRAMES; frame++) {
                 var read = reader.read();
@@ -134,7 +135,7 @@ class AvifSequenceAlphaTest {
     @ParameterizedTest(name = "alpha samples of {0} ms")
     @ValueSource(ints = {40, 100, 230})
     @DisplayName("an alpha track timed unlike its color track pairs by index and seeks as it reads")
-    void timedUnlike(int alphaDelta) {
+    void timedUnlike(int alphaDelta) throws Exception {
         var color = color(3);
         var alpha = alpha(5);
         assertTrue(color.sync().length > 2 && alpha.sync().length > 1, "several sync samples");
@@ -145,7 +146,7 @@ class AvifSequenceAlphaTest {
 
     @Test
     @DisplayName("a color track presented after the start of a faster alpha track seeks back to the alpha track's start")
-    void delayedColor() {
+    void delayedColor() throws Exception {
         var color = color(3);
         var alpha = alpha(4);
         var builder = new HeifSequenceBuilder("avis", 1000, "avis", "msf1", "iso8", "mif1", "miaf");
@@ -164,7 +165,7 @@ class AvifSequenceAlphaTest {
 
     @Test
     @DisplayName("an alpha track of irregular sample durations pairs by index and seeks as it reads")
-    void irregular() {
+    void irregular() throws Exception {
         var color = color(4);
         var alpha = alpha(3);
         var durations = new int[FRAMES];
@@ -178,7 +179,7 @@ class AvifSequenceAlphaTest {
 
     @Test
     @DisplayName("seeks to every frame of an alpha track timed faster, from the last to the first")
-    void fasterAlphaSeeksEachFrame() {
+    void fasterAlphaSeeksEachFrame() throws IOException, InterruptedException {
         var color = color(3);
         var alpha = alpha(3);
         var file = sequence(color, alpha, constant(25));
@@ -194,7 +195,7 @@ class AvifSequenceAlphaTest {
 
     @Test
     @DisplayName("an alpha track with fewer samples than the color track fails the frame that has none")
-    void missingAlpha() {
+    void missingAlpha() throws IOException, InterruptedException {
         var color = color(4);
         var alpha = alpha(3);
         var shorter = new Samples(alpha.data().subList(0, 8), Arrays.stream(alpha.sync()).filter(i -> i < 8).toArray(),

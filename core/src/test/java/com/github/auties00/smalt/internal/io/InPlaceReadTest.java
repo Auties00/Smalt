@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,7 +72,8 @@ class InPlaceReadTest {
         return data;
     }
 
-    static List<String> replay(SourceReader reader, long seed, int operations, int size) {
+    static List<String> replay(SourceReader reader, long seed, int operations, int size) throws IOException,
+            InterruptedException {
         var random = new SplittableRandom(seed);
         var log = new ArrayList<String>();
         for (var step = 0; step < operations; step++) {
@@ -111,7 +113,7 @@ class InPlaceReadTest {
         @ParameterizedTest(name = "buffer {0}")
         @ValueSource(ints = {16, 100, 4096, 65536})
         @DisplayName("reads an array-backed source in place with the results of a copying reader")
-        void sameAsCopying(int bufferSize) {
+        void sameAsCopying(int bufferSize) throws IOException, InterruptedException {
             for (var seed = 0; seed < 40; seed++) {
                 var random = new SplittableRandom(seed);
                 var data = random(random, 1 + random.nextInt(40_000));
@@ -131,7 +133,7 @@ class InPlaceReadTest {
         @ParameterizedTest(name = "chunk {0}")
         @ValueSource(ints = {1, 7, 1000, Integer.MAX_VALUE})
         @DisplayName("returns the source bytes for every read, in memory and through a window")
-        void sameBytes(int chunk) {
+        void sameBytes(int chunk) throws IOException, InterruptedException {
             for (var seed = 0; seed < 30; seed++) {
                 var random = new SplittableRandom(seed);
                 var data = random(random, 1 + random.nextInt(200_000));
@@ -157,7 +159,7 @@ class InPlaceReadTest {
         @ParameterizedTest(name = "chunk {0}")
         @ValueSource(ints = {1, 1000, Integer.MAX_VALUE})
         @DisplayName("never fills its window past the limit and reads past the limit straight from the source")
-        void limit(int chunk) {
+        void limit(int chunk) throws IOException, InterruptedException {
             var data = random(new SplittableRandom(4), 300_000);
             var limit = 123_457;
             var reachedBeforeLimit = new long[1];
@@ -201,7 +203,7 @@ class InPlaceReadTest {
         @ParameterizedTest(name = "chunk {0}")
         @ValueSource(ints = {100, 65536})
         @DisplayName("reads the source strictly forward for probe-ahead, read-behind access")
-        void sequential(int chunk) {
+        void sequential(int chunk) throws IOException, InterruptedException {
             var data = random(new SplittableRandom(1), 1 << 20);
             var source = new PlainSource(data, chunk);
             var cache = new ReadAheadCache(source, 64 * 1024, 8191);

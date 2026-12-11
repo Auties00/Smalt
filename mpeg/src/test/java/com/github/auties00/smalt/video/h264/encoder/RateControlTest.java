@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RateControlTest {
     private static final int FPS = 30;
 
-    private static List<Packet> encode(H264Setup config, List<YuvPicture> pictures) {
+    private static List<Packet> encode(H264Setup config, List<YuvPicture> pictures) throws Exception {
         return EncoderHarness.encode(config, pictures).packets();
     }
 
@@ -56,7 +56,7 @@ class RateControlTest {
             "FASTEST, 300000, 3.0"
     })
     @DisplayName("average bitrate lands within 5% of the target over ten seconds and never underflows the buffer")
-    void averageBitrate(H264EncoderSpeed speed, int bitrate, double noise) {
+    void averageBitrate(H264EncoderSpeed speed, int bitrate, double noise) throws Exception {
         var pictures = EncoderHarness.sequence(320, 240, 10 * FPS, 11, noise);
         var config = H264Setup.of(320, 240, new Rational(FPS, 1), new Rational(1, FPS), H264Profile.MAIN, 0,
                 H264RateControl.AVERAGE_BITRATE, bitrate, 0, 0, 23, 2 * FPS, speed, ColorInfo.BT709_LIMITED, 1);
@@ -70,7 +70,7 @@ class RateControlTest {
 
     @Test
     @DisplayName("constant bitrate keeps every frame within the buffer and follows the target rate")
-    void constantBitrate() {
+    void constantBitrate() throws Exception {
         var pictures = EncoderHarness.sequence(320, 240, 10 * FPS, 5, 3.0);
         var config = H264Setup.realtime(320, 240, new Rational(FPS, 1), 250_000);
         var packets = new ArrayList<Packet>();
@@ -88,7 +88,7 @@ class RateControlTest {
 
     @Test
     @DisplayName("a buffer smaller than a normal intra frame forces the quantizer up instead of underflowing")
-    void tightBuffer() {
+    void tightBuffer() throws Exception {
         var pictures = EncoderHarness.sequence(320, 240, 60, 3, 6.0);
         var config = H264Setup.of(320, 240, new Rational(FPS, 1), new Rational(1, FPS), H264Profile.MAIN, 0,
                 H264RateControl.AVERAGE_BITRATE, 300_000, 300_000, 60_000, 23, 30, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
@@ -98,7 +98,7 @@ class RateControlTest {
 
     @Test
     @DisplayName("IDR frames appear exactly at the configured interval on continuous content")
-    void keyframeInterval() {
+    void keyframeInterval() throws Exception {
         var pictures = EncoderHarness.sequence(160, 128, 100, 9, 1.0);
         var config = H264Setup.of(160, 128, new Rational(FPS, 1), new Rational(1, FPS), H264Profile.HIGH, 0,
                 H264RateControl.CONSTANT_QUALITY, 0, 0, 0, 28, 25, H264EncoderSpeed.FAST, ColorInfo.BT709_LIMITED, 1);
@@ -110,7 +110,7 @@ class RateControlTest {
 
     @Test
     @DisplayName("a scene cut produces an IDR frame")
-    void sceneCut() {
+    void sceneCut() throws Exception {
         var pictures = new ArrayList<YuvPicture>();
         pictures.addAll(EncoderHarness.sequence(160, 128, 20, 1, 1.0));
         for (var i = 0; i < 20; i++) {

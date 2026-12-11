@@ -218,7 +218,7 @@ class OpusHeadTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"xiph-opus-correctness_gain_loud_speech.opus", "xiph-opus-correctness_gain_silent_output.opus"})
     @DisplayName("applies the output gain of real files: +50 dB and -70 dB, as libopus does")
-    void outputGain(String name) {
+    void outputGain(String name) throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var stream = OggOpusIO.read(com.github.auties00.smalt.testkit.Fixtures.read(file));
         var head = OpusHead.parse(stream.head(), MediaLimits.DEFAULT);
@@ -233,7 +233,7 @@ class OpusHeadTest {
 
     @org.junit.jupiter.api.Test
     @DisplayName("trims a real file's 65535-sample pre-skip and its end as libopus does, hiding the beeps")
-    void trimming() {
+    void trimming() throws Exception {
         var file = com.github.auties00.smalt.testkit.Conformance.vector("xiph-opus-correctness_trimming_nobeeps.opus");
         var head = OpusHead.parse(OggOpusIO.read(com.github.auties00.smalt.testkit.Fixtures.read(file)).head(),
                 MediaLimits.DEFAULT);
@@ -242,7 +242,7 @@ class OpusHeadTest {
         OpusDecoderDifferentialTest.assertMatchesLibopus(file, 0);
     }
 
-    private static double rms(OggOpusIO.Stream stream, Integer gain) {
+    private static double rms(OggOpusIO.Stream stream, Integer gain) throws Exception {
         var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1)
                 .codec(com.github.auties00.smalt.track.Codec.OPUS)
                 .timeBase(com.github.auties00.smalt.track.Rational.timeBaseOf(48000)).codecConfig(stream.head())

@@ -133,7 +133,7 @@ class Av1Dav1dDataTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("the MD5 of every output picture equals dav1d's")
-    void matchesDav1d(Stream5 stream) {
+    void matchesDav1d(Stream5 stream) throws IOException, InterruptedException {
         var file = Conformance.vector(stream.vector());
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.allLayers(true);
@@ -215,7 +215,8 @@ class Av1Dav1dDataTest {
      * configuration goes to the context), the length-delimited units of an Annex B stream, or the units of a
      * low-overhead OBU stream, each starting at a temporal delimiter.
      */
-    static List<byte[]> temporalUnits(Path file, boolean annexB, Av1Context context) {
+    static List<byte[]> temporalUnits(Path file, boolean annexB, Av1Context context) throws IOException,
+            InterruptedException {
         byte[] data;
         try {
             data = Files.readAllBytes(file);

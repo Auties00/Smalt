@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
 import com.github.auties00.smalt.internal.tiff.TiffInput;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -104,10 +105,12 @@ public final class ExifReader {
      *
      * @param tiff the EXIF block, starting with its byte-order mark
      * @return the parsed directories
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the block has no valid TIFF header or its IFD0 offset
      * lies outside the block
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ExifData parse(byte[] tiff) throws MediaException {
+    public static ExifData parse(byte[] tiff) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(tiff, "tiff");
         var header = header(tiff);
         if (header == null) {

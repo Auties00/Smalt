@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -85,7 +86,7 @@ class Av1AnnexBTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("encoded")
     @DisplayName("aomenc's Annex B streams decode to aomdec's output, also with frames in flight")
-    void aomenc(Vector vector) {
+    void aomenc(Vector vector) throws Exception {
         var data = vector.stream();
         List<Av1Streams.Unit> units;
         VideoTrack track;
@@ -116,7 +117,7 @@ class Av1AnnexBTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("libaom vectors rewritten in Annex B decode to their reference MD5")
-    void rewritten(String name) {
+    void rewritten(String name) throws Exception {
         var file = Av1Streams.vector("av1-" + name);
         var track = Av1Streams.track(file);
         var random = new SplittableRandom(name.hashCode());
@@ -133,7 +134,7 @@ class Av1AnnexBTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"av1-1-b8-22-svc-L2T2-2.ivf", "av1-1-b8-23-film_grain-50.ivf"})
     @DisplayName("the rewritten streams decode through ffmpeg's Annex B demuxer and dav1d to the same frames")
-    void againstDav1d(String name) throws IOException {
+    void againstDav1d(String name) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = Av1Streams.vector("av1-" + name);
         var random = new SplittableRandom(~name.hashCode());
@@ -154,7 +155,7 @@ class Av1AnnexBTest {
 
     @Test
     @DisplayName("an Annex B decoder rejects a low-overhead unit, then decodes the same unit in Annex B")
-    void formatsDoNotMix() {
+    void formatsDoNotMix() throws Exception {
         var file = Av1Streams.vector("av1-av1-1-b8-23-film_grain-50.ivf");
         var unit = Av1Streams.units(file).getFirst().data();
         var annexB = Av1Streams.toAnnexB(unit, new SplittableRandom(3));
@@ -170,8 +171,12 @@ class Av1AnnexBTest {
     @Nested
     @DisplayName("malformed units")
     class Malformed {
-        private final byte[] unit = Av1Streams.toAnnexB(Av1Streams.units(
-                Av1Streams.vector("av1-av1-1-b8-23-film_grain-50.ivf")).getFirst().data(), new SplittableRandom(9));
+        private final byte[] unit;
+
+        Malformed() throws Exception {
+            unit = Av1Streams.toAnnexB(Av1Streams.units(Av1Streams.vector("av1-av1-1-b8-23-film_grain-50.ivf"))
+                    .getFirst().data(), new SplittableRandom(9));
+        }
 
         @Test
         @DisplayName("every truncation fails as malformed, never with another exception")
@@ -214,7 +219,7 @@ class Av1AnnexBTest {
 
         @Test
         @DisplayName("an empty packet and an empty temporal unit decode to nothing")
-        void empty() {
+        void empty() throws Exception {
             try (var decoder = new Av1Decoder(Av1Streams.bareTrack(), Av1DecoderOptions.builder().annexB(true).build())) {
                 var frames = new ArrayList<VideoFrame>();
                 Codecs.decode(decoder, packet(new byte[]{0}), frames::add);
@@ -235,9 +240,10 @@ class Av1AnnexBTest {
         return new Packet(1, data, 0, 0, 1, true);
     }
 
-    private static List<String> md5s(VideoTrack track, List<Av1Streams.Unit> units, Av1DecoderOptions options) {
+    private static List<String> md5s(VideoTrack track, List<Av1Streams.Unit> units, Av1DecoderOptions options)
+            throws Exception {
         var md5 = new ArrayList<String>();
-        Consumer<VideoFrame> sink = frame -> md5.add(Av1Streams.md5(frame.picture()));
+        Throwing.Consumer<VideoFrame> sink = frame -> md5.add(Av1Streams.md5(frame.picture()));
         try (var decoder = new Av1Decoder(track, options)) {
             for (var unit : units) {
                 Codecs.decode(decoder, new Packet(1, unit.data(), unit.pts(), unit.pts(), 1, false), sink);
@@ -248,9 +254,9 @@ class Av1AnnexBTest {
     }
 
     private static byte[] decode(VideoTrack track, List<Av1Streams.Unit> units, Av1DecoderOptions options,
-                                 int[] frames) {
+                                 int[] frames) throws Exception {
         var out = new ByteArrayOutputStream();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             frames[0]++;
             Picture picture = frame.picture();
             out.writeBytes(Av1Streams.raw(picture, false));

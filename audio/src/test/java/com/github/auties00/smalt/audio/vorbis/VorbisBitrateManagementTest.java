@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.vorbis;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -145,7 +146,7 @@ class VorbisBitrateManagementTest {
         })
         @DisplayName("produces libvorbis's managed packets byte for byte")
         void matchesLibvorbis(String name, String shape, int channels, int rate, int length, long seed, String spec,
-                              String digest) {
+                              String digest) throws Exception {
             var encoder = new VorbisEncoder(options(rate, channels, spec));
             var packets = VorbisEncoding.encode(encoder, signal(shape, channels, rate, length, seed), 1);
             assertEquals(digest, VorbisEncoding.digest(encoder.codecConfig().orElseThrow(), packets));
@@ -165,7 +166,7 @@ class VorbisBitrateManagementTest {
                 "NOISE, 2, 32000, 320000, 26, q=2 max=56000 res=20000 bias=0",
         })
         @DisplayName("no run of packets exceeds the maximum by more than the reservoir")
-        void maximum(String shape, int channels, int rate, int length, long seed, String spec) {
+        void maximum(String shape, int channels, int rate, int length, long seed, String spec) throws Exception {
             var options = options(rate, channels, spec);
             var input = signal(shape, channels, rate, length, seed);
             var encoder = new VorbisEncoder(options);
@@ -194,7 +195,7 @@ class VorbisBitrateManagementTest {
                 "TRANSIENTS, 1, 16000, 160000, 35, nom=32000 min=24000 max=40000 res=16000",
         })
         @DisplayName("no run of packets falls short of the minimum by more than the reservoir")
-        void minimum(String shape, int channels, int rate, int length, long seed, String spec) {
+        void minimum(String shape, int channels, int rate, int length, long seed, String spec) throws Exception {
             var options = options(rate, channels, spec);
             var input = signal(shape, channels, rate, length, seed);
             var encoder = new VorbisEncoder(options);
@@ -215,7 +216,7 @@ class VorbisBitrateManagementTest {
 
         @Test
         @DisplayName("the automatic reservoir is two seconds at the average bitrate")
-        void automaticReservoir() {
+        void automaticReservoir() throws Exception {
             var options = VorbisEncoderOptions.ofAverageBitrate(96_000).toBuilder().maximumBitrate(100_000).build();
             var input = signal("TRANSIENTS", 2, 44100, 441000, 36);
             var encoder = new VorbisEncoder(options);
@@ -228,7 +229,7 @@ class VorbisBitrateManagementTest {
         @ParameterizedTest(name = "{0} kbit/s")
         @CsvSource({"64", "96", "160"})
         @DisplayName("an average bitrate holds over a long stream, whatever the content's own rate")
-        void average(int kbps) {
+        void average(int kbps) throws Exception {
             var seconds = 12;
             var input = signal("MUSIC", 2, 44100, 44100 * seconds, 37);
             var bits = VorbisEncoding.encode(VorbisEncoderOptions.ofAverageBitrate(kbps * 1000), input).stream()
@@ -273,7 +274,7 @@ class VorbisBitrateManagementTest {
         @CsvSource({"q=4 max=48000 res=8000", "q=0 min=200000 res=8000", "avg=96000 min=80000 max=112000",
                 "q=-1 max=32000 res=2000"})
         @DisplayName("truncated and padded packets decode to the exact length with Smalt and libvorbis alike")
-        void decodes(String spec) {
+        void decodes(String spec) throws Exception {
             var options = options(44100, 2, spec);
             var length = 44100 * 3 + 55;
             var input = signal("MUSIC", 2, 44100, length, 41);
@@ -302,7 +303,7 @@ class VorbisBitrateManagementTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"q=0 max=1000 res=2000", "q=0 max=100 res=2000"})
         @DisplayName("a maximum below one byte per short block keeps every packet decodable and the stream small")
-        void starvedMaximum(String spec) {
+        void starvedMaximum(String spec) throws Exception {
             var options = options(44100, 2, spec);
             var length = 44100 * 4 + 17;
             var input = signal("TRANSIENTS", 2, 44100, length, 45);
@@ -333,7 +334,7 @@ class VorbisBitrateManagementTest {
 
         @Test
         @DisplayName("a tight maximum truncates packets, a high minimum pads them with zero bytes")
-        void truncatesAndPads() {
+        void truncatesAndPads() throws Exception {
             var input = signal("MUSIC", 2, 44100, 44100 * 3, 42);
             var free = VorbisEncoding.encode(VorbisEncoderOptions.ofQuality(4), input);
             var tight = VorbisEncoding.encode(options(44100, 2, "q=4 max=24000 res=2000"), input);
@@ -351,7 +352,7 @@ class VorbisBitrateManagementTest {
     class Contract {
         @Test
         @DisplayName("produces the same managed packets whatever the input chunking")
-        void deterministic() {
+        void deterministic() throws Exception {
             var options = options(44100, 2, "avg=112000 min=64000 max=160000");
             var input = signal("TRANSIENTS", 2, 44100, 44100 * 2, 43);
             var reference = VorbisEncoding.encode(new VorbisEncoder(options), input, 44100 * 2);
@@ -367,7 +368,7 @@ class VorbisBitrateManagementTest {
 
         @Test
         @DisplayName("limits that never bind keep the timing and the quality of the unmanaged stream")
-        void looseLimits() {
+        void looseLimits() throws Exception {
             var length = 44100 * 2;
             var input = signal("MUSIC", 2, 44100, length, 44);
             var unmanagedEncoder = new VorbisEncoder(VorbisEncoderOptions.ofQuality(5));

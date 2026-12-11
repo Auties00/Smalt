@@ -124,11 +124,11 @@ class MatroskaDemuxerTest {
         return cases;
     }
 
-    static ContainerProbe.Demuxed demux(Path file) {
+    static ContainerProbe.Demuxed demux(Path file) throws Exception {
         return ContainerProbe.demux(file, source -> new MatroskaDemuxer(source));
     }
 
-    static ContainerProbe.Demuxed demux(byte[] data) {
+    static ContainerProbe.Demuxed demux(byte[] data) throws IOException, InterruptedException {
         try (var source = MediaSource.of(data); var demuxer = new MatroskaDemuxer(source)) {
             return ContainerProbe.demuxAll(demuxer);
         }
@@ -150,7 +150,7 @@ class MatroskaDemuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches ffprobe packet by packet")
-    void matchesFfprobe(Case fixture) {
+    void matchesFfprobe(Case fixture) throws Exception {
         var file = fixture.file().get();
         var probe = ContainerProbe.probe(file);
         var ours = demux(file);
@@ -185,7 +185,7 @@ class MatroskaDemuxerTest {
     class Headers {
         @Test
         @DisplayName("reports tags, title, duration and the doc type")
-        void metadata() {
+        void metadata() throws Exception {
             var file = cases().stream().filter(item -> item.name().equals("tags + subtitles")).findFirst().orElseThrow().file().get();
             var ours = demux(file);
             assertEquals("Matroska title", ours.metadata().get("title"));
@@ -200,7 +200,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("maps color and frame rate")
-        void video() {
+        void video() throws Exception {
             var file = Fixtures.ffmpeg("mkv", MatroskaDemuxerTest.video(0.4), List.of("-c:v", "libx264", "-color_range", "pc",
                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"));
             var track = assertInstanceOf(VideoTrack.class, demux(file).tracks().getFirst());
@@ -235,7 +235,7 @@ class MatroskaDemuxerTest {
     class Bounds {
         @Test
         @DisplayName("honors a custom TimestampScale")
-        void timestampScale() {
+        void timestampScale() throws IOException, InterruptedException {
             var data = file("matroska", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 100_000),
                             floating(EbmlIds.DURATION, 20_000), string(EbmlIds.TITLE, "scaled")),
                     pcmTrack(1, 0),
@@ -254,7 +254,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("bounds header elements by the allocation limit and nested tags by depth")
-        void limits() {
+        void limits() throws IOException, InterruptedException {
             var small = MediaLimits.builder().maxDimension(4096).maxPixels(1 << 20).maxFrames(1000).maxChannels(8)
                     .maxBytes(1024).build();
             var bigTracks = file("matroska", false, pcmTrack(1, 0, binary(EbmlIds.CODEC_PRIVATE, new byte[4000])));
@@ -276,7 +276,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("synthesizes an AudioSpecificConfig for legacy AAC identifiers")
-        void legacyAac() {
+        void legacyAac() throws IOException, InterruptedException {
             var cases = List.of(
                     new Object[]{"A_AAC/MPEG4/LC", 48000.0, 0.0, 2, new byte[]{0x11, (byte) 0x90}},
                     new Object[]{"A_AAC/MPEG2/MAIN", 44100.0, 0.0, 1, new byte[]{0x0A, 0x08}},
@@ -298,7 +298,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("marks blocks with a ReferenceBlock as non-key")
-        void referenceBlock() {
+        void referenceBlock() throws IOException, InterruptedException {
             var data = file("matroska", false, pcmTrack(1, 0),
                     master(EbmlIds.CLUSTER, uint(EbmlIds.TIMESTAMP, 0),
                             master(EbmlIds.BLOCK_GROUP, binary(EbmlIds.BLOCK, block(1, 0, 0, new byte[]{1}))),
@@ -311,7 +311,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("skips blocks of undeclared tracks and unknown elements")
-        void unknownTracks() {
+        void unknownTracks() throws IOException, InterruptedException {
             var data = file("matroska", false, pcmTrack(1, 0),
                     master(EbmlIds.CLUSTER, uint(EbmlIds.TIMESTAMP, 0), binary(0x4ABC, new byte[]{1, 2, 3}),
                             binary(EbmlIds.SIMPLE_BLOCK, block(9, 0, 0x80, new byte[4])),
@@ -341,7 +341,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("reads the ALACSpecificConfig of every magic cookie layout")
-        void alacCookies() {
+        void alacCookies() throws IOException, InterruptedException {
             var config = alacConfig();
             var versioned = new byte[28];
             System.arraycopy(config, 0, versioned, 4, 24);
@@ -370,7 +370,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("reports the ISO 639-2 bibliographic code of a LanguageBCP47 over Language")
-        void languageBcp47() {
+        void languageBcp47() throws IOException, InterruptedException {
             for (var item : List.of(new String[]{"fr-CA", "fre"}, new String[]{"de", "ger"}, new String[]{"ja-JP", "jpn"},
                     new String[]{"und", null}, new String[]{"zxx-Latn", "zxx"})) {
                 var data = file("matroska", false, pcmTrack(1, 0, string(EbmlIds.LANGUAGE, "eng"),
@@ -383,7 +383,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("keeps a disabled track but lists it after the enabled ones")
-        void disabledTrack() {
+        void disabledTrack() throws IOException, InterruptedException {
             var data = file("matroska", false, master(EbmlIds.TRACKS,
                     master(EbmlIds.TRACK_ENTRY, uint(EbmlIds.TRACK_NUMBER, 1), uint(EbmlIds.TRACK_TYPE, 2),
                             uint(EbmlIds.FLAG_ENABLED, 0), string(EbmlIds.CODEC_ID, "A_PCM/INT/LIT"),
@@ -396,7 +396,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("treats tags whose unique identifiers are zero as global")
-        void zeroUidTags() {
+        void zeroUidTags() throws IOException, InterruptedException {
             var tag = master(EbmlIds.TAG, master(EbmlIds.TARGETS, uint(EbmlIds.TAG_TRACK_UID, 0)),
                     master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "ARTIST"), string(EbmlIds.TAG_STRING, "All")));
             var trackTag = master(EbmlIds.TAG, master(EbmlIds.TARGETS, uint(EbmlIds.TAG_TRACK_UID, 1)),
@@ -455,7 +455,7 @@ class MatroskaDemuxerTest {
                             binary(EbmlIds.SIMPLE_BLOCK, block(1, 100, 0x80, frames(64).getFirst()))));
         }
 
-        void assertLaced(String name, byte[] data, List<byte[]> frames) {
+        void assertLaced(String name, byte[] data, List<byte[]> frames) throws IOException, InterruptedException {
             var ours = demux(data);
             var packets = ours.order();
             assertEquals(frames.size() + 1, packets.size());
@@ -472,28 +472,28 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("splits Xiph lacing with sizes above 255")
-        void xiph() {
+        void xiph() throws IOException, InterruptedException {
             var frames = frames(320, 600, 17, 255, 510);
             assertLaced("xiph", laced(0x02, EbmlWriter.xiphLace(frames), 20_000_000), frames);
         }
 
         @Test
         @DisplayName("splits EBML lacing with signed size differences")
-        void ebml() {
+        void ebml() throws IOException, InterruptedException {
             var frames = frames(320, 200, 2000, 1, 160, 90);
             assertLaced("ebml", laced(0x06, EbmlWriter.ebmlLace(frames), 20_000_000), frames);
         }
 
         @Test
         @DisplayName("splits fixed-size lacing")
-        void fixed() {
+        void fixed() throws IOException, InterruptedException {
             var frames = frames(160, 160, 160, 160);
             assertLaced("fixed", laced(0x04, EbmlWriter.fixedLace(frames), 20_000_000), frames);
         }
 
         @Test
         @DisplayName("divides the block duration among laced frames without a default duration")
-        void blockDuration() {
+        void blockDuration() throws IOException, InterruptedException {
             var frames = frames(100, 100, 100, 100);
             var data = file("matroska", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 1_000_000)),
                     pcmTrack(1, 0),
@@ -507,7 +507,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("skips blocks whose lacing does not fit")
-        void invalid() {
+        void invalid() throws IOException, InterruptedException {
             var data = file("matroska", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 1_000_000)),
                     pcmTrack(1, 20_000_000),
                     master(EbmlIds.CLUSTER, uint(EbmlIds.TIMESTAMP, 0),
@@ -544,7 +544,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("restores header-stripped frames")
-        void headerStripping() {
+        void headerStripping() throws IOException, InterruptedException {
             var frames = mp3Frames();
             assertTrue(frames.size() > 5);
             var stripped = Arrays.copyOf(frames.getFirst(), 2);
@@ -576,7 +576,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("inflates zlib-compressed frames")
-        void zlib() {
+        void zlib() throws IOException, InterruptedException {
             var frames = frames(320, 320, 640, 100);
             var blocks = new ArrayList<EbmlWriter.Node>();
             blocks.add(uint(EbmlIds.TIMESTAMP, 0));
@@ -607,7 +607,7 @@ class MatroskaDemuxerTest {
          * algorithm, and checks the demuxed frames against the SHA-256 of their content and against ffprobe, which
          * reads bzlib and LZO1X tracks with decoders of its own.
          */
-        void compressedFrames(String format, String extension, int algorithm) {
+        void compressedFrames(String format, String extension, int algorithm) throws Exception {
             var vectors = CompressVectors.of(format).stream().filter(vector -> vector.name().startsWith("frame-"))
                     .toList();
             assertEquals(15, vectors.size());
@@ -636,20 +636,20 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("decompresses bzlib-compressed frames (ContentCompAlgo 1) as ffprobe does")
-        void bzlib() {
+        void bzlib() throws Exception {
             compressedFrames("bzip2", ".bz2", 1);
         }
 
         @Test
         @DisplayName("decompresses LZO1X-compressed frames (ContentCompAlgo 2) as ffprobe does")
-        void lzo() {
+        void lzo() throws Exception {
             compressedFrames("lzo", ".lzo", 2);
         }
 
         @ParameterizedTest(name = "ContentCompAlgo {0}")
         @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2})
         @DisplayName("decompresses codec private data compressed with zlib, bzlib or LZO1X as ffprobe does")
-        void codecPrivate(int algorithm) {
+        void codecPrivate(int algorithm) throws IOException, InterruptedException {
             var head = new byte[]{'O', 'p', 'u', 's', 'H', 'e', 'a', 'd', 1, 1, 0x38, 0x01, (byte) 0x80, (byte) 0xBB, 0, 0, 0,
                     0, 0};
             var compressed = switch (algorithm) {
@@ -715,7 +715,7 @@ class MatroskaDemuxerTest {
 
     @Test
     @DisplayName("trims a DiscardPadding that is not a whole number of milliseconds to the exact sample")
-    void discardPadding() {
+    void discardPadding() throws IOException, InterruptedException {
         // TOC 0xF8: CELT fullband 20 ms, one frame, so 960 samples at 48 kHz
         var frame = new byte[]{(byte) 0xF8, 0x01, 0x02};
         var head = new byte[]{'O', 'p', 'u', 's', 'H', 'e', 'a', 'd', 1, 1, 0x38, 0x01, (byte) 0x80, (byte) 0xBB, 0, 0, 0, 0, 0};
@@ -737,7 +737,7 @@ class MatroskaDemuxerTest {
 
     @Test
     @DisplayName("reports block flags, block additions and a leading DiscardPadding as packet side data")
-    void sideData() {
+    void sideData() throws IOException, InterruptedException {
         // TOC 0xF8: CELT fullband 20 ms, one frame, so 960 samples at 48 kHz
         var frame = new byte[]{(byte) 0xF8, 0x01, 0x02};
         var head = new byte[]{'O', 'p', 'u', 's', 'H', 'e', 'a', 'd', 1, 1, 0x38, 0x01, (byte) 0x80, (byte) 0xBB, 0, 0, 0, 0, 0};
@@ -771,7 +771,7 @@ class MatroskaDemuxerTest {
 
     @Test
     @DisplayName("reads the chroma siting and HDR metadata of a Color element")
-    void color() {
+    void color() throws IOException, InterruptedException {
         var colorElement = master(EbmlIds.COLOR, uint(EbmlIds.MATRIX_COEFFICIENTS, 9), uint(EbmlIds.RANGE, 1),
                 uint(EbmlIds.TRANSFER_CHARACTERISTICS, 16), uint(EbmlIds.PRIMARIES, 9),
                 uint(EbmlIds.CHROMA_SITING_HORZ, 1), uint(EbmlIds.CHROMA_SITING_VERT, 1),
@@ -803,7 +803,7 @@ class MatroskaDemuxerTest {
 
     @Test
     @DisplayName("remuxes audio whose timestamps jitter and step backwards into exact frame steps")
-    void remuxRepair() {
+    void remuxRepair() throws IOException, InterruptedException {
         var frames = Encodings.mp3Frames();
         var blocks = new ArrayList<EbmlWriter.Node>();
         blocks.add(uint(EbmlIds.TIMESTAMP, 0));
@@ -871,7 +871,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("reads unknown-size segments and clusters like the original")
-        void unknownSizes() {
+        void unknownSizes() throws Exception {
             var original = Fixtures.ffmpeg("webm", both(1.5), List.of("-c:v", "libvpx-vp9", "-b:v", "200k", "-deadline", "realtime",
                     "-c:a", "libopus", "-cluster_time_limit", "300"));
             var rewritten = liveRewrite(Fixtures.read(original));
@@ -892,7 +892,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("resynchronizes at the next cluster after damage")
-        void resync() {
+        void resync() throws IOException, InterruptedException {
             var original = Fixtures.read(h264Aac("mkv", false));
             var expected = demux(original).order();
             var damaged = original.clone();
@@ -924,7 +924,7 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("ends a truncated file with Malformed after the complete blocks")
-        void truncated() {
+        void truncated() throws IOException, InterruptedException {
             var original = Fixtures.read(h264Aac("mkv", false));
             var cut = Arrays.copyOf(original, original.length * 2 / 3);
             try (var source = MediaSource.of(cut); var demuxer = new MatroskaDemuxer(source)) {
@@ -950,7 +950,7 @@ class MatroskaDemuxerTest {
                 "fate-mkv-flac_channel_layouts.mka"})
         @DisplayName("match ffprobe packet by packet: LZO, zlib and header stripping, Xiph lacing, CodecDelay, Tracks "
                 + "found through a second SeekHead")
-        void matchesFfprobe(String name) {
+        void matchesFfprobe(String name) throws Exception {
             // block timestamps are in milliseconds: a sample time rescaled to them rounds within one
             ThirdPartyDemux.assertMatchesFfprobe(name, source -> new MatroskaDemuxer(source),
                     ThirdPartyDemux.Options.DEFAULT.ptsTolerance(1));
@@ -958,14 +958,14 @@ class MatroskaDemuxerTest {
 
         @Test
         @DisplayName("reads a cut file up to the cut")
-        void cut() {
+        void cut() throws Exception {
             ThirdPartyDemux.assertMatchesFfprobe("fate-mkv-1242-small.mkv", source -> new MatroskaDemuxer(source),
                     ThirdPartyDemux.Options.DEFAULT.ptsTolerance(1).cutShort());
         }
 
         @Test
         @DisplayName("decompresses bzip2 ProRes frames to the frames of the uncompressed track")
-        void bzip2() {
+        void bzip2() throws Exception {
             var file = Conformance.vector("fate-mkv-prores_bz2.mkv");
             var ours = ContainerProbe.demux(file, source -> new MatroskaDemuxer(source));
             var probe = ContainerProbe.probe(file);

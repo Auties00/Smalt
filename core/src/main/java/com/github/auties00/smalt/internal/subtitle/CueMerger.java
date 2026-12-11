@@ -3,7 +3,7 @@ package com.github.auties00.smalt.internal.subtitle;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 
 import java.util.ArrayDeque;
-import java.util.function.Consumer;
+import java.io.IOException;
 
 /**
  * Joins consecutive cues that show the same thing back to back.
@@ -21,6 +21,21 @@ import java.util.function.Consumer;
  */
 public final class CueMerger {
     /**
+     * Receives the merged cues.
+     */
+    @FunctionalInterface
+    public interface Output {
+        /**
+         * Receives a cue.
+         *
+         * @param cue the cue
+         * @throws IOException if writing the cue fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         */
+        void accept(SubtitleCue cue) throws IOException, InterruptedException;
+    }
+
+    /**
      * The most cues held back when joining across other cues.
      */
     private static final int MAX_PENDING = 64;
@@ -28,7 +43,7 @@ public final class CueMerger {
     /**
      * The receiver of the joined cues.
      */
-    private final Consumer<SubtitleCue> output;
+    private final Output output;
 
     /**
      * Whether a cue may join a cue that is not the one just before it.
@@ -45,7 +60,7 @@ public final class CueMerger {
      *
      * @param output the receiver of the joined cues
      */
-    public CueMerger(Consumer<SubtitleCue> output) {
+    public CueMerger(Output output) {
         this(output, false);
     }
 
@@ -55,7 +70,7 @@ public final class CueMerger {
      * @param output the receiver of the joined cues
      * @param several whether a cue may join a held-back cue other than the one just before it
      */
-    public CueMerger(Consumer<SubtitleCue> output, boolean several) {
+    public CueMerger(Output output, boolean several) {
         this.output = output;
         this.several = several;
     }
@@ -64,8 +79,10 @@ public final class CueMerger {
      * Adds the next cue, of a known duration, passing on the held-back cues that can no longer be joined.
      *
      * @param cue the cue, in start order
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(SubtitleCue cue) {
+    public void offer(SubtitleCue cue) throws IOException, InterruptedException {
         offer(cue, false);
     }
 
@@ -74,8 +91,10 @@ public final class CueMerger {
      *
      * @param cue the cue, in start order
      * @param open whether the cue's duration is unknown, so that it ends where the next cue starts
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(SubtitleCue cue, boolean open) {
+    public void offer(SubtitleCue cue, boolean open) throws IOException, InterruptedException {
         var next = new Held(cue, open && cue.durationMicros() == 0);
         if (pending.isEmpty()) {
             pending.addLast(next);
@@ -126,8 +145,10 @@ public final class CueMerger {
 
     /**
      * Passes on the cues held back.
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         while (!pending.isEmpty()) {
             output.accept(pending.pollFirst().cue());
         }

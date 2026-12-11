@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,10 +83,12 @@ final class JxlFile implements ImageFile {
      *
      * @param source the JPEG XL file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed     if the container or the header is corrupt
      * @throws MediaException.LimitExceeded if the file exceeds the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    JxlFile(MediaSource source, MediaLimits limits) {
+    JxlFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();

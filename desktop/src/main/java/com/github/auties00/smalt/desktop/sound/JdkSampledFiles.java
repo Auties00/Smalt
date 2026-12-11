@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import javax.sound.sampled.AudioFileFormat;
 
 /**
@@ -60,7 +62,7 @@ final class JdkSampledFiles {
      * @return {@code true} for the WAVE and AIFF files the class documents as read by the JDK, and
      * {@code false} for every other file, including those of other containers
      */
-    static boolean readsNatively(MediaSource source, ContainerFormat container) {
+    static boolean readsNatively(MediaSource source, ContainerFormat container) throws IOException {
         return switch (container) {
             case WAV -> readsWave(source);
             case AIFF -> readsAiff(source);
@@ -74,7 +76,7 @@ final class JdkSampledFiles {
      * @param source the file
      * @return {@link AudioFileFormat.Type#AIFC} or {@link AudioFileFormat.Type#AIFF}
      */
-    static AudioFileFormat.Type aiffType(MediaSource source) {
+    static AudioFileFormat.Type aiffType(MediaSource source) throws IOException {
         var header = new byte[12];
         return read(source, 0, header) && tag(header, 8, "AIFC") ? AudioFileFormat.Type.AIFC
                 : AudioFileFormat.Type.AIFF;
@@ -86,7 +88,7 @@ final class JdkSampledFiles {
      * @param source the file
      * @return whether its {@code fmt } chunk names a coding the JDK reads
      */
-    private static boolean readsWave(MediaSource source) {
+    private static boolean readsWave(MediaSource source) throws IOException {
         var header = new byte[12];
         if (!read(source, 0, header) || !tag(header, 0, "RIFF") || !tag(header, 8, "WAVE")) {
             return false;
@@ -130,7 +132,7 @@ final class JdkSampledFiles {
      * @return {@code true} for an AIFF file of up to 32-bit samples, or an AIFF-C file whose {@code COMM}
      * chunk names the compression type {@code NONE} or {@code ulaw}
      */
-    private static boolean readsAiff(MediaSource source) {
+    private static boolean readsAiff(MediaSource source) throws IOException {
         var header = new byte[12];
         if (!read(source, 0, header) || !tag(header, 0, "FORM")) {
             return false;
@@ -167,16 +169,20 @@ final class JdkSampledFiles {
      * @param target receives the bytes
      * @return {@code true} when every byte was read
      */
-    private static boolean read(MediaSource source, long position, byte[] target) {
-        var done = 0;
-        while (done < target.length) {
-            var read = source.read(position + done, target, done, target.length - done);
-            if (read <= 0) {
-                return false;
+    private static boolean read(MediaSource source, long position, byte[] target) throws IOException {
+        try {
+            var done = 0;
+            while (done < target.length) {
+                var read = source.read(position + done, target, done, target.length - done);
+                if (read <= 0) {
+                    return false;
+                }
+                done += read;
             }
-            done += read;
+            return true;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return true;
     }
 
     /**

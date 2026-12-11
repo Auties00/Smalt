@@ -24,6 +24,7 @@ import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -108,14 +109,15 @@ public final class TiffPages implements PageReader {
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the description
      * @throws IndexOutOfBoundsException if {@code index} is out of range
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the directory has a tag of an invalid type
      * @throws MediaException.LimitExceeded if a tag's values exceed the byte limit, or reading
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TiffPage page(int index) throws MediaException {
+    public TiffPage page(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pages.length);
         if (pages[index] == null) {
-            pages[index] = Guards.malformed("TIFF file", () -> TiffPage.of(index, file.pages().get(index)));
+            pages[index] = Guards.reading("TIFF file", () -> TiffPage.of(index, file.pages().get(index)));
         }
         return pages[index];
     }
@@ -130,14 +132,15 @@ public final class TiffPages implements PageReader {
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the entries, unmodifiable
      * @throws IndexOutOfBoundsException if {@code index} is out of range
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the values of an entry lie outside the file
      * @throws MediaException.LimitExceeded if the values of an entry exceed the byte limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public List<TiffTag> tags(int index) throws MediaException {
+    public List<TiffTag> tags(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pages.length);
         var directory = file.pages().get(index);
-        return Guards.malformed("TIFF file", () -> {
+        return Guards.reading("TIFF file", () -> {
             var tags = new ArrayList<TiffTag>(directory.count());
             for (var i = 0; i < directory.count(); i++) {
                 var type = TiffTag.Type.find(directory.type(i));
@@ -155,9 +158,11 @@ public final class TiffPages implements PageReader {
      * <p>{@link ImageInfo#hasAlpha()} follows {@link TiffPage#hasAlpha()}, and is also {@code true}
      * when a transparency mask the decoder supports applies to the page (see {@link #read(int)});
      * {@link ImageInfo#animated()} is always {@code false}: TIFF pages are not frames.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public ImageInfo probe(int index) throws MediaException {
+    public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
         var page = page(index);
         if (page.width() <= 0 || page.height() <= 0) {
             throw new MediaException.Malformed("the TIFF page has no valid size");
@@ -214,19 +219,20 @@ public final class TiffPages implements PageReader {
      *
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the decoded page
-     * @throws IndexOutOfBoundsException    if {@code index} is out of range
      * @throws IllegalArgumentException     if the region of the options does not lie inside the page
+     * @throws IndexOutOfBoundsException    if {@code index} is out of range
+     * @throws IOException            if reading the source fails
      * @throws MediaException.Malformed     if the page is corrupt
      * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks, or if a separated
      *                                      page of an ink set other than CMYK has no embedded ICC profile
      *                                      with one channel per ink that converts to sRGB
      * @throws MediaException.LimitExceeded if the page exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public DecodedImage read(int index) throws MediaException {
+    public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pages.length);
-        return Guards.malformed("TIFF file", () -> decode(index));
+        return Guards.reading("TIFF file", () -> decode(index));
     }
 
     /**
@@ -236,7 +242,7 @@ public final class TiffPages implements PageReader {
      * @param index the page index
      * @return the decoded image
      */
-    private DecodedImage decode(int index) {
+    private DecodedImage decode(int index) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var directory = file.pages().get(index);
             var full = pageDecoder(directory);
@@ -297,7 +303,8 @@ public final class TiffPages implements PageReader {
      * @param height the height of the page or level decoded
      * @return the masked image, or {@code image} itself when no decodable mask applies
      */
-    private DecodedImage masked(int index, DecodedImage image, Region area, int width, int height) {
+    private DecodedImage masked(int index, DecodedImage image, Region area, int width, int height) throws IOException,
+            InterruptedException {
         var mask = maskOf(index);
         if (mask == null) {
             return image;
@@ -327,7 +334,7 @@ public final class TiffPages implements PageReader {
      * @param index the page index
      * @return {@code true} when the page has a mask whose layout decodes
      */
-    private boolean hasMask(int index) {
+    private boolean hasMask(int index) throws IOException, InterruptedException {
         var mask = maskOf(index);
         if (mask == null) {
             return false;
@@ -349,7 +356,7 @@ public final class TiffPages implements PageReader {
      * @return the directory of the mask, or {@code null} when the page is a mask, is reduced-resolution
      * or has none
      */
-    private TiffDirectory maskOf(int index) {
+    private TiffDirectory maskOf(int index) throws IOException, InterruptedException {
         var directory = file.pages().get(index);
         if (photometric(directory) == MASK_PHOTOMETRIC || (subfileType(directory) & REDUCED_RESOLUTION) != 0) {
             return null;
@@ -391,7 +398,7 @@ public final class TiffPages implements PageReader {
      * @param directory the directory whose tag is read
      * @return the value, {@code -1} when absent or unreadable
      */
-    private static long photometric(TiffDirectory directory) {
+    private static long photometric(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return directory.longValue(TiffTags.PHOTOMETRIC, -1);
         } catch (MediaException.Malformed ignored) {
@@ -405,7 +412,7 @@ public final class TiffPages implements PageReader {
      * @param directory the directory whose tags are read
      * @return {@code true} for {@code InkSet} 2 (or any value other than 1)
      */
-    private static boolean namedInks(TiffDirectory directory) {
+    private static boolean namedInks(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return photometric(directory) == SEPARATED_PHOTOMETRIC && directory.longValue(TiffTags.INK_SET, 1) != 1;
         } catch (MediaException.Malformed ignored) {
@@ -422,7 +429,7 @@ public final class TiffPages implements PageReader {
      * @param directory the page directory
      * @return the packet bytes, or {@code null} when the page has none
      */
-    private static byte[] xmp(TiffDirectory directory) {
+    private static byte[] xmp(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             var packet = directory.bytes(TiffTags.XMP);
             return packet != null && packet.length > 0 ? packet : null;
@@ -443,7 +450,8 @@ public final class TiffPages implements PageReader {
      * @return the decoded image
      */
     private DecodedImage image(TiffDirectory directory, TiffPageDecoder decoder, TiffPageDecoder page,
-                               Optional<byte[]> icc, Optional<byte[]> exif, Region area) {
+                               Optional<byte[]> icc, Optional<byte[]> exif, Region area) throws IOException,
+            InterruptedException {
         var orientation = page.orientation();
         var left = area.x();
         var top = area.y();
@@ -490,7 +498,7 @@ public final class TiffPages implements PageReader {
      * @param directory the image file directory to decode
      * @return the decoder
      */
-    private TiffPageDecoder pageDecoder(TiffDirectory directory) {
+    private TiffPageDecoder pageDecoder(TiffDirectory directory) throws IOException, InterruptedException {
         return keepsChannels() || namedInks(directory) ? TiffPageDecoder.ofChannels(directory)
                 : TiffPageDecoder.of(directory);
     }
@@ -552,7 +560,8 @@ public final class TiffPages implements PageReader {
      * @return the opaque sRGB picture of the rectangle, or {@code null} when there is no usable CMYK profile or
      * the image has alpha
      */
-    private static RgbaPicture cmykToSrgb(TiffDirectory directory, Optional<byte[]> icc, Region area) {
+    private static RgbaPicture cmykToSrgb(TiffDirectory directory, Optional<byte[]> icc, Region area)
+            throws IOException, InterruptedException {
         if (icc.isEmpty()) {
             return null;
         }
@@ -597,7 +606,7 @@ public final class TiffPages implements PageReader {
      * @param height the page height
      * @return the levels; damaged sub-directories are skipped
      */
-    private List<Level> levels(int index, int width, int height) {
+    private List<Level> levels(int index, int width, int height) throws IOException, InterruptedException {
         var candidates = new ArrayList<TiffDirectory>();
         var directory = file.pages().get(index);
         long[] subDirectories;
@@ -661,7 +670,7 @@ public final class TiffPages implements PageReader {
      * @param directory the directory whose type is read
      * @return the value, {@code 0} when absent or unreadable
      */
-    private static long subfileType(TiffDirectory directory) {
+    private static long subfileType(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             return directory.longValue(TiffTags.NEW_SUBFILE_TYPE, 0);
         } catch (MediaException.Malformed ignored) {

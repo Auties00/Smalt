@@ -19,6 +19,7 @@ import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -105,7 +106,7 @@ class ScaleContainersTest {
     }
 
     /** Muxes {@code count} PCM packets of one second each, marked, into a sparse file. */
-    private static SparseMedia largePcm(Function<MediaSink, Muxer> factory, int count) {
+    private static SparseMedia largePcm(Throwing.Function<MediaSink, Muxer> factory, int count) throws Exception {
         var media = new SparseMedia();
         var track = pcm();
         try (var muxer = factory.apply(media.sink())) {
@@ -125,7 +126,8 @@ class ScaleContainersTest {
      * position, seeks into its last quarter, then compares the size and the duration with ffprobe's reading of the
      * saved sparse file.
      */
-    private static void assertLarge(SparseMedia media, String name, int count, long ticksPerPacket) {
+    private static void assertLarge(SparseMedia media, String name, int count, long ticksPerPacket) throws IOException,
+            InterruptedException {
         assertTrue(media.size() > FOUR_GIB, name + " is " + media.size() + " bytes");
         var packetBytes = 6_144_000L;
         var bytesPerTick = packetBytes / ticksPerPacket;
@@ -195,7 +197,7 @@ class ScaleContainersTest {
     class Large {
         @Test
         @DisplayName("QuickTime: co64 chunk offsets, a 64-bit mdat, and a tag edit that moves the moov past 4 GiB")
-        void quickTime() {
+        void quickTime() throws Exception {
             var media = largePcm(sink -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime()), 760);
             var mdat = findTop(media, "mdat");
             assertTrue(mdat >= 0, "an mdat box");
@@ -213,7 +215,7 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("RF64: a WAVE file that outgrows 4 GiB switches its RIFF header to RF64 with a ds64 chunk")
-        void rf64() {
+        void rf64() throws Exception {
             var media = largePcm(WavMuxer::new, 760);
             assertEquals("RF64", fourCc(media, 0));
             assertEquals("WAVE", fourCc(media, 8));
@@ -226,7 +228,7 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("CAF: a 64-bit data chunk and a packet table of 4 400 ALAC packets of 1 MiB")
-        void caf() {
+        void caf() throws IOException, InterruptedException {
             var media = new SparseMedia();
             var config = ByteBuffer.allocate(24).putInt(4096).put((byte) 0).put((byte) 16).put((byte) 40)
                     .put((byte) 10).put((byte) 14).put((byte) 2).putShort((short) 255).putInt(0).putInt(0)
@@ -268,7 +270,7 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("Matroska: 8-byte element sizes and cues that point past 4 GiB")
-        void matroska() {
+        void matroska() throws Exception {
             var media = largePcm(MatroskaMuxer::new, 760);
             assertLarge(media, "gen-matroska-over4gib.mkv", 760, 192_000);
         }
@@ -323,7 +325,7 @@ class ScaleContainersTest {
     }
 
     /** Returns a 1080p H.264 IDR frame of about a megabyte and its track, encoded by ffmpeg. */
-    private static Frame h264Frame() {
+    private static Frame h264Frame() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var mp4 = cache("h264-idr-1080p.mp4");
         if (!Files.isRegularFile(mp4)) {
@@ -389,7 +391,7 @@ class ScaleContainersTest {
         }
 
         /** Muxes {@code count} AAC frames of a few bytes into memory. */
-        private static byte[] frames(Function<MediaSink, Muxer> factory, int count) {
+        private static byte[] frames(Throwing.Function<MediaSink, Muxer> factory, int count) throws Exception {
             var sink = MediaSink.memory();
             try (var muxer = factory.apply(sink)) {
                 muxer.addTrack(aac(1));
@@ -403,7 +405,7 @@ class ScaleContainersTest {
         }
 
         /** Reads every frame of a file and compares the count with ffprobe's. */
-        private static void assertFrames(byte[] data, String name, int count) {
+        private static void assertFrames(byte[] data, String name, int count) throws IOException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
                 var index = 0;
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -427,13 +429,13 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("MP4: stts, stsz and stco tables of more audio samples than the frame limit")
-        void mp4() {
+        void mp4() throws Exception {
             assertFrames(frames(Mp4Muxer::new, MANY), "gen-mp4-over1m-frames.mp4", MANY);
         }
 
         @Test
         @DisplayName("Matroska: blocks and cues of more frames than the frame limit")
-        void matroska() {
+        void matroska() throws Exception {
             assertFrames(frames(MatroskaMuxer::new, MANY), "gen-matroska-over1m-frames.mkv", MANY);
         }
     }
@@ -441,7 +443,7 @@ class ScaleContainersTest {
     @Nested
     @DisplayName("many tracks and programs")
     class Many {
-        private static byte[] tracks(Function<MediaSink, Muxer> factory) {
+        private static byte[] tracks(Throwing.Function<MediaSink, Muxer> factory) throws Exception {
             var sink = MediaSink.memory();
             try (var muxer = factory.apply(sink)) {
                 for (var id = 1; id <= 64; id++) {
@@ -458,7 +460,7 @@ class ScaleContainersTest {
             return sink.toByteArray();
         }
 
-        private static void assertTracks(byte[] data, String name) {
+        private static void assertTracks(byte[] data, String name) throws IOException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
                 assertEquals(64, demuxer.tracks().size());
                 var counts = new HashMap<Integer, Integer>();
@@ -491,13 +493,13 @@ class ScaleContainersTest {
 
         @Test
         @DisplayName("Matroska: 64 tracks")
-        void matroska() {
+        void matroska() throws Exception {
             assertTracks(tracks(MatroskaMuxer::new), "gen-matroska-64-tracks.mkv");
         }
 
         @Test
         @DisplayName("MP4: 64 tracks")
-        void mp4() {
+        void mp4() throws Exception {
             assertTracks(tracks(Mp4Muxer::new), "gen-mp4-64-tracks.mp4");
         }
 

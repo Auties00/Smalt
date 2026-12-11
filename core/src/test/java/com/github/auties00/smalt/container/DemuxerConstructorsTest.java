@@ -18,8 +18,10 @@ import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,8 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("Demuxer constructors")
 class DemuxerConstructorsTest {
     /** The two constructors of one demuxer and an input of its format. */
-    record Case(String name, Supplier<byte[]> input, BiFunction<MediaSource, DemuxerOptions, Demuxer> withOptions,
-                Function<MediaSource, Demuxer> plain) {
+    record Case(String name, Throwing.Supplier<byte[]> input, Throwing.BiFunction<MediaSource, DemuxerOptions, Demuxer> withOptions,
+                Throwing.Function<MediaSource, Demuxer> plain) {
         @Override
         public String toString() {
             return name;
@@ -57,7 +59,7 @@ class DemuxerConstructorsTest {
         return Fixtures.read(Fixtures.tone(extension, 440, 48_000, 2, 0.3, options));
     }
 
-    private static byte[] wav() {
+    private static byte[] wav() throws Exception {
         var pcm = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 4800);
         return MuxSupport.toMemory(List.of(pcm.track()), pcm.packets(), WavMuxer::new);
     }
@@ -84,7 +86,7 @@ class DemuxerConstructorsTest {
     }
 
     /** What a demuxer reports, or the class of the exception it threw. */
-    private static String summarize(Supplier<Demuxer> opener) {
+    private static String summarize(Throwing.Supplier<Demuxer> opener) throws Exception {
         try (var demuxer = opener.get()) {
             var builder = new StringBuilder(demuxer.format().name());
             for (Track track : demuxer.tracks()) {
@@ -108,7 +110,7 @@ class DemuxerConstructorsTest {
     @ParameterizedTest(name = "{0} on {1} input")
     @MethodSource("inputs")
     @DisplayName("agree with each other and with Containers.openDemuxer")
-    void agree(Case demuxer, String kind) {
+    void agree(Case demuxer, String kind) throws Exception {
         var bytes = kind.equals("valid") ? demuxer.input().get() : new byte[257];
         var expected = summarize(() -> demuxer.withOptions().apply(MediaSource.of(bytes), DemuxerOptions.defaults()));
         assertEquals(expected, summarize(() -> demuxer.plain().apply(MediaSource.of(bytes))));
@@ -122,7 +124,7 @@ class DemuxerConstructorsTest {
 
     @Test
     @DisplayName("enforce the limits of the options")
-    void enforceLimits() {
+    void enforceLimits() throws Exception {
         var bytes = wav();
         var options = DemuxerOptions.builder().limits(MediaLimits.builder().maxChannels(1).build()).build();
         assertThrows(MediaException.LimitExceeded.class, () -> new WavDemuxer(MediaSource.of(bytes), options));

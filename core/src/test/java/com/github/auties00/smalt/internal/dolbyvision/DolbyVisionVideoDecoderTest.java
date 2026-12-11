@@ -18,6 +18,7 @@ import com.github.auties00.smalt.testkit.DolbyVisionReference;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus;
 import com.github.auties00.smalt.testkit.DolbyVisionRpus.Kind;
 import com.github.auties00.smalt.testkit.ScriptedVideoDecoder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -69,7 +70,7 @@ class DolbyVisionVideoDecoderTest {
         }
 
         @Override
-        protected void script(Packet packet, Consumer<VideoFrame> output) {
+        protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
             held.add(new VideoFrame(pictures.apply((int) packet.pts()), packet.pts(), packet.duration(), packet.keyframe()));
             while (held.size() > delay) {
                 output.accept(held.poll());
@@ -77,7 +78,7 @@ class DolbyVisionVideoDecoderTest {
         }
 
         @Override
-        protected void scriptEnd(Consumer<VideoFrame> output) {
+        protected void scriptEnd(Consumer<VideoFrame> output) throws MediaException {
             while (!held.isEmpty()) {
                 output.accept(held.poll());
             }
@@ -173,9 +174,9 @@ class DolbyVisionVideoDecoderTest {
         return new Output(frame.pts(), 8, g, b, r, narrow.color(), frame.keyframe());
     }
 
-    private static List<Output> run(VideoDecoder decoder, Packet... packets) {
+    private static List<Output> run(VideoDecoder decoder, Packet... packets) throws Exception {
         var outputs = new ArrayList<Output>();
-        Consumer<VideoFrame> sink = frame -> outputs.add(copy(frame));
+        Throwing.Consumer<VideoFrame> sink = frame -> outputs.add(copy(frame));
         for (var packet : packets) {
             Codecs.decode(decoder, packet, sink);
         }
@@ -213,7 +214,7 @@ class DolbyVisionVideoDecoderTest {
     class Declared {
         @Test
         @DisplayName("reconstructs each picture from the RPU of its packet, in the depth the RPU names")
-        void perFrame() {
+        void perFrame() throws Exception {
             var outputs = run(decoder(true, 0, highBitDepth()),
                     packet(0, unit(profile5(0, 0.9)), true),
                     packet(1, unit(profile5(1, 1.1)), false));
@@ -225,7 +226,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("matches a reordered frame to the RPU of the packet that coded it")
-        void reordered() {
+        void reordered() throws Exception {
             var outputs = run(decoder(true, 2, highBitDepth()),
                     packet(0, unit(profile5(0, 0.8)), true),
                     packet(3, unit(profile5(1, 0.9)), false),
@@ -240,7 +241,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("gives a packet without an RPU the one before it, and fails only before the first")
-        void missing() {
+        void missing() throws Exception {
             var decoder = decoder(true, 0, highBitDepth());
             var frames = new ArrayList<Output>();
             var refused = assertThrows(MediaException.Malformed.class,
@@ -255,10 +256,10 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("reconstructs every frame of a packet that yields several, none of them dropped")
-        void severalFrames() {
+        void severalFrames() throws Exception {
             var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(), options -> new ScriptedVideoDecoder() {
                 @Override
-                protected void script(Packet packet, Consumer<VideoFrame> output) {
+                protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
                     output.accept(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
                     output.accept(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
                 }
@@ -271,12 +272,12 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("forgets at a flush the RPUs of pictures the base layer decoder never output")
-        void flushForgets() {
+        void flushForgets() throws Exception {
             var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(), options -> new ScriptedVideoDecoder() {
                 private boolean dropped;
 
                 @Override
-                protected void script(Packet packet, Consumer<VideoFrame> output) {
+                protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
                     if (dropped) {
                         output.accept(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
                     }
@@ -291,10 +292,10 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("decodes a packet whose RPU regresses the luma component with the RPU before it, then fails it")
-        void lumaRegression() {
+        void lumaRegression() throws Exception {
             var decoder = decoder(true, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
-            Consumer<VideoFrame> sink = frame -> outputs.add(copy(frame));
+            Throwing.Consumer<VideoFrame> sink = frame -> outputs.add(copy(frame));
             Codecs.decode(decoder, packet(0, unit(profile5(0, 0.9)), true), sink);
             var good = mapping(1, 1.0);
             var curves = good.curves().clone();
@@ -327,7 +328,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("reconstructs with the identity curves and matrices of an RPU of dovi_tool's generator")
-        void generated() {
+        void generated() throws Exception {
             var nal = java.util.HexFormat.of().parseHex(DolbyVisionRpuReaderTest.GENERATED_NAL);
             var identity = new DolbyVisionRpu.Piece(false, 1, new long[]{0, 1L << 23});
             var curve = new DolbyVisionRpu.Curve(new int[]{0, 1023}, new DolbyVisionRpu.Piece[]{identity});
@@ -340,7 +341,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("takes a damaged RPU as absent")
-        void damaged() {
+        void damaged() throws Exception {
             var data = unit(profile5(1, 1.1));
             data[data.length - 2] ^= 0x41;
             var outputs = run(decoder(true, 0, highBitDepth()),
@@ -350,7 +351,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("ignores the nonlinear quantization parameters, since a single layer has no residual")
-        void nonlinearQuantization() {
+        void nonlinearQuantization() throws Exception {
             var minimal = run(decoder(true, 0, highBitDepth()),
                     packet(0, unit(DolbyVisionRpus.of(Kind.PROFILE_7_MEL).iptPqC2()), true)).getFirst();
             var full = run(decoder(true, 0, highBitDepth()),
@@ -362,7 +363,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("reuses a stored mapping by the identifier the RPU names")
-        void reused() {
+        void reused() throws Exception {
             var outputs = run(decoder(true, 0, highBitDepth()),
                     packet(0, unit(profile5(0, 0.8)), true),
                     packet(1, unit(profile5(1, 1.1)), false),
@@ -374,7 +375,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("finds the matrices of compressed display management data by identifier")
-        void compressed() {
+        void compressed() throws Exception {
             var first = DolbyVisionRpus.of(Kind.PROFILE_5).mapping(DolbyVisionReconstructionTest.reference(mapping(0, 0.9))).displayManagementIds(3, 3);
             var second = profile5(0, 0.9).displayManagementIds(5, 5);
             var third = DolbyVisionRpus.of(Kind.PROFILE_5).mapping(DolbyVisionReconstructionTest.reference(mapping(0, 0.9))).compressedDm().displayManagementIds(0, 3);
@@ -389,7 +390,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("starts a compressed stream on the default matrices of clause 6.2.2")
-        void defaultMatrices() {
+        void defaultMatrices() throws Exception {
             var outputs = run(decoder(true, 0, highBitDepth()), packet(0,
                     unit(DolbyVisionRpus.of(Kind.PROFILE_5).mapping(DolbyVisionReconstructionTest.reference(mapping(0, 0.9))).compressedDm()), true));
             assertReconstructed(outputs.getFirst(), mapping(0, 0.9),
@@ -400,7 +401,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("describes its pictures as full range identity BT.2020 PQ and keeps the base layer's light levels")
-        void description() {
+        void description() throws Exception {
             var level = new ContentLightLevel(1000, 400);
             var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(),
                     options -> new ScriptedDecoder(0, pts -> Yuv16Picture.allocate(16, 8, ChromaFormat.YUV420, 10, false,
@@ -415,7 +416,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("writes 8-bit pictures unless the options ask for the high bit depth, from a 10-bit base layer")
-        void narrow() {
+        void narrow() throws Exception {
             var decoder = decoder(true, 0, VideoDecoderOptions.defaults());
             var output = run(decoder, packet(0, unit(profile5(0, 1.0)), true)).getFirst();
             assertEquals(8, output.depth());
@@ -426,7 +427,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("gives the same pictures with any thread count")
-        void threads() {
+        void threads() throws Exception {
             var serial = run(decoder(true, 0, VideoDecoderOptions.builder().highBitDepth(true).threads(1).build()),
                     packet(0, unit(profile5(0, 0.9)), true)).getFirst();
             var parallel = run(decoder(true, 0, VideoDecoderOptions.builder().highBitDepth(true).threads(4).build()),
@@ -451,7 +452,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("follows a change of the picture size")
-        void resize() {
+        void resize() throws Exception {
             var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(),
                     options -> new ScriptedDecoder(0, pts -> DolbyVisionReconstructionTest.randomBase(
                             new SplittableRandom(pts), pts == 0 ? 16 : 34, pts == 0 ? 8 : 18), options));
@@ -500,7 +501,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("stays plain video with no RPU, its decoder not replaced")
-        void none() {
+        void none() throws Exception {
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
             Codecs.decode(decoder, packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
@@ -513,7 +514,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("reconstructs from the first packet when it holds a profile 5 RPU")
-        void fromTheStart() {
+        void fromTheStart() throws Exception {
             var outputs = run(decoder(false, 0, highBitDepth()), packet(0, unit(profile5(0, 0.9)), true));
             assertEquals(12, outputs.getFirst().depth());
             assertIpt(outputs.getFirst(), mapping(0, 0.9));
@@ -521,11 +522,11 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("switches at the first key frame from the first profile 5 RPU, draining the plain pictures in order")
-        void atKeyFrame() {
+        void atKeyFrame() throws Exception {
             var decoder = decoder(false, 1, highBitDepth());
             var pts = new ArrayList<Long>();
             var depths = new ArrayList<Integer>();
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 pts.add(frame.pts());
                 depths.add(frame.picture().bitDepth());
             };
@@ -545,7 +546,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("still decodes the key frame it switches at when the plain pictures before it fail, then fails it")
-        void failingTail() {
+        void failingTail() throws Exception {
             var plain = new boolean[]{true};
             var decoder = new DolbyVisionVideoDecoder(Codec.HEVC, null, false, highBitDepth(), options -> {
                 var fails = plain[0];
@@ -554,7 +555,7 @@ class DolbyVisionVideoDecoderTest {
                     private final ArrayList<VideoFrame> held = new ArrayList<>();
 
                     @Override
-                    protected void script(Packet packet, Consumer<VideoFrame> output) {
+                    protected void script(Packet packet, Consumer<VideoFrame> output) throws MediaException {
                         held.add(new VideoFrame(base((int) packet.pts()), packet.pts(), 1, packet.keyframe()));
                         if (!fails || held.size() > 1) {
                             output.accept(held.removeFirst());
@@ -562,8 +563,10 @@ class DolbyVisionVideoDecoderTest {
                     }
 
                     @Override
-                    protected void scriptEnd(Consumer<VideoFrame> output) {
-                        held.forEach(output);
+                    protected void scriptEnd(Consumer<VideoFrame> output) throws MediaException {
+                        for (var frame : held) {
+                            output.accept(frame);
+                        }
                         if (fails) {
                             throw new MediaException.Malformed("the tail is corrupt");
                         }
@@ -584,7 +587,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("gives a key frame without an RPU the first RPU seen while waiting for it")
-        void rpuBeforeKeyFrame() {
+        void rpuBeforeKeyFrame() throws Exception {
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
             Codecs.decode(decoder, packet(0, new byte[]{0, 0, 0, 1, 0x40}, true), frame -> outputs.add(plain(frame)));
@@ -596,7 +599,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("never reconstructs when the first valid RPU is of a backward compatible profile")
-        void compatibleFirst() {
+        void compatibleFirst() throws Exception {
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
             Codecs.decode(decoder, packet(0, unit(DolbyVisionRpus.of(Kind.PROFILE_8)), true), frame -> outputs.add(plain(frame)));
@@ -607,7 +610,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("never reconstructs a stream of more than one layer, whose RPU headers read as profile 5")
-        void layered() {
+        void layered() throws Exception {
             var vps = DolbyVisionRpus.appendNal(new byte[0], new byte[]{0x40, 0x01, 0x0C, 0x11, (byte) 0xFF});
             var decoder = decoder(false, 0, highBitDepth());
             var outputs = new ArrayList<Output>();
@@ -619,7 +622,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("ignores a damaged RPU")
-        void damaged() {
+        void damaged() throws Exception {
             var data = unit(profile5(0, 1.0));
             data[data.length - 2] ^= 0x41;
             var decoder = decoder(false, 0, highBitDepth());
@@ -631,7 +634,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("hands the plain decoder's frames through untouched")
-        void untouched() {
+        void untouched() throws Exception {
             var picture = base(0);
             var decoder = new DolbyVisionVideoDecoder(Codec.AV1, null, false, highBitDepth(),
                     options -> new ScriptedDecoder(0, pts -> picture, options));
@@ -646,7 +649,7 @@ class DolbyVisionVideoDecoderTest {
     class Av1 {
         @Test
         @DisplayName("reads the RPU of a metadata OBU")
-        void metadataObu() {
+        void metadataObu() throws Exception {
             var decoder = new DolbyVisionVideoDecoder(Codec.AV1, null, true, highBitDepth(),
                     options -> new ScriptedDecoder(0, DolbyVisionVideoDecoderTest::base, options));
             var obu = profile5(0, 0.9).av1Obu();

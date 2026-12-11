@@ -80,7 +80,7 @@ class QualityTest {
     }
 
     /** Returns {kbps, psnr, ssim} of our encoder. */
-    private static double[] ours(Path raw, H264EncoderSpeed speed, H264Profile profile, int kbps) {
+    private static double[] ours(Path raw, H264EncoderSpeed speed, H264Profile profile, int kbps) throws Exception {
         var config = H264Setup.of(WIDTH, HEIGHT, new Rational(FPS, 1), new Rational(1, FPS), profile, 0,
                 H264RateControl.AVERAGE_BITRATE, kbps * 1000, 0, 0, 23, 2 * FPS, speed, ColorInfo.BT709_LIMITED, 1);
         var encoded = EncoderHarness.encode(config, pictures(raw));
@@ -112,7 +112,7 @@ class QualityTest {
      * Returns our PSNR at a given bitrate, interpolated in the log-rate domain between encodes
      * aimed 10% below and 10% above it.
      */
-    private static double oursAt(Path raw, H264EncoderSpeed speed, H264Profile profile, double rate) {
+    private static double oursAt(Path raw, H264EncoderSpeed speed, H264Profile profile, double rate) throws Exception {
         var low = ours(raw, speed, profile, (int) Math.round(rate * 0.9));
         var high = ours(raw, speed, profile, (int) Math.round(rate * 1.1));
         var slope = (high[1] - low[1]) / Math.log(high[0] / low[0]);
@@ -122,7 +122,7 @@ class QualityTest {
     @ParameterizedTest(name = "{0} at {1} kbps")
     @CsvSource({"testsrc2, 300", "mandelbrot, 500", "bars, 600", "foreman, 250"})
     @DisplayName("BALANCED Main is within 1 dB of x264 veryfast (Main, no B-frames) in PSNR at equal bitrate on two-second clips")
-    void balancedVersusX264(String name, int kbps) {
+    void balancedVersusX264(String name, int kbps) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var raw = source(name);
         var reference = x264(raw, "veryfast", "main", kbps);
@@ -134,7 +134,7 @@ class QualityTest {
     @ParameterizedTest(name = "{0} at {1} kbps")
     @CsvSource({"testsrc2, 300", "foreman, 250"})
     @DisplayName("FASTEST Constrained Baseline beats x264 ultrafast Baseline in PSNR at equal bitrate")
-    void fastestVersusUltrafast(String name, int kbps) {
+    void fastestVersusUltrafast(String name, int kbps) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var raw = source(name);
         var reference = x264(raw, "ultrafast", "baseline", kbps);
@@ -145,7 +145,7 @@ class QualityTest {
 
     @Test
     @DisplayName("slower speeds never lose quality to faster ones")
-    void speedsAreOrdered() {
+    void speedsAreOrdered() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var raw = source("foreman");
         var previous = Double.NEGATIVE_INFINITY;

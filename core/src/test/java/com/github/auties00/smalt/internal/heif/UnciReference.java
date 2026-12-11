@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.UnciWriter;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Random;
@@ -18,7 +19,7 @@ final class UnciReference {
     }
 
     /** Decodes the primary unci item of a file. */
-    static HeifComponents decode(byte[] file, MediaLimits limits) {
+    static HeifComponents decode(byte[] file, MediaLimits limits) throws IOException, InterruptedException {
         var source = MediaSource.of(file);
         var heif = HeifFile.parse(source, limits);
         var item = heif.primaryItem();

@@ -21,10 +21,12 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -61,15 +63,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CafTest {
     private static final Path SAMPLES = Path.of("src", "test", "resources", "samples");
 
-    static ContainerProbe.Demuxed demux(String sample, Function<MediaSource, com.github.auties00.smalt.container.Demuxer> factory) {
+    static ContainerProbe.Demuxed demux(String sample, Throwing.Function<MediaSource, com.github.auties00.smalt.container.Demuxer> factory)
+            throws Exception {
         return ContainerProbe.demux(SAMPLES.resolve(sample), factory);
     }
 
-    static byte[] mux(ContainerProbe.Demuxed input) {
+    static byte[] mux(ContainerProbe.Demuxed input) throws Exception {
         return MuxSupport.toMemory(List.of(input.tracks().getFirst()), input.order(), CafMuxer::new);
     }
 
-    static ContainerProbe.Demuxed read(byte[] file) {
+    static ContainerProbe.Demuxed read(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new CafDemuxer(MediaSource.of(file))) {
             return ContainerProbe.demuxAll(demuxer);
         }
@@ -118,7 +121,7 @@ class CafTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("codecs")
         @DisplayName("writes a desc chunk ffprobe reads and samples that come back intact")
-        void roundTrip(Codec codec, String ffmpegName, int flags, int bits) {
+        void roundTrip(Codec codec, String ffmpegName, int flags, int bits) throws Exception {
             var input = PcmPackets.tone(codec, 44_100, ChannelLayout.STEREO, 4411);
             var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), CafMuxer::new);
             assertEquals("caff", new String(output, 0, 4, StandardCharsets.US_ASCII));
@@ -145,7 +148,7 @@ class CafTest {
 
         @Test
         @DisplayName("writes unsigned 8-bit samples as signed ones")
-        void unsigned() {
+        void unsigned() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_U8, 8000, ChannelLayout.MONO, 801);
             var result = read(MuxSupport.toMemory(List.of(input.track()), input.packets(), CafMuxer::new));
             assertEquals(Codec.PCM_S8, result.tracks().getFirst().codec());
@@ -158,7 +161,7 @@ class CafTest {
 
         @Test
         @DisplayName("streams with a data chunk of size -1 that is read to the end of the file")
-        void streaming() {
+        void streaming() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S16BE, 22_050, ChannelLayout.STEREO, 3001);
             var output = MuxSupport.toStream(List.of(input.track()), input.packets(), CafMuxer::new);
             var data = indexOf(output, "data");
@@ -182,7 +185,7 @@ class CafTest {
 
         @Test
         @DisplayName("rejects frames that do not fill a packet and a second track")
-        void rejections() {
+        void rejections() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S24BE, 8000, ChannelLayout.MONO, 4);
             try (var muxer = new CafMuxer(MediaSink.memory())) {
                 muxer.addTrack(input.track());
@@ -200,7 +203,7 @@ class CafTest {
     class Compressed {
         @Test
         @DisplayName("reads ffmpeg's ALAC file as ffprobe does and writes it back so that ffmpeg decodes it unchanged")
-        void alac() {
+        void alac() throws Exception {
             var source = SAMPLES.resolve("caf/alac.caf");
             var input = demux("caf/alac.caf", CafDemuxer::new);
             assertFfprobePackets(source, input);
@@ -215,7 +218,7 @@ class CafTest {
 
         @Test
         @DisplayName("carries the ALAC track of an M4A file")
-        void alacFromMp4() {
+        void alacFromMp4() throws Exception {
             var source = SAMPLES.resolve("mp4/alac.m4a");
             var input = demux("mp4/alac.m4a", Mp4Demuxer::new);
             var output = mux(input);
@@ -228,7 +231,7 @@ class CafTest {
 
         @Test
         @DisplayName("writes AAC with its configuration in an elementary stream descriptor that ffmpeg decodes")
-        void aac() {
+        void aac() throws Exception {
             var source = SAMPLES.resolve("adts/aac.aac");
             var input = demux("adts/aac.aac", AdtsDemuxer::new);
             var output = mux(input);
@@ -244,7 +247,7 @@ class CafTest {
 
         @Test
         @DisplayName("stores the priming and the valid frames of an AAC track in the packet table")
-        void priming() {
+        void priming() throws Exception {
             var input = demux("mp4/faststart.mp4", Mp4Demuxer::new);
             var audio = (AudioTrack) input.tracks().stream().filter(track -> track.codec() == Codec.AAC).findFirst()
                     .orElseThrow();
@@ -270,7 +273,7 @@ class CafTest {
 
         @Test
         @DisplayName("counts the frames an AAC packet codes, not its duration in a millisecond time base")
-        void millisecondTimeBase() {
+        void millisecondTimeBase() throws Exception {
             var input = demux("adts/aac.aac", AdtsDemuxer::new);
             var audio = (AudioTrack) input.tracks().getFirst();
             var milliseconds = Rational.timeBaseOf(1000);
@@ -292,7 +295,7 @@ class CafTest {
 
         @Test
         @DisplayName("reads ffmpeg's Opus file, with no magic cookie, and writes its OpusHead as one")
-        void opus() {
+        void opus() throws Exception {
             var source = SAMPLES.resolve("caf/opus.caf");
             var input = demux("caf/opus.caf", CafDemuxer::new);
             assertFfprobePackets(source, input);
@@ -306,7 +309,7 @@ class CafTest {
 
         @Test
         @DisplayName("carries the Opus track of an Ogg file, with its pre-skip as priming")
-        void opusFromOgg() {
+        void opusFromOgg() throws Exception {
             var input = demux("ogg/opus.opus", OggDemuxer::new);
             var head = input.tracks().getFirst().codecConfig().orElseThrow();
             var output = mux(input);
@@ -323,7 +326,7 @@ class CafTest {
 
         @Test
         @DisplayName("writes the AAC cookie as Core Audio does, with the buffer size and bit rates of the packets")
-        void aacCookie() {
+        void aacCookie() throws Exception {
             var input = demux("adts/aac.aac", AdtsDemuxer::new);
             var output = mux(input);
             assertEquals(0, ByteBuffer.wrap(output, 32, 4).getInt(), "no format flags");
@@ -349,7 +352,7 @@ class CafTest {
         @ParameterizedTest(name = "parametric stereo {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("describes HE-AAC by its core coder and lists its layers in an ldsc chunk the demuxer reads")
-        void heAac(boolean parametricStereo) {
+        void heAac(boolean parametricStereo) throws Exception {
             var input = demux("adts/aac.aac", AdtsDemuxer::new);
             var audio = (AudioTrack) input.tracks().getFirst();
             var coreChannels = parametricStereo ? 1 : 2;
@@ -402,7 +405,7 @@ class CafTest {
 
         @Test
         @DisplayName("takes the richest ldsc layer whatever the order the chunk lists the layers in")
-        void heAacLayerOrder() {
+        void heAacLayerOrder() throws Exception {
             var input = demux("adts/aac.aac", AdtsDemuxer::new);
             var audio = (AudioTrack) input.tracks().getFirst();
             var config = AudioConfigs.audioSpecificConfig(2, 22_050, 1, 44_100, true);
@@ -435,8 +438,8 @@ class CafTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("frames")
         @DisplayName("carries MPEG audio and Dolby frames, one per packet, as ffmpeg decodes those it maps")
-        void frames(String sample, Codec codec, String format) {
-            Function<MediaSource, com.github.auties00.smalt.container.Demuxer> factory = codec == Codec.MP3
+        void frames(String sample, Codec codec, String format) throws Exception {
+            Throwing.Function<MediaSource, com.github.auties00.smalt.container.Demuxer> factory = codec == Codec.MP3
                     || codec == Codec.MP2 ? MpegAudioDemuxer::new : Ac3FramesDemuxer::new;
             var input = demux(sample, factory);
             var output = mux(input);
@@ -457,7 +460,7 @@ class CafTest {
 
         @Test
         @DisplayName("refuses packets of variable size on a streaming sink and AAC without a configuration")
-        void refusals() {
+        void refusals() throws Exception {
             var aac = demux("adts/aac.aac", AdtsDemuxer::new).tracks().getFirst();
             var stream = MediaSink.of(new ByteArrayOutputStream());
             try (var muxer = new CafMuxer(stream)) {
@@ -469,7 +472,7 @@ class CafTest {
 
         @Test
         @DisplayName("writes a packet table of frames when the packets differ in length")
-        void variableFrames() {
+        void variableFrames() throws Exception {
             // ALAC packets may code fewer frames than the frame length, which their durations then give
             var input = demux("mp4/alac.m4a", Mp4Demuxer::new);
             var length = input.order().getFirst().duration();
@@ -513,7 +516,7 @@ class CafTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("layouts")
         @DisplayName("comes back as written")
-        void roundTrip(ChannelLayout layout) {
+        void roundTrip(ChannelLayout layout) throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S16LE, 48_000, layout, 64);
             var result = read(MuxSupport.toMemory(List.of(input.track()), input.packets(), CafMuxer::new));
             assertEquals(layout, ((AudioTrack) result.tracks().getFirst()).layout().orElseThrow());
@@ -521,7 +524,7 @@ class CafTest {
 
         @Test
         @DisplayName("uses the layout tags of mono, stereo and 5.1, and ffprobe reads them")
-        void tags() {
+        void tags() throws Exception {
             assertEquals(101 << 16 | 2, ByteBuffer.wrap(CafChannelLayouts.write(ChannelLayout.STEREO)).getInt());
             assertEquals(100 << 16 | 1, ByteBuffer.wrap(CafChannelLayouts.write(ChannelLayout.MONO)).getInt());
             assertEquals(121 << 16 | 6, ByteBuffer.wrap(CafChannelLayouts.write(ChannelLayout.SURROUND_5_1)).getInt());
@@ -566,7 +569,7 @@ class CafTest {
     class Info {
         @Test
         @DisplayName("stores the tags under the CAF keys, which the demuxer and ffprobe read")
-        void tags() {
+        void tags() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S16BE, 8000, ChannelLayout.MONO, 80);
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Título").set(StandardTag.ARTIST, "A")
                     .set(StandardTag.TRACK, "3").set(StandardTag.COMMENT, "first").add("comment", "second")
@@ -575,7 +578,9 @@ class CafTest {
             try (var muxer = new CafMuxer(sink)) {
                 muxer.addTrack(input.track());
                 muxer.setTags(tags);
-                input.packets().forEach(muxer::writePacket);
+                for (var element : input.packets()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
                 assertThrows(IllegalStateException.class, () -> muxer.setTags(tags));
             }
@@ -592,7 +597,7 @@ class CafTest {
 
         @Test
         @DisplayName("writes every standard tag under a CAF key that names the same standard tag when read back")
-        void standardKeys() {
+        void standardKeys() throws Exception {
             var input = PcmPackets.tone(Codec.PCM_S16BE, 8000, ChannelLayout.MONO, 80);
             var standard = List.of(StandardTag.TITLE, StandardTag.ARTIST, StandardTag.ALBUM, StandardTag.TRACK,
                     StandardTag.DATE, StandardTag.COMPOSER, StandardTag.LYRICIST, StandardTag.GENRE,
@@ -605,7 +610,9 @@ class CafTest {
             try (var muxer = new CafMuxer(sink)) {
                 muxer.addTrack(input.track());
                 muxer.setTags(builder.build());
-                input.packets().forEach(muxer::writePacket);
+                for (var element : input.packets()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var metadata = read(sink.toByteArray()).metadata();
@@ -704,7 +711,7 @@ class CafTest {
 
     @Test
     @DisplayName("is recognized by its magic and opened by Containers")
-    void containers() {
+    void containers() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_S16BE, 8000, ChannelLayout.MONO, 80);
         var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), CafMuxer::new);
         assertEquals(ContainerFormat.CAF, Containers.detect(MediaSource.of(output)).orElseThrow());
@@ -747,7 +754,7 @@ class CafTest {
                 "fate-caf-aac.caf"})
         @DisplayName("match ffprobe packet by packet and skip the priming frames of the packet table: AAC, and Opus "
                 + "past the 16-bit pre-skip")
-        void matchesFfprobe(String name) {
+        void matchesFfprobe(String name) throws Exception {
             var file = com.github.auties00.smalt.testkit.Conformance.vector(name);
             // ffprobe 8.0 reports no packet of this AAC file as a key frame (observed with -show_packets: no
             // flags field holds K), and CAF itself marks no sync samples, so ffprobe's flags say nothing about the
@@ -793,7 +800,7 @@ class CafTest {
 
         @Test
         @DisplayName("rejects USAC, which ffmpeg does not identify in CAF either, as unsupported")
-        void usac() {
+        void usac() throws IOException {
             var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-caf-usac.caf");
             assertEquals("unknown", ContainerProbe.probe(file).streams().getFirst().codecName());
             try (var source = MediaSource.of(file)) {

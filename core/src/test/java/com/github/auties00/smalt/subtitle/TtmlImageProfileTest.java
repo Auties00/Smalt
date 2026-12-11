@@ -119,7 +119,8 @@ class TtmlImageProfileTest {
         return out;
     }
 
-    private static List<BitmapCue> read(byte[] document, DataReferenceResolver resolver) {
+    private static List<BitmapCue> read(byte[] document, DataReferenceResolver resolver) throws IOException,
+            InterruptedException {
         return Subtitles.readBitmaps(MediaSource.of(document), SubtitleReaderOptions.builder()
                 .dataReferences(resolver).build());
     }
@@ -173,7 +174,7 @@ class TtmlImageProfileTest {
 
     @Test
     @DisplayName("embedded images (smpte:image, a TTML2 resource, a data: URI) decode to the image's pixels")
-    void embedded() throws IOException {
+    void embedded() throws IOException, InterruptedException {
         var png = Files.readAllBytes(suite().resolve(IMAGE));
         var base64 = Base64.getMimeEncoder().encodeToString(png);
         var expected = reference(png);
@@ -215,7 +216,7 @@ class TtmlImageProfileTest {
 
     @Test
     @DisplayName("images following the document of an MP4 sample are its urn:mpeg:14496-30:subs resources")
-    void mp4Samples() throws IOException {
+    void mp4Samples() throws Exception {
         var png = Files.readAllBytes(suite().resolve(IMAGE));
         var document = (HEAD + "xmlns:smpte=\"http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt\" "
                 + "tts:extent=\"1920px 1080px\"><head><layout>"
@@ -262,7 +263,7 @@ class TtmlImageProfileTest {
 
     @Test
     @DisplayName("forced display, and stretching an image to its region")
-    void forcedAndStretched() throws IOException {
+    void forcedAndStretched() throws IOException, InterruptedException {
         var png = Files.readAllBytes(suite().resolve(IMAGE));
         var document = HEAD + "tts:extent=\"1280px 720px\"><head><layout><region xml:id=\"r\" "
                 + "tts:origin=\"0px 0px\" tts:extent=\"320px 60px\" itts:forcedDisplay=\"true\"/></layout></head>"
@@ -277,7 +278,7 @@ class TtmlImageProfileTest {
 
     @Test
     @DisplayName("a document without regions or root extent shows its image over the whole canvas, the image's size")
-    void defaultRegion() throws IOException {
+    void defaultRegion() throws IOException, InterruptedException {
         var png = Files.readAllBytes(suite().resolve(IMAGE));
         var document = HEAD + "xmlns:smpte=\"http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt\"><body>"
                 + "<div begin=\"0s\" end=\"1s\" smpte:backgroundImage=\"data:image/png;base64,"
@@ -291,7 +292,7 @@ class TtmlImageProfileTest {
 
     @Test
     @DisplayName("an image stored beside the document needs a resolver that supplies it")
-    void unresolved() throws IOException {
+    void unresolved() throws IOException, InterruptedException {
         var file = suite().resolve("imsc1_1/ttml/image/image001.ttml");
         var data = Files.readAllBytes(file);
         var exception = assertThrows(MediaException.Unsupported.class, () -> read(data, DataReferenceResolver.none()));
@@ -301,7 +302,7 @@ class TtmlImageProfileTest {
 
     @Test
     @DisplayName("a text document has no images, and an image document no text")
-    void textAndImagesApart() throws IOException {
+    void textAndImagesApart() throws IOException, InterruptedException {
         var root = suite();
         var text = Files.readAllBytes(root.resolve("imsc1/ttml/textOutline/TextOutline002.ttml"));
         assertEquals(List.of(), read(text, DataReferenceResolver.none()));

@@ -58,7 +58,7 @@ class DashManifestFeaturesTest {
         }
     }
 
-    private static List<Packet> packets(DashDemuxer demuxer) {
+    private static List<Packet> packets(DashDemuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -67,7 +67,8 @@ class DashManifestFeaturesTest {
     }
 
     /** Reads files joined as one fragmented MP4 file. */
-    private static List<Packet> joined(DataReferenceResolver resolver, DemuxerOptions options, List<String> names) {
+    private static List<Packet> joined(DataReferenceResolver resolver, DemuxerOptions options, List<String> names)
+            throws IOException, InterruptedException {
         var parts = names.stream().map(SegmentSource.Part::of).toList();
         try (var source = new SegmentSource(parts, resolver, MediaLimits.DEFAULT);
              var demuxer = new Mp4Demuxer(source, options)) {
@@ -137,12 +138,14 @@ class DashManifestFeaturesTest {
                     "mediaPresentationDuration=\"PT12S\"");
         }
 
-        private DashDemuxer open(DashDemuxerOptions dashOptions, Set<String> requested) {
+        private DashDemuxer open(DashDemuxerOptions dashOptions, Set<String> requested) throws IOException,
+                InterruptedException {
             var options = DemuxerOptions.builder().dataReferences(resolver(requested)).decryptionKeys(keys()).build();
             return new DashDemuxer(MediaSource.of(manifest().getBytes(StandardCharsets.UTF_8)), options, dashOptions);
         }
 
-        private List<Packet> representation(String name, Set<String> requested) {
+        private List<Packet> representation(String name, Set<String> requested) throws IOException,
+                InterruptedException {
             var files = new ArrayList<String>();
             files.add(name + "_init.mp4");
             for (var number = 1; number <= 3; number++) {
@@ -153,7 +156,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("reads the lowest video of the linked SD and HD sets, and the English audio and subtitles")
-        void lowest() {
+        void lowest() throws IOException, InterruptedException {
             var requested = ConcurrentHashMap.<String>newKeySet();
             var dashOptions = DashDemuxerOptions.builder()
                     .representationSelector(DashDemuxerOptions.RepresentationSelector.lowestBandwidth())
@@ -182,7 +185,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("chooses across linked adaptation sets the highest bandwidth under a limit")
-        void bandwidthLimit() {
+        void bandwidthLimit() throws IOException, InterruptedException {
             var dashOptions = DashDemuxerOptions.builder()
                     .representationSelector(DashDemuxerOptions.RepresentationSelector.bandwidthAtMost(3_000_000))
                     .preferredLanguages(List.of("de", "en")).build();
@@ -211,7 +214,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("reads adaptation sets with the colour description property, but not with an unknown one")
-        void essentialProperties() {
+        void essentialProperties() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var files = new LinkedHashMap<>(sample.files());
             var manifest = """
@@ -258,7 +261,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("reads the segment sequences of CTA WAVE's chunked stream by $Time$ and $SubNumber$ from 1")
-        void subNumber() {
+        void subNumber() throws Exception {
             var text = new String(bytes(Conformance.vector(WAVE + "stream.mpd")), StandardCharsets.UTF_8);
             assertTrue(text.contains("media=\"1/$Time$_$SubNumber$.m4s\""), text);
             assertTrue(text.contains("<S t=\"0\" d=\"25600\" k=\"5\" r=\"14\"/>"), text);
@@ -327,7 +330,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("reads a segment from the next base URL when the first cannot be resolved or fails")
-        void baseUrlFailover() {
+        void baseUrlFailover() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var files = new LinkedHashMap<String, byte[]>();
             for (var entry : sample.files().entrySet()) {
@@ -337,7 +340,7 @@ class DashManifestFeaturesTest {
             DataReferenceResolver resolver = reference -> {
                 requested.add(reference.location());
                 if (reference.location().startsWith("https://down.example/")) {
-                    throw new MediaException.Io("the server is down", new IOException("connection refused"));
+                    throw new IOException("connection refused");
                 }
                 return Optional.ofNullable(files.get(reference.location())).map(MediaSource::of);
             };
@@ -363,7 +366,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("resolves remote periods, adaptation sets and event streams, and removes links to nothing")
-        void xlink() {
+        void xlink() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var files = new LinkedHashMap<String, byte[]>(sample.files());
             // a remote period entity of two periods, the second with a remote adaptation set and a link to nothing
@@ -436,7 +439,7 @@ class DashManifestFeaturesTest {
 
         @Test
         @DisplayName("removes the remote elements of a chain of links deeper than five")
-        void xlinkDepth() {
+        void xlinkDepth() throws IOException, InterruptedException {
             var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
             var files = new LinkedHashMap<String, byte[]>(sample.files());
             for (var depth = 0; depth < 8; depth++) {

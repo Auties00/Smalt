@@ -107,7 +107,7 @@ class MjpegLosslessTest {
         return out.toByteArray();
     }
 
-    private static List<Picture> decodeFile(byte[] file, VideoDecoderOptions options) {
+    private static List<Picture> decodeFile(byte[] file, VideoDecoderOptions options) throws Exception {
         var stream = MotionJpegTesting.demux(file);
         assertEquals(Codec.MJPEG, stream.track().codec());
         var frames = new ArrayList<Picture>();
@@ -130,7 +130,7 @@ class MjpegLosslessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("decode ffmpeg's lossless JPEG files to exactly the frames they were coded from")
-    void vector(Vector vector) {
+    void vector(Vector vector) throws Exception {
         for (var options : List.of(VideoDecoderOptions.defaults(), VideoDecoderOptions.builder().highBitDepth(true)
                 .build())) {
             var frames = decodeFile(resource("mjpeg/" + vector.file()), options);
@@ -157,7 +157,7 @@ class MjpegLosslessTest {
     @ParameterizedTest(name = "{0}, predictor {1}, {2}")
     @MethodSource("live")
     @DisplayName("decode what ffmpeg's lossless JPEG encoder writes to exactly its source frames")
-    void ffmpeg(String pixelFormat, int predictor, String size) {
+    void ffmpeg(String pixelFormat, int predictor, String size) throws Exception {
         var input = List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=5");
         // testsrc2 renders even sizes only, so the size is cropped from a larger picture
         var frames = List.of("-frames:v", "2", "-vf", "format=rgb24,crop=" + size.replace('x', ':') + ":1:3",
@@ -182,7 +182,7 @@ class MjpegLosslessTest {
 
     @Test
     @DisplayName("decode 12-bit lossless frames like the still decoder, at 12 bits under highBitDepth")
-    void twelveBit() {
+    void twelveBit() throws IOException, InterruptedException {
         var jpeg = resource("lossless/61x43-gray-p12-psv1.jpg");
         var wide = assertInstanceOf(Yuv16Picture.class, new MjpegDecoder(VideoDecoderOptions.builder().highBitDepth(true)
                 .build()).decodeFrame(jpeg, 0, jpeg.length));
@@ -196,7 +196,7 @@ class MjpegLosslessTest {
 
     @Test
     @DisplayName("weave two lossless fields exactly")
-    void fields() {
+    void fields() throws IOException, InterruptedException {
         var file = resource("mjpeg/ljpeg-yuvj420p-pred1.mkv");
         var packets = MotionJpegTesting.demux(file).packets();
         var a = packets.get(0).data();
@@ -220,7 +220,7 @@ class MjpegLosslessTest {
 
     @Test
     @DisplayName("weave two RGB lossless fields, and double a single one in an interlaced track")
-    void rgbFields() {
+    void rgbFields() throws Exception {
         var packets = MotionJpegTesting.demux(resource("mjpeg/ljpeg-bgr24-pred1.mkv")).packets();
         var a = packets.get(0).data();
         var b = packets.get(1).data();

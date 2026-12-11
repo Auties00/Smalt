@@ -43,9 +43,9 @@ public final class PictureSource {
      * @param orientation the EXIF orientation code, from 1 to 8
      * @param lossless whether the samples are coded losslessly, which keeps an ICC profile's samples as they are
      * @return the source
-     * @throws MediaException.Unsupported if the picture is YUV of more than 16 bits
      * @throws IllegalArgumentException if the profile does not describe the picture's channels: a gray profile
      * for color samples, a CMYK profile for a picture that is not CMYK, or another color space
+     * @throws MediaException.Unsupported if the picture is YUV of more than 16 bits
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
                                             boolean lossless) {

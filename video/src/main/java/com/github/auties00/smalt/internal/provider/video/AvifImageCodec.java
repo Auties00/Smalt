@@ -16,13 +16,14 @@ import com.github.auties00.smalt.image.avif.internal.AvifFiles;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
 import com.github.auties00.smalt.internal.heif.HeifItem;
+import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.region.RegionOutsideImageException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Provides the AVIF decoder to the HEIF decoders of the other artifacts, for the AV1-coded images.
@@ -40,37 +41,43 @@ public final class AvifImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source, MediaLimits limits) {
+    public ImageInfo probe(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         return guarded(() -> AvifFiles.probe(source, limits));
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return AvifDecoder.decode(source, options);
     }
 
     @Override
-    public AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) {
+    public AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return AvifDecoder.openAnimation(source, options);
     }
 
     @Override
-    public PageReader openPages(MediaSource source, ImageDecoderOptions options) {
+    public PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return AvifDecoder.openPages(source, options);
     }
 
     @Override
-    public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) {
+    public Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return AvifDecoder.decodeGainMap(source, options);
     }
 
     @Override
-    public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) {
+    public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+            InterruptedException {
         return AvifDecoder.auxiliaryImages(source, limits);
     }
 
     @Override
-    public DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) {
+    public DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         return AvifDecoder.decodeAuxiliaryImage(source, index, options);
     }
 
@@ -80,7 +87,8 @@ public final class AvifImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    public void requireDecodable(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits)
+            throws IOException, InterruptedException {
         guarded(() -> {
             AvifFiles.requireDecodable(source, file, item, limits);
             return null;
@@ -88,18 +96,20 @@ public final class AvifImageCodec implements HeifImageCodec {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) {
+    public ImageInfo probe(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits) throws IOException,
+            InterruptedException {
         return guarded(() -> AvifFiles.probeItem(source, file, item, limits));
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options) {
+    public DecodedImage decode(MediaSource source, HeifFile file, HeifItem item, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         return guarded(() -> AvifFiles.decodeItem(source, file, item, options));
     }
 
     @Override
     public Picture reconstructInput(MediaSource source, HeifFile file, HeifItem item, MediaLimits limits,
-                                    boolean highBitDepth, int depth) {
+                                    boolean highBitDepth, int depth) throws IOException, InterruptedException {
         return AvifFiles.reconstructInput(source, file, item, limits, highBitDepth, depth);
     }
 
@@ -110,7 +120,7 @@ public final class AvifImageCodec implements HeifImageCodec {
      * @param <T> the type of the result
      * @return the result of the operation
      */
-    private static <T> T guarded(Supplier<T> operation) {
+    private static <T> T guarded(IoSupplier<T> operation) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
         } catch (MediaException exception) {

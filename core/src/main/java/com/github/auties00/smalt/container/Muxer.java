@@ -5,6 +5,7 @@ import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -20,7 +21,7 @@ import java.util.Objects;
  *
  * @implSpec Implementations must reject a packet for an undeclared track, a track added after the first packet unless
  * {@link #supportsLateTracks()} holds, and a codec the container cannot carry with {@link IllegalArgumentException} or
- * {@link IllegalStateException}, and must translate output failures into {@link MediaException.Io}.
+ * {@link IllegalStateException}, and must translate output failures into {@link IOException}.
  */
 public interface Muxer extends AutoCloseable {
     /**
@@ -33,7 +34,7 @@ public interface Muxer extends AutoCloseable {
      * @throws MediaException.Unsupported if the muxer cannot carry the track under its options, such as an
      * encrypted PCM track of a progressive MP4 file
      */
-    void addTrack(Track track) throws MediaException.Unsupported;
+    void addTrack(Track track) throws IOException, MediaException.Unsupported, InterruptedException;
 
     /**
      * Returns whether {@link #addTrack(Track)} takes a track after packets were written.
@@ -106,11 +107,14 @@ public interface Muxer extends AutoCloseable {
      *
      * @param tags the tags, pictures and chapters to write
      * @throws IllegalStateException if a packet was already written
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the container cannot store tags, or cannot store a value of the tags in
      * its form
      * @throws MediaException.CapacityExceeded if a value outgrows what the container's form holds
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    default void setTags(MediaTags tags) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    default void setTags(MediaTags tags) throws IOException, MediaException.Unsupported,
+            MediaException.CapacityExceeded, InterruptedException {
         throw new MediaException.Unsupported.Feature("container", getClass().getSimpleName() + " cannot store tags");
     }
 
@@ -130,16 +134,18 @@ public interface Muxer extends AutoCloseable {
      * @param packet the next packet of its track, in decoding order
      * @throws IllegalArgumentException if the packet's track was not declared
      * @throws IllegalStateException if the muxer is finished
+     * @throws IOException if writing the output fails
      * @throws MediaException.Malformed if the muxer reads the packet's data to write it (the NAL units of an
      * H.264 or HEVC packet it encrypts, a subtitle document it merges) and that data is corrupt
      * @throws MediaException.Unsupported if the packet changes its track's codec configuration and
      * the container cannot store the change
      * @throws MediaException.CapacityExceeded if the packet makes the output exceed what the container can
      * represent
-     * @throws MediaException.Io if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded;
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException;
 
     /**
      * Replaces the codec configuration of a declared track with the final form its encoder
@@ -156,9 +162,10 @@ public interface Muxer extends AutoCloseable {
      * @param trackId the declared track's identifier
      * @param config the final configuration, in the form {@link Track#codecConfig()} describes
      * @throws IllegalArgumentException if the track was not declared
-     * @throws MediaException.Io if rewriting the output fails
+     * @throws IOException if rewriting the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    default void updateCodecConfig(int trackId, byte[] config) {
+    default void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
         Objects.requireNonNull(config, "config");
     }
 
@@ -166,13 +173,15 @@ public interface Muxer extends AutoCloseable {
      * Completes the output.
      *
      * @throws IllegalStateException if the muxer is already finished
+     * @throws IOException if writing the output fails
      * @throws MediaException.Malformed if the muxer parses data it held back (the subtitle documents it merges)
      * and that data is corrupt
      * @throws MediaException.LimitExceeded if data the muxer parses exceeds the default limits
      * @throws MediaException.CapacityExceeded if the completed output exceeds what the container can represent
-     * @throws MediaException.Io if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded;
+    void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Releases the muxer's resources, including temporary files; the caller's output is not

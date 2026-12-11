@@ -19,6 +19,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -112,7 +113,7 @@ class HeicAlphaDepthTest {
     class Size {
         @Test
         @DisplayName("resamples a half-size coded alpha item to the color size")
-        void coded() {
+        void coded() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alphaPlane(32, 32, "");
             var builder = heic();
@@ -126,7 +127,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("resamples a larger alpha item down, and expands limited range after resampling")
-        void largerLimited() {
+        void largerLimited() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alphaPlane(100, 90, ":range=limited");
             var builder = heic();
@@ -143,7 +144,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("resamples a derived alpha image (an identity of a smaller coded item)")
-        void derived() {
+        void derived() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alphaPlane(48, 40, "");
             var builder = heic();
@@ -159,7 +160,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("resamples the half-size alpha item of each grid tile to the tile")
-        void perTile() {
+        void perTile() throws IOException, InterruptedException {
             var colors = tiles("yuv420p");
             var alphas = List.of(alphaPlane(32, 32, ""), alphaPlane(32, 32, ":qp=30"), alphaPlane(32, 32, ":qp=20"),
                     alphaPlane(32, 32, ":qp=40"));
@@ -179,7 +180,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("resamples an alpha grid whose output size differs from the color grid")
-        void alphaGrid() {
+        void alphaGrid() throws IOException, InterruptedException {
             var colors = tiles("yuv420p");
             var alphas = List.of(alphaPlane(32, 32, ""), alphaPlane(32, 32, ":qp=30"), alphaPlane(32, 32, ":qp=20"),
                     alphaPlane(32, 32, ":qp=40"));
@@ -198,7 +199,7 @@ class HeicAlphaDepthTest {
     class Depth {
         @Test
         @DisplayName("rescales 8-bit alpha to the depth of 10-bit color, and the 8-bit decode reduces it back")
-        void eightUnderTen() {
+        void eightUnderTen() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p10le");
             var alpha = alphaPlane(32, 32, "");
             var builder = heic();
@@ -215,7 +216,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("rescales 10-bit alpha to 8-bit color exactly")
-        void tenUnderEight() {
+        void tenUnderEight() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = encode("scale=64:64,format=gray10le,geq=lum='X*13+Y*3'", 64, 64, "gray10le", "");
             var builder = heic();
@@ -264,13 +265,15 @@ class HeicAlphaDepthTest {
             return id;
         }
 
-        private static Picture standaloneOverlay(Coded coded, int dx, int dy, ImageDecoderOptions options) {
+        private static Picture standaloneOverlay(Coded coded, int dx, int dy, ImageDecoderOptions options)
+                throws IOException, InterruptedException {
             var builder = heic();
             builder.primary(overlay(builder, coded, dx, dy));
             return HeicDecoder.decode(MediaSource.of(builder.build()), options).picture();
         }
 
-        private static Picture standaloneStill(Coded coded, ImageDecoderOptions options) {
+        private static Picture standaloneStill(Coded coded, ImageDecoderOptions options) throws IOException,
+                InterruptedException {
             var builder = heic();
             builder.primary(still(builder, coded));
             return HeicDecoder.decode(MediaSource.of(builder.build()), options).picture();
@@ -335,7 +338,7 @@ class HeicAlphaDepthTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"yuv420p", "yuv420p10le"})
         @DisplayName("stitch overlay inputs and a planar input before them into one packed picture")
-        void overlays(String pixelFormat) {
+        void overlays(String pixelFormat) throws IOException, InterruptedException {
             var codedTiles = tiles(pixelFormat);
             var builder = heic();
             var first = still(builder, codedTiles.get(0));
@@ -361,7 +364,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("stitch a premultiplied coded tile, divided back, with a planar tile")
-        void premultipliedTile() {
+        void premultipliedTile() throws IOException, InterruptedException {
             var codedTiles = tiles("yuv420p");
             var alpha = alphaPlane(64, 64, "");
             var builder = heic();
@@ -384,7 +387,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("replace the alpha of a packed grid with the grid's alpha item")
-        void gridAlpha() {
+        void gridAlpha() throws IOException, InterruptedException {
             var codedTiles = tiles("yuv420p");
             var builder = heic();
             var first = overlay(builder, codedTiles.get(0), 0, 0);
@@ -414,7 +417,8 @@ class HeicAlphaDepthTest {
         private static final com.github.auties00.smalt.MediaLimits SMALL = com.github.auties00.smalt.MediaLimits.builder()
                 .maxPixels(1 << 20).maxBytes(16L << 20).build();
 
-        private static void attempt(byte[] data, ImageDecoderOptions options, int[] outcomes) {
+        private static void attempt(byte[] data, ImageDecoderOptions options, int[] outcomes) throws IOException,
+                InterruptedException {
             try {
                 HeicDecoder.decode(MediaSource.of(data), options);
                 try (var reader = HeicDecoder.openAnimation(MediaSource.of(data), options)) {
@@ -522,7 +526,7 @@ class HeicAlphaDepthTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"Bitdepth_A_RExt_Sony_1", "Bitdepth_B_RExt_Sony_1"})
         @DisplayName("decode the first picture of a RExt stream wrapped in HEIF as HevcDecoder does at high bit depth")
-        void conformance(String vector) throws IOException {
+        void conformance(String vector) throws Exception {
             var stream = bitstream(vector);
             var sets = new ArrayList<byte[]>();
             var payload = new ByteArrayOutputStream();
@@ -552,7 +556,7 @@ class HeicAlphaDepthTest {
             var reference = new Picture[1];
             var track = VideoTrack.builder().id(1).codec(Codec.HEVC).timeBase(new Rational(1, 90_000)).build();
             try (var decoder = new HevcDecoder(track, HevcDecoderOptions.builder().highBitDepth(true).build())) {
-                java.util.function.Consumer<VideoFrame> sink = frame -> {
+                Throwing.Consumer<VideoFrame> sink = frame -> {
                     if (reference[0] == null) {
                         reference[0] = copy((Yuv16Picture) frame.picture());
                     }
@@ -629,7 +633,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("resample half-size alpha frames to the color frames")
-        void alpha() {
+        void alpha() throws IOException, InterruptedException {
             var colors = frames("yuv420p", 64, 64, 3);
             var alphas = new ArrayList<Coded>();
             for (var i = 0; i < 3; i++) {
@@ -655,7 +659,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("play 10-bit frames as 16-bit RGBA under highBitDepth and as 8-bit RGBA otherwise")
-        void deepFrames() {
+        void deepFrames() throws IOException, InterruptedException {
             var colors = frames("yuv420p10le", 64, 64, 3);
             var alphas = frames("gray10le", 64, 64, 3);
             var data = sequence(colors, alphas);
@@ -691,7 +695,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("play a still image as one 16-bit frame under highBitDepth")
-        void still() {
+        void still() throws IOException, InterruptedException {
             var builder = heic();
             builder.primary(HeicStructureTest.still(builder, tile(0, 0, "yuv420p10le")));
             var data = builder.build();
@@ -732,7 +736,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("return the XMP item of the primary image, kept through the sRGB conversion")
-        void primary() {
+        void primary() throws IOException, InterruptedException {
             var builder = heic();
             var image = still(builder, tile(0, 0, "yuv420p"));
             var xmp = builder.mimeItem("application/rdf+xml", PACKET);
@@ -748,7 +752,7 @@ class HeicAlphaDepthTest {
 
         @Test
         @DisplayName("return a deflate-encoded XMP item of a grid inflated, and none for an unknown encoding")
-        void encoded() {
+        void encoded() throws IOException, InterruptedException {
             var deflater = new java.util.zip.Deflater();
             deflater.setInput(PACKET);
             deflater.finish();
@@ -793,7 +797,7 @@ class HeicAlphaDepthTest {
         @ValueSource(strings = {"L_10__29x100, 10, false", "L_12__29x100, 12, false", "RGB_12__29x100, 12, false",
                 "RGBA_12__29x100, 12, true"})
         @DisplayName("10 and 12-bit monochrome, RGB and RGBA files match ffmpeg at their depth")
-        void deep(String row) {
+        void deep(String row) throws IOException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
             var fields = row.split(",\\s*");
             var name = fields[0];
@@ -829,7 +833,7 @@ class HeicAlphaDepthTest {
          */
         @Test
         @DisplayName("an iPhone photo without auxiliary images lists none and decodes its grid like ffmpeg")
-        void portrait() {
+        void portrait() throws IOException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
             var source = MediaSource.of(HeicVectors.read(Conformance.vector("mei-heic-IMG_2928.HEIC")));
             var decoded = HeicDecoder.decode(source);

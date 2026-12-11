@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.mp4;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -111,11 +112,13 @@ final class FragmentParser {
      * {@code -1} when it is in none
      * @param tracks the tracks of the movie
      * @param aux reads the sample auxiliary information that {@code saio} boxes locate
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a box is corrupt
      * @throws MediaException.LimitExceeded if a track exceeds the sample limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static void parse(BoxCursor moof, long moofStart, long segmentStart, List<Mp4Track> tracks,
-                      CencSamples.AuxSource aux) {
+                      CencSamples.AuxSource aux) throws IOException, InterruptedException {
         var previousEnd = moofStart;
         var firstTraf = true;
         while (moof.hasBox()) {
@@ -142,7 +145,8 @@ final class FragmentParser {
      * @return the absolute offset just past the last sample of this track fragment
      */
     private static long parseTrackFragment(BoxCursor traf, long moofStart, long segmentStart, long implicitBase,
-                                           List<Mp4Track> tracks, CencSamples.AuxSource aux) {
+                                           List<Mp4Track> tracks, CencSamples.AuxSource aux) throws IOException,
+            InterruptedException {
         BoxCursor tfhd = null;
         BoxCursor tfdt = null;
         BoxCursor randomAccess = null;

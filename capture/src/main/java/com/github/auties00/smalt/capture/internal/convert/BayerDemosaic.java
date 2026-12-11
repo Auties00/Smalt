@@ -153,8 +153,8 @@ public final class BayerDemosaic {
      * @param width the number of pixels per row, even and at least 2
      * @param height the number of rows, even and at least 2
      * @param out the pixels, {@code 4 * width} bytes per row, {@code height} rows
-     * @throws IndexOutOfBoundsException if a row lies outside {@code frame}
      * @throws IllegalArgumentException if {@code width} or {@code height} is odd or less than 2
+     * @throws IndexOutOfBoundsException if a row lies outside {@code frame}
      */
     public void toBgrx(byte[] frame, int[] rows, int width, int height, byte[] out) {
         Objects.requireNonNull(frame, "frame");

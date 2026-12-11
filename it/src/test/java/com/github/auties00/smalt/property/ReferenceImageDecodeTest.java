@@ -18,6 +18,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -203,7 +204,7 @@ class ReferenceImageDecodeTest {
         return out.toByteArray();
     }
 
-    static byte[] smalt(byte[] file) {
+    static byte[] smalt(byte[] file) throws IOException, InterruptedException {
         return rgba(Images.decode(MediaSource.of(file)).picture());
     }
 
@@ -312,7 +313,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "alpha {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("PNG decodes in libpng to the source exactly")
-        void png(boolean alpha) {
+        void png(boolean alpha) throws IOException, InterruptedException {
             var source = source(alpha);
             var file = save("png-" + alpha + ".png", Images.encode(source, ImageFormat.PNG));
             var info = new String(Oracle.run(Oracle.Tool.PNGDUMP, Duration.ofMinutes(1), List.of("info",
@@ -323,7 +324,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("JPEG luma decodes in djpeg -dct int exactly as in Smalt")
-        void jpeg() {
+        void jpeg() throws IOException, InterruptedException {
             var file = save("jpeg.jpg", Images.encode(source(false), ImageFormat.JPEG));
             var picture = (YuvPicture) Images.decode(MediaSource.of(read(file))).picture();
             var luma = new byte[WIDTH * HEIGHT];
@@ -341,7 +342,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"lossless", "lossless-alpha", "lossy", "lossy-alpha"})
         @DisplayName("JPEG XL decodes in djxl losslessly to the source, and lossily within a level of Smalt")
-        void jxl(String mode) {
+        void jxl(String mode) throws IOException, InterruptedException {
             var alpha = mode.endsWith("alpha");
             var lossless = mode.startsWith("lossless");
             var source = source(alpha);
@@ -361,7 +362,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"lossless", "lossless-alpha", "lossy", "lossy-alpha"})
         @DisplayName("WebP decodes in dwebp exactly as in Smalt, and losslessly to the source")
-        void webp(String mode) {
+        void webp(String mode) throws IOException, InterruptedException {
             var alpha = mode.endsWith("alpha");
             var lossless = mode.startsWith("lossless");
             var source = source(alpha);
@@ -402,7 +403,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ImageFormat.class, names = {"GIF", "BMP", "TIFF", "ICO"})
         @DisplayName("GIF, BMP, TIFF and ICO decode in ffmpeg to Smalt's decode exactly")
-        void ffmpeg(ImageFormat format) {
+        void ffmpeg(ImageFormat format) throws IOException, InterruptedException {
             var source = source(false);
             var extension = format.name().toLowerCase(Locale.ROOT);
             var file = save("still." + extension, Images.encode(source, format));
@@ -414,7 +415,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("TIFF passes libtiff's reader without a warning")
-        void tiff() {
+        void tiff() throws IOException, InterruptedException {
             var file = save("still-alpha.tiff", Images.encode(source(true), ImageFormat.TIFF));
             var result = Oracle.execute(Oracle.Tool.TIFFINFO, Duration.ofMinutes(1), null, List.of("-D", file.toString()));
             assertEquals(0, result.exitCode(), result.stderr());
@@ -423,7 +424,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("AVIF decodes in dav1d through ffmpeg exactly as in Smalt")
-        void avif() {
+        void avif() throws IOException, InterruptedException {
             var file = save("still.avif", Images.encode(source(false), ImageFormat.AVIF));
             var picture = Images.decode(MediaSource.of(read(file))).picture();
             if (picture instanceof YuvPicture yuv) {
@@ -444,7 +445,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("HEIC decodes in ffmpeg's HEVC decoder exactly as in Smalt")
-        void heic() {
+        void heic() throws IOException, InterruptedException {
             var bytes = Images.encode(source(false), ImageFormat.HEIC);
             var yuv = (YuvPicture) Images.decode(MediaSource.of(bytes)).picture();
             // ffmpeg 7.1 rejects every HEIF file whose items carry a clean aperture, which this odd-sized picture's
@@ -462,7 +463,7 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("lossless HEIC decodes in ffmpeg's HEVC decoder to the source's G, B and R planes")
-        void heicLossless() {
+        void heicLossless() throws IOException, InterruptedException {
             var source = source(false);
             var bytes = Images.encode(source, ImageFormat.HEIC, ImageEncoderOptions.lossless());
             var file = HeifFile.parse(MediaSource.of(bytes), MediaLimits.DEFAULT, true);
@@ -484,7 +485,7 @@ class ReferenceImageDecodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ImageFormat.class, names = {"PNG", "GIF"})
         @DisplayName("animated PNG and GIF decode in ffmpeg frame by frame exactly as in Smalt")
-        void animations(ImageFormat format) {
+        void animations(ImageFormat format) throws IOException, InterruptedException {
             var extension = format == ImageFormat.PNG ? "apng" : "gif";
             var sink = MediaSink.memory();
             var frames = new ArrayList<byte[]>();
@@ -507,7 +508,9 @@ class ReferenceImageDecodeTest {
             }
             assertEquals(4, frames.size());
             var ours = new ByteArrayOutputStream();
-            frames.forEach(ours::writeBytes);
+            for (var element : frames) {
+                ours.writeBytes(element);
+            }
             EXACT.assertFrames("ffmpeg " + extension, Oracle.decodeVideo(file, List.of("-c:v", extension), "rgba", 0),
                     ours.toByteArray(), WIDTH * HEIGHT * 4);
         }
@@ -524,12 +527,12 @@ class ReferenceImageDecodeTest {
                         + "</rdf:Description></rdf:RDF></x:xmpmeta>"))
                 .build();
 
-        private void check(String name, byte[] original, java.util.function.Function<Path, byte[]> reference) {
+        private void check(String name, byte[] original, Throwing.Function<Path, byte[]> reference) throws Exception {
             check(name, original, EDIT, reference);
         }
 
         private void check(String name, byte[] original, ImageMetadataEdit edit,
-                           java.util.function.Function<Path, byte[]> reference) {
+                           Throwing.Function<Path, byte[]> reference) throws Exception {
             var originalFile = save("edit-original-" + name, original);
             var edited = ImageMetadataEditor.apply(original, edit);
             assertFalse(Arrays.equals(original, edited), "the edit changed the file");
@@ -542,14 +545,14 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("JPEG edits keep djpeg's pixels")
-        void jpeg() {
+        void jpeg() throws Exception {
             check("jpeg.jpg", Images.encode(source(false), ImageFormat.JPEG), file -> pnm(Oracle.run(Oracle.Tool.DJPEG,
                     Duration.ofMinutes(1), List.of("-dct", "int", "-pnm", file.toString()))));
         }
 
         @Test
         @DisplayName("PNG edits keep libpng's pixels and raise no libpng warning")
-        void png() {
+        void png() throws Exception {
             check("png.png", Images.encode(source(true), ImageFormat.PNG), file -> {
                 var info = new String(Oracle.run(Oracle.Tool.PNGDUMP, Duration.ofMinutes(1), List.of("info",
                         file.toString())), StandardCharsets.UTF_8);
@@ -560,14 +563,14 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("WebP edits keep dwebp's pixels")
-        void webp() {
+        void webp() throws Exception {
             check("webp.webp", Images.encode(source(true), ImageFormat.WEBP, ImageEncoderOptions.lossless()),
                     ReferenceImageDecodeTest::dwebp);
         }
 
         @Test
         @DisplayName("TIFF edits keep ffmpeg's pixels and libtiff reads them without a warning")
-        void tiff() {
+        void tiff() throws Exception {
             check("tiff.tiff", Images.encode(source(false), ImageFormat.TIFF), file -> {
                 var result = Oracle.execute(Oracle.Tool.TIFFINFO, Duration.ofMinutes(1), null, List.of("-D",
                         file.toString()));
@@ -579,20 +582,20 @@ class ReferenceImageDecodeTest {
 
         @Test
         @DisplayName("GIF edits keep ffmpeg's pixels")
-        void gif() {
+        void gif() throws Exception {
             check("gif.gif", Images.encode(source(false), ImageFormat.GIF), file -> ffmpegRgba(file, 1));
         }
 
         @Test
         @DisplayName("AVIF edits, which move the coded items, keep dav1d's pixels")
-        void avif() {
+        void avif() throws Exception {
             check("avif.avif", Images.encode(source(false), ImageFormat.AVIF), file -> Oracle.decodeVideo(file,
                     List.of("-c:v", "libdav1d"), "rgba", 1));
         }
 
         @Test
         @DisplayName("BMP profile edits, which turn the header into a V5 one, keep ffmpeg's pixels")
-        void bmp() {
+        void bmp() throws Exception {
             var edit = ImageMetadataEdit.builder().colorProfile(com.github.auties00.smalt.image.color.ColorProfile.srgb())
                     .build();
             check("bmp.bmp", Images.encode(source(false), ImageFormat.BMP), edit, file -> ffmpegRgba(file, 1));

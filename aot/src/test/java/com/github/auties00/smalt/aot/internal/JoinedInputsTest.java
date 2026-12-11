@@ -11,6 +11,7 @@ import com.github.auties00.smalt.transcode.AudioTranscodeOptions;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
+import java.io.IOException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -37,7 +38,7 @@ class JoinedInputsTest {
         private List<ContainerWorkloads.JoinedJob> jobs;
 
         @BeforeAll
-        void write() {
+        void write() throws Exception {
             mp4 = SyntheticFiles.mp4(320, 180, 2);
             var m4a = SyntheticFiles.m4a(2);
             var flac = transcodeOnce(m4a);
@@ -46,7 +47,7 @@ class JoinedInputsTest {
 
         @Test
         @DisplayName("merge the MP4's video, copied unchanged, with the M4A's audio re-encoded as Opus")
-        void merged() {
+        void merged() throws Exception {
             var output = ContainerWorkloads.read(run(jobs.getFirst()));
             assertEquals(List.of(Codec.H264, Codec.OPUS), output.tracks().stream().map(Track::codec).toList());
             var source = ContainerWorkloads.read(mp4);
@@ -61,7 +62,7 @@ class JoinedInputsTest {
 
         @Test
         @DisplayName("concatenate an M4A and a FLAC file of another rate into four seconds of AAC")
-        void concatenatedAudio() {
+        void concatenatedAudio() throws Exception {
             var file = run(jobs.get(1));
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                 assertEquals(List.of(Codec.AAC), demuxer.tracks().stream().map(Track::codec).toList());
@@ -71,7 +72,7 @@ class JoinedInputsTest {
 
         @Test
         @DisplayName("concatenate an MP4 with itself into twice its frames of re-encoded video")
-        void concatenatedVideo() {
+        void concatenatedVideo() throws Exception {
             var file = run(jobs.get(2));
             var source = ContainerWorkloads.read(mp4);
             var output = ContainerWorkloads.read(file);
@@ -85,13 +86,13 @@ class JoinedInputsTest {
             }
         }
 
-        private static byte[] run(ContainerWorkloads.JoinedJob job) {
+        private static byte[] run(ContainerWorkloads.JoinedJob job) throws Exception {
             var sink = MediaSink.memory();
             Transcoder.transcode(job.inputs(), sink, job.options());
             return sink.toByteArray();
         }
 
-        private static byte[] transcodeOnce(byte[] m4a) {
+        private static byte[] transcodeOnce(byte[] m4a) throws Exception {
             var sink = MediaSink.memory();
             Transcoder.transcode(MediaSource.of(m4a), sink, TranscodeOptions.of(OutputContainer.FLAC).toBuilder()
                     .audio(AudioTranscodeOptions.encode(Codec.FLAC).toBuilder().sampleRate(48000).build()).build());

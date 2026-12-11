@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -123,9 +124,10 @@ public final class EditPlan {
      *
      * @param source the original
      * @return {@code true} when writing the plan would change nothing
-     * @throws MediaException.Io if reading fails
+     * @throws IOException if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public boolean reproduces(MediaSource source) {
+    public boolean reproduces(MediaSource source) throws IOException, InterruptedException {
         if (length != source.size() || !isInPlace()) {
             return false;
         }
@@ -148,10 +150,11 @@ public final class EditPlan {
      *
      * @param source the original file
      * @param sink the destination, written from its current position
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if a copied range runs past the end of the original
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void writeTo(MediaSource source, MediaSink sink) {
+    public void writeTo(MediaSource source, MediaSink sink) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(sink, "sink");
         var buffer = new byte[COPY_BUFFER];
@@ -182,10 +185,11 @@ public final class EditPlan {
          * @param source the original file
          * @param sink the destination
          * @param buffer a scratch buffer the piece may use
+         * @throws IOException if reading or writing fails
          * @throws MediaException.Malformed if the piece reads past the end of the original
-         * @throws MediaException.Io if reading or writing fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        void writeTo(MediaSource source, MediaSink sink, byte[] buffer);
+        void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException, InterruptedException;
     }
 
     /**
@@ -209,7 +213,8 @@ public final class EditPlan {
         }
 
         @Override
-        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) {
+        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
+                InterruptedException {
             sink.write(data, 0, data.length);
         }
     }
@@ -233,7 +238,8 @@ public final class EditPlan {
         }
 
         @Override
-        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) {
+        public void writeTo(MediaSource source, MediaSink sink, byte[] buffer) throws IOException,
+                InterruptedException {
             copy(source, sink, start, length, buffer);
         }
     }
@@ -258,10 +264,12 @@ public final class EditPlan {
      * @param start the offset of the first byte
      * @param length the number of bytes
      * @param buffer the scratch buffer
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the source ends before the range does
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static void copy(MediaSource source, MediaSink sink, long start, long length, byte[] buffer) {
+    public static void copy(MediaSource source, MediaSink sink, long start, long length, byte[] buffer)
+            throws IOException, InterruptedException {
         var done = 0L;
         while (done < length) {
             var chunk = (int) Math.min(buffer.length, length - done);

@@ -17,6 +17,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -84,7 +85,7 @@ class AvEffectsTranscodeTest {
         return samples;
     }
 
-    static Stream raw(int id, int first, int frames) {
+    static Stream raw(int id, int first, int frames) throws Exception {
         var encoder = new RawVideoEncoder(RawVideoFormat.of(RawPixelFormat.YUV420P), WIDTH, HEIGHT, FPS,
                 ColorInfo.BT709_LIMITED);
         var packets = new ArrayList<Packet>();
@@ -98,7 +99,7 @@ class AvEffectsTranscodeTest {
         return new Stream(track, packets);
     }
 
-    static Stream pcm(int id, Codec codec, float[] samples) {
+    static Stream pcm(int id, Codec codec, float[] samples) throws Exception {
         var layout = ChannelLayout.MONO;
         var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, RATE, layout).toBuilder().framesPerPacket(1024).build());
         var packets = new ArrayList<Packet>();
@@ -110,7 +111,7 @@ class AvEffectsTranscodeTest {
         return new Stream(track, packets);
     }
 
-    static byte[] mux(Function<MediaSink, Muxer> factory, Stream... streams) {
+    static byte[] mux(Throwing.Function<MediaSink, Muxer> factory, Stream... streams) throws Exception {
         record Timed(long micros, int order, Packet packet) {
         }
         var timed = new ArrayList<Timed>();
@@ -134,11 +135,11 @@ class AvEffectsTranscodeTest {
         return sink.toByteArray();
     }
 
-    static byte[] clip(int first, int frames, float[] audio) {
+    static byte[] clip(int first, int frames, float[] audio) throws Exception {
         return mux(MatroskaMuxer::new, raw(1, first, frames), pcm(2, Codec.PCM_S16LE, audio));
     }
 
-    static float[] samples(byte[] file) {
+    static float[] samples(byte[] file) throws IOException, InterruptedException {
         var collected = new ArrayList<float[]>();
         var total = 0;
         try (var reader = AudioReader.open(MediaSource.of(file))) {
@@ -159,7 +160,7 @@ class AvEffectsTranscodeTest {
     record Frame(long micros, byte[] luma) {
     }
 
-    static List<Frame> frames(byte[] file) {
+    static List<Frame> frames(byte[] file) throws Exception {
         var frames = new ArrayList<Frame>();
         try (var reader = VideoReader.open(MediaSource.of(file))) {
             var timeBase = reader.track().timeBase();
@@ -213,7 +214,7 @@ class AvEffectsTranscodeTest {
     class Concatenation {
         @Test
         @DisplayName("copies A/V clips with continuous timestamps, which ffprobe reads, every packet kept")
-        void copy() throws IOException {
+        void copy() throws Exception {
             var first = clip(0, 10, sine(440, RATE));
             var second = clip(10, 10, sine(880, RATE));
             var sink = MediaSink.memory();
@@ -237,7 +238,7 @@ class AvEffectsTranscodeTest {
 
         @Test
         @DisplayName("pads a clip's short audio with silence so the next clip's audio starts with its video")
-        void padding() {
+        void padding() throws Exception {
             var first = clip(0, 10, sine(440, RATE - 4_800));
             var second = clip(10, 10, sine(880, RATE));
             var sink = MediaSink.memory();
@@ -249,7 +250,7 @@ class AvEffectsTranscodeTest {
 
         @Test
         @DisplayName("joins clips of different codecs by decoding each with its own decoder")
-        void codecs() {
+        void codecs() throws Exception {
             var first = clip(0, 10, sine(440, RATE));
             var second = mux(MatroskaMuxer::new, raw(1, 10, 10), pcm(2, Codec.PCM_F32LE, sine(880, RATE)));
             var third = clip(20, 5, sine(220, RATE / 2));
@@ -266,7 +267,7 @@ class AvEffectsTranscodeTest {
 
         @Test
         @DisplayName("speeds a concatenation up, the frames and the samples keeping their order")
-        void speed() {
+        void speed() throws Exception {
             var first = clip(0, 10, sine(440, RATE));
             var second = clip(10, 10, sine(440, RATE));
             var sink = MediaSink.memory();
@@ -284,7 +285,7 @@ class AvEffectsTranscodeTest {
     class Combining {
         @Test
         @DisplayName("muxes the video of one file, the audio of another and the subtitles of a third")
-        void threeFiles() throws IOException {
+        void threeFiles() throws Exception {
             var video = mux(MatroskaMuxer::new, raw(1, 0, 20));
             var audio = sine(440, 2 * RATE);
             var sound = mux(WavMuxer::new, pcm(0, Codec.PCM_S16LE, audio));
@@ -310,7 +311,7 @@ class AvEffectsTranscodeTest {
 
         @Test
         @DisplayName("replaces the audio of an A/V clip with that of another file")
-        void replaceAudio() {
+        void replaceAudio() throws Exception {
             var av = clip(0, 10, sine(440, RATE));
             var other = sine(660, RATE);
             var sound = mux(WavMuxer::new, pcm(0, Codec.PCM_S16LE, other));
@@ -331,7 +332,7 @@ class AvEffectsTranscodeTest {
     class Renditions {
         @Test
         @DisplayName("writes each rendition of an A/V input as its own transcode would, reading the input once")
-        void ladder() {
+        void ladder() throws Exception {
             var input = clip(0, 20, sine(440, 2 * RATE));
             var full = encode().build();
             var half = encode().video(VideoTranscodeOptions.encode(Codec.RAW_VIDEO).toBuilder().maxSize(16, 8).build()).build();
@@ -361,7 +362,7 @@ class AvEffectsTranscodeTest {
     class SilenceWithVideo {
         @Test
         @DisplayName("moves the video's range with the audio's leading and trailing silence")
-        void ends() {
+        void ends() throws Exception {
             var audio = new float[2 * RATE];
             var tone = sine(440, RATE);
             for (var index = 0; index < RATE; index++) {
@@ -378,7 +379,7 @@ class AvEffectsTranscodeTest {
 
         @Test
         @DisplayName("refuses to shorten pauses when the output keeps video")
-        void pauses() {
+        void pauses() throws Exception {
             var input = clip(0, 20, sine(440, 2 * RATE));
             assertThrows(IllegalArgumentException.class, () -> Transcoder.transcode(MediaSource.of(input),
                     MediaSink.memory(), encode().silenceTrim(SilenceTrim.shorteningPauses(100_000)).build()));
@@ -391,7 +392,7 @@ class AvEffectsTranscodeTest {
 
     @Test
     @DisplayName("fades both streams of an A/V file at the end of its range")
-    void fades() {
+    void fades() throws Exception {
         var level = new float[2 * RATE];
         Arrays.fill(level, 0.5f);
         var input = clip(0, 20, level);

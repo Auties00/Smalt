@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -98,11 +99,11 @@ class WavMuxerIec61937Test {
         return WavMuxerOptions.builder().encapsulation(form).build();
     }
 
-    static byte[] mux(AudioTrack track, List<Packet> packets, WavMuxerOptions options) {
+    static byte[] mux(AudioTrack track, List<Packet> packets, WavMuxerOptions options) throws Exception {
         return MuxSupport.toMemory(List.of(track), packets, sink -> new WavMuxer(sink, options));
     }
 
-    static byte[] mux(WavMuxerCodedTest.Stream_ stream, WavMuxerOptions options) {
+    static byte[] mux(WavMuxerCodedTest.Stream_ stream, WavMuxerOptions options) throws Exception {
         return mux(stream.track(), stream.packets(), options);
     }
 
@@ -135,7 +136,9 @@ class WavMuxerIec61937Test {
 
     static byte[] concatenate(List<byte[]> parts) {
         var out = new ByteArrayOutputStream();
-        parts.forEach(out::writeBytes);
+        for (var element : parts) {
+            out.writeBytes(element);
+        }
         return out.toByteArray();
     }
 
@@ -145,7 +148,7 @@ class WavMuxerIec61937Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.wav.WavMuxerIec61937Test#sources")
         @DisplayName("stores the bursts ffmpeg's spdif muxer writes for the same stream")
-        void matchesFfmpeg(Source source) {
+        void matchesFfmpeg(Source source) throws Exception {
             var raw = source.file().get();
             var input = WavMuxerCodedTest.demux(Fixtures.read(raw));
             assertEquals(source.codec(), input.track().codec());
@@ -174,7 +177,7 @@ class WavMuxerIec61937Test {
         @ParameterizedTest(name = "{0}, {1}")
         @MethodSource("com.github.auties00.smalt.container.wav.WavMuxerIec61937Test#sourcesAndForms")
         @DisplayName("declares the burst stream and reads back every packet with contiguous timestamps")
-        void roundTrip(Source source, WavMuxerOptions.Encapsulation form) {
+        void roundTrip(Source source, WavMuxerOptions.Encapsulation form) throws Exception {
             var input = WavMuxerCodedTest.demux(Fixtures.read(source.file().get()));
             var wav = mux(input, options(form));
             var chunks = WavMuxerCodedTest.chunks(wav);
@@ -217,7 +220,7 @@ class WavMuxerIec61937Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.wav.WavMuxerIec61937Test#sources")
         @DisplayName("writes a file ffmpeg reads cleanly, whose AC-3 packets and decode match the raw stream")
-        void ffmpeg(Source source) {
+        void ffmpeg(Source source) throws Exception {
             var raw = source.file().get();
             var input = WavMuxerCodedTest.demux(Fixtures.read(raw));
             var wav = mux(input, WavMuxerOptions.forIec61937());
@@ -238,7 +241,7 @@ class WavMuxerIec61937Test {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.wav.WavMuxerIec61937Test#sources")
         @DisplayName("writes the same bursts to a non-seekable sink, which WavDemuxer reads back")
-        void streaming(Source source) {
+        void streaming(Source source) throws Exception {
             var input = WavMuxerCodedTest.demux(Fixtures.read(source.file().get()));
             var options = WavMuxerOptions.forIec61937();
             var seekable = mux(input, options);
@@ -263,7 +266,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("updates the average coded byte rate at the end and leaves it zero in a streaming header")
-        void averageByteRate() {
+        void averageByteRate() throws Exception {
             var input = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var options = options(WavMuxerOptions.Encapsulation.IEC61937_EXTENSIBLE);
             var seekable = WavMuxerCodedTest.le(WavMuxerCodedTest.chunks(mux(input, options)).get("fmt "));
@@ -275,7 +278,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("switches to RF64 with the frame count of the burst stream in ds64")
-        void rf64() {
+        void rf64() throws IOException, InterruptedException {
             var input = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var sink = MediaSink.memory();
             MuxSupport.mux(List.of(input.track()), input.packets(), new WavMuxer(sink, WavMuxerOptions.forIec61937(), 1000));
@@ -302,7 +305,7 @@ class WavMuxerIec61937Test {
     @Nested
     @DisplayName("E-AC-3 groups")
     class Eac3Groups {
-        static List<Packet> sixBlockFrames() {
+        static List<Packet> sixBlockFrames() throws IOException, InterruptedException {
             var stream = WavMuxerCodedTest.demux(Fixtures.read(encoded("mka", 48000, "stereo", 0.05, "-c:a", "eac3", "-b:a",
                     "96k").get()));
             return stream.packets();
@@ -328,7 +331,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("gathers three frames of two blocks into each burst, and reads back each frame at 512 samples")
-        void twoBlocks() {
+        void twoBlocks() throws Exception {
             var units = sixBlockFrames().stream().limit(10).map(packet -> blocks(packet.data(), 1)).toList();
             var wav = mux(track(), packets(units, 512), WavMuxerOptions.forIec61937());
             var data = WavMuxerCodedTest.chunks(wav).get("data");
@@ -348,7 +351,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("ends a group early when the next access unit would carry it past six blocks")
-        void overflow() {
+        void overflow() throws Exception {
             var frames = sixBlockFrames();
             var two = blocks(frames.get(0).data(), 1);
             var three = blocks(frames.get(1).data(), 2);
@@ -363,7 +366,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("keeps a dependent substream frame in the burst of the independent frame it follows")
-        void dependentSubstream() {
+        void dependentSubstream() throws Exception {
             var frames = sixBlockFrames().stream().limit(6).map(Packet::data).toList();
             var units = frames.stream().map(frame -> concatenate(List.of(frame, dependent(frame)))).toList();
             var wav = mux(track(), packets(units, 1536), WavMuxerOptions.forIec61937());
@@ -382,7 +385,7 @@ class WavMuxerIec61937Test {
     class Fields {
         @Test
         @DisplayName("sets the error flag of the burst of a corrupt packet, which WavDemuxer flags corrupt again")
-        void errorFlag() {
+        void errorFlag() throws Exception {
             var input = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var packets = new ArrayList<>(input.packets());
             packets.set(3, packets.get(3).withFlags(Set.of(PacketFlag.KEY, PacketFlag.CORRUPT)));
@@ -399,7 +402,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("writes one burst per frame of a packet that holds several, with the bitstream's odd byte padded")
-        void severalFrames() {
+        void severalFrames() throws Exception {
             var input = WavMuxerCodedTest.demux(Fixtures.read(sources().skip(4).findFirst().orElseThrow().file().get()));
             assertEquals(Codec.MP3, input.track().codec());
             assertEquals(22050, input.track().sampleRate());
@@ -415,7 +418,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("reads 8-channel PCM without bursts as PCM and rejects declared bursts of more than 2 channels")
-        void highBitRateDetection() {
+        void highBitRateDetection() throws Exception {
             var noise = new byte[16 * 48000];
             new SplittableRandom(23).nextBytes(noise);
             var pcm = mux(track(Codec.PCM_S16LE, 192000, ChannelLayout.SURROUND_7_1),
@@ -441,7 +444,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("writes PCM as it is under the IEC 61937 options")
-        void pcm() {
+        void pcm() throws Exception {
             var track = track(Codec.PCM_S16LE, 44100, ChannelLayout.STEREO);
             var samples = new byte[4 * 1000];
             new SplittableRandom(3).nextBytes(samples);
@@ -507,7 +510,7 @@ class WavMuxerIec61937Test {
                     ChannelLayout.STEREO).toBuilder().codecConfig(new byte[]{0x11, (byte) 0x90}).build()));
         }
 
-        static void assertRejected(AudioTrack track, byte[] packet) {
+        static void assertRejected(AudioTrack track, byte[] packet) throws IOException {
             var muxer = new WavMuxer(MediaSink.memory(), WavMuxerOptions.forIec61937());
             muxer.addTrack(track);
             assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(new Packet(0, packet, 0, 0, 0, true)));
@@ -515,7 +518,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("rejects packets that are not whole frames of the codec or do not fit a burst")
-        void packets() {
+        void packets() throws IOException, InterruptedException {
             var ac3 = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var frame = ac3.packets().getFirst().data();
             assertRejected(ac3.track(), Arrays.copyOf(frame, frame.length - 2));
@@ -543,7 +546,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("leaves the stream as it was after a rejected packet")
-        void rejectedPacketsChangeNothing() {
+        void rejectedPacketsChangeNothing() throws Exception {
             var ac3 = WavMuxerCodedTest.demux(Fixtures.read(sources().findFirst().orElseThrow().file().get()));
             var frame = ac3.packets().getFirst().data();
             var units = Eac3Groups.sixBlockFrames().stream().limit(9).map(packet -> Eac3Groups.blocks(packet.data(), 1))
@@ -576,7 +579,7 @@ class WavMuxerIec61937Test {
 
         @Test
         @DisplayName("throws only IllegalArgumentException for random packets of every codec")
-        void randomPackets() {
+        void randomPackets() throws IOException, InterruptedException {
             var random = new SplittableRandom(19);
             var aacConfig = new byte[]{0x11, (byte) 0x90};
             var tracks = List.of(track(Codec.AC3, 48000, ChannelLayout.STEREO), track(Codec.EAC3, 48000, ChannelLayout.STEREO),

@@ -65,7 +65,8 @@ public final class OracleEncoders {
      * @param name a file name stem unique to the caller
      * @return the JPEG XL codestream or container
      */
-    public static byte[] jxl(com.github.auties00.smalt.image.Picture picture, String name) {
+    public static byte[] jxl(com.github.auties00.smalt.image.Picture picture, String name) throws IOException,
+            InterruptedException {
         Oracle.assume(Oracle.Tool.CJXL);
         var output = DIRECTORY.resolve(name + ".jxl");
         var input = write(name + ".png", com.github.auties00.smalt.image.Images.encode(picture,

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -175,7 +176,7 @@ class PackagerSignallingTest {
 
     @Test
     @DisplayName("drop the date ranges a live window no longer reaches, and reject what date ranges cannot carry")
-    void liveDateRanges() {
+    void liveDateRanges() throws IOException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 8);
         var directory = Presentations.directory("signalling-dateranges-live");
         var output = new Presentations.Recording(directory, (name, bytes) -> {
@@ -204,7 +205,7 @@ class PackagerSignallingTest {
 
     @Test
     @DisplayName("preload the segment key with EXT-X-SESSION-KEY and list the session data")
-    void sessionKeyAndData() {
+    void sessionKeyAndData() throws IOException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 4);
         var directory = Presentations.directory("signalling-session");
         var encryption = PackagingEncryption.forAes128(KEY, "key.bin").toBuilder().keyFileName("key.bin").build();

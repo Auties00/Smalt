@@ -30,6 +30,7 @@ import com.github.auties00.smalt.audio.voice.VoiceProcessor;
 import com.github.auties00.smalt.audio.voice.VoiceProcessorOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -169,7 +170,8 @@ final class AudioJitWorkloads {
     }
 
     /** Copies planar samples into 4096-frame blocks and passes each block to a consumer. */
-    private static void feed(float[][] planes, AudioBuffer block, Consumer<AudioBuffer> consumer) {
+    private static void feed(float[][] planes, AudioBuffer block, Throwing.Consumer<AudioBuffer> consumer)
+            throws Exception {
         var total = planes[0].length;
         for (var position = 0; position < total; position += block.capacity()) {
             var count = Math.min(block.capacity(), total - position);
@@ -187,7 +189,7 @@ final class AudioJitWorkloads {
         var encoder = new OpusEncoder(OpusEncoderOptions.forSpeech(16000));
         var block = new AudioBuffer(ChannelLayout.MONO, 16000, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             sink += packet.size();
         };
@@ -246,7 +248,7 @@ final class AudioJitWorkloads {
         var encoder = new AacEncoder(AacEncoderOptions.of(44100, ChannelLayout.STEREO, 128000));
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             sink += packet.size();
         };
@@ -269,8 +271,8 @@ final class AudioJitWorkloads {
                 .sampleRate(48000).layout(ChannelLayout.STEREO).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             Codecs.decode(decoder, packet, decoded);
         };
@@ -296,8 +298,8 @@ final class AudioJitWorkloads {
         var block = new AudioBuffer(ChannelLayout.MONO, rate, wide ? 320 : 160);
         int[] packets = {0};
         int[] round = {0};
-        Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             Codecs.decode(decoder, packet, decoded);
         };
@@ -313,7 +315,7 @@ final class AudioJitWorkloads {
      * Decodes HE-AAC packets of 44.1 kHz stereo music at 48 kb/s, which runs the decoder's spectral band
      * replication stages on the envelopes, noise floors and sinusoids of real high bands.
      */
-    static JitWorkload.Workload heAac(double seconds) {
+    static JitWorkload.Workload heAac(double seconds) throws Exception {
         var encoder = new AacEncoder(AacEncoderOptions.builder().format(44100, ChannelLayout.STEREO).bitrate(48000)
                 .profile(AacProfile.HE).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
@@ -323,7 +325,7 @@ final class AudioJitWorkloads {
         var decoder = new AacDecoder(AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(44100))
                 .sampleRate(44100).layout(ChannelLayout.STEREO)
                 .codecConfig(encoder.codecConfig().orElseThrow()).build());
-        Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
+        Throwing.Consumer<AudioBuffer> decoded = buffer -> sink += Float.floatToRawIntBits(buffer.plane(0)[7]);
         return JitWorkload.named("heaac", () -> {
             for (var packet : packets) {
                 Codecs.decode(decoder, packet, decoded);
@@ -342,7 +344,7 @@ final class AudioJitWorkloads {
                 .profile(AacProfile.HE_V2).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             sink += packet.size();
         };
@@ -359,7 +361,7 @@ final class AudioJitWorkloads {
         var encoder = new FlacEncoder(FlacEncoderOptions.defaults());
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             sink += packet.size();
         };
@@ -376,7 +378,7 @@ final class AudioJitWorkloads {
         var encoder = new AlacEncoder();
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             sink += packet.size();
         };
@@ -393,7 +395,7 @@ final class AudioJitWorkloads {
         var encoder = new Mp3Encoder(Mp3EncoderOptions.defaults());
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         int[] packets = {0};
-        Consumer<Packet> output = packet -> {
+        Throwing.Consumer<Packet> output = packet -> {
             packets[0]++;
             sink += packet.size();
         };

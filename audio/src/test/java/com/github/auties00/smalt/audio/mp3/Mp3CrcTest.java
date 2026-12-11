@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class Mp3CrcTest {
     private record Stream(AudioTrack track, List<Packet> packets) {
     }
 
-    private static Stream demux(byte[] file) {
+    private static Stream demux(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(file))) {
             var track = AudioPipeline.firstAudio(demuxer);
             var packets = new ArrayList<Packet>();
@@ -47,11 +48,11 @@ class Mp3CrcTest {
         return new Mp3Decoder(track, Mp3DecoderOptions.builder().crcCheck(check).build());
     }
 
-    private static float[] decode(Stream stream, Mp3Decoder decoder) {
+    private static float[] decode(Stream stream, Mp3Decoder decoder) throws Exception {
         return AudioPipeline.decode(stream.track(), stream.packets(), decoder).interleaved();
     }
 
-    private static Stream encoded(int rate, int channels, int kbps, Mp3Encoding.Shape shape) {
+    private static Stream encoded(int rate, int channels, int kbps, Mp3Encoding.Shape shape) throws Exception {
         var options = Mp3EncoderOptions.builder().format(rate, Mp3Encoding.layout(channels)).bitrate(kbps * 1000)
                 .crc(true).build();
         var input = Mp3Encoding.signal(shape, channels, rate, rate * 2, 41);
@@ -78,7 +79,7 @@ class Mp3CrcTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"44100:2:128", "48000:1:64", "22050:2:64", "8000:1:16"})
         @DisplayName("Smalt's CRC-protected MP3 frames all pass and decode exactly as with the check off")
-        void encoder(String format) {
+        void encoder(String format) throws Exception {
             var parts = format.split(":");
             var stream = encoded(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
                     Mp3Encoding.Shape.MUSIC);
@@ -91,7 +92,7 @@ class Mp3CrcTest {
 
         @Test
         @DisplayName("the CRC-protected compliance stream passes with nothing concealed")
-        void compliance() {
+        void compliance() throws Exception {
             var name = "l3-hecommon";
             var stream = demux(Mp3Vectors.read(Mp3Vectors.vector(name + ".bit")));
             var protectedFrames = stream.packets().stream()
@@ -110,7 +111,7 @@ class Mp3CrcTest {
         @ParameterizedTest(name = "Layer III at {0} Hz")
         @ValueSource(ints = {44100, 22050})
         @DisplayName("a bit flipped in the side information conceals that frame alone, and only with the check on")
-        void layer3(int rate) {
+        void layer3(int rate) throws Exception {
             var stream = encoded(rate, 2, 128 * rate / 44100, Mp3Encoding.Shape.SINE);
             var index = 20;
             var original = stream.packets().get(index);
@@ -137,7 +138,7 @@ class Mp3CrcTest {
 
         @Test
         @DisplayName("a packet flagged corrupt is concealed even without a CRC word")
-        void flaggedCorrupt() {
+        void flaggedCorrupt() throws Exception {
             var options = Mp3EncoderOptions.defaults();
             var input = Mp3Encoding.signal(Mp3Encoding.Shape.SINE, 2, 44100, 44100, 3);
             var stream = demux(Mp3Encoding.concatenate(Mp3Encoding.encode(options, input)));

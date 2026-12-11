@@ -23,7 +23,7 @@ import java.util.Optional;
  */
 class GainMapFuzzTest {
     @FuzzTest
-    void iso(byte[] data) {
+    void iso(byte[] data) throws Exception {
         var run = Fuzz.start("gainmap-iso");
         var parsed = run.value("parse", () -> GainMapMetadata.parse(data));
         parsed.ifPresent(metadata -> {
@@ -35,7 +35,7 @@ class GainMapFuzzTest {
     }
 
     @FuzzTest
-    void xmp(byte[] data) {
+    void xmp(byte[] data) throws Exception {
         var run = Fuzz.start("gainmap-xmp");
         var packet = run.value("packet", () -> XmpPacket.parse(data));
         if (packet.isEmpty()) {

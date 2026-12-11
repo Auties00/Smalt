@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.process.Biquad;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
@@ -21,6 +22,7 @@ import com.github.auties00.smalt.transcode.TranscodeOutput;
 import com.github.auties00.smalt.transcode.TranscodeResult;
 import com.github.auties00.smalt.transcode.Transcoder;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -40,7 +42,7 @@ class TranscodeFuzzTest {
     private static final int MAX_FILES = 4;
 
     @FuzzTest
-    void concat(byte[] data) {
+    void concat(byte[] data) throws Exception {
         var run = Fuzz.start("transcode concat");
         var sources = new ArrayList<MediaSource>();
         for (var part : split(data, FuzzPackets.MARKER)) {
@@ -49,14 +51,14 @@ class TranscodeFuzzTest {
         var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().limits(Fuzz.LIMITS)
                 .audio(AudioTranscodeOptions.builder().codec(Codec.PCM_F32LE).build()).build();
         var sink = MediaSink.memory();
-        transcode(run, () -> Transcoder.concat(sources, sink, options)).ifPresent(result -> {
+        Throwing.ifPresent(transcode(run, () -> Transcoder.concat(sources, sink, options)), result -> {
             check(sink.toByteArray(), result);
             run.output();
         });
     }
 
     @FuzzTest
-    void combine(byte[] data) {
+    void combine(byte[] data) throws Exception {
         var run = Fuzz.start("transcode combine");
         var inputs = new ArrayList<TranscodeInput>();
         for (var part : split(data, FuzzPackets.MARKER)) {
@@ -68,7 +70,7 @@ class TranscodeFuzzTest {
                 .audio(AudioTranscodeOptions.builder().allTracks().codec(Codec.PCM_S16LE).build()).build();
         var outputs = List.of(new TranscodeOutput(first, options), new TranscodeOutput(second, options.toBuilder()
                 .audio(AudioTranscodeOptions.builder().codec(Codec.PCM_S16LE).sampleRate(8_000).build()).build()));
-        transcode(run, () -> Transcoder.transcode(inputs, outputs)).ifPresent(results -> {
+        Throwing.ifPresent(transcode(run, () -> Transcoder.transcode(inputs, outputs)), results -> {
             if (results.size() != 2) {
                 throw new AssertionError("two outputs gave " + results.size() + " results");
             }
@@ -82,7 +84,7 @@ class TranscodeFuzzTest {
     }
 
     @FuzzTest
-    void effects(byte[] data) {
+    void effects(byte[] data) throws Exception {
         var run = Fuzz.start("transcode effects");
         var audio = AudioTranscodeOptions.builder().codec(Codec.PCM_F32LE);
         var job = TranscodeOptions.of(OutputContainer.WAV).toBuilder().limits(Fuzz.LIMITS);
@@ -99,7 +101,7 @@ class TranscodeFuzzTest {
         }
         var options = job.audio(audio.build()).build();
         var sink = MediaSink.memory();
-        transcode(run, () -> Transcoder.transcode(MediaSource.of(data), sink, options)).ifPresent(result -> {
+        Throwing.ifPresent(transcode(run, () -> Transcoder.transcode(MediaSource.of(data), sink, options)), result -> {
             check(sink.toByteArray(), result);
             run.output();
         });
@@ -110,7 +112,7 @@ class TranscodeFuzzTest {
      * concatenation whose tracks differ) being a rejection.
      */
     private static <T> Optional<T> transcode(FuzzRun run,
-                                                       Supplier<T> action) {
+                                                       Throwing.Supplier<T> action) throws Exception {
         try {
             return run.value("transcode", action);
         } catch (IllegalArgumentException exception) {
@@ -122,7 +124,7 @@ class TranscodeFuzzTest {
     /**
      * Checks that an output decodes to the duration its transcode reports.
      */
-    private static void check(byte[] output, TranscodeResult result) {
+    private static void check(byte[] output, TranscodeResult result) throws IOException, InterruptedException {
         var frames = 0L;
         int rate;
         try (var reader = AudioReader.open(MediaSource.of(output), AudioReaderOptions.builder()

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -42,12 +43,14 @@ class PcmTranscodeTest {
     /**
      * Returns a 3-second stereo 16-bit WAV file.
      */
-    static byte[] wav() {
+    static byte[] wav() throws Exception {
         var tone = PcmPackets.tone(Codec.PCM_S16LE, RATE, ChannelLayout.STEREO, FRAMES);
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink)) {
             muxer.addTrack(tone.track());
-            tone.packets().forEach(muxer::writePacket);
+            for (var element : tone.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -56,7 +59,7 @@ class PcmTranscodeTest {
     /**
      * Decodes every sample of the first audio track, interleaved.
      */
-    static float[][] samples(byte[] file) {
+    static float[][] samples(byte[] file) throws IOException, InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             var channels = reader.layout().channels();
             var planes = new ArrayList<float[]>();
@@ -82,7 +85,7 @@ class PcmTranscodeTest {
         }
     }
 
-    static byte[] transcode(byte[] input, TranscodeOptions options) {
+    static byte[] transcode(byte[] input, TranscodeOptions options) throws Exception {
         var output = MediaSink.memory();
         Transcoder.transcode(MediaSource.of(input), output, options);
         return output.toByteArray();
@@ -93,7 +96,7 @@ class PcmTranscodeTest {
     class Conversions {
         @Test
         @DisplayName("copies PCM into WAV unchanged")
-        void copy() {
+        void copy() throws Exception {
             var input = wav();
             var output = MediaSink.memory();
             var result = Transcoder.transcode(MediaSource.of(input), output, TranscodeOptions.of(OutputContainer.WAV));
@@ -105,7 +108,7 @@ class PcmTranscodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = OutputContainer.class, names = {"WAV", "AIFF", "MATROSKA"})
         @DisplayName("writes the same samples into every PCM container")
-        void containers(OutputContainer container) {
+        void containers(OutputContainer container) throws Exception {
             var input = wav();
             var output = transcode(input, TranscodeOptions.of(container));
             assertEquals(container.format(), Containers.detect(MediaSource.of(output)).orElseThrow());
@@ -117,7 +120,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("applies gain, mixes down and keeps the length when resampling")
-        void processing() {
+        void processing() throws Exception {
             var input = wav();
             var halved = samples(transcode(input, TranscodeOptions.of(OutputContainer.WAV)
                     .toBuilder().audio(AudioTranscodeOptions.builder().gainDb(20 * Math.log10(0.5))
@@ -143,7 +146,7 @@ class PcmTranscodeTest {
         @CsvSource({"500000, 1250000, true", "500000, 1250000, false", "0, 1000000, true", "2999000, 3000000, false",
                 "1234567, 2999999, true"})
         @DisplayName("keep exactly the samples of the range when encoding")
-        void encoded(long start, long end, boolean seeking) {
+        void encoded(long start, long end, boolean seeking) throws Exception {
             var input = wav();
             var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().range(start, end).seeking(seeking)
                     .audio(AudioTranscodeOptions.encode(Codec.PCM_S16LE)).build();
@@ -158,7 +161,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("produce byte-identical output whether the demuxer seeks or not")
-        void seeking() {
+        void seeking() throws Exception {
             var input = wav();
             var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().range(777_777, 2_222_222)
                     .audio(AudioTranscodeOptions.builder().gainDb(-1).build()).build();
@@ -168,7 +171,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("limit the duration from the start")
-        void maxDuration() {
+        void maxDuration() throws Exception {
             var output = samples(transcode(wav(), TranscodeOptions.of(OutputContainer.WAV).toBuilder().start(2_000_000)
                     .maxDuration(500_000).audio(AudioTranscodeOptions.encode(Codec.PCM_S16LE)).build()));
             assertEquals(RATE / 2, output[0].length);
@@ -176,7 +179,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("cut copied PCM to exactly the samples of the range")
-        void copied() {
+        void copied() throws Exception {
             var input = wav();
             var output = transcode(input, TranscodeOptions.remux(OutputContainer.WAV).toBuilder()
                     .range(1_000_000, 2_000_000).build());
@@ -192,7 +195,7 @@ class PcmTranscodeTest {
     class Controls {
         @Test
         @DisplayName("report a monotonic progress ending at the output duration")
-        void progress() {
+        void progress() throws Exception {
             var reports = new ArrayList<TranscodeProgress>();
             var result = Transcoder.transcode(MediaSource.of(wav()), MediaSink.memory(), TranscodeOptions.of(OutputContainer.AIFF)
                     .toBuilder().listener(reports::add).build());
@@ -206,7 +209,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("stop on cancellation, mid-run or before running")
-        void cancel() {
+        void cancel() throws Exception {
             var jobs = new TranscodeJob[1];
             jobs[0] = Transcoder.job(MediaSource.of(wav()), MediaSink.memory(), TranscodeOptions.of(OutputContainer.AIFF)
                     .toBuilder().listener(progress -> jobs[0].cancel()).build());
@@ -225,7 +228,7 @@ class PcmTranscodeTest {
     class Failures {
         @Test
         @DisplayName("name the artifact of a missing encoder before writing anything")
-        void missingEncoder() {
+        void missingEncoder() throws Exception {
             var output = MediaSink.memory();
             var opus = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Transcoder.transcode(MediaSource.of(wav()), output,
                     TranscodeOptions.of(OutputContainer.OGG)));
@@ -247,7 +250,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("encode PCM that a transport stream cannot carry and copy the PCM it can")
-        void transportStream() {
+        void transportStream() throws Exception {
             // the 44.1 kHz input has no transport stream carriage, so the default policy encodes AAC
             var output = MediaSink.memory();
             var aac = assertThrows(MediaException.Unsupported.MissingProvider.class, () -> Transcoder.transcode(MediaSource.of(wav()),
@@ -257,7 +260,9 @@ class PcmTranscodeTest {
             var sink = MediaSink.memory();
             try (var muxer = new WavMuxer(sink)) {
                 muxer.addTrack(tone.track());
-                tone.packets().forEach(muxer::writePacket);
+                for (var element : tone.packets()) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             var input = sink.toByteArray();
@@ -281,7 +286,7 @@ class PcmTranscodeTest {
 
         @Test
         @DisplayName("reject options that select nothing or the wrong track")
-        void selection() {
+        void selection() throws Exception {
             var input = wav();
             assertThrows(IllegalArgumentException.class, () -> transcode(input, TranscodeOptions.of(OutputContainer.WAV)
                     .toBuilder().noAudio().build()));

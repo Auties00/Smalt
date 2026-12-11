@@ -9,6 +9,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -114,7 +115,7 @@ class RawStreamTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("writes a leading ID3v2.4 tag from the raw muxer that the demuxer, ffprobe and TagEditor read")
-    void muxer(Case stream) {
+    void muxer(Case stream) throws Exception {
         var source = MuxSupport.demux(Fixtures.read(stream.file()));
         var tags = MediaTags.builder().set(StandardTag.TITLE, "Muxed").set(StandardTag.BPM, "90").build();
         var output = MuxSupport.toMemory(source.tracks(), source.order(), sink -> {
@@ -136,7 +137,7 @@ class RawStreamTagsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("rejects corrupt tags with a MediaException")
-    void corrupt(Case stream) {
+    void corrupt(Case stream) throws IOException, InterruptedException {
         var original = Fixtures.read(stream.file());
         var tagged = TagEditor.write(original, TagFixtures.sample(), TagWriteOptions.defaults());
         for (var cut = 3; cut < Math.min(tagged.length, 4096); cut += 97) {
@@ -160,19 +161,20 @@ class RawStreamTagsTest {
         }
 
         @Override
-        public void addTrack(com.github.auties00.smalt.track.Track track) {
+        public void addTrack(com.github.auties00.smalt.track.Track track) throws IOException, InterruptedException {
             muxer.addTrack(track);
             assertTrue(muxer.supportsTags());
             muxer.setTags(tags);
         }
 
         @Override
-        public void writePacket(com.github.auties00.smalt.track.Packet packet) {
+        public void writePacket(com.github.auties00.smalt.track.Packet packet) throws IOException,
+                InterruptedException {
             muxer.writePacket(packet);
         }
 
         @Override
-        public void finish() {
+        public void finish() throws IOException, InterruptedException {
             muxer.finish();
         }
 

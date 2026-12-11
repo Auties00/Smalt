@@ -6,6 +6,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 @DisplayName("VideoConfigs.sampleAspect")
 class VideoConfigsAspectTest {
-    static VideoTrack track(String encoder, String sar) {
+    static VideoTrack track(String encoder, String sar) throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=176x144:rate=25:duration=0.2"),
                 encoder.equals("libx265")
                         ? List.of("-vf", "setsar=" + sar, "-c:v", "libx265", "-x265-params", "log-level=error", "-pix_fmt",
@@ -37,7 +38,7 @@ class VideoConfigsAspectTest {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"libx264, 64/45, 64, 45", "libx264, 7/5, 7, 5", "libx265, 40/33, 40, 33", "libx265, 9/7, 9, 7"})
     @DisplayName("prefers the container, then falls back to the sequence parameter set")
-    void fallback(String encoder, String sar, long width, long height) {
+    void fallback(String encoder, String sar, long width, long height) throws IOException, InterruptedException {
         var signaled = new Rational(width, height);
         var declared = track(encoder, sar);
         assertEquals(signaled, declared.sampleAspectRatio().orElseThrow());

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -189,7 +190,7 @@ class Mp4ProtectionTest {
                 trak(1, "soun", 44100, 0, entry, tables.toArray(new byte[0][])));
     }
 
-    private static List<Packet> demux(byte[] file, DecryptionKeys keys) {
+    private static List<Packet> demux(byte[] file, DecryptionKeys keys) throws IOException, InterruptedException {
         try (var demuxer = new Mp4Demuxer(MediaSource.of(file), DemuxerOptions.builder().decryptionKeys(keys).build())) {
             var packets = new ArrayList<Packet>();
             Packet packet;
@@ -200,7 +201,7 @@ class Mp4ProtectionTest {
         }
     }
 
-    private static void assertDecrypts(byte[] file, List<Sample> samples) {
+    private static void assertDecrypts(byte[] file, List<Sample> samples) throws IOException, InterruptedException {
         var packets = demux(file, KEYS);
         assertEquals(samples.size(), packets.size(), "packet count");
         for (var index = 0; index < samples.size(); index++) {
@@ -222,7 +223,8 @@ class Mp4ProtectionTest {
             "CBCS, 0, false, senc, true",
     })
     @DisplayName("decrypts the samples of a progressive file")
-    void progressiveLayouts(CencScheme scheme, int ivSize, boolean subsamples, String layout, boolean groups) {
+    void progressiveLayouts(CencScheme scheme, int ivSize, boolean subsamples, String layout, boolean groups)
+            throws IOException, InterruptedException {
         var constantIv = HexFormat.of().parseHex("0123456789abcdeffedcba9876543210");
         var crypt = scheme.usesPattern() ? 1 : 0;
         var skip = scheme.usesPattern() ? 9 : 0;
@@ -377,7 +379,7 @@ class Mp4ProtectionTest {
             "CBCS, 16, 0, false",
     })
     @DisplayName("decrypts multi-key samples, each subsample with the key it names")
-    void multiKey(CencScheme scheme, int firstIv, int secondIv, boolean senc) {
+    void multiKey(CencScheme scheme, int firstIv, int secondIv, boolean senc) throws IOException, InterruptedException {
         var constantIv = HexFormat.of().parseHex("0123456789abcdeffedcba9876543210");
         var crypt = scheme.usesPattern() ? 1 : 0;
         var skip = scheme.usesPattern() ? 9 : 0;

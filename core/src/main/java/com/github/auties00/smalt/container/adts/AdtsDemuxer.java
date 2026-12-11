@@ -30,6 +30,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collections;
@@ -307,10 +308,11 @@ public final class AdtsDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AdtsDemuxer(MediaSource source) throws MediaException {
+    public AdtsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -319,14 +321,16 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public AdtsDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public AdtsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private AdtsDemuxer(MediaSource source, MediaLimits limits) {
+    private AdtsDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.headerBytes = new byte[9];
@@ -563,7 +567,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @return the packed header, or {@code 0} when the bytes there are not a valid header or the
      * audio ends first
      */
-    private int readWord(long offset) {
+    private int readWord(long offset) throws IOException, InterruptedException {
         if (audioEnd >= 0 && audioEnd - offset < 7) {
             return 0;
         }
@@ -589,7 +593,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @return {@code true} when the frame ends exactly at the end of the audio or is followed by a
      * consistent header
      */
-    private boolean confirmed(long offset, int word) {
+    private boolean confirmed(long offset, int word) throws IOException, InterruptedException {
         var next = offset + frameLength(word);
         if (audioEnd >= 0 && next >= audioEnd) {
             return next == audioEnd;
@@ -609,7 +613,7 @@ public final class AdtsDemuxer implements Demuxer {
      * locating the first frame
      * @return the offset of the frame, or {@code -1} when none is found before the end
      */
-    private long synchronize(long from, int reference) {
+    private long synchronize(long from, int reference) throws IOException, InterruptedException {
         var windowStart = from;
         while (true) {
             var length = audioEnd < 0 ? WINDOW_SIZE : (int) Math.min(WINDOW_SIZE, audioEnd - windowStart);
@@ -649,7 +653,8 @@ public final class AdtsDemuxer implements Demuxer {
      * @param stereo whether detected parametric stereo turns a mono core into stereo
      * @return the configuration bytes
      */
-    private byte[] audioSpecificConfig(Header header, long offset, int outputRate, boolean stereo) {
+    private byte[] audioSpecificConfig(Header header, long offset, int outputRate, boolean stereo) throws IOException,
+            InterruptedException {
         var writer = new MsbBitWriter(64);
         writer.write(header.profile + 1, 5);
         writer.write(header.frequencyIndex, 4);
@@ -688,7 +693,8 @@ public final class AdtsDemuxer implements Demuxer {
      * @return the description with the output rate, layout and explicit signaling of the
      * extensions, or {@code track} when none is detected
      */
-    private AudioTrack detectExtensions(AudioTrack track, Header header, long first) {
+    private AudioTrack detectExtensions(AudioTrack track, Header header, long first) throws IOException,
+            InterruptedException {
         var headerSize = headerSize(reference);
         var payload = new byte[header.frameLength - headerSize];
         if (cache.readUpTo(first + headerSize, payload, 0, payload.length) < payload.length) {
@@ -718,7 +724,8 @@ public final class AdtsDemuxer implements Demuxer {
      * @param offset the frame offset
      * @param writer the configuration writer, positioned after the {@code GASpecificConfig} flags
      */
-    private void copyProgramConfig(Header header, long offset, MsbBitWriter writer) {
+    private void copyProgramConfig(Header header, long offset, MsbBitWriter writer) throws IOException,
+            InterruptedException {
         var frame = new byte[header.frameLength];
         source.readFully(offset, frame, 0, frame.length);
         var start = header.size();
@@ -823,7 +830,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the number of samples
      */
-    private long countSamples(long first, long budget) {
+    private long countSamples(long first, long budget) throws IOException, InterruptedException {
         var offset = first;
         var samples = 0L;
         var used = budget > 0 ? 0L : -1L;
@@ -857,7 +864,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the estimate in microseconds, or {@code -1} when the source size is unknown
      */
-    private long estimateMicros(long first, int sampleRate, long budget) {
+    private long estimateMicros(long first, int sampleRate, long budget) throws IOException, InterruptedException {
         if (audioEnd < 0) {
             return -1;
         }
@@ -906,7 +913,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @return the bytes of the budget used after keeping the frame, or {@code -1} when keeping
      * stops
      */
-    private long keep(long start, int word, long used, long budget) {
+    private long keep(long start, int word, long used, long budget) throws IOException, InterruptedException {
         var cost = used + frameLength(word) + (long) PACKET_OVERHEAD * blocks(word);
         if (cost > budget) {
             return -1;
@@ -945,7 +952,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param offset the expected offset of the next frame
      * @return {@code false} at the end of the audio
      */
-    private boolean frameAt(long offset) {
+    private boolean frameAt(long offset) throws IOException, InterruptedException {
         if (audioEnd >= 0 && audioEnd - offset < 7) {
             return false;
         }
@@ -1027,9 +1034,11 @@ public final class AdtsDemuxer implements Demuxer {
      * {@inheritDoc}
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (audioEnd < 0) {
             throw new UnsupportedOperationException("an ADTS stream of unknown size cannot seek");
         }
@@ -1101,7 +1110,7 @@ public final class AdtsDemuxer implements Demuxer {
     /**
      * Walks every frame header from the first frame, indexing every sixteenth one.
      */
-    private void buildIndex() {
+    private void buildIndex() throws IOException, InterruptedException {
         var built = new SeekIndex();
         var offset = firstFrame;
         var samples = 0L;
@@ -1129,7 +1138,7 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @return the average frame size in bytes, at least one
      */
-    private double averageFrameBytes() {
+    private double averageFrameBytes() throws IOException, InterruptedException {
         var offset = firstFrame;
         var frames = 0;
         while (frames < ESTIMATE_FRAMES && frameAt(offset)) {
@@ -1140,7 +1149,7 @@ public final class AdtsDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             while (pending.isEmpty()) {
                 if (finished || !readFrame()) {
@@ -1161,7 +1170,7 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @return {@code false} at the end of the audio
      */
-    private boolean readFrame() {
+    private boolean readFrame() throws IOException, InterruptedException {
         if (!frameAt(position)) {
             return false;
         }
@@ -1189,9 +1198,11 @@ public final class AdtsDemuxer implements Demuxer {
      * @param out the queue receiving the packets
      * @return {@code false}, with nothing appended and nothing advanced, when the source ends
      * inside the frame
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a raw data block position is invalid
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private boolean split(long start, int word, ArrayDeque<Packet> out) {
+    private boolean split(long start, int word, ArrayDeque<Packet> out) throws IOException, InterruptedException {
         var frameLength = frameLength(word);
         var blocks = blocks(word);
         var headerSize = headerSize(word);

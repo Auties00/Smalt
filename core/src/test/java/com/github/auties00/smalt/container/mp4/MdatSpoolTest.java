@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.container.MemoryChannel;
 import com.github.auties00.smalt.io.MediaSink;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,7 +24,7 @@ class MdatSpoolTest {
     @ParameterizedTest(name = "{0} bytes")
     @ValueSource(ints = {0, 1, 70_000, 3 << 20, MdatSpool.MEMORY_LIMIT, MdatSpool.MEMORY_LIMIT + 1, (MdatSpool.MEMORY_LIMIT * 3) / 2})
     @DisplayName("transfers exactly the appended bytes, or any range of them, whether written, held or spilled")
-    void roundTrip(int total) {
+    void roundTrip(int total) throws IOException, InterruptedException {
         var random = new SplittableRandom(total);
         var expected = new ByteArrayOutputStream();
         try (var spool = new MdatSpool(null)) {

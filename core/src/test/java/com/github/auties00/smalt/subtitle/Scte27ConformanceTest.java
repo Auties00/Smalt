@@ -46,7 +46,7 @@ class Scte27ConformanceTest {
 
     @Test
     @DisplayName("demuxes the subtitle messages of stream type 0x82 with their in-cue times and durations")
-    void demuxes() {
+    void demuxes() throws Exception {
         var file = Conformance.vector(VECTOR);
         var probe = ContainerProbe.probe(file);
         var stream = probe.streams().stream().filter(candidate -> "0x101".equals(candidate.get("id"))).findFirst()
@@ -79,7 +79,7 @@ class Scte27ConformanceTest {
 
     @Test
     @DisplayName("draws the cues of the reference: cumulative display, frames, outlines, drop shadows, display standards")
-    void decodes() throws IOException {
+    void decodes() throws Exception {
         var demuxed = ContainerProbe.demux(Conformance.vector(VECTOR), Containers::openDemuxer);
         var track = subtitles(demuxed);
         var decoder = new BitmapSubtitleDecoder(track);

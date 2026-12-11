@@ -15,7 +15,9 @@ import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagReadOptions;
 import com.github.auties00.smalt.probe.ProbeOptions;
 import com.github.auties00.smalt.property.Streams;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -56,7 +58,7 @@ class ContainerBombTest {
      */
     private static final MediaLimits SIZE_LIMITS = LIMITS.toBuilder().maxBytes(1L << 20).build();
 
-    record Input(String name, Supplier<byte[]> data) {
+    record Input(String name, Throwing.Supplier<byte[]> data) {
         @Override
         public String toString() {
             return name;
@@ -114,7 +116,7 @@ class ContainerBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ContainerBombTest#channelBombs")
         @DisplayName("is rejected by the audio reader with LimitExceeded")
-        void reader(Input input) {
+        void reader(Input input) throws Exception {
             var data = input.data().get();
             var limits = limitsFor(input);
             assertRejected(input + " channels", MediaException.LimitExceeded.class, () -> {
@@ -128,7 +130,7 @@ class ContainerBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ContainerBombTest#channelBombs")
         @DisplayName("is rejected by probing with LimitExceeded or described without allocating for it")
-        void probe(Input input) {
+        void probe(Input input) throws Exception {
             var data = input.data().get();
             assertBounded(input + " probe", data.length, () -> Media.probe(MediaSource.of(data),
                     ProbeOptions.builder().limits(limitsFor(input)).readFirstFrames(true).build()));
@@ -150,7 +152,7 @@ class ContainerBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ContainerBombTest#frameBombs")
         @DisplayName("is rejected by the demuxer with LimitExceeded")
-        void demuxer(Input input) {
+        void demuxer(Input input) throws Exception {
             var data = input.data().get();
             assertRejected(input + " frames", MediaException.LimitExceeded.class, () -> {
                 try (var demuxer = Containers.openDemuxer(MediaSource.of(data),
@@ -220,7 +222,7 @@ class ContainerBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ContainerBombTest#sizeBombs")
         @DisplayName("is demuxed or rejected without allocating for the declared size")
-        void demuxer(Input input) {
+        void demuxer(Input input) throws Exception {
             var data = input.data().get();
             assertBounded(input + " demux", data.length, () -> {
                 try (var demuxer = Containers.openDemuxer(MediaSource.of(data),
@@ -237,7 +239,7 @@ class ContainerBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ContainerBombTest#sizeBombs")
         @DisplayName("is probed, or rejected, without allocating for the declared size")
-        void probe(Input input) {
+        void probe(Input input) throws Exception {
             var data = input.data().get();
             assertBounded(input + " probe", data.length, () -> Media.probe(MediaSource.of(data),
                     ProbeOptions.builder().limits(SIZE_LIMITS).attachedPictures(true).readFirstFrames(true).build()));
@@ -246,7 +248,7 @@ class ContainerBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.ContainerBombTest#sizeBombs")
         @DisplayName("has its tags read, or is rejected, without allocating for the declared size")
-        void tags(Input input) {
+        void tags(Input input) throws Exception {
             var data = input.data().get();
             assertBounded(input + " tags", data.length, () -> {
                 var format = Containers.detect(MediaSource.of(data));
@@ -316,7 +318,7 @@ class ContainerBombTest {
         }
     }
 
-    static byte[] pcm(ContainerFormat format, Codec codec) {
+    static byte[] pcm(ContainerFormat format, Codec codec) throws Exception {
         return mux(format, List.of(Streams.audio(codec, ChannelLayout.STEREO, SAMPLE_RATE, 40 * 160,
                 builder -> builder)));
     }
@@ -325,7 +327,7 @@ class ContainerBombTest {
      * Returns a CAF file of PCM samples followed by a chunk of the given type that declares 2^40 bytes and holds the
      * given body.
      */
-    static byte[] cafChunk(String type, byte[] body) {
+    static byte[] cafChunk(String type, byte[] body) throws Exception {
         var out = new ByteArrayOutputStream();
         out.writeBytes(pcm(ContainerFormat.CAF, Codec.PCM_S16BE));
         out.writeBytes(type.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
@@ -335,15 +337,16 @@ class ContainerBombTest {
     }
 
     /** Returns a file of 40 VP8 frames, more than the 16 frame limit. */
-    static byte[] video(ContainerFormat format) {
+    static byte[] video(ContainerFormat format) throws Exception {
         return mux(format, List.of(Streams.video(Codec.VP8, 16, 16, 40, builder -> builder.realtime(true))));
     }
 
-    static byte[] encoded(ContainerFormat format, Codec codec, ChannelLayout layout, int sampleRate) {
+    static byte[] encoded(ContainerFormat format, Codec codec, ChannelLayout layout, int sampleRate)
+            throws Exception {
         return mux(format, List.of(Streams.audio(codec, layout, sampleRate, sampleRate / 2, builder -> builder)));
     }
 
-    static byte[] mux(ContainerFormat format, List<Streams.Encoded> streams) {
+    static byte[] mux(ContainerFormat format, List<Streams.Encoded> streams) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(format, sink)) {
             for (var stream : streams) {
@@ -365,7 +368,7 @@ class ContainerBombTest {
         return stsd + 4 + 8 + 4;
     }
 
-    static byte[] mp4Count(String box, int countOffset, boolean zeroSampleSize) {
+    static byte[] mp4Count(String box, int countOffset, boolean zeroSampleSize) throws Exception {
         var data = pcm(ContainerFormat.MP4, Codec.PCM_S16LE);
         var at = indexOf(data, box, 0);
         if (zeroSampleSize) {
@@ -436,7 +439,7 @@ class ContainerBombTest {
     }
 
     /** A QuickTime file whose movie is a cmov atom declaring an uncompressed movie of 2 GiB. */
-    static byte[] quickTimeMovie() {
+    static byte[] quickTimeMovie() throws Exception {
         var data = pcm(ContainerFormat.MP4, Codec.PCM_S16LE);
         var moov = indexOf(data, "moov", 0) - 4;
         var cmvd = concat(new byte[]{0x7F, (byte) 0xFF, (byte) 0xFF, (byte) 0xF0}, new byte[]{0x78, (byte) 0x9C, 3, 0});
@@ -472,7 +475,7 @@ class ContainerBombTest {
         return out.toByteArray();
     }
 
-    static byte[] id3() {
+    static byte[] id3() throws Exception {
         var mp3 = encoded(ContainerFormat.MPEG_AUDIO, Codec.MP3, ChannelLayout.STEREO, 44_100);
         var out = new ByteArrayOutputStream();
         out.writeBytes(new byte[]{'I', 'D', '3', 4, 0, 0, 0x7F, 0x7F, 0x7F, 0x7F});
@@ -481,7 +484,7 @@ class ContainerBombTest {
         return out.toByteArray();
     }
 
-    static byte[] flacPicture() {
+    static byte[] flacPicture() throws Exception {
         var flac = encoded(ContainerFormat.FLAC, Codec.FLAC, ChannelLayout.STEREO, SAMPLE_RATE);
         var out = new ByteArrayOutputStream();
         out.write(flac, 0, 8 + 34);

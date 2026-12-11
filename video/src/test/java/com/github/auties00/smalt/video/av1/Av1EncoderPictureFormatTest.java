@@ -73,7 +73,7 @@ class Av1EncoderPictureFormatTest {
                 : ImageOps.toYuv16(picture, format, ColorInfo.BT709_LIMITED, depth);
     }
 
-    static List<Packet> encode(Av1Encoder encoder, List<Picture> pictures) {
+    static List<Packet> encode(Av1Encoder encoder, List<Picture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < pictures.size(); i++) {
             Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
@@ -82,7 +82,7 @@ class Av1EncoderPictureFormatTest {
         return packets;
     }
 
-    static List<Picture> decode(Av1Encoder encoder, List<Packet> packets) {
+    static List<Picture> decode(Av1Encoder encoder, List<Packet> packets) throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE)
                 .codecConfig(encoder.codecConfig().orElse(null)).width(encoder.width()).height(encoder.height())
                 .build();
@@ -186,7 +186,7 @@ class Av1EncoderPictureFormatTest {
     @ParameterizedTest(name = "{0} {1} {2}-bit")
     @MethodSource("formats")
     @DisplayName("codes the picture format and decodes to dav1d's output exactly")
-    void codes(Av1EncoderUsage usage, ChromaFormat format, int depth) throws IOException {
+    void codes(Av1EncoderUsage usage, ChromaFormat format, int depth) throws Exception {
         var sources = new ArrayList<Picture>();
         for (var p : Vp9TestVideo.synthesize(WIDTH, HEIGHT, FRAMES)) {
             sources.add(convert(p, format, depth));
@@ -235,7 +235,7 @@ class Av1EncoderPictureFormatTest {
 
     @Test
     @DisplayName("keeps more precision of a 10-bit source at 10 bits than at 8 bits")
-    void tenBitPrecision() {
+    void tenBitPrecision() throws Exception {
         // a smooth gradient with detail below one 8-bit step
         var sources = new ArrayList<Picture>();
         for (var f = 0; f < 6; f++) {
@@ -279,7 +279,7 @@ class Av1EncoderPictureFormatTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("identityFormats")
     @DisplayName("signals the identity matrix of an sRGB description only in 4:4:4, where AV1 allows it")
-    void identityMatrix(Av1EncoderUsage usage, ChromaFormat format) {
+    void identityMatrix(Av1EncoderUsage usage, ChromaFormat format) throws Exception {
         var srgb = new ColorInfo(com.github.auties00.smalt.image.MatrixCoefficients.IDENTITY,
                 com.github.auties00.smalt.image.ColorRange.FULL, com.github.auties00.smalt.image.ColorPrimaries.BT709,
                 com.github.auties00.smalt.image.TransferCharacteristics.SRGB);
@@ -303,7 +303,7 @@ class Av1EncoderPictureFormatTest {
     }
 
     /** Reads up to ten frames of a y4m clip through the tests' y4m reader ({@code support.Y4mReader}). */
-    static List<Picture> readY4m(String vector) {
+    static List<Picture> readY4m(String vector) throws Exception {
         var pictures = new ArrayList<Picture>();
         try (var source = com.github.auties00.smalt.io.MediaSource.of(
                 com.github.auties00.smalt.testkit.Conformance.vector(vector));
@@ -327,7 +327,7 @@ class Av1EncoderPictureFormatTest {
 
     @Test
     @DisplayName("codes a natural monochrome clip as monochrome, close to the source")
-    void naturalMonochrome() {
+    void naturalMonochrome() throws Exception {
         // libaom's park_joy_90p_8_420_monochrome.y4m (C mono): 160x90 natural content without chroma
         var sources = readY4m("av1-park_joy_90p_8_420_monochrome.y4m");
         assertEquals(10, sources.size());
@@ -363,7 +363,7 @@ class Av1EncoderPictureFormatTest {
 
     @Test
     @DisplayName("signals the chroma sample position of a natural clip whose chroma is co-sited with the left luma")
-    void naturalVerticalChromaPosition() {
+    void naturalVerticalChromaPosition() throws Exception {
         // libaom's park_joy_90p_8_420_vertical_csp.y4m (C420mpeg2): 4:2:0 chroma horizontally co-sited with the left
         // luma sample, AV1's CSP_VERTICAL (chroma_sample_position 1, av1C's chroma_sample_position field)
         var sources = readY4m("av1-park_joy_90p_8_420_vertical_csp.y4m");

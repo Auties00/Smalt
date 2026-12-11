@@ -21,6 +21,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -92,7 +93,7 @@ public final class ToyContainerProvider implements ContainerProvider {
     }
 
     @Override
-    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) {
+    public Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, InterruptedException {
         return new ToyDemuxer(Layout.parse(source, options.limits()), source);
     }
 
@@ -117,12 +118,13 @@ public final class ToyContainerProvider implements ContainerProvider {
     }
 
     @Override
-    public MediaTags readTags(MediaSource source, MediaLimits limits) {
+    public MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         return Layout.parse(source, limits).tags();
     }
 
     @Override
-    public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) {
+    public TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,
+            InterruptedException {
         var layout = Layout.parse(source, options.limits());
         var encoded = encodeTags(tags);
         var size = source.size();
@@ -206,7 +208,7 @@ public final class ToyContainerProvider implements ContainerProvider {
      */
     record Layout(Track track, MediaTags tags, long tagFieldsOffset, int tagCapacity, long dataOffset,
                   long[] packets, long durationMicros) {
-        static Layout parse(MediaSource source, MediaLimits limits) {
+        static Layout parse(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
             var size = source.size();
             if (size < 0) {
                 throw new MediaException.Unsupported.Feature("toy", "a toy file needs a sized source");
@@ -299,7 +301,7 @@ public final class ToyContainerProvider implements ContainerProvider {
      * Reads big-endian fields of a source, failing as malformed past its end.
      */
     private record Reader(MediaSource source, long size) {
-        byte[] bytes(long position, int length) {
+        byte[] bytes(long position, int length) throws IOException, InterruptedException {
             if (length < 0 || position < 0 || position > size - length) {
                 throw new MediaException.Malformed("the toy file ends at " + size);
             }
@@ -308,15 +310,15 @@ public final class ToyContainerProvider implements ContainerProvider {
             return bytes;
         }
 
-        int u8(long position) {
+        int u8(long position) throws IOException, InterruptedException {
             return bytes(position, 1)[0] & 0xFF;
         }
 
-        long u32(long position) {
+        long u32(long position) throws IOException, InterruptedException {
             return ByteBuffer.wrap(bytes(position, 4)).getInt() & 0xFFFFFFFFL;
         }
 
-        long u64(long position) {
+        long u64(long position) throws IOException, InterruptedException {
             return ByteBuffer.wrap(bytes(position, 8)).getLong();
         }
     }
@@ -364,7 +366,7 @@ public final class ToyContainerProvider implements ContainerProvider {
         }
 
         @Override
-        public Packet read() {
+        public Packet read() throws IOException, InterruptedException {
             if (next == layout.packets().length) {
                 return null;
             }
@@ -417,12 +419,12 @@ public final class ToyContainerProvider implements ContainerProvider {
         }
 
         @Override
-        public void writePacket(Packet packet) {
+        public void writePacket(Packet packet) throws IOException, InterruptedException {
             start();
             sink.write(packet(packet));
         }
 
-        private void start() {
+        private void start() throws IOException, InterruptedException {
             if (track == null) {
                 throw new IllegalStateException("no track");
             }
@@ -436,7 +438,7 @@ public final class ToyContainerProvider implements ContainerProvider {
         }
 
         @Override
-        public void finish() {
+        public void finish() throws IOException, InterruptedException {
             start();
             finished = true;
         }

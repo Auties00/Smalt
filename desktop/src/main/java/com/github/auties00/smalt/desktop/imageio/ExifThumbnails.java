@@ -1,11 +1,13 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -151,7 +153,7 @@ final class ExifThumbnails {
      * @param exif the block, a TIFF structure starting with its byte-order mark
      * @return the thumbnail, or empty when the block has none the class finds
      */
-    static Optional<ImageThumbnail> find(byte[] exif) {
+    static Optional<ImageThumbnail> find(byte[] exif) throws IOException {
         if (exif.length < 8) {
             return Optional.empty();
         }
@@ -310,91 +312,95 @@ final class ExifThumbnails {
      *
      * @return the thumbnail, or empty
      */
-    private Optional<ImageThumbnail> thumbnail() {
-        if (u16(2) != 42) {
-            return Optional.empty();
-        }
-        var ifd0 = u32(4);
-        var count0 = u16(Math.toIntExact(ifd0));
-        if (count0 > MAX_ENTRIES) {
-            return Optional.empty();
-        }
-        var ifd1 = u32(Math.toIntExact(ifd0 + 2 + 12L * count0));
-        if (ifd1 == 0 || ifd1 == ifd0) {
-            return Optional.empty();
-        }
-        var directory = Math.toIntExact(ifd1);
-        var count = u16(directory);
-        if (count > MAX_ENTRIES) {
-            return Optional.empty();
-        }
-        var values = new long[0x0203];
-        Arrays.fill(values, -1);
-        long[] stripOffsets = null;
-        long[] stripCounts = null;
-        var bitsAllEight = true;
-        for (var i = 0; i < count; i++) {
-            var entry = directory + 2 + 12 * i;
-            var tag = u16(entry);
-            var type = u16(entry + 2);
-            var length = u32(entry + 4);
-            if (tag == STRIP_OFFSETS || tag == STRIP_BYTE_COUNTS) {
-                var array = values(entry, type, length);
-                if (tag == STRIP_OFFSETS) {
-                    stripOffsets = array;
-                } else {
-                    stripCounts = array;
-                }
-            } else if (tag == BITS_PER_SAMPLE) {
-                for (var bits : values(entry, type, length)) {
-                    bitsAllEight &= bits == 8;
-                }
-            } else if (tag < values.length && length >= 1) {
-                // entries of other types, such as the RATIONAL resolutions of every thumbnail directory, are skipped
-                var value = values(entry, type, length);
-                if (value.length >= 1) {
-                    values[tag] = value[0];
-                }
-            }
-        }
-        if (values[JPEG_OFFSET] >= 0 && values[JPEG_LENGTH] > 0) {
-            var jpeg = slice(values[JPEG_OFFSET], values[JPEG_LENGTH]);
-            if (jpeg == null) {
+    private Optional<ImageThumbnail> thumbnail() throws IOException {
+        try {
+            if (u16(2) != 42) {
                 return Optional.empty();
             }
-            try {
-                var source = MediaSource.of(jpeg);
-                if (Images.detect(source).filter(ImageFormat.JPEG::equals).isEmpty()) {
+            var ifd0 = u32(4);
+            var count0 = u16(Math.toIntExact(ifd0));
+            if (count0 > MAX_ENTRIES) {
+                return Optional.empty();
+            }
+            var ifd1 = u32(Math.toIntExact(ifd0 + 2 + 12L * count0));
+            if (ifd1 == 0 || ifd1 == ifd0) {
+                return Optional.empty();
+            }
+            var directory = Math.toIntExact(ifd1);
+            var count = u16(directory);
+            if (count > MAX_ENTRIES) {
+                return Optional.empty();
+            }
+            var values = new long[0x0203];
+            Arrays.fill(values, -1);
+            long[] stripOffsets = null;
+            long[] stripCounts = null;
+            var bitsAllEight = true;
+            for (var i = 0; i < count; i++) {
+                var entry = directory + 2 + 12 * i;
+                var tag = u16(entry);
+                var type = u16(entry + 2);
+                var length = u32(entry + 4);
+                if (tag == STRIP_OFFSETS || tag == STRIP_BYTE_COUNTS) {
+                    var array = values(entry, type, length);
+                    if (tag == STRIP_OFFSETS) {
+                        stripOffsets = array;
+                    } else {
+                        stripCounts = array;
+                    }
+                } else if (tag == BITS_PER_SAMPLE) {
+                    for (var bits : values(entry, type, length)) {
+                        bitsAllEight &= bits == 8;
+                    }
+                } else if (tag < values.length && length >= 1) {
+                    // entries of other types, such as the RATIONAL resolutions of every thumbnail directory, are skipped
+                    var value = values(entry, type, length);
+                    if (value.length >= 1) {
+                        values[tag] = value[0];
+                    }
+                }
+            }
+            if (values[JPEG_OFFSET] >= 0 && values[JPEG_LENGTH] > 0) {
+                var jpeg = slice(values[JPEG_OFFSET], values[JPEG_LENGTH]);
+                if (jpeg == null) {
                     return Optional.empty();
                 }
-                var info = Images.probe(source);
-                return Optional.of(new ImageThumbnail.Jpeg(jpeg, info.width(), info.height()));
-            } catch (MediaException exception) {
-                return Optional.empty();
-            }
-        }
-        var width = values[IMAGE_WIDTH];
-        var height = values[IMAGE_LENGTH];
-        if (values[COMPRESSION] == 1 && values[PHOTOMETRIC] == 2 && width > 0 && height > 0 && bitsAllEight
-                && (values[SAMPLES_PER_PIXEL] == 3 || values[SAMPLES_PER_PIXEL] == -1)
-                && (values[PLANAR_CONFIGURATION] == 1 || values[PLANAR_CONFIGURATION] == -1)
-                && stripOffsets != null && stripCounts != null && stripOffsets.length == stripCounts.length) {
-            var size = Math.multiplyExact(Math.multiplyExact(width, height), 3);
-            var samples = new ByteArrayOutputStream();
-            for (var strip = 0; strip < stripOffsets.length && samples.size() < size; strip++) {
-                var data = slice(stripOffsets[strip], stripCounts[strip]);
-                if (data == null) {
+                try {
+                    var source = MediaSource.of(jpeg);
+                    if (Images.detect(source).filter(ImageFormat.JPEG::equals).isEmpty()) {
+                        return Optional.empty();
+                    }
+                    var info = Images.probe(source);
+                    return Optional.of(new ImageThumbnail.Jpeg(jpeg, info.width(), info.height()));
+                } catch (MediaException exception) {
                     return Optional.empty();
                 }
-                samples.writeBytes(data);
             }
-            if (samples.size() < size) {
-                return Optional.empty();
+            var width = values[IMAGE_WIDTH];
+            var height = values[IMAGE_LENGTH];
+            if (values[COMPRESSION] == 1 && values[PHOTOMETRIC] == 2 && width > 0 && height > 0 && bitsAllEight
+                    && (values[SAMPLES_PER_PIXEL] == 3 || values[SAMPLES_PER_PIXEL] == -1)
+                    && (values[PLANAR_CONFIGURATION] == 1 || values[PLANAR_CONFIGURATION] == -1)
+                    && stripOffsets != null && stripCounts != null && stripOffsets.length == stripCounts.length) {
+                var size = Math.multiplyExact(Math.multiplyExact(width, height), 3);
+                var samples = new ByteArrayOutputStream();
+                for (var strip = 0; strip < stripOffsets.length && samples.size() < size; strip++) {
+                    var data = slice(stripOffsets[strip], stripCounts[strip]);
+                    if (data == null) {
+                        return Optional.empty();
+                    }
+                    samples.writeBytes(data);
+                }
+                if (samples.size() < size) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ImageThumbnail.Rgb(Arrays.copyOf(samples.toByteArray(), (int) size), (int) width,
+                        (int) height));
             }
-            return Optional.of(new ImageThumbnail.Rgb(Arrays.copyOf(samples.toByteArray(), (int) size), (int) width,
-                    (int) height));
+            return Optional.empty();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return Optional.empty();
     }
 
     /**

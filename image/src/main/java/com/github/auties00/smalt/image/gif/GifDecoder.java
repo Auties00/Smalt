@@ -21,6 +21,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -80,13 +81,14 @@ public final class GifDecoder {
      *
      * @param source the input, read from offset zero
      * @return the image summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var summary = GifSummary.scan(source, MediaLimits.DEFAULT);
                 return new ImageInfo(ImageFormat.GIF, summary.width(), summary.height(), summary.hasAlpha(),
                         summary.frames() > 1, summary.frames(), Orientation.NORMAL);
@@ -101,10 +103,11 @@ public final class GifDecoder {
      * @return the decoded image
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the image exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -131,11 +134,13 @@ public final class GifDecoder {
      * is ignored
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the image exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return ImageRegions.decode(options, null, whole -> decodeWhole(source, whole));
@@ -148,9 +153,10 @@ public final class GifDecoder {
      * @param options the decoding options; the region is ignored
      * @return the decoded image
      */
-    private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) {
+    private static DecodedImage decodeWhole(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var limits = options.limits();
                 var reader = new GifReader(source, limits);
                 reader.readHeader();
@@ -189,10 +195,12 @@ public final class GifDecoder {
      * @return the extensions, in datastream order
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.LimitExceeded if the text exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #readPlainTexts(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<GifPlainText> readPlainTexts(MediaSource source) throws MediaException {
+    public static List<GifPlainText> readPlainTexts(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return readPlainTexts(source, ImageDecoderOptions.defaults());
     }
 
@@ -208,16 +216,17 @@ public final class GifDecoder {
      * @param source the input, read from offset zero
      * @param options the limits, which bound the text kept; the other options are ignored
      * @return the extensions, in datastream order, possibly empty
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.LimitExceeded if the text exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<GifPlainText> readPlainTexts(MediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed(WHAT, () -> {
+            return Guards.reading(WHAT, () -> {
                 var reader = new GifReader(source, options.limits());
                 var texts = new ArrayList<GifPlainText>();
                 reader.collectPlainTexts(texts);
@@ -257,10 +266,12 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the default
      * limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
+    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -282,14 +293,16 @@ public final class GifDecoder {
      * @param source the input, read from offset zero
      * @param options the limits; the size hint is ignored
      * @return the animation reader
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.malformed(WHAT, () -> {
+        return Guards.reading(WHAT, () -> {
             var limits = options.limits();
             var summary = GifSummary.scan(source, limits);
             LimitChecks.checkPicture(limits, summary.width(), summary.height());

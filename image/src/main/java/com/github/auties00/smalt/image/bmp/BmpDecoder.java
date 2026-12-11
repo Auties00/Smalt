@@ -32,6 +32,7 @@ import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -139,16 +140,17 @@ public final class BmpDecoder {
      *
      * @param source the input, read from offset zero
      * @return the image summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are truncated or invalid
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
      * @throws MediaException.LimitExceeded if a bitmap array holds more bitmaps than the default frame
      * limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
-        return Guards.malformed(WHAT, () -> {
+        return Guards.reading(WHAT, () -> {
             var entries = entries(source, MediaLimits.defaults());
             var entry = entries.get(choose(entries, 0, 0));
             return info(source, BmpHeader.read(source, entry.start()), entries.size());
@@ -164,10 +166,11 @@ public final class BmpDecoder {
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -185,16 +188,18 @@ public final class BmpDecoder {
      * channel and the sRGB conversion choices
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are invalid or the pixel data is missing
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return ImageRegions.decode(options, () -> probe(source), whole -> Guards.malformed(WHAT, () -> {
+        return ImageRegions.decode(options, () -> probe(source), whole -> Guards.reading(WHAT, () -> {
             var entries = entries(source, whole.limits());
             var entry = entries.get(choose(entries, whole.minWidth(), whole.minHeight()));
             return decodeBitmap(source, BmpHeader.read(source, entry.start()), whole);
@@ -214,19 +219,21 @@ public final class BmpDecoder {
      * sRGB conversion choices applied to every page; a page that the region does not lie inside raises
      * {@link IllegalArgumentException} when it is read
      * @return the page reader
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or array headers are invalid
      * @throws MediaException.Unsupported if the file is a bitmap array without bitmaps
      * @throws MediaException.LimitExceeded if the bitmap count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var region = options.region();
         if (region.isPresent()) {
             return ImageRegions.cropPages(openPages(source, options.toBuilder().wholeImage().build()), region.get());
         }
-        var entries = Guards.malformed(WHAT, () -> entries(source, options.limits()));
+        var entries = Guards.reading(WHAT, () -> entries(source, options.limits()));
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
             @Override
@@ -235,15 +242,15 @@ public final class BmpDecoder {
             }
 
             @Override
-            public ImageInfo probe(int index) {
+            public ImageInfo probe(int index) throws IOException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return Guards.malformed(WHAT, () -> info(source, BmpHeader.read(source, entry.start()), entries.size()));
+                return Guards.reading(WHAT, () -> info(source, BmpHeader.read(source, entry.start()), entries.size()));
             }
 
             @Override
-            public DecodedImage read(int index) {
+            public DecodedImage read(int index) throws IOException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return Guards.malformed(WHAT, () -> decodeBitmap(source, BmpHeader.read(source, entry.start()), full));
+                return Guards.reading(WHAT, () -> decodeBitmap(source, BmpHeader.read(source, entry.start()), full));
             }
         };
     }
@@ -256,10 +263,11 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if the file or array headers are invalid
      * @throws MediaException.Unsupported if the file is a bitmap array without bitmaps
      * @throws MediaException.LimitExceeded if the bitmap count exceeds the default frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #openPages(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static PageReader openPages(MediaSource source) throws MediaException {
+    public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());
     }
 
@@ -279,11 +287,14 @@ public final class BmpDecoder {
      * @param source the input
      * @param limits the limits bounding the entry count
      * @return the bitmaps, at least one
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is too short or the array chain is invalid
      * @throws MediaException.Unsupported if the array holds no bitmap
      * @throws MediaException.LimitExceeded if the array holds more bitmaps than the frame limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static List<Entry> entries(MediaSource source, MediaLimits limits) {
+    private static List<Entry> entries(MediaSource source, MediaLimits limits) throws IOException,
+            InterruptedException {
         var head = new byte[2];
         if (SourceBytes.readAvailable(source, 0, head, 0, 2) < 2) {
             throw new MediaException.Malformed("input is too short to be a BMP file");
@@ -332,9 +343,11 @@ public final class BmpDecoder {
      * @param source the input
      * @param start the file offset of its {@code BM} file header
      * @return the entry
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static Entry entry(MediaSource source, long start) {
+    private static Entry entry(MediaSource source, long start) throws IOException, InterruptedException {
         var fixed = new byte[BmpHeader.FILE_HEADER + 12];
         if (SourceBytes.readAvailable(source, start, fixed, 0, fixed.length) < fixed.length) {
             throw new MediaException.Malformed("input is too short to be a BMP file");
@@ -393,7 +406,8 @@ public final class BmpDecoder {
      * @param count the number of bitmaps of the file
      * @return the summary
      */
-    private static ImageInfo info(MediaSource source, BmpHeader header, int count) {
+    private static ImageInfo info(MediaSource source, BmpHeader header, int count) throws IOException,
+            InterruptedException {
         if (header.compression() == BmpHeader.JPEG || header.compression() == BmpHeader.PNG) {
             var payload = payload(source, header);
             var embedded = header.compression() == BmpHeader.JPEG ? JpegDecoder.probe(payload) : PngDecoder.probe(payload);
@@ -412,7 +426,8 @@ public final class BmpDecoder {
      * @param options the decoding options
      * @return the decoded image
      */
-    private static DecodedImage decodeBitmap(MediaSource source, BmpHeader header, ImageDecoderOptions options) {
+    private static DecodedImage decodeBitmap(MediaSource source, BmpHeader header, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         var image = decodePixels(source, header, options);
         var x = header.horizontalPixelsPerMeter();
         var y = header.verticalPixelsPerMeter();
@@ -427,7 +442,8 @@ public final class BmpDecoder {
      * @param options the decoding options
      * @return the decoded image, without the density of the headers
      */
-    private static DecodedImage decodePixels(MediaSource source, BmpHeader header, ImageDecoderOptions options) {
+    private static DecodedImage decodePixels(MediaSource source, BmpHeader header, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         var limits = options.limits();
         if (header.compression() == BmpHeader.JPEG || header.compression() == BmpHeader.PNG) {
             return decodeEmbedded(source, header, options);
@@ -534,7 +550,8 @@ public final class BmpDecoder {
      * @param options the decoding options
      * @return the decoded image, reported as BMP
      */
-    private static DecodedImage decodeEmbedded(MediaSource source, BmpHeader header, ImageDecoderOptions options) {
+    private static DecodedImage decodeEmbedded(MediaSource source, BmpHeader header, ImageDecoderOptions options)
+            throws IOException, InterruptedException {
         var payload = payload(source, header);
         var limits = options.limits();
         var icc = readProfile(source, header, limits);
@@ -584,9 +601,12 @@ public final class BmpDecoder {
      * @param pixels the destination canvas, zero-filled
      * @param limits the limits checked before allocating the row buffer
      * @return whether the decoded picture carries transparency
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean decodeRows(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits) {
+    private static boolean decodeRows(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits)
+            throws IOException, InterruptedException {
         var width = header.width();
         var height = header.height();
         var stride = header.rowStride();
@@ -631,9 +651,12 @@ public final class BmpDecoder {
      * @param pixels the destination canvas, zero-filled
      * @param limits the limits checked before allocating the row buffer
      * @return whether the decoded picture carries transparency
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean decodeWideRows(MediaSource source, BmpHeader header, short[] pixels, MediaLimits limits) {
+    private static boolean decodeWideRows(MediaSource source, BmpHeader header, short[] pixels, MediaLimits limits)
+            throws IOException, InterruptedException {
         var width = header.width();
         var height = header.height();
         var stride = header.rowStride();
@@ -719,9 +742,12 @@ public final class BmpDecoder {
      * @param pixels the destination canvas, zero-filled
      * @param limits the limits checked before buffering the compressed data
      * @return whether the decoded picture carries transparency (some pixel was not set)
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean decodeRunLength(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits) {
+    private static boolean decodeRunLength(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits)
+            throws IOException, InterruptedException {
         // one code per pixel (four bytes for RLE24) plus an end of line per row is the longest useful encoding
         var perPixel = header.compression() == BmpHeader.RLE24 ? 4L : 2L;
         var useful = (long) header.width() * header.height() * perPixel + (long) header.height() * 2 + 4096;
@@ -742,9 +768,12 @@ public final class BmpDecoder {
      * @param pixels the destination canvas, zero-filled
      * @param limits the limits checked before buffering the compressed data
      * @return whether the decoded picture carries transparency (some row was not decoded)
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean decodeHuffman(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits) {
+    private static boolean decodeHuffman(MediaSource source, BmpHeader header, byte[] pixels, MediaLimits limits)
+            throws IOException, InterruptedException {
         var width = header.width();
         var height = header.height();
         var rowBytes = (width + 7) / 8;
@@ -776,7 +805,8 @@ public final class BmpDecoder {
      * @param limits the limits bounding the profile size
      * @return the profile, or {@code null} when absent, linked, out of bounds or too large
      */
-    private static byte[] readProfile(MediaSource source, BmpHeader header, MediaLimits limits) {
+    private static byte[] readProfile(MediaSource source, BmpHeader header, MediaLimits limits) throws IOException,
+            InterruptedException {
         if (header.colorSpace() != BmpHeader.EMBEDDED || header.iccOffset() < 0 || header.iccSize() <= 0
                 || header.iccSize() > Math.min(MAX_ICC_PROFILE, limits.maxBytes())) {
             return null;

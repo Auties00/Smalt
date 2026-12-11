@@ -3,16 +3,19 @@ package com.github.auties00.smalt.container;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.DemuxerAsserts.SeekPrecision;
 import com.github.auties00.smalt.testkit.container.DemuxerAsserts;
 import com.github.auties00.smalt.testkit.io.Behaviors;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
+import com.github.auties00.smalt.testkit.io.SimulatedSource.InjectedFault;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -109,7 +112,7 @@ class DemuxerAssertsTest {
         private final List<long[]> index = new ArrayList<>();
         private int next;
 
-        ToyDemuxer(MediaSource source, Bug bug) {
+        ToyDemuxer(MediaSource source, Bug bug) throws IOException, InterruptedException {
             this.source = source;
             this.bug = bug;
             var header = readExactly(0, 8);
@@ -128,7 +131,7 @@ class DemuxerAssertsTest {
             }
         }
 
-        private byte[] readExactly(long position, int length) {
+        private byte[] readExactly(long position, int length) throws IOException, InterruptedException {
             var data = new byte[length];
             if (bug == Bug.ASSUMES_FULL_READS) {
                 if (source.read(position, data, 0, length) < 0) {
@@ -174,7 +177,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public Packet read() {
+        public Packet read() throws IOException, InterruptedException {
             if (next >= index.size()) {
                 return null;
             }
@@ -182,7 +185,7 @@ class DemuxerAssertsTest {
             byte[] data;
             try {
                 data = readExactly(entry[0], (int) entry[1]);
-            } catch (MediaException.Io failure) {
+            } catch (IOException failure) {
                 if (bug == Bug.SWALLOWS_IO) {
                     return null;
                 }
@@ -203,7 +206,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public void seek(long micros) {
+        public void seek(long micros) throws IOException, InterruptedException {
             var ticks = Math.floorDiv(micros, 10_000);
             if (bug == Bug.MOVES_ON_FAILED_SEEK) {
                 next = 0;
@@ -246,7 +249,7 @@ class DemuxerAssertsTest {
         private long position = 8;
         private int next;
 
-        BufferedToyDemuxer(MediaSource source, boolean swallows) {
+        BufferedToyDemuxer(MediaSource source, boolean swallows) throws IOException, InterruptedException {
             this.source = source;
             this.swallows = swallows;
             var header = bytes(0, 8);
@@ -256,7 +259,7 @@ class DemuxerAssertsTest {
             count = header[7];
         }
 
-        private byte[] bytes(long at, int length) {
+        private byte[] bytes(long at, int length) throws IOException, InterruptedException {
             while (cached < at + length) {
                 if (cached == cache.length) {
                     cache = Arrays.copyOf(cache, Math.max(4096, cache.length * 2));
@@ -292,7 +295,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public Packet read() {
+        public Packet read() throws IOException, InterruptedException {
             if (next >= count) {
                 return null;
             }
@@ -300,7 +303,7 @@ class DemuxerAssertsTest {
             try {
                 var length = bytes(position, 4)[3] & 0xFF;
                 data = bytes(position + 4, length);
-            } catch (MediaException.Io failure) {
+            } catch (IOException failure) {
                 if (swallows) {
                     return null;
                 }
@@ -318,7 +321,7 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public void seek(long micros) {
+        public void seek(long micros) throws IOException, InterruptedException {
             var ticks = Math.floorDiv(micros, 10_000);
             if (ticks >= PACKETS * 10L) {
                 bytes(0, 8);
@@ -360,7 +363,7 @@ class DemuxerAssertsTest {
 
     @Test
     @DisplayName("passes correct demuxers, one reading the source directly and one through a buffer")
-    void correct() {
+    void correct() throws Exception {
         harness(null).run();
         DemuxerAsserts.of("toy", toy()).factory(source -> new BufferedToyDemuxer(source, false)).noDump().run();
     }
@@ -376,7 +379,7 @@ class DemuxerAssertsTest {
             case ASSUMES_FULL_READS -> "ONE_BYTE";
             case NEEDS_SIZE -> "UNKNOWN_LENGTH";
             case SWALLOWS_IO -> "the fault was swallowed";
-            case IO_AS_MALFORMED -> "instead of MediaException.Io";
+            case IO_AS_MALFORMED -> "instead of IOException";
             case CLOSES_SOURCE -> "closed its source";
             case SEEKS_LATE -> "is the last sync packet at or before the target";
             case SEEKS_PAST_END -> "at or past the end of every track";
@@ -391,11 +394,11 @@ class DemuxerAssertsTest {
 
     @Test
     @DisplayName("accepts a demuxer whose seek lands on an earlier key frame only with AT_OR_BEFORE precision")
-    void precision() {
+    void precision() throws Exception {
         var data = toy();
-        Function<MediaSource, Demuxer> early = source -> new ToyDemuxer(source, null) {
+        Throwing.Function<MediaSource, Demuxer> early = source -> new ToyDemuxer(source, null) {
             @Override
-            public void seek(long micros) {
+            public void seek(long micros) throws IOException, InterruptedException {
                 super.seek(micros);
                 var landed = read();
                 super.seek(landed == null ? micros : Math.max(-1, landed.pts() * 10_000 - 30_000));
@@ -411,7 +414,7 @@ class DemuxerAssertsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(IoVariant.class)
         @DisplayName("deliver the same bytes as the array, within the source contract")
-        void variants(IoVariant variant) {
+        void variants(IoVariant variant) throws IOException, InterruptedException {
             var data = toy();
             try (var source = variant.open(data)) {
                 assertEquals(variant.isSized() ? data.length : -1, source.size());
@@ -437,7 +440,7 @@ class DemuxerAssertsTest {
 
         @Test
         @DisplayName("deliver random chunk sizes that depend on position and length only")
-        void deterministicChunks() {
+        void deterministicChunks() throws InjectedFault {
             var data = toy();
             var first = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, 9);
             var second = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, 9);
@@ -454,12 +457,12 @@ class DemuxerAssertsTest {
         }
 
         @Test
-        @DisplayName("fail once at the chosen read with MediaException.Io caused by the injected fault")
-        void transientFault() {
+        @DisplayName("fail once at the chosen read with IOException caused by the injected fault")
+        void transientFault() throws InjectedFault {
             var source = SimulatedSource.failing(toy(), 2, false);
             source.read(0, new byte[4], 0, 4);
             source.read(4, new byte[4], 0, 4);
-            var failure = assertThrows(MediaException.Io.class, () -> source.read(8, new byte[4], 0, 4));
+            var failure = assertThrows(IOException.class, () -> source.read(8, new byte[4], 0, 4));
             assertInstanceOf(SimulatedSource.InjectedFault.class, failure.getCause());
             assertEquals(2, ((SimulatedSource.InjectedFault) failure.getCause()).readIndex());
             assertTrue(Behaviors.isCleanFault(failure));
@@ -471,18 +474,18 @@ class DemuxerAssertsTest {
 
         @Test
         @DisplayName("fail every read from the chosen one when permanent")
-        void permanentFault() {
+        void permanentFault() throws InjectedFault {
             var source = SimulatedSource.failing(toy(), 1, true);
             source.read(0, new byte[4], 0, 4);
             for (var i = 0; i < 3; i++) {
-                assertThrows(MediaException.Io.class, () -> source.read(0, new byte[4], 0, 4));
+                assertThrows(IOException.class, () -> source.read(0, new byte[4], 0, 4));
             }
             assertEquals(3, source.faults());
         }
 
         @Test
         @DisplayName("count closes and reads after close")
-        void closes() {
+        void closes() throws InjectedFault {
             var source = SimulatedSource.of(toy());
             source.close();
             source.read(0, new byte[1], 0, 1);

@@ -5,6 +5,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Level;
@@ -36,7 +37,7 @@ public class TsBenchmark {
     private MediaSource source;
 
     @Setup(Level.Trial)
-    public void setup() {
+    public void setup() throws IOException, InterruptedException {
         mp4 = Fixtures.ffmpeg("mp4", List.of(
                         "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30:duration=120",
                         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=120"),
@@ -53,7 +54,7 @@ public class TsBenchmark {
     }
 
     @Benchmark
-    public long demux() {
+    public long demux() throws IOException, InterruptedException {
         try (var input = MediaSource.of(ts); var demuxer = new TsDemuxer(input, TsDemuxerOptions.defaults())) {
             var total = 0L;
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -64,10 +65,12 @@ public class TsBenchmark {
     }
 
     @Benchmark
-    public long mux() {
+    public long mux() throws IOException, InterruptedException {
         var sink = new CountingSink();
         try (var input = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(input); var muxer = new TsMuxer(sink)) {
-            demuxer.tracks().forEach(muxer::addTrack);
+            for (var element : demuxer.tracks()) {
+                muxer.addTrack(element);
+            }
             for (var packet : packets) {
                 muxer.writePacket(packet);
             }

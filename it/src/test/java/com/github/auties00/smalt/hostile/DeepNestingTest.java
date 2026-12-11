@@ -9,7 +9,9 @@ import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReader;
 import com.github.auties00.smalt.subtitle.Subtitles;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class DeepNestingTest {
     private static final int DEPTH = 20_000;
 
-    record Input(String name, Supplier<byte[]> data) {
+    record Input(String name, Throwing.Supplier<byte[]> data) {
         @Override
         public String toString() {
             return name;
@@ -72,7 +74,7 @@ class DeepNestingTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.DeepNestingTest#images")
         @DisplayName("is read by every entry point on a small stack")
-        void bounded(Input input) {
+        void bounded(Input input) throws Exception {
             assertEquals(List.of(), EntryPoints.image(input.name(), input.data().get(), LIMITS));
         }
     }
@@ -83,7 +85,7 @@ class DeepNestingTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.hostile.DeepNestingTest#containers")
         @DisplayName("is read by every entry point on a small stack")
-        void bounded(Input input) {
+        void bounded(Input input) throws Exception {
             assertEquals(List.of(), EntryPoints.container(input.name(), input.data().get(), LIMITS));
         }
     }
@@ -153,7 +155,7 @@ class DeepNestingTest {
         return builder.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    static byte[] pngXmp(int depth) {
+    static byte[] pngXmp(int depth) throws IOException, InterruptedException {
         var png = ImageBombTest.encode(ImageFormat.PNG, false);
         var payload = new ByteArrayOutputStream();
         payload.writeBytes("XML:com.adobe.xmp".getBytes(StandardCharsets.ISO_8859_1));
@@ -175,11 +177,11 @@ class DeepNestingTest {
         return out.toByteArray();
     }
 
-    static byte[] jpegXmp(int depth) {
+    static byte[] jpegXmp(int depth) throws IOException, InterruptedException {
         return jpegWithXmp(xml(depth));
     }
 
-    static byte[] jpegXmpStructure() {
+    static byte[] jpegXmpStructure() throws IOException, InterruptedException {
         var builder = new StringBuilder("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF "
                 + "xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" "
                 + "xmlns:d=\"http://purl.org/dc/elements/1.1/\"><d:subject>");
@@ -188,7 +190,7 @@ class DeepNestingTest {
         return jpegWithXmp(builder.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    private static byte[] jpegWithXmp(byte[] xml) {
+    private static byte[] jpegWithXmp(byte[] xml) throws IOException, InterruptedException {
         var jpeg = ImageBombTest.encode(ImageFormat.JPEG, false);
         var header = "http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1);
         var length = 2 + header.length + xml.length;
@@ -314,7 +316,7 @@ class DeepNestingTest {
         return out.toByteArray();
     }
 
-    static byte[] mp4(String type, boolean fullBox) {
+    static byte[] mp4(String type, boolean fullBox) throws Exception {
         var file = ContainerBombTest.pcm(ContainerFormat.MP4, Codec.PCM_S16LE);
         var moov = indexOf(file, "moov", 0) - 4;
         var moovSize = (int) Hostile.be32(file, moov);
@@ -351,7 +353,7 @@ class DeepNestingTest {
         return data;
     }
 
-    static byte[] id3Chain(int depth) {
+    static byte[] id3Chain(int depth) throws Exception {
         var mp3 = ContainerBombTest.encoded(ContainerFormat.MPEG_AUDIO, Codec.MP3, ChannelLayout.STEREO, 44_100);
         var frames = new ByteArrayOutputStream();
         for (var level = 0; level < depth; level++) {

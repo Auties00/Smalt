@@ -89,7 +89,7 @@ class Vp8VideoEncoderTest {
      * coded frame.
      */
     static Run encode(Vp8Setup config, IntFunction<YuvPicture> frames, int count, boolean keepRecon,
-                      IntPredicate forceKey, IntFunction<Vp8Setup> reconfigure) {
+                      IntPredicate forceKey, IntFunction<Vp8Setup> reconfigure) throws Exception {
         var packets = new ArrayList<Packet>();
         var recons = new ArrayList<byte[]>();
         var digest = md5();
@@ -131,7 +131,7 @@ class Vp8VideoEncoderTest {
         return new Run(packets, HexFormat.of().formatHex(digest.digest()), recons, w, h);
     }
 
-    static Run encode(Vp8Setup config, List<YuvPicture> frames) {
+    static Run encode(Vp8Setup config, List<YuvPicture> frames) throws Exception {
         return encode(config, frames::get, frames.size(), false, i -> false, null);
     }
 
@@ -207,7 +207,7 @@ class Vp8VideoEncoderTest {
         @MethodSource("configurations")
         @DisplayName("every frame decodes to the reconstruction with the module's decoder and ffmpeg")
         void decodes(String name, int width, int height, int speed, boolean errorResilient, int layers, int partitions,
-                     int threads, int bitrate) throws IOException {
+                     int threads, int bitrate) throws Exception {
             var config = with(config(width, height, bitrate), speed, errorResilient, layers, partitions, threads);
             var run = encode(config, RtTestVideo.synthesize(width, height, 45));
             assertEquals(45, run.packets().size());
@@ -217,7 +217,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("a natural clip at 640x480 decodes to the reconstruction, error resilient or not")
-        void naturalClip() throws IOException {
+        void naturalClip() throws Exception {
             var frames = clip("johnny480.yuv", 640, 480, 60);
             for (var errorResilient : new boolean[]{false, true}) {
                 var run = encode(with(config(640, 480, 600_000), 6, errorResilient, 1, 1, 1), frames, 60, true,
@@ -237,7 +237,7 @@ class Vp8VideoEncoderTest {
     class KeyFrames {
         @Test
         @DisplayName("forced and requested key frames come mid-stream and decode on their own")
-        void forced() throws IOException {
+        void forced() throws Exception {
             var frames = RtTestVideo.synthesize(160, 96, 40);
             var run = encode(config(160, 96, 150_000), frames::get, frames.size(), true, i -> i == 13 || i == 29, null);
             for (var i = 0; i < run.packets().size(); i++) {
@@ -273,7 +273,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("periodic key frames follow the key frame interval")
-        void periodic() throws IOException {
+        void periodic() throws Exception {
             var c = config(96, 64, 120_000);
             c = Vp8Setup.of(96, 64, c.frameRate(), c.timeBase(), c.bitrate(), 4, 63, 10, 6, false, 1, false,
                     1000, 500, 600, 1, 1);
@@ -339,7 +339,7 @@ class Vp8VideoEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("colors")
         @DisplayName("4:2:0 pictures in another matrix or range are converted to BT.601 limited range")
-        void converted(String name, ColorInfo color) {
+        void converted(String name, ColorInfo color) throws Exception {
             var source = tiles();
             var input = ImageOps.toYuv(source, ChromaFormat.YUV420, color);
             try (var encoder = new Vp8Encoder(128, 64, fine()); var decoder = new Vp8Decoder(track(128, 64))) {
@@ -395,7 +395,7 @@ class Vp8VideoEncoderTest {
     class Threads {
         @Test
         @DisplayName("the stream is the same for one and several threads")
-        void deterministic() {
+        void deterministic() throws Exception {
             var frames = RtTestVideo.synthesize(320, 240, 30);
             var single = encode(config(320, 240, 500_000), frames);
             for (var threads : new int[]{2, 3, 8}) {
@@ -417,7 +417,8 @@ class Vp8VideoEncoderTest {
         static final int SEGMENT = 75;
 
         /** Encodes a clip whose bitrate steps every {@link #SEGMENT} frames, returning each frame's bits (0 if dropped). */
-        static long[] encodeSteps(String clip, int width, int height, int[] steps, boolean dropFrames) throws IOException {
+        static long[] encodeSteps(String clip, int width, int height, int[] steps, boolean dropFrames)
+                throws Exception {
             var count = SEGMENT * steps.length;
             var frames = clip(clip, width, height, count);
             var c = config(width, height, steps[0]);
@@ -476,7 +477,7 @@ class Vp8VideoEncoderTest {
         @ParameterizedTest(name = "{1}x{2}")
         @MethodSource("reachable")
         @DisplayName("each second after the first of a reachable bitrate step is within 5 percent of the target")
-        void steps(String clip, int width, int height, int[] steps) throws IOException {
+        void steps(String clip, int width, int height, int[] steps) throws Exception {
             var windows = windows(encodeSteps(clip, width, height, steps, false), steps);
             var report = describe(windows, steps);
             System.out.print(width + "x" + height + System.lineSeparator() + report);
@@ -494,7 +495,7 @@ class Vp8VideoEncoderTest {
          */
         @Test
         @DisplayName("unreachable call steps at 1280x720 drop frames to meet the target")
-        void unreachable() throws IOException {
+        void unreachable() throws Exception {
             var sizes = encodeSteps("johnny720.yuv", 1280, 720, CALL_STEPS, true);
             var windows = windows(sizes, CALL_STEPS);
             var report = describe(windows, CALL_STEPS);
@@ -516,7 +517,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("an unreachable bitrate drops frames only when dropping is enabled")
-        void drops() throws IOException {
+        void drops() throws Exception {
             var frames = RtTestVideo.synthesize(320, 240, 60);
             var c = config(320, 240, 8_000);
             var run = encode(c, frames);
@@ -538,7 +539,7 @@ class Vp8VideoEncoderTest {
         @ParameterizedTest(name = "{1}x{2}")
         @MethodSource("settled")
         @DisplayName("the first second after a raise of a settled stream is within 8 percent of the new target")
-        void settledRaise(String clip, int width, int height, int from, int to) throws IOException {
+        void settledRaise(String clip, int width, int height, int from, int to) throws Exception {
             var raise = 240;
             var count = raise + 30;
             var c = config(width, height, from);
@@ -552,7 +553,7 @@ class Vp8VideoEncoderTest {
         // moving frames get targets above the per-frame bandwidth, by at most half the overshoot limit.
         @Test
         @DisplayName("a smaller overshoot limit makes the first moving frames after a still scene smaller")
-        void overshoot() {
+        void overshoot() throws Exception {
             var moving = RtTestVideo.synthesize(160, 96, 30);
             IntFunction<YuvPicture> frames = i -> i < 60 ? moving.getFirst() : moving.get(i - 60);
             var c = config(160, 96, 200_000);
@@ -596,7 +597,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("a key frame limit makes requested key frames smaller")
-        void keyframeLimit() throws IOException {
+        void keyframeLimit() throws Exception {
             var c = config(640, 480, 400_000);
             var frames = clip("kriste480.yuv", 640, 480, 120);
             IntPredicate force = i -> i == 60 || i == 90;
@@ -737,7 +738,7 @@ class Vp8VideoEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("contents")
         @DisplayName("extreme content at extreme bitrates decodes to the reconstruction")
-        void extremeContent(String name, int kind) throws IOException {
+        void extremeContent(String name, int kind) throws Exception {
             var random = new Random(kind);
             var frames = new ArrayList<YuvPicture>();
             for (var i = 0; i < 20; i++) {
@@ -763,7 +764,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("RGBA and 4:4:4 pictures are converted")
-        void otherPictures() {
+        void otherPictures() throws Exception {
             var rgba = new byte[64 * 32 * 4];
             for (var i = 0; i < rgba.length; i++) {
                 rgba[i] = (byte) (i * 7);
@@ -799,7 +800,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("bitrate, quantizer and speed changes on a running stream keep it decodable")
-        void reconfigurations() throws IOException {
+        void reconfigurations() throws Exception {
             var frames = RtTestVideo.synthesize(160, 96, 60);
             var base = config(160, 96, 200_000);
             var random = new Random(3);
@@ -832,7 +833,7 @@ class Vp8VideoEncoderTest {
 
         @Test
         @DisplayName("a dropped frame yields no packet and counts as dropped")
-        void droppedFrame() {
+        void droppedFrame() throws Exception {
             var frames = RtTestVideo.synthesize(320, 240, 30);
             var c = Vp8Setup.of(320, 240, new Rational(30, 1), new Rational(1, 30), 2_000, 4, 63, 0, 6, true,
                     1, true, 1000, 0, 600, 1, 1);

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.PresentationSamples;
 import com.github.auties00.smalt.testkit.validate.Findings;
 import com.github.auties00.smalt.testkit.validate.IsoBmff;
@@ -66,7 +67,7 @@ class ValidatorsTest {
         return new byte[]{0x21, 0x00, 0x49, (byte) 0x90, 0x02, 0x19, 0x00, 0x23, (byte) 0x80};
     }
 
-    private static void write(Muxer muxer, int frames) {
+    private static void write(Muxer muxer, int frames) throws IOException, InterruptedException {
         try (muxer) {
             muxer.addTrack(aac());
             for (var frame = 0; frame < frames; frame++) {
@@ -76,7 +77,7 @@ class ValidatorsTest {
         }
     }
 
-    private static byte[] mux(Function<MediaSink, Muxer> factory, int frames) {
+    private static byte[] mux(Throwing.Function<MediaSink, Muxer> factory, int frames) throws Exception {
         var sink = MediaSink.memory();
         write(factory.apply(sink), frames);
         return sink.toByteArray();
@@ -254,7 +255,7 @@ class ValidatorsTest {
     class IsoBmffFiles {
         @Test
         @DisplayName("accept Smalt's MP4 and fragmented MP4, with the track and codec they carry")
-        void accepts() {
+        void accepts() throws Exception {
             var plain = mux(Mp4Muxer::new, 100);
             assertEquals(List.of(), isoBmff(plain).problems());
             var movie = Validators.assertValidIsoBmff(save("plain.mp4", plain));
@@ -272,14 +273,14 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a box that runs past the file")
-        void truncated() {
+        void truncated() throws Exception {
             var data = mux(Mp4Muxer::new, 100);
             assertFinds(isoBmff(java.util.Arrays.copyOf(data, data.length - 9)), "does not fit");
         }
 
         @Test
         @DisplayName("reject sample tables whose counts disagree")
-        void counts() {
+        void counts() throws Exception {
             var data = mux(Mp4Muxer::new, 100);
             var stsz = box(data, "moov", "trak", "mdia", "minf", "stbl", "stsz");
             var constant = get32(data, stsz.payload() + 4);
@@ -294,7 +295,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a chunk outside every mdat")
-        void chunks() {
+        void chunks() throws Exception {
             var data = mux(Mp4Muxer::new, 100);
             var stco = box(data, "moov", "trak", "mdia", "minf", "stbl").child("stco").orElseThrow();
             put32(data, stco.payload() + 8, data.length + 10L);
@@ -303,7 +304,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a media duration that is not the sum of the sample durations")
-        void duration() {
+        void duration() throws Exception {
             var data = mux(Mp4Muxer::new, 100);
             var mdhd = box(data, "moov", "trak", "mdia", "mdhd");
             var offset = mdhd.payload() + 16;
@@ -313,8 +314,8 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject movie fragments whose sequence numbers, timelines or data offsets are wrong")
-        void fragments() {
-            Function<MediaSink, Muxer> factory = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions
+        void fragments() throws Exception {
+            Throwing.Function<MediaSink, Muxer> factory = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions
                     .cmaf().toBuilder().fragmentMicros(500_000).build());
             var data = mux(factory, 150);
             var moofs = IsoBmff.parse(data, new Findings("")).stream().filter(b -> b.type().equals("moof")).toList();
@@ -341,7 +342,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject an esds without the SLConfigDescriptor value ISO/IEC 14496-14 requires")
-        void esds() {
+        void esds() throws Exception {
             var data = mux(Mp4Muxer::new, 100);
             var esds = box(data, "moov", "trak", "mdia", "minf", "stbl", "stsd", "mp4a", "esds");
             // the SLConfigDescriptor ends the esds: tag 6, a length of 1 in one to four bytes, the value 2
@@ -352,13 +353,13 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept Smalt's PCM chnl box and reject one whose layout does not fit it")
-        void chnl() {
+        void chnl() throws Exception {
             var pcm = com.github.auties00.smalt.container.PcmPackets.tone(Codec.PCM_S16LE, 48_000,
                     ChannelLayout.STEREO, 4800);
             var sink = MediaSink.memory();
             try (var muxer = new Mp4Muxer(sink)) {
                 muxer.addTrack(pcm.track().toBuilder().id(1).build());
-                pcm.packets().forEach(packet -> muxer.writePacket(packet.withTrackId(1)));
+                Throwing.forEach(pcm.packets(), packet -> muxer.writePacket(packet.withTrackId(1)));
                 muxer.finish();
             }
             var data = sink.toByteArray();
@@ -382,7 +383,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("MP4Box accepts Smalt's files and rejects one with a broken box, where it is installed")
-        void mp4Box() {
+        void mp4Box() throws Exception {
             if (Oracle.find(Oracle.Tool.MP4BOX).isEmpty()) {
                 return;
             }
@@ -399,7 +400,7 @@ class ValidatorsTest {
     class MatroskaFiles {
         @Test
         @DisplayName("accept Smalt's Matroska, seekable and streamed")
-        void accepts() {
+        void accepts() throws Exception {
             var file = mux(MatroskaMuxer::new, 200);
             assertEquals(List.of(), matroska(file).problems());
             Validators.assertValid(save("valid.mkv", file));
@@ -416,7 +417,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("mkvalidator accepts mkvmerge's remux, the control of the tool's build, where both are installed")
-        void control() {
+        void control() throws Exception {
             if (Oracle.find(Oracle.Tool.MKVALIDATOR).isEmpty() || Oracle.find(Oracle.Tool.MKVMERGE).isEmpty()) {
                 return;
             }
@@ -430,7 +431,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a missing mandatory element, a wrong DocType and a block of an unknown track")
-        void semantics() {
+        void semantics() throws Exception {
             var data = mux(MatroskaMuxer::new, 200);
             var app = data.clone();
             var muxingApp = indexOf(app, 0, 0x4D, 0x80);
@@ -454,7 +455,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject an element that runs past its parent and a SeekHead or Cues position that points nowhere")
-        void positions() {
+        void positions() throws Exception {
             var data = mux(MatroskaMuxer::new, 200);
             var info = data.clone();
             var at = indexOf(info, 0, 0x15, 0x49, 0xA9, 0x66);
@@ -485,7 +486,7 @@ class ValidatorsTest {
     class TransportStreams {
         @Test
         @DisplayName("accept Smalt's transport stream")
-        void accepts() {
+        void accepts() throws Exception {
             var data = mux(TsMuxer::new, 200);
             assertEquals(List.of(), ts(data).problems());
             var summary = Validators.assertValidTs(save("valid.ts", data));
@@ -495,7 +496,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a lost sync byte, a continuity break, a corrupt PAT and an undeclared PID")
-        void broken() {
+        void broken() throws Exception {
             var data = mux(TsMuxer::new, 200);
             var sync = data.clone();
             sync[188 * 3] = 0x48;
@@ -528,7 +529,7 @@ class ValidatorsTest {
 
     /** Writes the segments of a segmenting muxer into a directory and returns their descriptions in order. */
     private static List<Segment> segments(Path directory, Function<com.github.auties00.smalt.container.SegmentSink,
-            Muxer> factory, String mediaExtension) {
+            Muxer> factory, String mediaExtension) throws IOException, InterruptedException {
         try {
             if (Files.isDirectory(directory)) {
                 try (var files = Files.list(directory)) {
@@ -572,7 +573,7 @@ class ValidatorsTest {
     @DisplayName("HLS presentations")
     class Hls {
         /** Writes a master and a media playlist over the segments and returns the master playlist. */
-        private Path presentation(Path directory, boolean fmp4) {
+        private Path presentation(Path directory, boolean fmp4) throws IOException, InterruptedException {
             var segments = fmp4
                     ? segments(directory, sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.cmaf()
                     .toBuilder().fragmentMicros(1_000_000).build()), ".m4s")
@@ -608,7 +609,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept playlists over Smalt's fMP4 and transport stream segments")
-        void accepts() {
+        void accepts() throws IOException, InterruptedException {
             Validators.assertValidHls(presentation(OUTPUT.resolve("hls-fmp4"), true));
             Validators.assertValidHls(presentation(OUTPUT.resolve("hls-ts"), false));
         }
@@ -629,7 +630,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a low BANDWIDTH, a wrong CODECS, a long segment, a missing ENDLIST and an old version")
-        void rules() {
+        void rules() throws IOException, InterruptedException {
             var master = presentation(OUTPUT.resolve("hls-rules"), true);
             assertRejects(master, "master.m3u8", "(?<!-)BANDWIDTH=\\d+", "BANDWIDTH=1",
                     "is below the peak segment bit rate");
@@ -643,7 +644,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a segment whose fragment timeline does not continue the previous one")
-        void timeline() {
+        void timeline() throws IOException, InterruptedException {
             var master = presentation(OUTPUT.resolve("hls-timeline"), true);
             var segment = master.resolveSibling("seg-2.m4s");
             byte[] data;
@@ -665,7 +666,8 @@ class ValidatorsTest {
     @DisplayName("DASH presentations")
     class Dash {
         /** Writes an MPD over the fMP4 segments and returns it. */
-        private Path presentation(Path directory, String bandwidthOverride, String codecs, long firstDurationDelta) {
+        private Path presentation(Path directory, String bandwidthOverride, String codecs, long firstDurationDelta)
+                throws IOException, InterruptedException {
             var segments = segments(directory, sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.cmaf()
                     .toBuilder().fragmentMicros(1_000_000).build()), ".m4s");
             var timeline = new StringBuilder();
@@ -722,14 +724,14 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept a manifest over Smalt's CMAF segments")
-        void accepts() {
+        void accepts() throws IOException, InterruptedException {
             Validators.assertValidDash(presentation(OUTPUT.resolve("dash"), null, "mp4a.40.2", 0));
         }
 
         @Test
         @DisplayName("reject a schema violation, a wrong codecs, a timeline that disagrees with the fragments, a missing"
                 + " segment and a bandwidth the segments cannot be delivered at")
-        void rules() {
+        void rules() throws IOException, InterruptedException {
             var schema = assertThrows(AssertionFailedError.class, () -> Validators.assertValidDash(
                     presentation(OUTPUT.resolve("dash-schema"), "fast", "mp4a.40.2", 0)));
             assertTrue(schema.getMessage().contains("(schema)"), schema.getMessage());
@@ -757,7 +759,7 @@ class ValidatorsTest {
     @DisplayName("subtitle, trick-play and live presentations")
     class Streaming {
         /** Writes one of the test kit's packaged presentations into a fresh directory and returns its manifest. */
-        private Path presentation(String name, String directory) {
+        private Path presentation(String name, String directory) throws IOException, InterruptedException {
             var target = OUTPUT.resolve(directory);
             try {
                 if (Files.isDirectory(target)) {
@@ -792,7 +794,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("accept the packager's subtitle, I-frame, trick-play and live presentations")
-        void accepts() {
+        void accepts() throws IOException, InterruptedException {
             for (var name : List.of("hls-ts", "hls-cmaf", "hls-iframes", "hls-cmaf-iframes", "dash-template",
                     "dash-live")) {
                 var manifest = presentation(name, "streaming-" + name);
@@ -806,7 +808,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject WebVTT segments on the wrong timeline, and a spanning cue that is not repeated")
-        void webVtt() {
+        void webVtt() throws IOException, InterruptedException {
             var shifted = presentation("hls-ts", "streaming-vtt-map");
             try (var segments = Files.list(shifted.getParent())) {
                 for (var file : segments.filter(path -> path.toString().endsWith(".vtt")).toList()) {
@@ -824,7 +826,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject an I-frame range that does not start at a key frame")
-        void iFrames() {
+        void iFrames() throws IOException, InterruptedException {
             var master = presentation("hls-ts", "streaming-iframes");
             var playlist = master.resolveSibling("clip_iframes.m3u8");
             var text = text(playlist);
@@ -839,7 +841,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject an event that removed segments, program dates that skip, and a live window too short")
-        void live() {
+        void live() throws IOException, InterruptedException {
             var master = presentation("hls-ts", "streaming-event");
             var media = master.resolveSibling("clip.m3u8");
             replace(media, "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-PLAYLIST-TYPE:EVENT");
@@ -868,7 +870,7 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a dynamic manifest without its times, and a trick-play set that names no video set")
-        void dash() {
+        void dash() throws IOException, InterruptedException {
             var live = presentation("dash-live", "streaming-dynamic");
             var text = text(live);
             writeText(live, text.replaceFirst(" availabilityStartTime=\"[^\"]+\"", ""));
@@ -891,7 +893,7 @@ class ValidatorsTest {
     class Sniffing {
         @Test
         @DisplayName("recognizes each container by its first bytes")
-        void sniff() {
+        void sniff() throws Exception {
             assertEquals(Validators.Format.ISOBMFF, Validators.sniff(mux(Mp4Muxer::new, 10)));
             assertEquals(Validators.Format.MATROSKA, Validators.sniff(mux(MatroskaMuxer::new, 10)));
             assertEquals(Validators.Format.TRANSPORT_STREAM, Validators.sniff(mux(TsMuxer::new, 10)));

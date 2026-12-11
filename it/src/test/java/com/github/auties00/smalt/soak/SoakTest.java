@@ -16,6 +16,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.property.ThreadDigest;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -25,6 +26,7 @@ import com.github.auties00.smalt.transcode.Transcoder;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoReader;
+import java.io.IOException;
 import jdk.jfr.Recording;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -124,7 +126,7 @@ class SoakTest {
     }
 
     /** Runs every workload once and returns a digest of each output. */
-    static Map<String, String> round() {
+    static Map<String, String> round() throws Exception {
         var outputs = new LinkedHashMap<String, String>();
         for (var codec : List.of(Codec.VP8, Codec.VP9, Codec.AV1, Codec.H264)) {
             var stream = Streams.video(codec, 320, 180, 30, builder -> builder.realtime(true));
@@ -145,8 +147,8 @@ class SoakTest {
         outputs.put("opus encode", ThreadDigest.sha256Packets(opus));
         var decoded = new long[1];
         try (var decoder = AudioDecoders.create((AudioTrack) opus.track())) {
-            java.util.function.Consumer<AudioBuffer> sink = buffer -> decoded[0] += buffer.frames();
-            opus.packets().forEach(packet -> Codecs.decode(decoder, packet, sink));
+            Throwing.Consumer<AudioBuffer> sink = buffer -> decoded[0] += buffer.frames();
+            Throwing.forEach(opus.packets(), packet -> Codecs.decode(decoder, packet, sink));
             Codecs.finish(decoder, sink);
         }
         outputs.put("opus decode", Long.toString(decoded[0]));
@@ -184,10 +186,10 @@ class SoakTest {
         return outputs;
     }
 
-    private static byte[] mux(OutputContainer container, List<Streams.Encoded> streams) {
+    private static byte[] mux(OutputContainer container, List<Streams.Encoded> streams) throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
-            streams.forEach(stream -> muxer.addTrack(stream.track()));
+            Throwing.forEach(streams, stream -> muxer.addTrack(stream.track()));
             var packets = new ArrayList<com.github.auties00.smalt.track.Packet>();
             streams.forEach(stream -> packets.addAll(stream.packets()));
             packets.sort(java.util.Comparator.comparingLong(packet -> {
@@ -196,7 +198,9 @@ class SoakTest {
                         : packet.pts();
                 return track.timeBase().toMicros(time);
             }));
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();

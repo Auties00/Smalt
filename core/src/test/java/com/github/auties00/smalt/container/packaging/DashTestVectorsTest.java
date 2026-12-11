@@ -61,7 +61,7 @@ class DashTestVectorsTest {
             "testpic4_8s, A48, audio"
     })
     @DisplayName("demux like ffprobe, at the segment list's times, with the manifest's codecs, and repackage")
-    void representation(String presentation, String representation, String kind) throws IOException {
+    void representation(String presentation, String representation, String kind) throws Exception {
         var file = join(presentation, representation);
         var metadata = metadata(described(presentation, representation), representation);
         var ours = ContainerProbe.demux(file, Mp4Demuxer::new);

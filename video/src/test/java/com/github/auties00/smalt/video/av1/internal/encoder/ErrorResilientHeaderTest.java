@@ -40,7 +40,7 @@ class ErrorResilientHeaderTest {
     @ParameterizedTest(name = "refresh_frame_flags {0}")
     @ValueSource(ints = {0x01, 0x7F, 0xFF})
     @DisplayName("an error resilient inter frame carries ref_order_hint[] whatever its refresh flags")
-    void interHints(int refreshFrameFlags) {
+    void interHints(int refreshFrameFlags) throws Exception {
         var stream = Stream.parse(encode());
         var inter = stream.inter;
         assertTrue(inter.errorResilientMode, "the real-time stream is error resilient");
@@ -66,7 +66,7 @@ class ErrorResilientHeaderTest {
 
     @Test
     @DisplayName("an intra frame that refreshes every slot carries no ref_order_hint[]")
-    void keyFrameOmitsHints() {
+    void keyFrameOmitsHints() throws Exception {
         var stream = Stream.parse(encode());
         var key = stream.key;
         assertTrue(key.isKeyOrIntra());
@@ -92,7 +92,7 @@ class ErrorResilientHeaderTest {
     /**
      * Encodes three frames of an error resilient real-time stream.
      */
-    private static List<Packet> encode() {
+    private static List<Packet> encode() throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Av1Encoder(64, 64, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
                 .build())) {

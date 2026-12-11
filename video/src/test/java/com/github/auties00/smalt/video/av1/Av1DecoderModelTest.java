@@ -63,7 +63,8 @@ class Av1DecoderModelTest {
     @ParameterizedTest(name = "{0} {1}x{2} {3} fps {4} bps {6} layers")
     @MethodSource("streams")
     @DisplayName("codes streams that conform to the Annex E decoder model of their level")
-    void conforms(Av1EncoderUsage usage, int width, int height, int fps, long bitrate, int level, int layers) {
+    void conforms(Av1EncoderUsage usage, int width, int height, int fps, long bitrate, int level, int layers)
+            throws Exception {
         var sources = new ArrayList<Picture>(Vp9TestVideo.synthesize(width, height, FRAMES));
         var packets = new ArrayList<Packet>();
         var frameTicks = 90_000L / fps;

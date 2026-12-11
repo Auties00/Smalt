@@ -12,6 +12,7 @@ import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -173,9 +174,11 @@ final class RiffTagFile implements TagFile {
      *
      * @param source the WAV or AIFF file; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the chunk list is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    RiffTagFile(MediaSource source, MediaLimits limits) {
+    RiffTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -319,7 +322,7 @@ final class RiffTagFile implements TagFile {
      * @param chunk a top-level chunk
      * @return {@code true} for such a chunk
      */
-    private boolean xmpCandidate(Chunk chunk) {
+    private boolean xmpCandidate(Chunk chunk) throws IOException, InterruptedException {
         if (!aiff) {
             return chunk.id().equals(WAVE_XMP);
         }
@@ -332,7 +335,7 @@ final class RiffTagFile implements TagFile {
      *
      * @param chunk a chunk {@link #xmpCandidate(Chunk)} accepts
      */
-    private void readXmp(Chunk chunk) {
+    private void readXmp(Chunk chunk) throws IOException, InterruptedException {
         var skip = aiff ? 4 : 0;
         var payload = TagIo.read(source, chunk.offset() + 8 + skip, chunk.payloadSize() - skip, limits);
         XmpPacket packet;
@@ -377,7 +380,7 @@ final class RiffTagFile implements TagFile {
      * that form) for a WAV file, {@code MARK}, {@code INST} or {@code COMT} for an AIFF file,
      * or {@code null}
      */
-    private String descriptive(Chunk chunk) {
+    private String descriptive(Chunk chunk) throws IOException, InterruptedException {
         if (aiff) {
             return switch (chunk.id()) {
                 case "MARK", "INST", "COMT" -> chunk.id();
@@ -402,7 +405,7 @@ final class RiffTagFile implements TagFile {
     /**
      * {@return the sampling rate of the {@code fmt } or {@code COMM} chunk, in hertz, or 0 without one}
      */
-    private double sampleRate() {
+    private double sampleRate() throws IOException, InterruptedException {
         for (var chunk : chunks) {
             if (!aiff && chunk.id().equals("fmt ") && chunk.payloadSize() >= 16) {
                 var format = TagIo.read(source, chunk.offset() + 8, 16, limits);
@@ -471,7 +474,7 @@ final class RiffTagFile implements TagFile {
      * @param chunk a top-level chunk
      * @return {@code true} for an {@code INFO} list
      */
-    private boolean isInfo(Chunk chunk) {
+    private boolean isInfo(Chunk chunk) throws IOException, InterruptedException {
         if (aiff || !chunk.id().equals("LIST") || chunk.payloadSize() < 4) {
             return false;
         }
@@ -486,7 +489,7 @@ final class RiffTagFile implements TagFile {
      * @return {@code true} for ID3v2, {@code INFO}, AIFF text chunks, the descriptive chunks and the chunks holding
      * XMP
      */
-    private boolean isMetadata(Chunk chunk) {
+    private boolean isMetadata(Chunk chunk) throws IOException, InterruptedException {
         return isId3(chunk) || isInfo(chunk) || (aiff && aiffKey(chunk.id()) != null) || descriptive(chunk) != null
                 || xmpChunks.contains(chunk.offset());
     }
@@ -575,7 +578,7 @@ final class RiffTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
         var textChunks = new ArrayList<byte[]>();
         var textKeys = new HashSet<String>();
         var plain = RiffMetadataChunks.withoutOwned(newTags, aiff);
@@ -764,7 +767,8 @@ final class RiffTagFile implements TagFile {
      * @param metadataIndexes the indexes of the old metadata chunks
      * @return the plan, or {@code null} when the chunks do not fit
      */
-    private EditPlan planSlots(List<byte[]> newChunks, List<Integer> metadataIndexes) {
+    private EditPlan planSlots(List<byte[]> newChunks, List<Integer> metadataIndexes) throws IOException,
+            InterruptedException {
         if (metadataIndexes.isEmpty()) {
             return null;
         }
@@ -831,7 +835,8 @@ final class RiffTagFile implements TagFile {
      * @param metadataIndexes the indexes of the old metadata chunks
      * @return the plan, or {@code null} when a metadata chunk precedes a chunk that must stay
      */
-    private EditPlan planAtEnd(List<byte[]> newChunks, List<Integer> metadataIndexes) {
+    private EditPlan planAtEnd(List<byte[]> newChunks, List<Integer> metadataIndexes) throws IOException,
+            InterruptedException {
         var first = chunks.size();
         for (var i = chunks.size() - 1; i >= 0; i--) {
             if (isMetadata(chunks.get(i)) || chunks.get(i).id().equals(JUNK)) {
@@ -906,7 +911,8 @@ final class RiffTagFile implements TagFile {
      * @param options the write options
      * @return the plan
      */
-    private EditPlan planRewrite(List<byte[]> newChunks, TagWriteOptions options) {
+    private EditPlan planRewrite(List<byte[]> newChunks, TagWriteOptions options) throws IOException,
+            InterruptedException {
         var audio = aiff ? "SSND" : "data";
         var padding = options.padding() >= 8 ? options.padding() & ~1 : 0;
         var kept = new ArrayList<Chunk>();
@@ -990,7 +996,8 @@ final class RiffTagFile implements TagFile {
      * @param padding the size of the filler chunk after the metadata, or {@code 0}
      * @return the plan, or {@code null} when the file is not a RIFF file or the rewrite fits 4 GiB
      */
-    private EditPlan planPromoted(List<byte[]> newChunks, List<Chunk> kept, long padding) {
+    private EditPlan planPromoted(List<byte[]> newChunks, List<Chunk> kept, long padding) throws IOException,
+            InterruptedException {
         if (aiff || rf64) {
             return null;
         }
@@ -1073,7 +1080,7 @@ final class RiffTagFile implements TagFile {
      * @param dataSize the size of the audio chunk
      * @return the number of sample frames, or {@code 0} when unknown
      */
-    private long sampleCount(long dataSize) {
+    private long sampleCount(long dataSize) throws IOException, InterruptedException {
         for (var chunk : chunks) {
             if (chunk.id().equals("fact") && chunk.payloadSize() >= 4) {
                 return ByteArrays.u32le(TagIo.read(source, chunk.offset() + 8, 4, limits), 0);

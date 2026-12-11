@@ -15,6 +15,7 @@ import com.github.auties00.smalt.metadata.TrackTags;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -133,9 +134,11 @@ final class TsTagFile implements TagFile {
      *
      * @param source the transport stream; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream has no program or packet layout
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    TsTagFile(MediaSource source, MediaLimits limits) {
+    TsTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         var builder = MediaTags.builder();
         try (var demuxer = new TsDemuxer(source, DemuxerOptions.builder().limits(limits).build())) {
@@ -165,9 +168,11 @@ final class TsTagFile implements TagFile {
      * the next one follows.
      *
      * @return the offset
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no packet is found
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long firstPacket() {
+    private long firstPacket() throws IOException, InterruptedException {
         var size = source.size();
         var window = TagIo.readAvailable(source, 0, (int) Math.min(size, MAX_LEADING + 2L * packetSize));
         for (var start = 0; start + syncOffset < window.length && start < MAX_LEADING; start++) {
@@ -188,7 +193,7 @@ final class TsTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags newTags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags newTags, TagWriteOptions options) throws IOException, InterruptedException {
         if (!newTags.pictures().isEmpty() || !newTags.chapters().isEmpty() || newTags.xmp().isPresent()) {
             throw new MediaException.Unsupported.Feature("mpeg-ts",
                     "transport streams store no pictures, chapters or XMP:"
@@ -286,10 +291,13 @@ final class TsTagFile implements TagFile {
      * @param provider the new {@code service_provider_name}, empty for none
      * @param rebuilt the distinct rebuilt sections, to which the new ones are added
      * @return the copies to rewrite
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if PID {@code 0x11} carries a stream or the stream has no service
      * description table
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private List<Rewrite> serviceRewrites(String name, String provider, List<byte[]> rebuilt) {
+    private List<Rewrite> serviceRewrites(String name, String provider, List<byte[]> rebuilt) throws IOException,
+            InterruptedException {
         if (usedPids.contains(TsDescriptors.SDT_PID)) {
             throw new MediaException.Unsupported.Feature("mpeg-ts",
                     "PID 0x11 carries a program's stream rather than the"
@@ -489,10 +497,12 @@ final class TsTagFile implements TagFile {
      *
      * @param tablePid the PID of the table
      * @return the sections, in stream order
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if a section shares its packets with another one, does not start at the
      * start of a packet payload, or is cut by the end of the stream or a damaged packet
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private List<Occurrence> scan(int tablePid) {
+    private List<Occurrence> scan(int tablePid) throws IOException, InterruptedException {
         var size = source.size();
         var result = new ArrayList<Occurrence>();
         var buffer = new byte[packetSize * BLOCK_PACKETS];

@@ -30,6 +30,7 @@ import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -79,13 +80,14 @@ public final class WebpDecoder {
      *
      * @param source the file
      * @return the summary
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is invalid or truncated
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static ImageInfo probe(MediaSource source) throws MediaException {
+    public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed("WebP file", () -> {
+            return Guards.reading("WebP file", () -> {
                 var layout = WebpParser.parse(source, LimitChecks.UNLIMITED);
                 var orientation = Orientation.NORMAL;
                 if (layout.exif != null && layout.exif.size() <= 1 << 20) {
@@ -106,10 +108,11 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #decode(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source) throws MediaException {
+    public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -139,19 +142,21 @@ public final class WebpDecoder {
      * @return the decoded image with its orientation, ICC profile, EXIF block and XMP packet (the
      * first {@code ICCP}, {@code EXIF} and {@code XMP } chunks)
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (options.region().isPresent() && ImageRegions.hinted(options)) {
             return ImageRegions.decode(options, () -> probe(source), whole -> decode(source, whole));
         }
         try (var _ = ParallelBands.operation()) {
-            return Guards.malformed("WebP file", () -> {
+            return Guards.reading("WebP file", () -> {
                 var limits = options.limits();
                 var region = options.region().orElse(null);
                 // the limits of a region bound the rows it decodes, which the decoders check, not the canvas
@@ -207,10 +212,12 @@ public final class WebpDecoder {
      * @return the animation reader
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws IOException if reading the source fails
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source) throws MediaException {
+    public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return openAnimation(source, ImageDecoderOptions.defaults());
     }
 
@@ -223,14 +230,16 @@ public final class WebpDecoder {
      * @param source the file
      * @param options the limits; the reduced-size hint is ignored
      * @return the reader; closing it does not close {@code source}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.malformed("WebP file", () -> {
+        return Guards.reading("WebP file", () -> {
             var limits = options.limits();
             var layout = WebpParser.parse(source, limits);
             if (layout.animated) {
@@ -280,7 +289,7 @@ public final class WebpDecoder {
      * when its header hints it or an output pixel is not opaque
      */
     private static RgbaPicture decodeScaled(SourceReader in, WebpParser.Layout layout, MediaLimits limits, int width,
-                                            int height) {
+                                            int height) throws IOException, InterruptedException {
         if (layout.lossless) {
             var payload = FrameDecoder.read(in, layout.image, limits);
             var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, Integer.MAX_VALUE);
@@ -304,7 +313,8 @@ public final class WebpDecoder {
      * @param limits the resource bounds
      * @return the RGBA picture, declaring alpha when the header hints it or a pixel is not opaque
      */
-    private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits) {
+    private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits)
+            throws IOException, InterruptedException {
         return decodeLossless(in, layout, limits, Integer.MAX_VALUE);
     }
 
@@ -319,7 +329,7 @@ public final class WebpDecoder {
      * opaque
      */
     private static RgbaPicture decodeLossless(SourceReader in, WebpParser.Layout layout, MediaLimits limits,
-                                              int rows) {
+                                              int rows) throws IOException, InterruptedException {
         var payload = FrameDecoder.read(in, layout.image, limits);
         var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, rows);
         var hasAlpha = result.alphaHint() || YuvConverter.hasTransparency(result.rgba(), result.width() * 4,
@@ -335,8 +345,9 @@ public final class WebpDecoder {
      * @param limits the resource bounds
      * @return the RGBA picture
      */
-    private static RgbaPicture decodeStillRgba(MediaSource source, WebpParser.Layout layout, MediaLimits limits) {
-        return Guards.malformed("WebP file", () -> {
+    private static RgbaPicture decodeStillRgba(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
+            throws IOException, InterruptedException {
+        return Guards.reading("WebP file", () -> {
             var in = new SourceReader(source, 16 * 1024);
             if (layout.lossless) {
                 return decodeLossless(in, layout, limits);

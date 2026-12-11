@@ -12,6 +12,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzSeeds;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -37,7 +38,7 @@ import static com.github.auties00.smalt.testkit.fuzz.FuzzSeeds.write;
 class FuzzSeedWriter {
     @Test
     @DisplayName("writes the seeds of the audio decoder targets")
-    void seeds() {
+    void seeds() throws IOException, InterruptedException {
         seed("opus", "valid-mono.bin", Codec.OPUS, ffmpeg("opus", tone(48000, 0.1), "-c:a", "libopus", "-b:a", "12k"));
         seed("opus", "valid-surround.bin", Codec.OPUS, ffmpeg("opus", tone(48000, 0.06), "-ac", "6", "-c:a",
                 "libopus", "-b:a", "48k", "-mapping_family", "1"));
@@ -67,7 +68,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the MP3 target that Smalt's encoder codes with its optional tools")
-    void mp3Tools() {
+    void mp3Tools() throws Exception {
         // intensity stereo with mid/side stereo, mixed blocks around a transient, and free format; the free-format
         // seed starts with a packet of two frames, whose size the decoder finds from the second header
         mp3("valid-intensity-stereo.bin", Mp3EncoderOptions.builder().cbr(64_000).intensityStereo(true).build(), false);
@@ -80,7 +81,7 @@ class FuzzSeedWriter {
     /**
      * Writes an MP3 seed of the first packets Smalt's encoder codes from a tone with a noise burst.
      */
-    private static void mp3(String name, Mp3EncoderOptions options, boolean joinFirst) {
+    private static void mp3(String name, Mp3EncoderOptions options, boolean joinFirst) throws Exception {
         var rate = options.sampleRate();
         var length = rate / 5;
         var planes = new float[2][length];
@@ -144,7 +145,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the Opus packet target")
-    void opusPackets() {
+    void opusPackets() throws IOException, InterruptedException {
         var silk = packets(ffmpeg("opus", tone(16000, 0.1), "-c:a", "libopus", "-b:a", "8k", "-application", "voip"));
         var celt = packets(ffmpeg("opus", tone(48000, 0.1), "-c:a", "libopus", "-b:a", "64k", "-application",
                 "lowdelay", "-frame_duration", "5"));
@@ -276,12 +277,13 @@ class FuzzSeedWriter {
     }
 
     // the packets of the Opus track of a file, as the packet format stores them
-    private static List<byte[]> packets(Path file) {
+    private static List<byte[]> packets(Path file) throws IOException, InterruptedException {
         return FuzzPackets.parse(FuzzSeeds.packets(file, Codec.OPUS, 0, 12), FuzzPackets.AUDIO_FIELDS).packets()
                 .stream().map(FuzzPackets.Part::data).toList();
     }
 
-    private static void seed(String method, String name, Codec codec, Path file) {
+    private static void seed(String method, String name, Codec codec, Path file) throws IOException,
+            InterruptedException {
         write(AudioFuzzTest.class, method, name, FuzzSeeds.packets(file, codec, 0, 12));
     }
 }

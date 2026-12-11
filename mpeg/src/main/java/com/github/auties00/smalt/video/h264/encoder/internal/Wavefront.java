@@ -146,7 +146,6 @@ final class Wavefront {
      * @param needed the progress to wait for
      * @return the row's progress, at least {@code needed}
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the thread is interrupted while blocked
      */
     int awaitProgress(int row, int needed) {
         await(row, needed);
@@ -159,7 +158,6 @@ final class Wavefront {
      * @param row the macroblock row, from 0
      * @param needed the progress to wait for
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the thread is interrupted while blocked
      */
     void await(int row, int needed) {
         var index = row * STRIDE;
@@ -183,7 +181,6 @@ final class Wavefront {
      * @param row the macroblock row, from 0
      * @param needed the progress to wait for
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the thread is interrupted while blocked
      */
     private void block(int row, int needed) {
         var index = row * STRIDE;
@@ -195,11 +192,8 @@ final class Wavefront {
                 if (aborted.get()) {
                     throw new CancellationException("another encoder thread failed");
                 }
-                published[row].await();
+                published[row].awaitUninterruptibly();
             }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted while waiting for another encoder thread", exception);
         } finally {
             lock.unlock();
             progress.decrementAndGet(index + 1);

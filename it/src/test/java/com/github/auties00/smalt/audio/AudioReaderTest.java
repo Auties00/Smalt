@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,7 +51,8 @@ class AudioReaderTest {
     @ParameterizedTest(name = "{0} {2}")
     @MethodSource("formats")
     @DisplayName("recognizes the container and reads a 16 kHz mono tone of the declared length")
-    void readsEveryFormat(String extension, ContainerFormat format, List<String> codec, boolean exactLength) {
+    void readsEveryFormat(String extension, ContainerFormat format, List<String> codec, boolean exactLength)
+            throws IOException, InterruptedException {
         var file = Fixtures.tone(extension, 440, 44_100, 2, SECONDS, codec);
         var source = MediaSource.of(Fixtures.read(file));
         assertEquals(Optional.of(format), Containers.detect(source));
@@ -73,7 +75,7 @@ class AudioReaderTest {
 
     @Test
     @DisplayName("reads the audio track of a video file and keeps the source rate and layout when asked")
-    void videoSourceFormat() {
+    void videoSourceFormat() throws IOException, InterruptedException {
         var file = Fixtures.testVideo("mp4", 160, 120, SECONDS, List.of("-c:v", "libx264", "-c:a", "aac", "-shortest"));
         try (var reader = AudioReader.open(MediaSource.of(Fixtures.read(file)))) {
             assertEquals(ContainerFormat.MP4, reader.format());
@@ -84,7 +86,7 @@ class AudioReaderTest {
 
     @Test
     @DisplayName("rejects inputs without a decodable audio track")
-    void rejectsNonAudio() {
+    void rejectsNonAudio() throws IOException, InterruptedException {
         var video = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=1"),
                 List.of("-c:v", "libx264"));
         var noAudio = assertThrows(MediaException.Unsupported.Feature.class,
@@ -95,7 +97,7 @@ class AudioReaderTest {
         assertThrows(MediaException.Unsupported.class, () -> AudioReader.open(text, AudioReaderOptions.defaults()));
     }
 
-    private static float[] readAll(AudioReader reader) {
+    private static float[] readAll(AudioReader reader) throws IOException, InterruptedException {
         var chunks = new ArrayList<float[]>();
         var total = 0;
         AudioBuffer buffer;

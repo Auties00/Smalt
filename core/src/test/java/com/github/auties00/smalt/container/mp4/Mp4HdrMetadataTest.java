@@ -18,6 +18,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 import org.junit.jupiter.api.DisplayName;
@@ -50,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MP4 HDR metadata")
 class Mp4HdrMetadataTest {
-    private static ContainerProbe.Demuxed hevc() {
+    private static ContainerProbe.Demuxed hevc() throws IOException, InterruptedException {
         return MuxSupport.demux(Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 1, List.of("-c:v", "libx265",
                 "-x265-params", "log-level=none:keyint=10:bframes=3:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc",
                 "-pix_fmt", "yuv420p10le", "-c:a", "aac"))));
@@ -62,18 +63,18 @@ class Mp4HdrMetadataTest {
 
     static Stream<Arguments> muxers() {
         return Stream.of(
-                Arguments.of("mp4 fast start", (Function<MediaSink, Muxer>) sink -> new Mp4Muxer(sink, Mp4MuxerOptions.mp4())),
-                Arguments.of("mp4 in place", (Function<MediaSink, Muxer>) sink -> new Mp4Muxer(sink,
+                Arguments.of("mp4 fast start", (Throwing.Function<MediaSink, Muxer>) sink -> new Mp4Muxer(sink, Mp4MuxerOptions.mp4())),
+                Arguments.of("mp4 in place", (Throwing.Function<MediaSink, Muxer>) sink -> new Mp4Muxer(sink,
                         Mp4MuxerOptions.mp4().toBuilder().fastStart(false).build())),
-                Arguments.of("mov", (Function<MediaSink, Muxer>) sink -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())),
-                Arguments.of("fragmented", (Function<MediaSink, Muxer>) sink -> new FragmentedMp4Muxer(sink)),
-                Arguments.of("cmaf", (Function<MediaSink, Muxer>) sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.cmaf())));
+                Arguments.of("mov", (Throwing.Function<MediaSink, Muxer>) sink -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())),
+                Arguments.of("fragmented", (Throwing.Function<MediaSink, Muxer>) sink -> new FragmentedMp4Muxer(sink)),
+                Arguments.of("cmaf", (Throwing.Function<MediaSink, Muxer>) sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.cmaf())));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("writes exact mdcv and clli boxes that Smalt and ffprobe read back")
-    void boxes(String name, Function<MediaSink, Muxer> factory) {
+    void boxes(String name, Throwing.Function<MediaSink, Muxer> factory) throws Exception {
         var source = hevc();
         var video = video(source);
         // a CMAF track file holds one track
@@ -102,7 +103,7 @@ class Mp4HdrMetadataTest {
 
     @Test
     @DisplayName("writes the same mdcv and clli as ffmpeg when ffmpeg copies them between MP4 and Matroska")
-    void oracle() {
+    void oracle() throws Exception {
         var source = hevc();
         var tracks = HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.TOP_LEFT));
         var mp4 = MuxSupport.save("hdr-oracle.mp4", MuxSupport.toMemory(tracks, source.order(), Mp4Muxer::new));
@@ -122,7 +123,7 @@ class Mp4HdrMetadataTest {
 
     @Test
     @DisplayName("keeps the mdcv and clli of an ffmpeg-written HDR10 file through Mp4Remuxer")
-    void remux() {
+    void remux() throws Exception {
         var source = hevc();
         var tracks = HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.TOP_LEFT));
         var mkv = MuxSupport.save("hdr-remux-source.mkv", MuxSupport.toMemory(tracks, source.order(),
@@ -141,7 +142,7 @@ class Mp4HdrMetadataTest {
 
     @Test
     @DisplayName("rounds to the nearest unit and clamps values that overflow the fields")
-    void clamping() {
+    void clamping() throws Exception {
         var display = new MasteringDisplay(new Chromaticity(1.4, 0.000011), new Chromaticity(0.00000999, 0.5),
                 new Chromaticity(0.150009, 0.06), new Chromaticity(0.3127, 0.329), 500_000, 0.00004);
         var color = HdrFixtures.hdr10(ChromaSiting.UNSPECIFIED).withMasteringDisplay(display)
@@ -161,7 +162,7 @@ class Mp4HdrMetadataTest {
 
     @Test
     @DisplayName("writes neither box for a color description without HDR metadata, nor for a track without color")
-    void sdr() {
+    void sdr() throws Exception {
         var source = hevc();
         var withSdr = MuxSupport.toMemory(HdrFixtures.withColor(source.tracks(), ColorInfo.BT709_LIMITED), source.order(), Mp4Muxer::new);
         assertTrue(HdrFixtures.countBoxes(withSdr, "colr") > 0);
@@ -180,7 +181,7 @@ class Mp4HdrMetadataTest {
 
     @Test
     @DisplayName("reads mdcv and clli without a colr box as an unspecified color that a remux keeps")
-    void withoutColr() {
+    void withoutColr() throws Exception {
         var source = hevc();
         var output = MuxSupport.toMemory(HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.UNSPECIFIED)),
                 source.order(), Mp4Muxer::new);
@@ -207,7 +208,7 @@ class Mp4HdrMetadataTest {
 
     @Test
     @DisplayName("ignores truncated mdcv and clli boxes")
-    void truncated() {
+    void truncated() throws Exception {
         var source = hevc();
         var output = MuxSupport.toMemory(HdrFixtures.withColor(source.tracks(), HdrFixtures.hdr10(ChromaSiting.UNSPECIFIED)),
                 source.order(), Mp4Muxer::new);

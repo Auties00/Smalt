@@ -103,7 +103,7 @@ final class Av1RtQualityTool {
     }
 
     static Point ours(List<YuvPicture> source, int width, int height, int speed, int tiles, int threads, int kbps,
-                      Path work) throws IOException {
+                      Path work) throws Exception {
         var enc = new Av1RtEncoder(width, height, ColorInfo.BT601_LIMITED, MediaLimits.DEFAULT);
         var fixed = Integer.getInteger("av1rt.q", -1);
         enc.configure(new Av1RtEncoder.Settings(kbps * 1000L, 30, fixed < 0 ? 0 : fixed * 4,
@@ -180,7 +180,7 @@ final class Av1RtQualityTool {
         return new Point(bytes * 8 / duration / 1000, psnr(mseSum / source.size()), nanos / 1e9);
     }
 
-    static Point measure(List<byte[]> units, List<YuvPicture> source, int width, int height) {
+    static Point measure(List<byte[]> units, List<YuvPicture> source, int width, int height) throws Exception {
         var decoded = Av1EncTesting.decode(width, height, units);
         var skip = Integer.getInteger("av1rt.skip", 0);
         long bytes = 0;

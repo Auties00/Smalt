@@ -25,6 +25,7 @@ import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.image.heic.HeicDecoder;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzGainMaps;
 import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
@@ -45,6 +46,7 @@ import com.github.auties00.smalt.video.h264.encoder.H264FirstPassStats;
 import com.github.auties00.smalt.video.hevc.HevcDecoder;
 import com.github.auties00.smalt.video.hevc.HevcDecoderOptions;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -70,7 +72,7 @@ class MpegFuzzTest {
     private static final int DECODED_PACKETS = 8;
 
     @FuzzTest
-    void h264(byte[] data) {
+    void h264(byte[] data) throws Exception {
         FuzzMedia.video(Codec.H264, data);
     }
 
@@ -81,7 +83,7 @@ class MpegFuzzTest {
      * goes on with the next one.
      */
     @FuzzTest
-    void h264Layers(byte[] data) {
+    void h264Layers(byte[] data) throws Exception {
         var run = Fuzz.start("h264Layers");
         var input = FuzzPackets.parse(data, FuzzPackets.VIDEO_FIELDS);
         var options = H264DecoderOptions.builder()
@@ -97,7 +99,7 @@ class MpegFuzzTest {
         if (decoder.isEmpty()) {
             return;
         }
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var picture = frame.picture();
             if (picture.width() <= 0 || picture.height() <= 0) {
                 throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
@@ -118,7 +120,7 @@ class MpegFuzzTest {
     }
 
     @FuzzTest
-    void hevc(byte[] data) {
+    void hevc(byte[] data) throws Exception {
         FuzzMedia.video(Codec.HEVC, data);
     }
 
@@ -128,7 +130,7 @@ class MpegFuzzTest {
      * undecoded.
      */
     @FuzzTest
-    void hevcLayers(byte[] data) {
+    void hevcLayers(byte[] data) throws Exception {
         FuzzMedia.video(Codec.HEVC, "hevcLayers", data, (track, options) -> {
             var builder = HevcDecoderOptions.builder()
                     .limits(Fuzz.LIMITS)
@@ -146,7 +148,7 @@ class MpegFuzzTest {
     }
 
     @FuzzTest
-    void aac(byte[] data) {
+    void aac(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.AAC, data);
     }
 
@@ -156,7 +158,7 @@ class MpegFuzzTest {
      * light compression, bit 3 a target level of -24 LKFS and bits 4 to 7 the MPEG-D DRC effect.
      */
     @FuzzTest
-    void aacMetadata(byte[] data) {
+    void aacMetadata(byte[] data) throws Exception {
         var run = Fuzz.start("aacMetadata");
         var input = FuzzPackets.parse(data, FuzzPackets.AUDIO_FIELDS);
         var config = input.header().config().orElse(new byte[0]);
@@ -176,7 +178,7 @@ class MpegFuzzTest {
         if (decoder.isEmpty()) {
             return;
         }
-        Consumer<AudioBuffer> sink = buffer -> {
+        Throwing.Consumer<AudioBuffer> sink = buffer -> {
             for (var channel = 0; channel < buffer.channels(); channel++) {
                 var plane = buffer.plane(channel);
                 for (var i = 0; i < buffer.frames(); i++) {
@@ -198,22 +200,22 @@ class MpegFuzzTest {
     }
 
     @FuzzTest
-    void amrNb(byte[] data) {
+    void amrNb(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.AMR_NB, data);
     }
 
     @FuzzTest
-    void amrWb(byte[] data) {
+    void amrWb(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.AMR_WB, data);
     }
 
     @FuzzTest
-    void ac3(byte[] data) {
+    void ac3(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.AC3, data);
     }
 
     @FuzzTest
-    void eac3(byte[] data) {
+    void eac3(byte[] data) throws Exception {
         FuzzMedia.audio(Codec.EAC3, data);
     }
 
@@ -224,7 +226,7 @@ class MpegFuzzTest {
      * of {@link Ac3Downmix} constants, chooses the downmix.
      */
     @FuzzTest
-    void eac3Holdback(byte[] data) {
+    void eac3Holdback(byte[] data) throws Exception {
         var run = Fuzz.start("eac3Holdback");
         var input = FuzzPackets.parse(data, FuzzPackets.AUDIO_FIELDS);
         var downmixes = Ac3Downmix.values();
@@ -238,8 +240,8 @@ class MpegFuzzTest {
                 throw new IllegalStateException("delays " + held.delay() + " and " + plain.delay());
             }
             var counts = new long[2];
-            Consumer<AudioBuffer> heldSink = buffer -> counts[0] += checked(run, buffer);
-            Consumer<AudioBuffer> plainSink = buffer -> counts[1] += checked(run, buffer);
+            Throwing.Consumer<AudioBuffer> heldSink = buffer -> counts[0] += checked(run, buffer);
+            Throwing.Consumer<AudioBuffer> plainSink = buffer -> counts[1] += checked(run, buffer);
             for (var index = 0; index < input.packets().size(); index++) {
                 var part = input.packets().get(index);
                 var packet = new Packet(1, part.data(), index * 1536L, index * 1536L, 1536, true);
@@ -273,7 +275,7 @@ class MpegFuzzTest {
      * essences and a rendering, bits 1 and 2 the layout rendered onto (7.1.4, 5.1, stereo or 9.1.6).
      */
     @FuzzTest
-    void eac3Objects(byte[] data) {
+    void eac3Objects(byte[] data) throws Exception {
         var run = Fuzz.start("eac3Objects");
         var input = FuzzPackets.parse(data, FuzzPackets.AUDIO_FIELDS);
         var options = input.header().options();
@@ -291,8 +293,8 @@ class MpegFuzzTest {
                 .build();
         try (var objects = new Ac3Decoder(track, objectOptions); var bed = new Ac3Decoder(track, bedOptions)) {
             var counts = new long[2];
-            Consumer<AudioBuffer> objectSink = buffer -> counts[0] += checked(run, buffer);
-            Consumer<AudioBuffer> bedSink = buffer -> counts[1] += checked(run, buffer);
+            Throwing.Consumer<AudioBuffer> objectSink = buffer -> counts[0] += checked(run, buffer);
+            Throwing.Consumer<AudioBuffer> bedSink = buffer -> counts[1] += checked(run, buffer);
             for (var index = 0; index < input.packets().size(); index++) {
                 var part = input.packets().get(index);
                 var packet = new Packet(1, part.data(), index * 1536L, index * 1536L, 1536, true);
@@ -339,12 +341,12 @@ class MpegFuzzTest {
     }
 
     @FuzzTest
-    void heic(byte[] data) {
+    void heic(byte[] data) throws Exception {
         FuzzMedia.image(ImageFormat.HEIC, data);
     }
 
     @FuzzTest
-    void h264Info(byte[] data) {
+    void h264Info(byte[] data) throws Exception {
         var run = Fuzz.start("h264Info");
         run.value("probe", () -> H264StreamInfo.probe(data)).ifPresent(info -> {
             info.profileIdc();
@@ -376,25 +378,29 @@ class MpegFuzzTest {
     }
 
     @FuzzTest
-    void heicGainMap(byte[] data) {
+    void heicGainMap(byte[] data) throws Exception {
         FuzzGainMaps.run("heicGainMap", data, new FuzzGainMaps.Decoder() {
             @Override
-            public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+            public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+                    InterruptedException {
                 return HeicDecoder.decode(source, options);
             }
 
             @Override
-            public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) {
+            public Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+                    InterruptedException {
                 return HeicDecoder.decodeGainMap(source, options);
             }
 
             @Override
-            public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) {
+            public List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+                    InterruptedException {
                 return HeicDecoder.auxiliaryImages(source, limits);
             }
 
             @Override
-            public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) {
+            public DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
+                    throws IOException, InterruptedException {
                 return HeicDecoder.decodeAuxiliaryImage(source, index, options);
             }
         });
@@ -405,7 +411,7 @@ class MpegFuzzTest {
      * pictures of at most 64x64 pixels codes the second pass of a few more frames than they measured with them.
      */
     @FuzzTest
-    void h264FirstPassStats(byte[] data) {
+    void h264FirstPassStats(byte[] data) throws Exception {
         var run = Fuzz.start("h264FirstPassStats");
         var parsed = run.value("parse", () -> H264FirstPassStats.fromByteArray(data));
         if (parsed.isEmpty()) {

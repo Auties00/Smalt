@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.opus.internal.OpusDefines;
 import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -181,7 +182,7 @@ class OpusProjectionGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("goldens")
     @DisplayName("the public encoder emits the reference packets and the track decoder the reference samples")
-    void publicApi(String line) {
+    void publicApi(String line) throws Exception {
         var f = line.split(" ");
         var input = OpusMultistreamGoldenTest.input(f[1]);
         var channels = Integer.parseInt(f[3]);
@@ -212,7 +213,7 @@ class OpusProjectionGoldenTest {
         } else {
             var random = new java.util.Random(total);
             var position = 0;
-            java.util.function.Consumer<Packet> sink = packet -> {
+            Throwing.Consumer<Packet> sink = packet -> {
                 packets.add(packet);
                 OpusMultistreamGoldenTest.writeInt(out, packet.data().length);
                 OpusMultistreamGoldenTest.writeInt(out, encoder.finalRange());

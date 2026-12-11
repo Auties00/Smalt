@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -257,7 +258,7 @@ class HeifAlphaMetadataTest {
     @Nested
     @DisplayName("XMP items")
     class Xmp {
-        private static HeifFile parse(byte[] data) {
+        private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
             return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
         }
 
@@ -271,7 +272,7 @@ class HeifAlphaMetadataTest {
             return builder.build();
         }
 
-        private static byte[] xmpOf(byte[] data, MediaLimits limits) {
+        private static byte[] xmpOf(byte[] data, MediaLimits limits) throws IOException, InterruptedException {
             var heif = HeifFile.parse(MediaSource.of(data), limits);
             return heif.xmpOf(MediaSource.of(data), heif.primaryItem(), limits);
         }
@@ -321,7 +322,7 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("reads the content encoding of mime items and leaves it empty when absent")
-        void contentEncoding() {
+        void contentEncoding() throws IOException, InterruptedException {
             var encoded = parse(file("application/rdf+xml", "deflate", deflate(PACKET, false)));
             var mime = encoded.descriptionsOf(encoded.primaryItem().id()).getFirst();
             assertEquals("deflate", mime.contentEncoding());
@@ -333,7 +334,7 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("returns the packet of an unencoded, zlib, raw deflate and gzip item, with any content type parameters")
-        void encodings() {
+        void encodings() throws IOException, InterruptedException {
             assertArrayEquals(PACKET, xmpOf(file("application/rdf+xml", null, PACKET), MediaLimits.DEFAULT));
             assertArrayEquals(PACKET, xmpOf(file("application/rdf+xml; charset=utf-8", "", PACKET), MediaLimits.DEFAULT));
             assertArrayEquals(PACKET, xmpOf(file("Application/RDF+XML", "identity", PACKET), MediaLimits.DEFAULT));
@@ -348,7 +349,7 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("leaves out other content types, unknown encodings, corrupt and oversized packets")
-        void leftOut() {
+        void leftOut() throws IOException, InterruptedException {
             assertNull(xmpOf(file("text/plain", null, PACKET), MediaLimits.DEFAULT));
             assertNull(xmpOf(file("application/rdf+xml", "br", PACKET), MediaLimits.DEFAULT));
             var compressed = deflate(PACKET, false);
@@ -379,7 +380,7 @@ class HeifAlphaMetadataTest {
 
         @Test
         @DisplayName("takes the packet of the first input of a derived item that has none")
-        void lineage() {
+        void lineage() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var tile = builder.item("av01", new byte[]{1, 2, 3}, plain(HeifBuilder.ispe(4, 4)),
                     essential(HeifBuilder.av1C(AV1C)));

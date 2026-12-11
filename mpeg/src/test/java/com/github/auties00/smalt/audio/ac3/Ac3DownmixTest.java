@@ -50,7 +50,7 @@ class Ac3DownmixTest {
     @ParameterizedTest(name = "{0}, center {1}, surround {2}")
     @MethodSource("configurations")
     @DisplayName("matches ffmpeg's stereo and mono downmix")
-    void downmix(String layout, String center, String surround) throws IOException {
+    void downmix(String layout, String center, String surround) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var source = directory.resolve("source.ac3");
         var channels = channelCount(layout);

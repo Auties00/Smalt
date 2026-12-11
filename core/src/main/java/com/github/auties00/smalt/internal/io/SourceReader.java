@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.io;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.Objects;
@@ -142,7 +143,7 @@ public final class SourceReader {
      * @return the number of bytes added, {@code 0} when {@code length} is {@code 0}, or {@code -1} at the end of the
      * input
      */
-    private int refill(int length) {
+    private int refill(int length) throws IOException, InterruptedException {
         var position = bufferStart + bufferLength;
         if (backing == null) {
             return source.read(position, data, bufferLength, segment != null ? Math.min(length, SEGMENT_REFILL) : length);
@@ -245,8 +246,10 @@ public final class SourceReader {
      *
      * @param atMost the bound; non-negative
      * @return the remaining bytes, at most {@code atMost}
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long remaining(long atMost) {
+    public long remaining(long atMost) throws IOException, InterruptedException {
         var size = source.size();
         if (size >= 0) {
             return Math.min(atMost, Math.max(0, size - position()));
@@ -269,8 +272,10 @@ public final class SourceReader {
      * Returns whether the position is at or past the end of the source.
      *
      * @return {@code true} when no byte can be read
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public boolean atEnd() {
+    public boolean atEnd() throws IOException, InterruptedException {
         return !tryFill(1);
     }
 
@@ -280,7 +285,7 @@ public final class SourceReader {
      * @param needed the number of bytes required, at most the buffer size
      * @return {@code true} when that many bytes are available, {@code false} at the end of input
      */
-    private boolean tryFill(int needed) {
+    private boolean tryFill(int needed) throws IOException, InterruptedException {
         var available = bufferLength - index;
         if (available >= needed) {
             return true;
@@ -306,9 +311,11 @@ public final class SourceReader {
      * Buffers exactly {@code needed} bytes or fails.
      *
      * @param needed the number of bytes required, at most the buffer size
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private void fill(int needed) {
+    private void fill(int needed) throws IOException, InterruptedException {
         if (!tryFill(needed)) {
             throw new MediaException.Malformed("unexpected end of input at offset " + position());
         }
@@ -318,9 +325,11 @@ public final class SourceReader {
      * Reads an unsigned byte.
      *
      * @return the value, from 0 to 255
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u8() {
+    public int u8() throws IOException, InterruptedException {
         if (index >= bufferLength) {
             fill(1);
         }
@@ -331,9 +340,11 @@ public final class SourceReader {
      * Reads an unsigned big-endian 16-bit value.
      *
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u16be() {
+    public int u16be() throws IOException, InterruptedException {
         fill(2);
         var at = base + index;
         var value = ((data[at] & 0xFF) << 8) | (data[at + 1] & 0xFF);
@@ -345,9 +356,11 @@ public final class SourceReader {
      * Reads an unsigned little-endian 16-bit value.
      *
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u16le() {
+    public int u16le() throws IOException, InterruptedException {
         fill(2);
         var at = base + index;
         var value = (data[at] & 0xFF) | ((data[at + 1] & 0xFF) << 8);
@@ -359,9 +372,11 @@ public final class SourceReader {
      * Reads an unsigned big-endian 24-bit value.
      *
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u24be() {
+    public int u24be() throws IOException, InterruptedException {
         fill(3);
         var at = base + index;
         var value = ((data[at] & 0xFF) << 16) | ((data[at + 1] & 0xFF) << 8) | (data[at + 2] & 0xFF);
@@ -373,9 +388,11 @@ public final class SourceReader {
      * Reads an unsigned little-endian 24-bit value.
      *
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int u24le() {
+    public int u24le() throws IOException, InterruptedException {
         fill(3);
         var at = base + index;
         var value = (data[at] & 0xFF) | ((data[at + 1] & 0xFF) << 8) | ((data[at + 2] & 0xFF) << 16);
@@ -387,9 +404,11 @@ public final class SourceReader {
      * Reads an unsigned big-endian 32-bit value.
      *
      * @return the value, from 0 to {@code 2^32 - 1}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u32be() {
+    public long u32be() throws IOException, InterruptedException {
         fill(4);
         var at = base + index;
         var value = ((long) (data[at] & 0xFF) << 24) | ((data[at + 1] & 0xFF) << 16)
@@ -402,9 +421,11 @@ public final class SourceReader {
      * Reads an unsigned little-endian 32-bit value.
      *
      * @return the value, from 0 to {@code 2^32 - 1}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u32le() {
+    public long u32le() throws IOException, InterruptedException {
         fill(4);
         var at = base + index;
         var value = (data[at] & 0xFF) | ((data[at + 1] & 0xFF) << 8)
@@ -417,9 +438,11 @@ public final class SourceReader {
      * Reads a signed little-endian 32-bit value.
      *
      * @return the value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int s32le() {
+    public int s32le() throws IOException, InterruptedException {
         return (int) u32le();
     }
 
@@ -427,9 +450,11 @@ public final class SourceReader {
      * Reads a big-endian 64-bit value.
      *
      * @return the value as a two's-complement {@code long}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u64be() {
+    public long u64be() throws IOException, InterruptedException {
         return (u32be() << 32) | u32be();
     }
 
@@ -437,9 +462,11 @@ public final class SourceReader {
      * Reads a little-endian 64-bit value.
      *
      * @return the value as a two's-complement {@code long}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public long u64le() {
+    public long u64le() throws IOException, InterruptedException {
         var low = u32le();
         return (u32le() << 32) | low;
     }
@@ -448,9 +475,11 @@ public final class SourceReader {
      * Reads a four-character code such as an MP4 box type.
      *
      * @return the code as a big-endian 32-bit value
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int fourCc() {
+    public int fourCc() throws IOException, InterruptedException {
         return (int) u32be();
     }
 
@@ -461,9 +490,11 @@ public final class SourceReader {
      * @param offset the index of the first byte written
      * @param length the number of bytes to read
      * @throws IndexOutOfBoundsException if the range is invalid
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void readFully(byte[] target, int offset, int length) {
+    public void readFully(byte[] target, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, target.length);
         if (segment != null) {
             var position = position();
@@ -493,11 +524,13 @@ public final class SourceReader {
      * @param length the number of bytes to read; non-negative
      * @param maxBytes the largest length the caller accepts
      * @return the bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if {@code length} is negative, exceeds the remaining input, or the source ends
      * first
      * @throws MediaException.LimitExceeded if {@code length} exceeds {@code maxBytes}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] bytes(long length, long maxBytes) {
+    public byte[] bytes(long length, long maxBytes) throws IOException, InterruptedException {
         if (length < 0) {
             throw new MediaException.Malformed("negative length " + length);
         }

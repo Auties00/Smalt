@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -72,7 +73,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0} dtx={1}")
         @MethodSource("com.github.auties00.smalt.audio.amr.AmrCodecTest#narrowbandModes")
         @DisplayName("encodes AMR-NB to the same frames as libopencore_amrnb")
-        void encoder(AmrMode mode, boolean dtx) {
+        void encoder(AmrMode mode, boolean dtx) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var pcm = AmrTestSupport.signal(mode.sampleRate());
             var expected = AmrTestSupport.frames(AmrTestSupport.ffmpegEncode(mode, dtx, pcm, directory));
@@ -87,7 +88,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0} dtx={1}")
         @MethodSource("com.github.auties00.smalt.audio.amr.AmrCodecTest#widebandModes")
         @DisplayName("encodes AMR-WB at least as well as libvo_amrwbenc, whose arithmetic departs from TS 26.173")
-        void widebandEncoder(AmrMode mode, boolean dtx) {
+        void widebandEncoder(AmrMode mode, boolean dtx) throws Exception {
             // the TS 26.174 sequences (AmrConformanceTest) are the normative check; libvo_amrwbenc
             // wraps where TS 26.173 saturates and lacks the 6.60/8.85 pitch clipping and the
             // impulse response scaling of the codebook search, so frames may differ
@@ -105,7 +106,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0} dtx={1}")
         @MethodSource("com.github.auties00.smalt.audio.amr.AmrCodecTest#modes")
         @DisplayName("decodes the reference encoder's output to the reference decoder's samples")
-        void decoder(AmrMode mode, boolean dtx) {
+        void decoder(AmrMode mode, boolean dtx) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var pcm = AmrTestSupport.signal(mode.sampleRate());
             var file = AmrTestSupport.ffmpegEncode(mode, dtx, pcm, directory);
@@ -117,7 +118,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("decodes a stream whose mode changes on every frame")
-        void modeSwitching(Codec codec) {
+        void modeSwitching(Codec codec) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var pcm = AmrTestSupport.signal(AmrTestSupport.rate(codec));
             var modes = Stream.of(AmrMode.values()).filter(mode -> mode.codec() == codec).toList();
@@ -145,7 +146,7 @@ class AmrCodecTest {
                 "NB_12_2, 23.5", "WB_6_60, 16.5", "WB_8_85, 20", "WB_12_65, 26", "WB_14_25, 26", "WB_15_85, 26",
                 "WB_18_25, 26.5", "WB_19_85, 27", "WB_23_05, 27", "WB_23_85, 27.5"})
         @DisplayName("keeps the spectrum of voiced sound above a per-mode spectral SNR")
-        void quality(AmrMode mode, double minimum) {
+        void quality(AmrMode mode, double minimum) throws Exception {
             var pcm = AmrTestSupport.signal(mode.sampleRate());
             var packets = AmrTestSupport.encode(AmrEncoderOptions.of(mode), pcm);
             var decoded = AmrTestSupport.decode(mode.codec(), packets);
@@ -160,7 +161,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("aligns the decoded output with the input after the reported delay")
-        void delay(Codec codec) {
+        void delay(Codec codec) throws Exception {
             var mode = AmrMode.highest(codec);
             var rate = mode.sampleRate();
             var pcm = new short[rate * 2];
@@ -188,7 +189,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("replaces background noise with comfort noise frames under DTX")
-        void dtx(Codec codec) {
+        void dtx(Codec codec) throws Exception {
             var mode = AmrMode.highest(codec);
             var pcm = AmrTestSupport.signal(mode.sampleRate());
             var packets = AmrTestSupport.encode(AmrEncoderOptions.of(mode).toBuilder().dtx(true).build(), pcm);
@@ -213,7 +214,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("decodes several frames packed in one packet like separate packets")
-        void packed(Codec codec) {
+        void packed(Codec codec) throws Exception {
             var packets = AmrTestSupport.encode(AmrEncoderOptions.of(AmrMode.highest(codec)), AmrTestSupport.signal(AmrTestSupport.rate(codec)));
             var separate = AmrTestSupport.decode(codec, packets);
             var joined = new ArrayList<Packet>();
@@ -229,7 +230,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("conceals damaged, truncated, corrupt-flagged and missing frames without breaking the timeline")
-        void concealment(Codec codec) {
+        void concealment(Codec codec) throws Exception {
             var packets = new ArrayList<>(AmrTestSupport.encode(AmrEncoderOptions.of(AmrMode.highest(codec)),
                     AmrTestSupport.signal(AmrTestSupport.rate(codec))));
             var clean = AmrTestSupport.decode(codec, packets);
@@ -253,7 +254,7 @@ class AmrCodecTest {
 
         @Test
         @DisplayName("treats the comfort noise frames of the other codecs and reserved types as no data")
-        void foreignTypes() {
+        void foreignTypes() throws Exception {
             var packets = new ArrayList<>(AmrTestSupport.encode(AmrEncoderOptions.narrowband(), AmrTestSupport.signal(8000)));
             for (var type = 9; type <= 14; type++) {
                 var size = type == 9 ? 6 : type <= 11 ? 5 : 0;
@@ -267,7 +268,7 @@ class AmrCodecTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"AMR_NB", "AMR_WB"})
         @DisplayName("survives hostile packets, raising nothing but MediaException")
-        void hostile(Codec codec) {
+        void hostile(Codec codec) throws Exception {
             var random = new Random(4867);
             var clean = AmrTestSupport.encode(AmrEncoderOptions.of(AmrMode.highest(codec)), AmrTestSupport.signal(AmrTestSupport.rate(codec)));
             assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
@@ -381,7 +382,7 @@ class AmrCodecTest {
 
         @Test
         @DisplayName("rejects input of another format and modes of the other codec")
-        void rejections() {
+        void rejections() throws Exception {
             try (var encoder = new AmrEncoder(AmrEncoderOptions.narrowband())) {
                 assertThrows(IllegalArgumentException.class,
                         () -> Codecs.encode(encoder, new AudioBuffer(ChannelLayout.MONO, 16000, 10), packet -> { }));
@@ -397,7 +398,7 @@ class AmrCodecTest {
 
         @Test
         @DisplayName("timestamps packets in samples and flushes nothing for empty input")
-        void timestamps() {
+        void timestamps() throws Exception {
             var packets = AmrTestSupport.encode(AmrEncoderOptions.narrowband(), new short[800]);
             for (var index = 0; index < packets.size(); index++) {
                 assertEquals(index * 160L, packets.get(index).pts());

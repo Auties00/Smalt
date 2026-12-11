@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,7 +42,7 @@ class LateTracksTranscodeTest {
     static final Rational OPUS = Rational.timeBaseOf(48_000);
 
     /** One Ogg link of synthetic Opus packets of 20 ms with a TOC byte and a random payload. */
-    static byte[] link(int serial, int channels, int count, long seed) {
+    static byte[] link(int serial, int channels, int count, long seed) throws IOException, InterruptedException {
         var track = AudioTrack.builder().id(0).codec(Codec.OPUS).timeBase(OPUS).sampleRate(48_000)
                 .layout(ChannelLayout.defaultFor(channels)).skipSamples(312).build();
         var random = new SplittableRandom(seed);
@@ -60,7 +61,7 @@ class LateTracksTranscodeTest {
     }
 
     /** A chain of three Opus links. */
-    static byte[] chain() {
+    static byte[] chain() throws IOException, InterruptedException {
         var output = new ByteArrayOutputStream();
         output.writeBytes(link(11, 2, 150, 1));
         output.writeBytes(link(22, 1, 100, 2));
@@ -78,7 +79,7 @@ class LateTracksTranscodeTest {
     }
 
     /** The packets of every link, in link order, as the memory read of the chain gives them. */
-    static List<List<Packet>> linkPackets(byte[] file) {
+    static List<List<Packet>> linkPackets(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new OggDemuxer(MediaSource.of(file))) {
             var result = new ArrayList<List<Packet>>();
             for (var ignored : demuxer.tracks()) {
@@ -91,7 +92,8 @@ class LateTracksTranscodeTest {
         }
     }
 
-    static ContainerProbe.Demuxed transcode(MediaSource input, TranscodeOptions options, String name) {
+    static ContainerProbe.Demuxed transcode(MediaSource input, TranscodeOptions options, String name)
+            throws Exception {
         var sink = MediaSink.memory();
         var result = Transcoder.transcode(input, sink, options);
         assertTrue(result.streams().stream().allMatch(TranscodedStream::copied));
@@ -101,7 +103,7 @@ class LateTracksTranscodeTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = OutputContainer.class, names = {"MATROSKA", "MP4"})
     @DisplayName("copies every link of a chain read once, as from memory")
-    void copiesEveryLink(OutputContainer container) {
+    void copiesEveryLink(OutputContainer container) throws Exception {
         var file = chain();
         var expected = linkPackets(file);
         var fromMemory = transcode(MediaSource.of(file), copyAll(container), "chain-memory");
@@ -128,7 +130,7 @@ class LateTracksTranscodeTest {
 
     @Test
     @DisplayName("keeps the first link only when the options take the first audio track, as from memory")
-    void firstTrackOnly() {
+    void firstTrackOnly() throws Exception {
         var file = chain();
         var options = TranscodeOptions.remux(OutputContainer.MATROSKA);
         var fromMemory = transcode(MediaSource.of(file), options, "first-memory");
@@ -141,7 +143,7 @@ class LateTracksTranscodeTest {
 
     @Test
     @DisplayName("appends the tracks an input of a merge finds while reading, with the next merged identifiers")
-    void merged() {
+    void merged() throws IOException, InterruptedException {
         var file = chain();
         var other = link(44, 1, 60, 4);
         var expected = linkPackets(file);
@@ -171,7 +173,7 @@ class LateTracksTranscodeTest {
 
     @Test
     @DisplayName("fails cleanly when the output cannot take a track after its first packet")
-    void streamingOutput() {
+    void streamingOutput() throws IOException, InterruptedException {
         var file = chain();
         var stream = new ByteArrayOutputStream();
         try (var sink = MediaSink.of(stream)) {

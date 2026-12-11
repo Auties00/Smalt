@@ -51,7 +51,7 @@ class WebpLossyEncoderTest {
     @ParameterizedTest(name = "quality {0}")
     @ValueSource(ints = {0, 50, 75, 100})
     @DisplayName("writes a simple VP8 file matching cwebp's size and quality at equal settings")
-    void opaqueFile(int quality) {
+    void opaqueFile(int quality) throws Exception {
         var picture = opaque();
         var file = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, WebpEncoderOptions.lossy(quality)));
         var chunks = WebpStructure.validate(file);
@@ -70,7 +70,7 @@ class WebpLossyEncoderTest {
 
     @Test
     @DisplayName("writes VP8X, ALPH and VP8 for transparent pictures, with cwebp's ALPH chunk")
-    void alphaFile() {
+    void alphaFile() throws Exception {
         var picture = WebpLosslessEncoderTest.Source.ALPHA.picture();
         var file = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, WebpEncoderOptions.lossy(80)));
         var chunks = WebpStructure.validate(file);
@@ -87,7 +87,7 @@ class WebpLossyEncoderTest {
 
     @Test
     @DisplayName("stays within 1 dB of cwebp at equal size")
-    void rateDistortion() {
+    void rateDistortion() throws Exception {
         Oracle.assume(Oracle.Tool.CWEBP);
         var picture = opaque();
         var ours = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, WebpEncoderOptions.lossy(75)));
@@ -106,7 +106,7 @@ class WebpLossyEncoderTest {
     @ParameterizedTest(name = "target {0} bytes")
     @ValueSource(ints = {1500, 3000, 6000})
     @DisplayName("fits the target size when a quality reaches it")
-    void targetSize(int target) {
+    void targetSize(int target) throws Exception {
         var picture = opaque();
         var file = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, WebpEncoderOptions.lossy(95).toBuilder()
                 .targetSize(target).build()));
@@ -121,7 +121,7 @@ class WebpLossyEncoderTest {
     @ParameterizedTest(name = "target {0} bytes")
     @ValueSource(ints = {2000, 3000, 6000})
     @DisplayName("counts the embedded color profile against the target size")
-    void targetSizeWithProfile(int target) {
+    void targetSizeWithProfile(int target) throws Exception {
         var picture = opaque();
         var options = WebpEncoderOptions.lossy(95).toBuilder().colorProfile(ColorProfile.displayP3()).build();
         var file = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, options.toBuilder().targetSize(target).build()));
@@ -136,7 +136,7 @@ class WebpLossyEncoderTest {
 
     @Test
     @DisplayName("returns the smallest attempt when no quality fits the target")
-    void unreachableTarget() {
+    void unreachableTarget() throws Exception {
         var picture = opaque();
         var file = WebpTestSupport.withVp8(() -> WebpEncoder.encode(picture, WebpEncoderOptions.lossy(80).toBuilder()
                 .targetSize(10).build()));
@@ -146,7 +146,7 @@ class WebpLossyEncoderTest {
 
     @Test
     @DisplayName("codes limited-range BT.601 4:2:0 pictures directly")
-    void yuvInput() {
+    void yuvInput() throws Exception {
         var picture = YuvPicture.allocate(48, 32, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
         for (var y = 0; y < 32; y++) {
             for (var x = 0; x < 48; x++) {
@@ -164,7 +164,7 @@ class WebpLossyEncoderTest {
 
     @Test
     @DisplayName("codes other Y'CbCr layouts as the RGBA they convert to")
-    void otherYuvLayout() {
+    void otherYuvLayout() throws Exception {
         var picture = YuvPicture.allocate(40, 24, ChromaFormat.YUV444, false, ColorInfo.BT709_LIMITED);
         for (var y = 0; y < 24; y++) {
             for (var x = 0; x < 40; x++) {

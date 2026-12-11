@@ -69,7 +69,7 @@ class MatroskaContentEncodingMuxTest {
         }
     }
 
-    private static Source read(Path file) {
+    private static Source read(Path file) throws IOException, InterruptedException {
         try (var demuxer = file.toString().endsWith(".ac3")
                 ? new com.github.auties00.smalt.container.internal.Ac3FramesDemuxer(MediaSource.of(file))
                 : Containers.openDemuxer(MediaSource.of(file))) {
@@ -81,11 +81,12 @@ class MatroskaContentEncodingMuxTest {
         }
     }
 
-    private static byte[] mux(Source source, MatroskaMuxerOptions options) {
+    private static byte[] mux(Source source, MatroskaMuxerOptions options) throws Exception {
         return MuxSupport.toMemory(source.tracks(), source.packets(), sink -> new MatroskaMuxer(sink, options));
     }
 
-    private static Map<Integer, List<Packet>> demux(byte[] file, DecryptionKeys keys) {
+    private static Map<Integer, List<Packet>> demux(byte[] file, DecryptionKeys keys) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new MatroskaDemuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return EncryptedFixtures.packets(demuxer);
@@ -119,7 +120,7 @@ class MatroskaContentEncodingMuxTest {
 
     @Test
     @DisplayName("compresses frames with zlib and header stripping that ffmpeg and the demuxer undo")
-    void compression() {
+    void compression() throws Exception {
         var source = read(Conformance.vector(AC3));
         var track = source.tracks().getFirst().id();
         var expected = source.of(track);
@@ -146,7 +147,7 @@ class MatroskaContentEncodingMuxTest {
 
     @Test
     @DisplayName("rejects a frame without the stripped bytes, compression in WebM and invalid settings")
-    void rejects() {
+    void rejects() throws IOException, InterruptedException {
         var source = read(Conformance.vector(AC3));
         var track = source.tracks().getFirst();
         var options = MatroskaMuxerOptions.builder()
@@ -204,7 +205,7 @@ class MatroskaContentEncodingMuxTest {
 
     @Test
     @DisplayName("writes the ContentEncodings element of Chromium's encrypted test file, and a clear lead")
-    void signaling() throws IOException {
+    void signaling() throws Exception {
         var source = read(Conformance.vector(BEAR));
         var lead = 500_000L;
         var file = mux(source, MatroskaMuxerOptions.webm().toBuilder()
@@ -229,7 +230,7 @@ class MatroskaContentEncodingMuxTest {
 
     @Test
     @DisplayName("compresses then encrypts a Matroska track, which the demuxer and ffprobe read")
-    void layered() {
+    void layered() throws Exception {
         var source = read(Conformance.vector(AC3));
         var track = source.tracks().getFirst().id();
         var file = mux(source, MatroskaMuxerOptions.builder().compression(track, MatroskaCompression.zlib())

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagWriteOptions;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -143,10 +144,12 @@ final class FlacTagFile implements TagFile {
      *
      * @param source the FLAC file; not closed
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the marker or the first block is missing, or a block runs past the end of the
      * file
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    FlacTagFile(MediaSource source, MediaLimits limits) {
+    FlacTagFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var size = source.size();
         this.source = source;
         this.limits = limits;
@@ -367,7 +370,7 @@ final class FlacTagFile implements TagFile {
     }
 
     @Override
-    public EditPlan plan(MediaTags tags, TagWriteOptions options) {
+    public EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, InterruptedException {
         var current = blockPictures();
         var vendor = VorbisComment.DEFAULT_VENDOR;
         var hadComment = false;

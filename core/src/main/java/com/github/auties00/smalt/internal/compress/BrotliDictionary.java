@@ -4,8 +4,6 @@ package com.github.auties00.smalt.internal.compress;
 
 import com.github.auties00.smalt.exception.MediaException;
 
-import java.io.EOFException;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 
 /**
@@ -112,7 +110,6 @@ final class BrotliDictionary {
      * Returns the dictionary, loading it on first use.
      *
      * @return the dictionary bytes
-     * @throws MediaException.Io if the resource cannot be read
      */
     static byte[] data() {
         return Holder.DATA;
@@ -210,20 +207,21 @@ final class BrotliDictionary {
          * Reads the dictionary resource.
          *
          * @return the bytes
-         * @throws MediaException.Io if the resource is missing or truncated
+         * @throws InternalError if the resource bundled with this module is missing, truncated or unreadable
          */
         private static byte[] load() {
             try (var in = BrotliDictionary.class.getResourceAsStream("dictionary.bin")) {
                 if (in == null) {
-                    throw new MediaException.Io("the Brotli dictionary resource is missing", new FileNotFoundException("dictionary.bin"));
+                    throw new InternalError("the Brotli dictionary resource dictionary.bin is missing");
                 }
                 var data = in.readAllBytes();
                 if (data.length != SIZE) {
-                    throw new MediaException.Io("the Brotli dictionary resource is corrupt", new EOFException("dictionary.bin"));
+                    throw new InternalError("the Brotli dictionary resource dictionary.bin holds " + data.length
+                            + " bytes, not " + SIZE);
                 }
                 return data;
             } catch (IOException exception) {
-                throw new MediaException.Io("cannot read the Brotli dictionary", exception);
+                throw new InternalError("cannot read the Brotli dictionary resource dictionary.bin", exception);
             }
         }
     }

@@ -45,7 +45,7 @@ public interface TrainingWorkload {
      * @return the workload
      * @throws NullPointerException if an argument is {@code null}
      */
-    static TrainingWorkload of(String name, Runnable round) {
+    static TrainingWorkload of(String name, TrainingRound round) {
         Objects.requireNonNull(name, "name cannot be null");
         Objects.requireNonNull(round, "round cannot be null");
         return new TrainingWorkload() {
@@ -55,7 +55,7 @@ public interface TrainingWorkload {
             }
 
             @Override
-            public void round() {
+            public void round() throws Exception {
                 round.run();
             }
 

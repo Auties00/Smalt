@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -116,7 +117,7 @@ class SeekTest {
                 Arguments.of("ts mp2", audio("ts", List.of("-c:a", "mp2"))));
     }
 
-    static List<Packet> readAll(Demuxer demuxer) {
+    static List<Packet> readAll(Demuxer demuxer) throws IOException, InterruptedException {
         var packets = new ArrayList<Packet>();
         for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
             packets.add(packet);
@@ -220,7 +221,7 @@ class SeekTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.SeekTest#containers")
         @DisplayName("restarts every track at its last key frame at or before the target and continues as a linear read")
-        void restarts(String name, Path file) {
+        void restarts(String name, Path file) throws IOException, InterruptedException {
             var bytes = Fixtures.read(file);
             List<Packet> linear;
             try (var demuxer = Containers.openDemuxer(MediaSource.of(bytes))) {
@@ -260,7 +261,7 @@ class SeekTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.SeekTest#containers")
         @DisplayName("survives random seeks between partial reads without returning packets before the start")
-        void fuzz(String name, Path file) {
+        void fuzz(String name, Path file) throws IOException, InterruptedException {
             var bytes = Fixtures.read(file);
             List<Packet> linear;
             try (var demuxer = Containers.openDemuxer(MediaSource.of(bytes))) {
@@ -324,7 +325,7 @@ class SeekTest {
                 Arguments.of("ts opus", audio("ts", List.of("-c:a", "libopus")), 0.0));
     }
 
-    static float[][] decodeAll(AudioReader reader) {
+    static float[][] decodeAll(AudioReader reader) throws IOException, InterruptedException {
         var planes = new float[reader.layout().channels()][1 << 16];
         var count = 0;
         for (var block = reader.read(); block != null; block = reader.read()) {
@@ -350,19 +351,20 @@ class SeekTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.SeekTest#audioFiles")
         @DisplayName("returns after a seek exactly the samples a linear decode returns from the target on")
-        void sampleAccurate(String name, Path file, double tolerance) {
+        void sampleAccurate(String name, Path file, double tolerance) throws IOException, InterruptedException {
             assertSampleAccurate(name, Fixtures.read(file), tolerance, AudioReaderOptions.defaults());
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.SeekTest#audioFiles")
         @DisplayName("returns after a seek exactly the resampled samples a linear decode returns from the target on")
-        void resampled(String name, Path file, double tolerance) {
+        void resampled(String name, Path file, double tolerance) throws IOException, InterruptedException {
             assertSampleAccurate(name, Fixtures.read(file), tolerance, AudioReaderOptions.builder().sampleRate(44_100)
                     .build());
         }
 
-        private static void assertSampleAccurate(String name, byte[] bytes, double tolerance, AudioReaderOptions options) {
+        private static void assertSampleAccurate(String name, byte[] bytes, double tolerance, AudioReaderOptions options)
+                throws IOException, InterruptedException {
             float[][] linear;
             int rate;
             try (var reader = AudioReader.open(MediaSource.of(bytes), options)) {

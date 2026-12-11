@@ -13,6 +13,7 @@ import com.github.auties00.smalt.subtitle.SubtitleEncoder;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -216,7 +217,7 @@ class Mp4TtmlTest {
     class FfmpegFiles {
         @Test
         @DisplayName("demux as TTML tracks whose configuration and documents ffprobe reports alike")
-        void demux() {
+        void demux() throws IOException, InterruptedException {
             var file = ffmpegTtml(List.of(), List.of());
             var bytes = Fixtures.read(file);
             var demuxed = MuxSupport.demux(bytes);
@@ -244,7 +245,7 @@ class Mp4TtmlTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Mp4MuxerOptions.Brand.class, names = {"MP4", "QUICKTIME"})
         @DisplayName("remux through Mp4Muxer into stpp tracks that Smalt, ffprobe and ffmpeg read unchanged")
-        void progressive(Mp4MuxerOptions.Brand brand) {
+        void progressive(Mp4MuxerOptions.Brand brand) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var file = ffmpegTtml(Mp4Fixtures.video(160, 120, 3, 25), List.of("-c:v", "libx264", "-g", "25"));
             var source = MuxSupport.demux(Fixtures.read(file));
@@ -299,7 +300,7 @@ class Mp4TtmlTest {
                     documents.get(2));
         }
 
-        static List<Function<MediaSink, com.github.auties00.smalt.container.Muxer>> muxers() {
+        static List<Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer>> muxers() {
             return List.of(Mp4Muxer::new, sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(false).build()),
                     sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder().fragmentMicros(500_000).build()));
         }
@@ -307,7 +308,7 @@ class Mp4TtmlTest {
         @ParameterizedTest
         @MethodSource("muxers")
         @DisplayName("store one document per sample and an empty document in every gap, the track start included")
-        void gaps(Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) {
+        void gaps(Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) throws Exception {
             var track = ttmlTrack(1, null);
             var output = MuxSupport.toMemory(List.of(track), documents(), factory);
             var result = MuxSupport.demux(output);
@@ -319,7 +320,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("give a packet without a duration the time until the next one, and drop the last such packet")
-        void openDurations() {
+        void openDurations() throws Exception {
             var track = ttmlTrack(1, null);
             var packets = List.of(packet(1, document("a", 0, 500), 0, Packet.UNKNOWN_DURATION),
                     packet(1, document("b", 1000, 1500), 1000, 500),
@@ -336,7 +337,8 @@ class Mp4TtmlTest {
         @ParameterizedTest
         @MethodSource("muxers")
         @DisplayName("reject overlapping documents")
-        void overlap(Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) {
+        void overlap(Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory)
+                throws Exception {
             try (var muxer = factory.apply(MediaSink.memory())) {
                 muxer.addTrack(ttmlTrack(1, null));
                 muxer.writePacket(packet(1, document("a", 0, 1000), 0, 1000));
@@ -349,7 +351,8 @@ class Mp4TtmlTest {
         @ParameterizedTest
         @MethodSource("muxers")
         @DisplayName("reject a document that starts before the track")
-        void beforeStart(Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) {
+        void beforeStart(Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory)
+                throws Exception {
             try (var muxer = factory.apply(MediaSink.memory())) {
                 muxer.addTrack(ttmlTrack(1, null));
                 var error = assertThrows(IllegalArgumentException.class,
@@ -360,7 +363,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("fragment video and TTML so that Smalt and ffprobe read the progressive file's samples")
-        void fragmented() {
+        void fragmented() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var video = MuxSupport.demux(Fixtures.read(Fixtures.ffmpeg("mp4", Mp4Fixtures.video(160, 120, 3, 25),
                     List.of("-c:v", "libx264", "-g", "10", "-bf", "0"))));
@@ -448,7 +451,7 @@ class Mp4TtmlTest {
         @ParameterizedTest
         @MethodSource("malformed")
         @DisplayName("reject a malformed stpp body")
-        void rejects(byte[] config) {
+        void rejects(byte[] config) throws IOException {
             for (var muxer : List.of(new Mp4Muxer(MediaSink.memory()), new FragmentedMp4Muxer(MediaSink.memory()))) {
                 try (muxer) {
                     assertThrows(IllegalArgumentException.class, () -> muxer.addTrack(ttmlTrack(1, config)));
@@ -458,7 +461,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("keep the namespaces, schema location, MIME types and child boxes of the configuration")
-        void keeps() {
+        void keeps() throws Exception {
             var mime = "application/ttml+xml;codecs=im1t".getBytes(StandardCharsets.US_ASCII);
             var mimeBox = new byte[12 + mime.length + 1];
             ByteBuffer.wrap(mimeBox).putInt(mimeBox.length).put("mime".getBytes(StandardCharsets.US_ASCII)).putInt(0)
@@ -477,7 +480,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("follow the brands: MP4 and QuickTime carry TTML, M4A does not")
-        void brands() {
+        void brands() throws IOException {
             assertTrue(Mp4Muxer.supports(Mp4MuxerOptions.Brand.MP4, Codec.TTML));
             assertTrue(Mp4Muxer.supports(Mp4MuxerOptions.Brand.QUICKTIME, Codec.TTML));
             assertFalse(Mp4Muxer.supports(Mp4MuxerOptions.Brand.M4A, Codec.TTML));
@@ -490,7 +493,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("reject a configuration change, which the sample entry fixes")
-        void configChange() {
+        void configChange() throws IOException {
             try (var muxer = new Mp4Muxer(MediaSink.memory())) {
                 muxer.addTrack(ttmlTrack(1, null));
                 var changed = packet(1, document("x", 0, 10), 0, 10).withSideData(PacketSideData.builder()
@@ -506,7 +509,7 @@ class Mp4TtmlTest {
     class Remux {
         @Test
         @DisplayName("copies an stpp track with the subtitle tracks, from the sample index")
-        void planned() {
+        void planned() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = ffmpegTtml(Mp4Fixtures.both(160, 120, 3, 48000), List.of("-c:v", "libx264", "-g", "25", "-c:a", "aac"));
             assertCopied(input, "ttml-planned");
@@ -514,7 +517,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("copies an stpp track through the spool when another track needs its frames")
-        void spooled() {
+        void spooled() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = ffmpegTtml(Mp4Fixtures.both(160, 120, 3, 48000), List.of("-c:v", "libx264", "-g", "25", "-c:a", "ac3"));
             assertCopied(input, "ttml-spooled");
@@ -522,7 +525,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("leaves the stpp track out unless subtitles are selected")
-        void notSelected() {
+        void notSelected() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = ffmpegTtml(Mp4Fixtures.both(160, 120, 3, 48000), List.of("-c:v", "libx264", "-g", "25", "-c:a", "aac"));
             var output = Mp4RemuxerTest.remux(input, "ttml-none", RemuxOptions.video());
@@ -530,7 +533,7 @@ class Mp4TtmlTest {
             assertTrue(after.tracks().stream().noneMatch(track -> track.codec() == Codec.TTML));
         }
 
-        static void assertCopied(Path input, String name) {
+        static void assertCopied(Path input, String name) throws Exception {
             var output = Mp4RemuxerTest.remux(input, name, RemuxOptions.video().toBuilder().allSubtitleTracks().build());
             var before = ContainerProbe.demux(input, Mp4Demuxer::new);
             var after = ContainerProbe.demux(output.file(), Mp4Demuxer::new);
@@ -610,7 +613,7 @@ class Mp4TtmlTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"MOV_TEXT", "WEBVTT", "TTML"})
         @DisplayName("bound a subtitle track that ends before the movie to its own length")
-        void bounded(Codec codec) {
+        void bounded(Codec codec) throws Exception {
             var text = text(codec);
             var output = MuxSupport.toMemory(List.of(AUDIO, text), packets(codec, text, 1200), Mp4Muxer::new);
             var edits = edits(output);
@@ -638,7 +641,7 @@ class Mp4TtmlTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"MOV_TEXT", "WEBVTT", "TTML"})
         @DisplayName("write no edit list for a subtitle track that lasts as long as the movie or longer")
-        void unbounded(Codec codec) {
+        void unbounded(Codec codec) throws Exception {
             var text = text(codec);
             var output = MuxSupport.toMemory(List.of(AUDIO, text), packets(codec, text, 3600), Mp4Muxer::new);
             var edits = edits(output);
@@ -650,13 +653,13 @@ class Mp4TtmlTest {
     @Nested
     @DisplayName("robustness")
     class Robustness {
-        static byte[] file() {
+        static byte[] file() throws Exception {
             return MuxSupport.toMemory(List.of(ttmlTrack(1, null)), Samples.documents(), Mp4Muxer::new);
         }
 
         @Test
         @DisplayName("reads corrupt stpp entries as TTML only when well formed, so that they mux again")
-        void corruptEntries() {
+        void corruptEntries() throws Exception {
             var original = file();
             var at = new String(original, StandardCharsets.ISO_8859_1).indexOf("stpp");
             var size = ByteBuffer.wrap(original).getInt(at - 4);
@@ -694,7 +697,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("fails truncated files with MediaException only")
-        void truncated() {
+        void truncated() throws Exception {
             var original = file();
             for (var length = 0; length < original.length; length += 7) {
                 var truncated = Arrays.copyOf(original, length);
@@ -900,7 +903,7 @@ class Mp4TtmlTest {
             }
         }
 
-        static List<Function<MediaSink, com.github.auties00.smalt.container.Muxer>> muxers() {
+        static List<Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer>> muxers() {
             return List.of(Mp4Muxer::new, sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(false).build()),
                     sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder().fragmentMicros(500_000).build()),
                     FragmentedMp4Muxer::new);
@@ -909,7 +912,7 @@ class Mp4TtmlTest {
         @ParameterizedTest
         @MethodSource("muxers")
         @DisplayName("delimit the document and every PNG image of a sample with a subs box")
-        void subs(Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) {
+        void subs(Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) throws Exception {
             var track = ttmlTrack(1, null);
             var packets = packets();
             var output = MuxSupport.toMemory(List.of(track), packets, factory);
@@ -922,7 +925,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("write no subs box for documents without images")
-        void noImages() {
+        void noImages() throws Exception {
             var output = MuxSupport.toMemory(List.of(ttmlTrack(1, null)), Samples.documents(), Mp4Muxer::new);
             assertTrue(subsEntries(output, 1).isEmpty());
             var fragmented = MuxSupport.toMemory(List.of(ttmlTrack(1, null)), Samples.documents(), FragmentedMp4Muxer::new);
@@ -932,7 +935,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("count a sample's sub-samples after the gap document written before it")
-        void afterGap() {
+        void afterGap() throws Exception {
             var image = concat(imageDocument("", 500, 1000, 1, ""), png(8, 8, 9));
             var output = MuxSupport.toMemory(List.of(ttmlTrack(1, null)), List.of(packet(1, image, 500, 500)),
                     Mp4Muxer::new);
@@ -942,7 +945,7 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("use 32-bit sizes for a sub-sample larger than 65535 bytes")
-        void wideSizes() {
+        void wideSizes() throws Exception {
             var large = png(256, 160, 4);
             assertTrue(large.length > 0xFFFF, "an incompressible image of " + large.length + " bytes");
             var document = imageDocument("", 0, 1000, 1, "");
@@ -1056,14 +1059,14 @@ class Mp4TtmlTest {
 
         @Test
         @DisplayName("rewrite the subs boxes of the DASH-IF IMSC image vector, whose images still decode")
-        void dashVector() throws IOException {
+        void dashVector() throws Exception {
             var source = dashImages();
             var demuxed = MuxSupport.demux(source);
             var track = only(demuxed, Codec.TTML);
             var reference = subsEntries(source, 1);
             var packets = demuxed.packetsOf(track);
             assertEquals(packets.size(), reference.size(), "every sample of the vector carries an image");
-            for (var factory : List.<Function<MediaSink, com.github.auties00.smalt.container.Muxer>>of(Mp4Muxer::new,
+            for (var factory : List.<Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer>>of(Mp4Muxer::new,
                     FragmentedMp4Muxer::new)) {
                 var output = MuxSupport.toMemory(List.of(track), packets, factory);
                 var result = MuxSupport.demux(output);
@@ -1092,7 +1095,7 @@ class Mp4TtmlTest {
             assertTrue(count >= packets.size());
         }
 
-        static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> remuxSources() {
+        static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> remuxSources() throws Exception {
             var dash = dashImages();
             var demuxed = MuxSupport.demux(dash);
             var track = only(demuxed, Codec.TTML);
@@ -1105,7 +1108,7 @@ class Mp4TtmlTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("remuxSources")
         @DisplayName("let Mp4Remuxer plan the subs box of a TTML track from its samples")
-        void remux(String name, byte[] source) throws IOException {
+        void remux(String name, byte[] source) throws IOException, InterruptedException {
             var input = Files.createDirectories(Path.of("target", "media-fixtures"))
                     .resolve("imsc-images-" + name.replace(' ', '-') + ".mp4");
             Files.write(input, source);

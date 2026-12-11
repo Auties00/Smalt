@@ -23,123 +23,128 @@ public final class Codecs {
         throw new AssertionError();
     }
 
-    public static void decode(VideoDecoder decoder, Packet packet, Consumer<? super VideoFrame> output)
-            throws MediaException {
+    public static void decode(VideoDecoder decoder, Packet packet, Throwing.Consumer<? super VideoFrame> output)
+            throws Exception {
         decoder.decode(packet);
         drain(decoder, output);
     }
 
-    public static void finish(VideoDecoder decoder, Consumer<? super VideoFrame> output) throws MediaException {
+    public static void finish(VideoDecoder decoder, Throwing.Consumer<? super VideoFrame> output) throws Exception {
         decoder.finish();
         drain(decoder, output);
     }
 
-    public static void drain(VideoDecoder decoder, Consumer<? super VideoFrame> output) throws MediaException {
+    public static void drain(VideoDecoder decoder, Throwing.Consumer<? super VideoFrame> output) throws Exception {
         for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
             output.accept(frame);
         }
     }
 
-    public static void decode(AudioDecoder decoder, Packet packet, Consumer<? super AudioBuffer> output)
-            throws MediaException {
+    public static void decode(AudioDecoder decoder, Packet packet, Throwing.Consumer<? super AudioBuffer> output)
+            throws Exception {
         decoder.decode(packet);
         drain(decoder, output);
     }
 
-    public static void finish(AudioDecoder decoder, Consumer<? super AudioBuffer> output) throws MediaException {
+    public static void finish(AudioDecoder decoder, Throwing.Consumer<? super AudioBuffer> output)
+            throws Exception {
         decoder.finish();
         drain(decoder, output);
     }
 
     /** {@return what {@link AudioDecoder#conceal(int)} returned} */
-    public static int conceal(AudioDecoder decoder, int samples, Consumer<? super AudioBuffer> output)
-            throws MediaException {
+    public static int conceal(AudioDecoder decoder, int samples, Throwing.Consumer<? super AudioBuffer> output)
+            throws Exception {
         var produced = decoder.conceal(samples);
         drain(decoder, output);
         return produced;
     }
 
-    public static void drain(AudioDecoder decoder, Consumer<? super AudioBuffer> output) throws MediaException {
+    public static void drain(AudioDecoder decoder, Throwing.Consumer<? super AudioBuffer> output) throws Exception {
         for (var block = decoder.poll(); block != null; block = decoder.poll()) {
             output.accept(block);
         }
     }
 
-    public static void decodeIntegers(AudioDecoder decoder, Packet packet, Consumer<? super IntegerAudioBuffer> output)
-            throws MediaException {
+    public static void decodeIntegers(AudioDecoder decoder, Packet packet, Throwing.Consumer<? super IntegerAudioBuffer> output)
+            throws Exception {
         decoder.decode(packet);
         drainIntegers(decoder, output);
     }
 
-    public static void finishIntegers(AudioDecoder decoder, Consumer<? super IntegerAudioBuffer> output)
-            throws MediaException {
+    public static void finishIntegers(AudioDecoder decoder, Throwing.Consumer<? super IntegerAudioBuffer> output)
+            throws Exception {
         decoder.finish();
         drainIntegers(decoder, output);
     }
 
-    private static void drainIntegers(AudioDecoder decoder, Consumer<? super IntegerAudioBuffer> output)
-            throws MediaException {
+    private static void drainIntegers(AudioDecoder decoder, Throwing.Consumer<? super IntegerAudioBuffer> output)
+            throws Exception {
         for (var block = decoder.pollIntegers(); block != null; block = decoder.pollIntegers()) {
             output.accept(block);
         }
     }
 
-    public static void decodeDoubles(AudioDecoder decoder, Packet packet, Consumer<? super DoubleAudioBuffer> output)
-            throws MediaException {
+    public static void decodeDoubles(AudioDecoder decoder, Packet packet, Throwing.Consumer<? super DoubleAudioBuffer> output)
+            throws Exception {
         decoder.decode(packet);
         drainDoubles(decoder, output);
     }
 
-    public static void finishDoubles(AudioDecoder decoder, Consumer<? super DoubleAudioBuffer> output)
-            throws MediaException {
+    public static void finishDoubles(AudioDecoder decoder, Throwing.Consumer<? super DoubleAudioBuffer> output)
+            throws Exception {
         decoder.finish();
         drainDoubles(decoder, output);
     }
 
-    private static void drainDoubles(AudioDecoder decoder, Consumer<? super DoubleAudioBuffer> output)
-            throws MediaException {
+    private static void drainDoubles(AudioDecoder decoder, Throwing.Consumer<? super DoubleAudioBuffer> output)
+            throws Exception {
         for (var block = decoder.pollDoubles(); block != null; block = decoder.pollDoubles()) {
             output.accept(block);
         }
     }
 
-    public static void encode(VideoEncoder encoder, VideoFrame frame, Consumer<? super Packet> output) {
+    public static void encode(VideoEncoder encoder, VideoFrame frame, Throwing.Consumer<? super Packet> output)
+            throws Exception {
         encoder.encode(frame);
         drain(encoder, output);
     }
 
-    public static void finish(VideoEncoder encoder, Consumer<? super Packet> output) {
+    public static void finish(VideoEncoder encoder, Throwing.Consumer<? super Packet> output) throws Exception {
         encoder.finish();
         drain(encoder, output);
     }
 
-    public static void drain(VideoEncoder encoder, Consumer<? super Packet> output) {
+    public static void drain(VideoEncoder encoder, Throwing.Consumer<? super Packet> output) throws Exception {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }
     }
 
-    public static void encode(AudioEncoder encoder, AudioBuffer input, Consumer<? super Packet> output) {
+    public static void encode(AudioEncoder encoder, AudioBuffer input, Throwing.Consumer<? super Packet> output)
+            throws Exception {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    public static void encode(AudioEncoder encoder, IntegerAudioBuffer input, Consumer<? super Packet> output) {
+    public static void encode(AudioEncoder encoder, IntegerAudioBuffer input, Throwing.Consumer<? super Packet> output)
+            throws Exception {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    public static void encode(AudioEncoder encoder, DoubleAudioBuffer input, Consumer<? super Packet> output) {
+    public static void encode(AudioEncoder encoder, DoubleAudioBuffer input, Throwing.Consumer<? super Packet> output)
+            throws Exception {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    public static void finish(AudioEncoder encoder, Consumer<? super Packet> output) {
+    public static void finish(AudioEncoder encoder, Throwing.Consumer<? super Packet> output) throws Exception {
         encoder.finish();
         drain(encoder, output);
     }
 
-    public static void drain(AudioEncoder encoder, Consumer<? super Packet> output) {
+    public static void drain(AudioEncoder encoder, Throwing.Consumer<? super Packet> output) throws Exception {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }

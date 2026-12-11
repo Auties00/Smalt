@@ -36,7 +36,7 @@ class HeicDataReferenceTest {
 
     @Test
     @DisplayName("an uncompressed item in another file decodes like the same item in the file")
-    void external() throws IOException {
+    void external() throws IOException, InterruptedException {
         var random = new Random(3);
         var data = new byte[24 * 10 * 3];
         random.nextBytes(data);

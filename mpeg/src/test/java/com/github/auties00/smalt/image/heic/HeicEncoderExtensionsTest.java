@@ -102,7 +102,7 @@ class HeicEncoderExtensionsTest {
     }
 
     /** Decodes a file with Smalt at its depth. */
-    static Picture smalt(byte[] file) {
+    static Picture smalt(byte[] file) throws IOException, InterruptedException {
         return HeicDecoder.decode(MediaSource.of(file), WIDE).picture();
     }
 
@@ -110,7 +110,7 @@ class HeicEncoderExtensionsTest {
      * Decodes one coded item with ffmpeg at the size its stream codes, then crops it from the top left corner to the
      * size of the picture Smalt decoded, as the item's clean aperture does.
      */
-    static Planes ffmpeg(byte[] bytes, HeifItem item, Planes actual) {
+    static Planes ffmpeg(byte[] bytes, HeifItem item, Planes actual) throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var data = parse(bytes).readItem(MediaSource.of(bytes), item, MediaLimits.DEFAULT);
         var extent = item.property(HeifProperty.SpatialExtent.class);
@@ -195,7 +195,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0} {1} {2}-bit")
         @MethodSource("com.github.auties00.smalt.image.heic.HeicEncoderExtensionsTest#formats")
         @DisplayName("a lossy image is coded in its profile, and ffmpeg decodes it to Smalt's samples")
-        void lossy(HeicCodec codec, ChromaFormat format, int depth) {
+        void lossy(HeicCodec codec, ChromaFormat format, int depth) throws IOException, InterruptedException {
             var source = rgba(45, 31, 0, false);
             var bytes = HeicEncoder.encode(source, fast().codec(codec).chromaFormat(format).bitDepth(depth).build());
             var file = parse(bytes);
@@ -232,7 +232,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HeicCodec.class)
         @DisplayName("lossless 12-bit planar pictures of every chroma format keep their exact samples")
-        void lossless12(HeicCodec codec) {
+        void lossless12(HeicCodec codec) throws IOException, InterruptedException {
             for (var format : List.of(ChromaFormat.MONOCHROME, ChromaFormat.YUV420, ChromaFormat.YUV422,
                     ChromaFormat.YUV444)) {
                 var source = yuv12(37, 21, format, format.ordinal());
@@ -245,7 +245,7 @@ class HeicEncoderExtensionsTest {
 
         @Test
         @DisplayName("a lossless request through Images codes a 12-bit planar picture at 12 bits, exactly")
-        void provider() {
+        void provider() throws IOException, InterruptedException {
             var source = yuv12(29, 17, ChromaFormat.YUV420, 5);
             var bytes = Images.encode(source, ImageFormat.HEIC, ImageEncoderOptions.lossless());
             var hvcC = parse(bytes).primaryItem().property(HeifProperty.HevcConfiguration.class).record();
@@ -255,7 +255,7 @@ class HeicEncoderExtensionsTest {
 
         @Test
         @DisplayName("a lossy 4:4:4 image may signal the identity matrix, coding G, B and R")
-        void identity() {
+        void identity() throws IOException, InterruptedException {
             var source = rgba(40, 24, 1, false);
             var options = fast().chromaFormat(ChromaFormat.YUV444)
                     .color(ColorInfo.JPEG.withMatrix(MatrixCoefficients.IDENTITY))
@@ -268,7 +268,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HeicCodec.class)
         @DisplayName("a 12-bit 4:2:2 animation plays every frame as ffmpeg decodes its track")
-        void animation(HeicCodec codec) {
+        void animation(HeicCodec codec) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var options = fast().codec(codec).bitDepth(12).chromaFormat(ChromaFormat.YUV422).build();
             var bytes = HeicSequenceEncoderTest.animation(48, 32, options, HeicSequenceEncoderTest.constant(6, 40_000),
@@ -294,7 +294,7 @@ class HeicEncoderExtensionsTest {
     class Avc {
         @Test
         @DisplayName("a grid with an alpha grid codes every tile as a hidden avc1 item that ffmpeg decodes")
-        void grid() {
+        void grid() throws IOException, InterruptedException {
             var source = rgba(150, 100, 0, true);
             var bytes = HeicEncoder.encode(source, fast().codec(HeicCodec.AVC).gridTileSize(64).build());
             var file = parse(bytes);
@@ -317,7 +317,7 @@ class HeicEncoderExtensionsTest {
 
         @Test
         @DisplayName("an AVC animation with alpha plays back, its avc1 tracks announced by the avcs brand")
-        void animation() {
+        void animation() throws IOException, InterruptedException {
             var options = fast().codec(HeicCodec.AVC).build();
             var bytes = HeicSequenceEncoderTest.animation(40, 30, options, HeicSequenceEncoderTest.constant(5, 50_000),
                     2);
@@ -341,7 +341,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HeicCodec.class)
         @DisplayName("each size smaller than the picture adds a thmb item that the size hint picks and ffmpeg decodes")
-        void sizes(HeicCodec codec) {
+        void sizes(HeicCodec codec) throws IOException, InterruptedException {
             var source = rgba(200, 120, 0, true);
             var bytes = HeicEncoder.encode(source, fast().codec(codec).thumbnails(96, 48, 500).build());
             var file = parse(bytes);
@@ -380,7 +380,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HeicCodec.class)
         @DisplayName("a depth map of its own size is a monochrome auxl item listed as a depth image")
-        void depth(HeicCodec codec) {
+        void depth(HeicCodec codec) throws IOException, InterruptedException {
             var map = depthMap(64, 40);
             var bytes = HeicEncoder.encode(rgba(128, 80, 0, false), List.of(HeicAuxiliaryPicture.depth(map)),
                     fast().codec(codec).build());
@@ -402,7 +402,7 @@ class HeicEncoderExtensionsTest {
 
         @Test
         @DisplayName("a custom type keeps its URN and subtype, and a color auxiliary image keeps its color")
-        void custom() {
+        void custom() throws IOException, InterruptedException {
             var subtype = new byte[]{1, 2, 3};
             var bytes = HeicEncoder.encode(rgba(64, 48, 0, false),
                     List.of(new HeicAuxiliaryPicture("urn:example:matte", rgba(32, 24, 1, false), subtype)),
@@ -424,7 +424,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HeicCodec.class)
         @DisplayName("a gray gain map round-trips with its metadata, behind a tmap item the altr group prefers")
-        void gray(HeicCodec codec) {
+        void gray(HeicCodec codec) throws IOException, InterruptedException {
             var metadata = GainMapMetadata.of(0, 2.5, new GainMapChannel(-0.5, 2.5, 1.2, 0.01, 0.02));
             var image = depthMap(32, 24);
             var level = new ContentLightLevel(1000, 400);
@@ -458,7 +458,7 @@ class HeicEncoderExtensionsTest {
 
         @Test
         @DisplayName("a color gain map is a 4:4:4 identity image that ffmpeg decodes to Smalt's samples")
-        void color() {
+        void color() throws IOException, InterruptedException {
             var metadata = GainMapMetadata.of(0, 1, GainMapChannel.of(0, 1));
             var gainImage = rgba(32, 24, 3, false);
             var bytes = HeicEncoder.encode(rgba(64, 48, 0, false), new GainMap(metadata, gainImage));

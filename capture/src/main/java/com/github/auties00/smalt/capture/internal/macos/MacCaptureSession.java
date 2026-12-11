@@ -96,8 +96,8 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @param repeatNanos the repeat interval of the exchange, or {@code 0}
      * @param originNanos the {@link System#nanoTime()} reading at which timestamp zero falls
      * @return the exchange
-     * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      * @throws IllegalArgumentException if a dimension is odd or not positive
+     * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      */
     static FrameExchange exchange(int width, int height, long repeatNanos, long originNanos) {
         checkSize(width, height, 1);
@@ -112,8 +112,8 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @param repeatNanos the repeat interval of the exchange, or {@code 0}
      * @param originNanos the {@link System#nanoTime()} reading at which timestamp zero falls
      * @return the exchange
-     * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      * @throws IllegalArgumentException if a dimension is odd or not positive
+     * @throws CaptureException.Unsupported if the pictures would exceed {@link MediaLimits#DEFAULT}
      */
     static HdrFrameExchange hdrExchange(int width, int height, long repeatNanos, long originNanos) {
         checkSize(width, height, 2);
@@ -126,8 +126,8 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * @param width the picture width
      * @param height the picture height
      * @param sampleBytes the bytes of a sample
-     * @throws CaptureException.Unsupported if the three pictures would exceed {@link MediaLimits#DEFAULT}
      * @throws IllegalArgumentException if a dimension is odd or not positive
+     * @throws CaptureException.Unsupported if the three pictures would exceed {@link MediaLimits#DEFAULT}
      */
     private static void checkSize(int width, int height, int sampleBytes) {
         if (width <= 0 || height <= 0 || (width & 1) != 0 || (height & 1) != 0) {

@@ -82,7 +82,7 @@ class SampleAspectSignalingTest {
      * Encodes a short clip with an optional sample aspect ratio and writes it to a transport stream through a track
      * that declares no ratio.
      */
-    static byte[] encode(Target target, Rational aspect) {
+    static byte[] encode(Target target, Rational aspect) throws Exception {
         var options = VideoEncoderOptions.of(WIDTH, HEIGHT, new Rational(25, 1), 400_000).toBuilder().threads(1);
         if (aspect != null) {
             options.sampleAspectRatio(aspect);
@@ -96,7 +96,7 @@ class SampleAspectSignalingTest {
      * Encodes a short clip with an encoder and writes it to a transport stream through a track
      * that declares no ratio.
      */
-    static byte[] mux(Target target, VideoEncoder encoder) {
+    static byte[] mux(Target target, VideoEncoder encoder) throws Exception {
         var packets = new ArrayList<Packet>();
         for (var i = 0; i < FRAMES; i++) {
             Codecs.encode(encoder, new VideoFrame(picture(i), i, 1, false), packets::add);
@@ -132,7 +132,7 @@ class SampleAspectSignalingTest {
         return picture;
     }
 
-    static Optional<Rational> declared(byte[] stream) {
+    static Optional<Rational> declared(byte[] stream) throws IOException, InterruptedException {
         try (var source = MediaSource.of(stream); var demuxer = Containers.openDemuxer(source)) {
             return ((VideoTrack) demuxer.tracks().getFirst()).sampleAspectRatio();
         }
@@ -141,7 +141,7 @@ class SampleAspectSignalingTest {
     /**
      * Demuxes a stream and decodes it with Smalt's decoder, returning the number of frames.
      */
-    static int decodedFrames(byte[] stream) {
+    static int decodedFrames(byte[] stream) throws Exception {
         try (var source = MediaSource.of(stream); var demuxer = Containers.openDemuxer(source);
              var decoder = VideoDecoders.create((VideoTrack) demuxer.tracks().getFirst())) {
             var frames = new int[1];
@@ -153,7 +153,7 @@ class SampleAspectSignalingTest {
         }
     }
 
-    static Optional<Rational> declared(Path file) {
+    static Optional<Rational> declared(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             return demuxer.tracks().stream().filter(VideoTrack.class::isInstance).map(VideoTrack.class::cast)
                     .findFirst().orElseThrow().sampleAspectRatio();
@@ -205,7 +205,7 @@ class SampleAspectSignalingTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("ratios")
     @DisplayName("signals the requested ratio, in lowest terms, to Smalt's demuxer and to ffprobe")
-    void signaled(Target target, Rational requested, Rational expected) {
+    void signaled(Target target, Rational requested, Rational expected) throws Exception {
         var stream = encode(target, requested);
         assertEquals(Optional.of(expected), declared(stream));
         assertEquals(FRAMES, decodedFrames(stream));
@@ -220,7 +220,7 @@ class SampleAspectSignalingTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Target.class)
     @DisplayName("signals square samples on request")
-    void square(Target target) {
+    void square(Target target) throws Exception {
         var stream = encode(target, new Rational(1, 1));
         if (target == Target.HEVC) {
             // A square ratio leaves aspect_ratio_info_present_flag clear, which reads as unspecified.
@@ -241,7 +241,7 @@ class SampleAspectSignalingTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Target.class)
     @DisplayName("writes the same bytes without a ratio as with the ratio the encoder signals by default")
-    void defaultUnchanged(Target target) {
+    void defaultUnchanged(Target target) throws Exception {
         var implied = new Rational(1, 1);
         var plain = encode(target, null);
         assertArrayEquals(plain, encode(target, implied));
@@ -258,7 +258,7 @@ class SampleAspectSignalingTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("oversized")
     @DisplayName("signals the closest ratio whose terms fit the field when the requested terms are too large")
-    void oversized(Target target, Rational requested) {
+    void oversized(Target target, Rational requested) throws Exception {
         var max = 65535;
         var read = declared(encode(target, requested))
                 .orElseThrow(() -> new AssertionError(target + " " + requested + " declares no ratio"));
@@ -287,7 +287,7 @@ class SampleAspectSignalingTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Target.class)
         @DisplayName("keeps the ratio when an MP4 with a pasp box is copied into a container without one")
-        void copy(Target target) {
+        void copy(Target target) throws Exception {
             var aspect = new Rational(40, 33);
             var mp4 = Scratch.directory("sample-aspect-signaling").resolve(target.name() + "-pasp.mp4");
             try (var source = MediaSource.of(encode(target, aspect)); var sink = MediaSink.of(mp4)) {
@@ -309,7 +309,7 @@ class SampleAspectSignalingTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Target.class)
         @DisplayName("signals the ratio a transcode keeps in a container that records none")
-        void transcode(Target target) {
+        void transcode(Target target) throws Exception {
             var aspect = new Rational(16, 11);
             var input = Scratch.directory("sample-aspect-signaling").resolve(target.name() + "-input.mp4");
             try (var source = MediaSource.of(encode(Target.H264, aspect)); var sink = MediaSink.of(input)) {

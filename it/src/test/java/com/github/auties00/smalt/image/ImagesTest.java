@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,7 +30,7 @@ class ImagesTest {
             "bmp, BMP, bgr24"
     })
     @DisplayName("recognizes, probes and decodes each format by content")
-    void dispatch(String extension, ImageFormat format, String pixelFormat) {
+    void dispatch(String extension, ImageFormat format, String pixelFormat) throws IOException, InterruptedException {
         var file = Fixtures.testImage(extension, 66, 44, List.of("-pix_fmt", pixelFormat));
         var source = MediaSource.of(Fixtures.read(file));
         assertEquals(Optional.of(format), Images.detect(source));
@@ -45,7 +46,7 @@ class ImagesTest {
 
     @Test
     @DisplayName("presents a still image as a single frame played once")
-    void stillAnimation() {
+    void stillAnimation() throws IOException, InterruptedException {
         var file = Fixtures.testImage("jpg", 16, 8, List.of("-pix_fmt", "yuvj444p"));
         try (var reader = Images.openAnimation(MediaSource.of(Fixtures.read(file)), ImageDecoderOptions.defaults())) {
             assertEquals(1, reader.frameCount());
@@ -60,7 +61,7 @@ class ImagesTest {
 
     @Test
     @DisplayName("rejects non-images and empty input with Unsupported")
-    void unsupported() {
+    void unsupported() throws IOException, InterruptedException {
         var text = MediaSource.of("not an image at all".getBytes(StandardCharsets.US_ASCII));
         assertEquals(Optional.empty(), Images.detect(text));
         var unknown = assertThrows(MediaException.Unsupported.Feature.class, () -> Images.decode(text, ImageDecoderOptions.defaults()));

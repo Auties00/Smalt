@@ -43,7 +43,7 @@ class WebmEncryptionConformanceTest {
     private record Demuxed(List<Track> tracks, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Demuxed demux(Path file, DecryptionKeys keys) {
+    private static Demuxed demux(Path file, DecryptionKeys keys) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new MatroskaDemuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return new Demuxed(demuxer.tracks(), EncryptedFixtures.packets(demuxer));
@@ -59,7 +59,7 @@ class WebmEncryptionConformanceTest {
             "bear-320x240-opus-av_enc-av.webm, bear-vp9-opus.webm",
     })
     @DisplayName("decrypts to the packets of the clear file")
-    void decrypts(String encrypted, String clear) {
+    void decrypts(String encrypted, String clear) throws IOException, InterruptedException {
         var expected = demux(Conformance.vector("chromium-" + clear), DecryptionKeys.none());
         var actual = demux(Conformance.vector("chromium-" + encrypted), KEYS);
         assertEquals(expected.tracks().size(), actual.tracks().size(), "track count");
@@ -75,7 +75,7 @@ class WebmEncryptionConformanceTest {
 
     @Test
     @DisplayName("decrypts the AV1 frames Shaka Packager encrypted from an MP4 file to that file's samples")
-    void av1() {
+    void av1() throws IOException, InterruptedException {
         List<Packet> expected;
         try (var source = MediaSource.of(Conformance.vector("chromium-bear-av1.mp4"));
              var demuxer = new Mp4Demuxer(source)) {
@@ -87,7 +87,7 @@ class WebmEncryptionConformanceTest {
 
     @Test
     @DisplayName("decrypts partitioned VP9 frames that ffmpeg then decodes without an error")
-    void partitioned() throws IOException {
+    void partitioned() throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var actual = demux(Conformance.vector("chromium-bear-320x240-v-vp9_subsample_enc-v.webm"), KEYS);
         var track = actual.tracks().getFirst();
@@ -111,7 +111,7 @@ class WebmEncryptionConformanceTest {
 
     @Test
     @DisplayName("rejects an encrypted file without keys, and a key it does not know")
-    void keys() {
+    void keys() throws IOException, InterruptedException {
         var file = Conformance.vector("chromium-bear-320x240-av_enc-av.webm");
         assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.none()));
         assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.of(new byte[16], KEY)));

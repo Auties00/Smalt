@@ -1,7 +1,5 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.exception.MediaException;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
@@ -33,11 +31,6 @@ final class StreamMediaSink implements MediaSink {
      * The scratch array for direct buffers, allocated on first use.
      */
     private byte[] scratch;
-
-    /**
-     * Whether {@link #close()} already ran.
-     */
-    private boolean closed;
 
     /**
      * Constructs a sink over {@code stream}.
@@ -75,25 +68,21 @@ final class StreamMediaSink implements MediaSink {
     }
 
     @Override
-    public void write(ByteBuffer data) {
+    public void write(ByteBuffer data) throws IOException {
         Objects.requireNonNull(data, "data");
         var length = data.remaining();
-        try {
-            if (data.hasArray()) {
-                stream.write(data.array(), data.arrayOffset() + data.position(), length);
-                data.position(data.limit());
-            } else {
-                if (scratch == null) {
-                    scratch = new byte[CHUNK];
-                }
-                while (data.hasRemaining()) {
-                    var count = Math.min(scratch.length, data.remaining());
-                    data.get(scratch, 0, count);
-                    stream.write(scratch, 0, count);
-                }
+        if (data.hasArray()) {
+            stream.write(data.array(), data.arrayOffset() + data.position(), length);
+            data.position(data.limit());
+        } else {
+            if (scratch == null) {
+                scratch = new byte[CHUNK];
             }
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot write the output", exception);
+            while (data.hasRemaining()) {
+                var count = Math.min(scratch.length, data.remaining());
+                data.get(scratch, 0, count);
+                stream.write(scratch, 0, count);
+            }
         }
         position += length;
     }
@@ -102,15 +91,14 @@ final class StreamMediaSink implements MediaSink {
      * Flushes the stream without closing it.
      */
     @Override
+    public void finish() throws IOException {
+        stream.flush();
+    }
+
+    /**
+     * Releases nothing: the stream belongs to the caller.
+     */
+    @Override
     public void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        try {
-            stream.flush();
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot flush the output", exception);
-        }
     }
 }

@@ -148,7 +148,7 @@ final class OggVorbis {
      * ends the stream. When that first page is also the last one, its short granule position
      * only trims the end, as ffmpeg reads it.
      */
-    static Decoded decode(Link link) {
+    static Decoded decode(Link link) throws Exception {
         try (var decoder = new VorbisDecoder(link.track())) {
             var channels = decoder.layout().channels();
             var audio = link.audio();

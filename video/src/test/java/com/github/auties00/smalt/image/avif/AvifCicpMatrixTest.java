@@ -16,6 +16,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.video.vp9.internal.Vp9TestVideo;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -114,7 +115,7 @@ class AvifCicpMatrixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("colors")
     @DisplayName("signals the matrix and decodes back to the source")
-    void roundTrip(ColorInfo color) {
+    void roundTrip(ColorInfo color) throws IOException, InterruptedException {
         var source = source();
         var options = AvifEncoderOptions.lossy(95).toBuilder().color(color).chromaFormat(ChromaFormat.YUV444)
                 .bitDepth(10).build();
@@ -131,7 +132,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("YCgCo-Re lossless coding restores every pixel at 10 bits")
-    void ycgcoReLossless() {
+    void ycgcoReLossless() throws IOException, InterruptedException {
         var source = source();
         var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.LIMITED, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
@@ -160,7 +161,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("YCgCo-Re planar input coded at another depth keeps its R'G'B'")
-    void ycgcoRePlanarDepth() {
+    void ycgcoRePlanarDepth() throws IOException, InterruptedException {
         var color = new ColorInfo(MatrixCoefficients.YCGCO_RE, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
         var eight = ImageOps.toYuv(source(), ChromaFormat.YUV444, color);
@@ -205,7 +206,7 @@ class AvifCicpMatrixTest {
             "libavif-colors_hdr_rec2020.avif,9,16,9", "libavif-colors_wcg_hdr_rec2020.avif,9,16,9",
             "libavif-seine_hdr_rec2020.avif,9,16,9", "libavif-seine_hdr_srgb.avif,1,16,6"})
     @org.junit.jupiter.api.DisplayName("read libavif's CICP test files as ffprobe and ffmpeg do")
-    void libavifFiles(String vector, int primaries, int transfer, int matrix) {
+    void libavifFiles(String vector, int primaries, int transfer, int matrix) throws IOException, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var data = com.github.auties00.smalt.testkit.Fixtures.read(com.github.auties00.smalt.testkit.Conformance.vector(vector));
         var image = AvifDecoder.decode(MediaSource.of(data), ImageDecoderOptions.builder().highBitDepth(true).build());

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +49,7 @@ class AiffMuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("formats")
     @DisplayName("writes a file that AiffDemuxer and ffprobe read back, with the samples intact")
-    void roundTrip(Codec codec, String form, String ffmpegName) {
+    void roundTrip(Codec codec, String form, String ffmpegName) throws Exception {
         var input = PcmPackets.tone(codec, 44_100, ChannelLayout.STEREO, 4411);
         var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), AiffMuxer::new);
         assertEquals(form, new String(output, 8, 4, StandardCharsets.US_ASCII));
@@ -66,7 +67,7 @@ class AiffMuxerTest {
 
     @Test
     @DisplayName("does not write 64-bit integers, wider than the sample size AIFF allows")
-    void sixtyFourBits() {
+    void sixtyFourBits() throws Exception {
         assertFalse(AiffMuxer.supports(Codec.PCM_S64BE));
         assertFalse(AiffMuxer.supports(Codec.PCM_S64LE));
         var input = PcmPackets.tone(Codec.PCM_S64BE, 44_100, ChannelLayout.STEREO, 10);
@@ -77,7 +78,7 @@ class AiffMuxerTest {
     @ParameterizedTest
     @ValueSource(ints = {8000, 11_025, 22_050, 44_100, 48_000, 96_000, 192_000, 1})
     @DisplayName("encodes integer sample rates as exact 80-bit floats")
-    void sampleRates(int rate) {
+    void sampleRates(int rate) throws Exception {
         var writer = new ByteWriter(10);
         AiffMuxer.writeExtended(writer, rate);
         var bytes = writer.toByteArray();
@@ -93,7 +94,7 @@ class AiffMuxerTest {
 
     @Test
     @DisplayName("writes zero sizes to a stream, which AiffDemuxer reads to the end")
-    void streaming() {
+    void streaming() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_S16BE, 22_050, ChannelLayout.STEREO, 3001);
         var output = MuxSupport.toStream(List.of(input.track()), input.packets(), AiffMuxer::new);
         assertEquals(0, ByteBuffer.wrap(output).getInt(4));
@@ -102,7 +103,7 @@ class AiffMuxerTest {
 
     @Test
     @DisplayName("pads odd chunks and accepts a track without packets")
-    void padAndEmpty() {
+    void padAndEmpty() throws Exception {
         var input = PcmPackets.tone(Codec.PCM_S8, 8000, ChannelLayout.MONO, 101);
         var output = MuxSupport.toMemory(List.of(input.track()), input.packets(), AiffMuxer::new);
         assertEquals(0, output.length % 2);
@@ -112,7 +113,7 @@ class AiffMuxerTest {
 
     @Test
     @DisplayName("rejects little-endian floats, partial frames and a second track")
-    void rejections() {
+    void rejections() throws Exception {
         assertThrows(IllegalArgumentException.class,
                 () -> new AiffMuxer(MediaSink.memory()).addTrack(PcmPackets.tone(Codec.PCM_F32LE, 8000, ChannelLayout.MONO, 1).track()));
         var input = PcmPackets.tone(Codec.PCM_S24BE, 8000, ChannelLayout.MONO, 4);

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class Mp4SamplesPastEndTest {
     @Test
     @DisplayName("an empty sample whose offset lies past the end of the file reads as empty; a non-empty one fails")
-    void samplesPastTheEnd() {
+    void samplesPastTheEnd() throws Exception {
         // AAC LC, 8 kHz, mono
         var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(8000)).sampleRate(8000)
                 .layout(ChannelLayout.MONO).codecConfig(new byte[]{0x15, (byte) 0x88}).build();

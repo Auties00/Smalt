@@ -19,6 +19,7 @@ import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleReaderOptions;
 import com.github.auties00.smalt.subtitle.Subtitles;
 import com.github.auties00.smalt.subtitle.XdsDecoder;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
@@ -68,18 +69,18 @@ class SubtitleFuzzTest {
     private static final int MAX_DOCUMENTS = 16;
 
     @FuzzTest
-    void read(byte[] data) {
+    void read(byte[] data) throws Exception {
         var run = Fuzz.start("read");
         var cues = run.value("read", () -> Subtitles.read(MediaSource.of(data),
                 SubtitleReaderOptions.builder().limits(Fuzz.LIMITS).build()));
-        cues.ifPresent(list -> list.stream().limit(MAX_CUES).forEach(cue -> convert(run, cue)));
+        Throwing.ifPresent(cues, list -> Throwing.forEach(list.stream().limit(MAX_CUES), cue -> convert(run, cue)));
         // read in another markup, the track is converted with its header in view (ASS styles, WebVTT layout)
         run.step("read as ASS", () -> Subtitles.read(MediaSource.of(data), SubtitleReaderOptions.builder()
                 .limits(Fuzz.LIMITS).markup(SubtitleMarkup.ASS).build()));
     }
 
     @FuzzTest
-    void cues(byte[] data) {
+    void cues(byte[] data) throws Exception {
         var run = Fuzz.start("cues");
         var input = FuzzPackets.parse(data, 1);
         var codec = CODECS[input.header().options() % CODECS.length];
@@ -89,8 +90,7 @@ class SubtitleFuzzTest {
         for (var index = 0; index < input.packets().size(); index++) {
             var part = input.packets().get(index);
             var packet = new Packet(1, part.data(), index * 1000L, index * 1000L, 900, true);
-            run.value("cue " + index, () -> decoder.decodeAll(packet)).ifPresent(cues -> cues.stream().limit(MAX_CUES)
-                    .forEach(cue -> convert(run, cue)));
+            Throwing.ifPresent(run.value("cue " + index, () -> decoder.decodeAll(packet)), cues -> Throwing.forEach(cues.stream().limit(MAX_CUES), cue -> convert(run, cue)));
             for (var markup : SubtitleMarkup.values()) {
                 run.step("cue " + index + " as " + markup, () -> decoder.decodeAll(packet, markup));
             }
@@ -98,7 +98,7 @@ class SubtitleFuzzTest {
     }
 
     @FuzzTest
-    void mp4Ttml(byte[] data) {
+    void mp4Ttml(byte[] data) throws Exception {
         var run = Fuzz.start("mp4Ttml");
         var input = FuzzPackets.parse(data, 1);
         var track = DataTrack.builder().id(1).codec(Codec.TTML).timeBase(new Rational(1, 1000)).build();
@@ -106,11 +106,11 @@ class SubtitleFuzzTest {
         for (var index = 0; index < Math.min(input.packets().size(), MAX_DOCUMENTS); index++) {
             packets.add(new Packet(1, input.packets().get(index).data(), index * 1000L, index * 1000L, 1000, true));
         }
-        List<Function<MediaSink, Muxer>> muxers = List.of(Mp4Muxer::new, FragmentedMp4Muxer::new);
+        List<Throwing.Function<MediaSink, Muxer>> muxers = List.of(Mp4Muxer::new, FragmentedMp4Muxer::new);
         for (var index = 0; index < muxers.size(); index++) {
             var factory = muxers.get(index);
             var name = index == 0 ? "MP4" : "fragmented MP4";
-            run.value("mux " + name, () -> {
+            Throwing.flatMap(run.value("mux " + name, () -> {
                 var sink = MediaSink.memory();
                 try (var muxer = factory.apply(sink)) {
                     muxer.addTrack(track);
@@ -120,7 +120,7 @@ class SubtitleFuzzTest {
                     muxer.finish();
                 }
                 return sink.toByteArray();
-            }).flatMap(file -> run.value("demux " + name, () -> {
+            }), file -> run.value("demux " + name, () -> {
                 var read = new ArrayList<byte[]>();
                 try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
                     for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -143,7 +143,7 @@ class SubtitleFuzzTest {
     }
 
     @FuzzTest
-    void bitmaps(byte[] data) {
+    void bitmaps(byte[] data) throws Exception {
         var run = Fuzz.start("bitmaps");
         var input = FuzzPackets.parse(data, 1);
         var codec = BITMAPS[input.header().options() % BITMAPS.length];
@@ -155,21 +155,21 @@ class SubtitleFuzzTest {
         for (var index = 0; index < input.packets().size(); index++) {
             var part = input.packets().get(index);
             var packet = new Packet(1, part.data(), index * 9000L, index * 9000L, Packet.UNKNOWN_DURATION, true);
-            run.value("packet " + index, () -> decoder.decode(packet)).ifPresent(cues -> render(run, cues, rendered));
+            Throwing.ifPresent(run.value("packet " + index, () -> decoder.decode(packet)), cues -> render(run, cues, rendered));
         }
-        run.value("flush", decoder::flush).ifPresent(cues -> render(run, cues, rendered));
+        Throwing.ifPresent(run.value("flush", decoder::flush), cues -> render(run, cues, rendered));
     }
 
     @FuzzTest
-    void readBitmaps(byte[] data) {
+    void readBitmaps(byte[] data) throws Exception {
         var run = Fuzz.start("readBitmaps");
         var rendered = new int[1];
-        run.value("read", () -> Subtitles.readBitmaps(MediaSource.of(data), SubtitleReaderOptions.builder()
-                .limits(Fuzz.LIMITS).build())).ifPresent(cues -> render(run, cues, rendered));
+        Throwing.ifPresent(run.value("read", () -> Subtitles.readBitmaps(MediaSource.of(data), SubtitleReaderOptions.builder()
+                .limits(Fuzz.LIMITS).build())), cues -> render(run, cues, rendered));
     }
 
     @FuzzTest
-    void captions(byte[] data) {
+    void captions(byte[] data) throws Exception {
         var run = Fuzz.start("captions");
         var input = FuzzPackets.parse(data, 1);
         var options = input.header().options();
@@ -189,12 +189,11 @@ class SubtitleFuzzTest {
         for (var index = 0; index < input.packets().size(); index++) {
             var part = input.packets().get(index);
             var packet = new Packet(1, part.data(), index, index, 1, true);
-            run.value("packet " + index, () -> decoder.decodeAll(packet)).ifPresent(cues -> cues.stream()
-                    .limit(MAX_CUES).forEach(cue -> convert(run, cue)));
-            run.value("xds " + index, () -> xds.decode(part.data())).ifPresent(packets -> packets.forEach(
-                    xdsPacket -> run.step("xds fields", xdsPacket::toString)));
+            Throwing.ifPresent(run.value("packet " + index, () -> decoder.decodeAll(packet)), cues -> Throwing.forEach(cues.stream()
+                    .limit(MAX_CUES), cue -> convert(run, cue)));
+            Throwing.ifPresent(run.value("xds " + index, () -> xds.decode(part.data())), packets -> Throwing.forEach(packets, xdsPacket -> run.step("xds fields", xdsPacket::toString)));
         }
-        run.value("flush", decoder::flush).ifPresent(cues -> cues.forEach(cue -> convert(run, cue)));
+        Throwing.ifPresent(run.value("flush", decoder::flush), cues -> Throwing.forEach(cues, cue -> convert(run, cue)));
     }
 
     /**
@@ -202,7 +201,7 @@ class SubtitleFuzzTest {
      * byte chooses, and decodes them back.
      */
     @FuzzTest
-    void captionEncoding(byte[] data) {
+    void captionEncoding(byte[] data) throws Exception {
         var run = Fuzz.start("captionEncoding");
         if (data.length == 0) {
             return;
@@ -236,7 +235,7 @@ class SubtitleFuzzTest {
     }
 
     @FuzzTest
-    void closedCaptions(byte[] data) {
+    void closedCaptions(byte[] data) throws Exception {
         var run = Fuzz.start("closedCaptions");
         var input = FuzzPackets.parse(data, 1);
         var codec = VIDEO[input.header().options() % VIDEO.length];
@@ -249,18 +248,15 @@ class SubtitleFuzzTest {
             var part = input.packets().get(index);
             var packet = new Packet(1, part.data(), index, index, 1, part.keyframe());
             var label = "captions " + index;
-            run.value("packet " + index, () -> extractor.extract(packet)).ifPresent(captions -> captions.forEach(
-                    caption -> run.value(label, () -> decoder.decodeAll(caption))
-                            .ifPresent(cues -> cues.forEach(cue -> convert(run, cue)))));
+            Throwing.ifPresent(run.value("packet " + index, () -> extractor.extract(packet)), captions -> Throwing.forEach(captions, caption -> Throwing.ifPresent(run.value(label, () -> decoder.decodeAll(caption)), cues -> Throwing.forEach(cues, cue -> convert(run, cue)))));
         }
         for (var caption : extractor.flush()) {
-            run.value("flushed captions", () -> decoder.decodeAll(caption)).ifPresent(cues -> cues.forEach(
-                    cue -> convert(run, cue)));
+            Throwing.ifPresent(run.value("flushed captions", () -> decoder.decodeAll(caption)), cues -> Throwing.forEach(cues, cue -> convert(run, cue)));
         }
-        run.value("flush", decoder::flush).ifPresent(cues -> cues.forEach(cue -> convert(run, cue)));
+        Throwing.ifPresent(run.value("flush", decoder::flush), cues -> Throwing.forEach(cues, cue -> convert(run, cue)));
     }
 
-    private static void render(FuzzRun run, List<BitmapCue> cues, int[] rendered) {
+    private static void render(FuzzRun run, List<BitmapCue> cues, int[] rendered) throws Exception {
         for (var cue : cues) {
             run.output();
             if (rendered[0]++ < MAX_RENDERS) {
@@ -270,7 +266,7 @@ class SubtitleFuzzTest {
     }
 
     @FuzzTest
-    void markup(byte[] data) {
+    void markup(byte[] data) throws Exception {
         var run = Fuzz.start("markup");
         var text = new String(data, StandardCharsets.UTF_8);
         for (var from : SubtitleMarkup.values()) {
@@ -281,7 +277,7 @@ class SubtitleFuzzTest {
         }
     }
 
-    private static void convert(FuzzRun run, SubtitleCue cue) {
+    private static void convert(FuzzRun run, SubtitleCue cue) throws Exception {
         run.output();
         for (var from : SubtitleMarkup.values()) {
             for (var to : SubtitleMarkup.values()) {

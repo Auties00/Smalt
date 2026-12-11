@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.tiff.TiffHeader;
 import com.github.auties00.smalt.internal.tiff.TiffInput;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -67,11 +68,13 @@ public final class TiffFile {
      *
      * @param source the input
      * @param limits the bounds of every allocation and of the page count
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
      * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffFile(MediaSource source, MediaLimits limits) {
+    private TiffFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.input = TiffInput.of(source);
         this.size = source.size();
@@ -110,12 +113,13 @@ public final class TiffFile {
      * @param source the input
      * @param limits the bounds of every allocation and of the page count
      * @return the file structure
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
      * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffFile open(MediaSource source, MediaLimits limits) {
+    public static TiffFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         return new TiffFile(source, limits);
     }
 
@@ -123,10 +127,12 @@ public final class TiffFile {
      * Reads the header, telling apart the ways it can be invalid.
      *
      * @return the header
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is truncated or invalid
      * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private TiffHeader readHeader() {
+    private TiffHeader readHeader() throws IOException, InterruptedException {
         var bytes = new byte[TiffHeader.BIG_SIZE];
         var available = readAvailable(0, bytes, 0, bytes.length);
         if (available < TiffHeader.SIZE) {
@@ -184,11 +190,13 @@ public final class TiffFile {
      *
      * @param offset the absolute offset of the directory's entry count
      * @return the directory
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the directory overlaps the header, lies past the end of
      * the file or is truncated
      * @throws MediaException.LimitExceeded if the directory has more than {@link MediaLimits#maxEntries()} entries
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public TiffDirectory readDirectory(long offset) {
+    public TiffDirectory readDirectory(long offset) throws IOException, InterruptedException {
         if (offset < TiffHeader.SIZE) {
             throw new MediaException.Malformed("TIFF directory offset " + offset + " is out of bounds");
         }
@@ -204,8 +212,11 @@ public final class TiffFile {
      * @param offset the index of the first destination byte
      * @param length the number of bytes wanted
      * @return the number of bytes read
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public int readAvailable(long position, byte[] target, int offset, int length) {
+    public int readAvailable(long position, byte[] target, int offset, int length) throws IOException,
+            InterruptedException {
         return SourceBytes.readAvailable(source, position, target, offset, length);
     }
 
@@ -215,10 +226,12 @@ public final class TiffFile {
      * @param position the absolute offset of the block
      * @param length the number of bytes
      * @return the bytes; shorter than {@code length} when the source ends early
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the position or the length is negative
      * @throws MediaException.LimitExceeded if the block exceeds the byte limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public byte[] readBlock(long position, long length) {
+    public byte[] readBlock(long position, long length) throws IOException, InterruptedException {
         if (length < 0 || position < 0) {
             throw new MediaException.Malformed("invalid TIFF data block at " + position + " of " + length + " bytes");
         }

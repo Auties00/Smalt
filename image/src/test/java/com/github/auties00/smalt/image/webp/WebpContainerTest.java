@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -149,7 +150,7 @@ class WebpContainerTest {
         @ParameterizedTest(name = "alpha={0}")
         @ValueSource(booleans = {true, false})
         @DisplayName("converts a simple lossless file to VP8X with the alpha flag from the bitstream")
-        void lossless(boolean alpha) {
+        void lossless(boolean alpha) throws IOException, InterruptedException {
             var file = losslessStill(alpha);
             var exif = exifWithOrientation(6);
             var tagged = WebpContainer.withExif(file, exif);
@@ -182,7 +183,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("keeps ICC and XMP in specification order and replaces an existing EXIF chunk")
-        void extended() {
+        void extended() throws IOException, InterruptedException {
             var file = losslessStill(true);
             var source = WebpTestSupport.scratch("container-ext-src.webp", file);
             var icc = WebpTestSupport.scratch("container.icc", "fake icc profile".getBytes(StandardCharsets.US_ASCII));
@@ -224,7 +225,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("places EXIF after the frames of an animation and keeps it animated")
-        void animated() {
+        void animated() throws IOException, InterruptedException {
             var file = animation();
             var tagged = WebpContainer.withExif(file, exifWithOrientation(1));
             WebpStructure.validate(tagged);
@@ -259,7 +260,7 @@ class WebpContainerTest {
 
         @Test
         @DisplayName("feeds the EXIF orientation to probe and decode")
-        void orientation() {
+        void orientation() throws IOException, InterruptedException {
             var tagged = WebpContainer.withExif(losslessStill(false), exifWithOrientation(6));
             var info = WebpDecoder.probe(MediaSource.of(tagged));
             assertEquals(Orientation.ROTATE_90, info.orientation());

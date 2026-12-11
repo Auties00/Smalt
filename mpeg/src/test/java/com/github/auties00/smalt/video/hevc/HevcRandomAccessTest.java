@@ -48,7 +48,7 @@ class HevcRandomAccessTest {
     @ParameterizedTest(name = "{0}, {1} threads")
     @MethodSource("fullDecodes")
     @DisplayName("decodes every vector from its start exactly as the HM reference decoder")
-    void fullDecode(Vector vector, int threads) {
+    void fullDecode(Vector vector, int threads) throws Exception {
         var options = VERIFY.toBuilder().threads(threads).build();
         var frames = HevcRandomVectors.decode(options, vector.accessUnits());
         assertEquals(vector.frameMd5s(), HevcRandomVectors.md5s(frames));
@@ -63,7 +63,7 @@ class HevcRandomAccessTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("recoveryVectors")
     @DisplayName("flags the IDR picture and the I pictures carrying recovery points as keyframes")
-    void keyframes(Vector vector) {
+    void keyframes(Vector vector) throws Exception {
         var units = vector.accessUnits();
         var frames = HevcRandomVectors.decode(VERIFY, units);
         var expected = new boolean[frames.size()];
@@ -80,7 +80,7 @@ class HevcRandomAccessTest {
     @ParameterizedTest(name = "{0}, cut at access unit {1}")
     @MethodSource("cuts")
     @DisplayName("starts a cut stream at the first recovery point at or after the cut")
-    void startsAtRecoveryPoint(Vector vector, int cut) {
+    void startsAtRecoveryPoint(Vector vector, int cut) throws Exception {
         var units = vector.accessUnits();
         var recovery = nextRecovery(units, cut);
         var frames = HevcRandomVectors.decode(VERIFY, cutAt(units, cut, null));
@@ -92,7 +92,7 @@ class HevcRandomAccessTest {
     @ParameterizedTest(name = "{0}, cut at access unit {1}")
     @MethodSource("cuts")
     @DisplayName("starts at a non-intra picture whose recovery point message reaches the next intra picture")
-    void gradualRecovery(Vector vector, int cut) {
+    void gradualRecovery(Vector vector, int cut) throws Exception {
         var units = vector.accessUnits();
         var recovery = nextRecovery(units, cut);
         var pocs = vector.decodingPocs();
@@ -118,7 +118,7 @@ class HevcRandomAccessTest {
 
     @Test
     @DisplayName("ends the recovery at the next IDR picture, whose sequence is output whole")
-    void recoveryEndsAtIdr() {
+    void recoveryEndsAtIdr() throws Exception {
         var vector = HevcRandomVectors.named("rp-ld");
         var units = vector.accessUnits();
         var cut = 3;
@@ -134,7 +134,7 @@ class HevcRandomAccessTest {
 
     @Test
     @DisplayName("outputs nothing when the recovery point lies past the end of the stream")
-    void recoveryPointPastTheEnd() {
+    void recoveryPointPastTheEnd() throws Exception {
         var units = HevcRandomVectors.named("rp-ld").accessUnits();
         // the later I pictures carrying recovery points do not restart a recovery in progress
         // 127 is the largest recovery_poc_cnt a stream with MaxPicOrderCntLsb 256 may send
@@ -155,7 +155,7 @@ class HevcRandomAccessTest {
 
         @Test
         @DisplayName("skips the hashes of every picture of the sequence when no exact match is promised")
-        void approximate() {
+        void approximate() throws Exception {
             var vector = HevcRandomVectors.named("rp-ld");
             var frames = HevcRandomVectors.decode(VERIFY, corruptLastHash(false));
             var recovery = nextRecovery(vector.accessUnits(), 3);
@@ -216,7 +216,7 @@ class HevcRandomAccessTest {
         @ParameterizedTest(name = "payload {0}")
         @ValueSource(strings = {"", "01", "00000000", "0000000000000000"})
         @DisplayName("treats a truncated or invalid message as absent and starts at the next recovery point")
-        void malformed(String payloadHex) {
+        void malformed(String payloadHex) throws Exception {
             var vector = HevcRandomVectors.named("rp-ld");
             var units = vector.accessUnits();
             var cut = 3;
@@ -230,7 +230,7 @@ class HevcRandomAccessTest {
         @ParameterizedTest(name = "recovery_poc_cnt {0}")
         @ValueSource(ints = {128, -129, 1000, -32768})
         @DisplayName("treats a message whose recovery_poc_cnt exceeds half of MaxPicOrderCntLsb as absent")
-        void outOfRange(int count) {
+        void outOfRange(int count) throws Exception {
             var vector = HevcRandomVectors.named("rp-ld");
             var units = vector.accessUnits();
             var cut = 3;
@@ -243,7 +243,7 @@ class HevcRandomAccessTest {
 
         @Test
         @DisplayName("does not restart decoding at a recovery point once decoding started")
-        void midStream() {
+        void midStream() throws Exception {
             var vector = HevcRandomVectors.named("rp-ra");
             var units = new ArrayList<>(vector.accessUnits());
             var withMessage = new ArrayList<>(units.get(5));

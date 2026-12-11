@@ -120,7 +120,8 @@ class GenericEncoderOptionsTest {
         }
     }
 
-    private static Encoded encode(Codec codec, VideoEncoderOptions options, List<? extends Picture> pictures) {
+    private static Encoded encode(Codec codec, VideoEncoderOptions options, List<? extends Picture> pictures)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = VideoEncoders.create(codec, options)) {
             // one frame period in the encoder's time base
@@ -137,11 +138,13 @@ class GenericEncoderOptionsTest {
     }
 
     /** Writes a stream to a Matroska file. */
-    private static Path write(String name, Encoded stream) throws IOException {
+    private static Path write(String name, Encoded stream) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var file = Scratch.directory("mpeg-generic-options").resolve(name + ".mkv");
@@ -200,7 +203,7 @@ class GenericEncoderOptionsTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("chromaCases")
     @DisplayName("a stream codes the requested chroma format in the least capable profile, close to the source")
-    void chromaFormat(Codec codec, ChromaFormat chroma, String profile) throws IOException {
+    void chromaFormat(Codec codec, ChromaFormat chroma, String profile) throws Exception {
         // monochrome is coded from 4:2:0 pictures, whose chroma the encoder drops
         var input = chroma == ChromaFormat.MONOCHROME ? ChromaFormat.YUV420 : chroma;
         var raw = sourceRaw(pixelFormat(input));
@@ -228,7 +231,7 @@ class GenericEncoderOptionsTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"H264", "HEVC"})
     @DisplayName("a higher quality codes finer and larger, whatever the bitrate")
-    void quality(Codec codec) throws IOException {
+    void quality(Codec codec) throws Exception {
         var format = pixelFormat(ChromaFormat.YUV420);
         var expected = sourceRaw(format);
         var pictures = pictures(expected, ChromaFormat.YUV420);
@@ -272,7 +275,7 @@ class GenericEncoderOptionsTest {
             "HEVC, monochrome12, gray, Rext"
     })
     @DisplayName("a profile name codes that profile, which ffmpeg decodes")
-    void profile(Codec codec, String name, String pixelFormat, String ffprobeName) throws IOException {
+    void profile(Codec codec, String name, String pixelFormat, String ffprobeName) throws Exception {
         var raw = sourceRaw(pixelFormat(ChromaFormat.YUV420));
         var options = options().profile(name);
         if (pixelFormat.equals("gray")) {

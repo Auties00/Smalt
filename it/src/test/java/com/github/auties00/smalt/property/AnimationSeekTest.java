@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.image.AnimationSeeks;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -26,7 +27,7 @@ class AnimationSeekTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = ImageFormat.class, names = {"AVIF", "HEIC", "GIF", "PNG", "WEBP"})
     @DisplayName("returns after a seek the frame and the frames a linear read returns from the target on")
-    void seek(ImageFormat format) {
+    void seek(ImageFormat format) throws Exception {
         assertTrue(Images.isAnimationEncodable(format), format + " animations are written");
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(format, 64, 48, sink)) {

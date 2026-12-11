@@ -5,6 +5,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -140,9 +141,11 @@ final class TopLevelScan {
      * @param stopEarly whether to stop once the order of {@code moov} and the first {@code mdat} is
      * known
      * @return the scan
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source does not start with a box header
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static TopLevelScan scan(MediaSource source, boolean stopEarly) {
+    static TopLevelScan scan(MediaSource source, boolean stopEarly) throws IOException, InterruptedException {
         return scan(source, stopEarly, 0);
     }
 
@@ -157,9 +160,12 @@ final class TopLevelScan {
      * {@value #PAYLOAD_OVERHEAD} bytes per payload, or {@code 0} to prefetch none; at most
      * {@code Integer.MAX_VALUE - 16}
      * @return the scan
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source does not start with a box header
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static TopLevelScan scan(MediaSource source, boolean stopEarly, long budget) {
+    static TopLevelScan scan(MediaSource source, boolean stopEarly, long budget) throws IOException,
+            InterruptedException {
         var scan = new TopLevelScan();
         scan.budget = budget > 0 ? budget : -1;
         var size = source.size();
@@ -284,7 +290,7 @@ final class TopLevelScan {
      * @return the payload, or {@code null} when it was not prefetched
      */
     private byte[] prefetch(MediaSource source, long size, long position, int headerSize, long boxSize, byte[] header,
-                            int read) {
+                            int read) throws IOException, InterruptedException {
         var length = boxSize - headerSize;
         if (budget < 0 || length + PAYLOAD_OVERHEAD > budget || (size >= 0 && position + boxSize > size)) {
             return null;
@@ -322,7 +328,7 @@ final class TopLevelScan {
      * @return the header size, the box size and the box type, or {@code null} when the input ends
      * before a whole header or the header is damaged
      */
-    static long[] readHeader(MediaSource source, long position, long size) {
+    static long[] readHeader(MediaSource source, long position, long size) throws IOException, InterruptedException {
         if (size >= 0 && size - position < 8) {
             return null;
         }

@@ -73,7 +73,7 @@ class H264EncoderApiAdditionsTest {
 
     @Test
     @DisplayName("H264Encoder(width, height) encodes as H264Encoder(width, height, defaults())")
-    void defaultConstructor() {
+    void defaultConstructor() throws Exception {
         try (var plain = new H264Encoder(32, 32);
              var explicit = new H264Encoder(32, 32, H264EncoderOptions.defaults())) {
             assertEquals(H264EncoderOptions.defaults(), plain.options());
@@ -96,7 +96,7 @@ class H264EncoderApiAdditionsTest {
 
     @Test
     @DisplayName("a 4:4:0 picture codes as its 4:2:0 reduction by ImageOps")
-    void yuv440Input() {
+    void yuv440Input() throws Exception {
         try (var direct = new H264Encoder(34, 30); var reduced = new H264Encoder(34, 30)) {
             var first = new ArrayList<Packet>();
             var second = new ArrayList<Packet>();

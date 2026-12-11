@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.aac.internal.SamplingTables;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacTestStream.Frame;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacTestStream.Plan;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -116,7 +117,7 @@ class TimeWarpedLpdTransitionTest {
     @CsvSource({"1024, 1", "1024, 3", "1024, 4", "1024, 6", "1024, 8", "1024, 9", "1024, 14",
             "768, 1", "768, 3", "768, 4", "768, 6", "768, 8", "768, 9", "768, 14"})
     @DisplayName("concealing lost frames of either coder lags the concealment of the plain filterbank by half a frame")
-    void concealmentLagsPlainConcealment(int length, int lost) {
+    void concealmentLagsPlainConcealment(int length, int lost) throws Exception {
         var plain = decodeLosing(plan(length, false, false, false, 5), lost);
         var warped = decodeLosing(plan(length, true, false, false, 5), lost);
         for (var v : warped) {
@@ -129,7 +130,7 @@ class TimeWarpedLpdTransitionTest {
     @CsvSource({"1024, 1, 1", "1024, 4, 1", "1024, 4, 2", "1024, 12, 1", "768, 1, 1", "768, 4, 1", "768, 4, 2",
             "768, 12, 1"})
     @DisplayName("decoding resumes after concealed frames, across the coders, half a frame after the plain filterbank")
-    void recoveryLagsPlainRecovery(int length, int lost, int count) {
+    void recoveryLagsPlainRecovery(int length, int lost, int count) throws Exception {
         var plain = decodeResuming(new Plan(length, false, false, false, 6, FRAMES, null, true), lost, count);
         var warped = decodeResuming(new Plan(length, true, false, false, 6, FRAMES, null, true), lost, count);
         assertScaledLags(length, plain, warped);
@@ -138,14 +139,14 @@ class TimeWarpedLpdTransitionTest {
     /**
      * Decodes a plan through the USAC decoder, concealing {@code count} frames from the frame {@code lost} on.
      */
-    private static float[] decodeResuming(Plan plan, int lost, int count) {
+    private static float[] decodeResuming(Plan plan, int lost, int count) throws Exception {
         var length = plan.frameLength();
         var decoder = new UsacDecoder(UsacConfig.parseAudioSpecificConfig(UsacTestStream.audioSpecificConfig(plan)),
                 MediaLimits.defaults());
         var units = UsacTestStream.accessUnits(plan);
         var decoded = new float[units.size() * length];
         var position = new int[1];
-        Consumer<AudioBuffer> sink = buffer -> {
+        Throwing.Consumer<AudioBuffer> sink = buffer -> {
             System.arraycopy(buffer.plane(0), 0, decoded, position[0], buffer.frames());
             position[0] += buffer.frames();
         };
@@ -163,13 +164,13 @@ class TimeWarpedLpdTransitionTest {
     /**
      * Decodes the frames of a plan before {@code lost} through the USAC decoder and conceals the frames that follow.
      */
-    private static float[] decodeLosing(Plan plan, int lost) {
+    private static float[] decodeLosing(Plan plan, int lost) throws Exception {
         var length = plan.frameLength();
         var decoder = new UsacDecoder(UsacConfig.parseAudioSpecificConfig(UsacTestStream.audioSpecificConfig(plan)),
                 MediaLimits.defaults());
         var decoded = new float[(lost + CONCEALED_FRAMES) * length];
         var position = new int[1];
-        Consumer<AudioBuffer> sink = buffer -> {
+        Throwing.Consumer<AudioBuffer> sink = buffer -> {
             System.arraycopy(buffer.plane(0), 0, decoded, position[0], buffer.frames());
             position[0] += buffer.frames();
         };

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ class Mp4DemuxerTest {
         return Mp4Fixtures.demuxCases();
     }
 
-    static ContainerProbe.Demuxed demux(Path file) {
+    static ContainerProbe.Demuxed demux(Path file) throws Exception {
         return ContainerProbe.demux(file, source -> new Mp4Demuxer(source));
     }
 
@@ -62,7 +63,7 @@ class Mp4DemuxerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("matches ffprobe packet by packet")
-    void matchesFfprobe(Mp4Fixtures.Case fixture) {
+    void matchesFfprobe(Mp4Fixtures.Case fixture) throws Exception {
         var file = fixture.file().get();
         var probe = ContainerProbe.probe(file);
         var ours = demux(file);
@@ -104,7 +105,7 @@ class Mp4DemuxerTest {
         @ParameterizedTest(name = "{0} -> {1}")
         @CsvSource({"90, ROTATE_270", "180, ROTATE_180", "270, ROTATE_90"})
         @DisplayName("maps ffmpeg's counter-clockwise display rotation to the clockwise orientation")
-        void rotation(int ffmpegDegrees, Orientation expected) {
+        void rotation(int ffmpegDegrees, Orientation expected) throws Exception {
             var file = Mp4Fixtures.copy(Mp4Fixtures.h264Aac(false, List.of(), "mp4"), "mp4",
                     List.of("-display_rotation", Integer.toString(ffmpegDegrees)), List.of());
             var video = (VideoTrack) demux(file).tracks().getFirst();
@@ -115,7 +116,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reports a mirrored orientation for hflip")
-        void mirror() {
+        void mirror() throws Exception {
             var file = Mp4Fixtures.copy(Mp4Fixtures.h264Aac(false, List.of(), "mp4"), "mp4", List.of("-display_hflip"), List.of());
             assertEquals(Orientation.FLIP_HORIZONTAL, ((VideoTrack) demux(file).tracks().getFirst()).orientation());
             var rotated = Mp4Fixtures.copy(Mp4Fixtures.h264Aac(false, List.of(), "mp4"), "mp4",
@@ -125,7 +126,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reports the declared frame rate, time base, language and handler")
-        void parameters() {
+        void parameters() throws Exception {
             var tracks = demux(Mp4Fixtures.multiTrack()).tracks();
             assertEquals(4, tracks.size());
             var video = assertInstanceOf(VideoTrack.class, tracks.get(0));
@@ -142,7 +143,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("converts the audio edit list into skipSamples and keeps video presentation at zero")
-        void editList() {
+        void editList() throws Exception {
             var file = Mp4Fixtures.copy(Mp4Fixtures.h264Aac(true, List.of(), "mp4"), "mp4", List.of("-ss", "0.7"), List.of());
             var ours = demux(file);
             var video = ours.tracks().get(0);
@@ -156,7 +157,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reads iTunes and keyed metadata")
-        void metadata() {
+        void metadata() throws Exception {
             var tags = demux(Mp4Fixtures.copy(Mp4Fixtures.h264Aac(false, List.of(), "mp4"), "mp4", List.of(),
                     List.of("-metadata", "title=Title è", "-metadata", "artist=Someone", "-metadata", "comment=hi"))).metadata();
             assertEquals("Title è", tags.get("title"));
@@ -171,7 +172,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reports the presentation duration and fast start")
-        void durationAndFastStart() {
+        void durationAndFastStart() throws IOException, InterruptedException {
             var plain = Mp4Fixtures.h264Aac(true, List.of(), "mp4");
             var faststart = Mp4Fixtures.h264Aac(true, List.of("-movflags", "+faststart"), "mp4");
             try (var source = MediaSource.of(plain); var demuxer = new Mp4Demuxer(source)) {
@@ -185,7 +186,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("interleaves packets in file order")
-        void fileOrder() {
+        void fileOrder() throws Exception {
             var ours = demux(Mp4Fixtures.h264Aac(true, List.of(), "mp4"));
             var kinds = ours.order().stream().map(packet -> ours.tracks().stream()
                     .filter(track -> track.id() == packet.trackId()).findFirst().orElseThrow().kind()).toList();
@@ -203,7 +204,7 @@ class Mp4DemuxerTest {
     @Nested
     @DisplayName("read pattern")
     class ReadPattern {
-        static List<String> packets(Mp4Demuxer demuxer) {
+        static List<String> packets(Mp4Demuxer demuxer) throws IOException, InterruptedException {
             var result = new java.util.ArrayList<String>();
             com.github.auties00.smalt.track.Packet packet;
             while ((packet = demuxer.read()) != null) {
@@ -224,7 +225,7 @@ class Mp4DemuxerTest {
          * Opens and demuxes through a counting source, returning the backward reads at open and in
          * total; {@code slack} bounds the bytes read more than once.
          */
-        static long[] backwardReads(byte[] data, int chunk, long slack) {
+        static long[] backwardReads(byte[] data, int chunk, long slack) throws IOException, InterruptedException {
             var source = new CountingSource(data, chunk);
             try (var counted = new Mp4Demuxer(source);
                  var memory = new Mp4Demuxer(MediaSource.of(data))) {
@@ -239,7 +240,7 @@ class Mp4DemuxerTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.container.mp4.Mp4DemuxerTest#cases")
         @DisplayName("demuxes a source that is not in memory like an in-memory one, reading it forwards")
-        void forwards(Mp4Fixtures.Case fixture) throws java.io.IOException {
+        void forwards(Mp4Fixtures.Case fixture) throws java.io.IOException, InterruptedException {
             var data = java.nio.file.Files.readAllBytes(fixture.file().get());
             // an MPEG audio track has its first frame header read to tell Layer III from Layer II, and
             // the read-ahead window of a fragmented file reads the small moof boxes between its mdat boxes
@@ -254,7 +255,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reads a trailing moov forwards and goes back only once, to the media data")
-        void trailingMoov() {
+        void trailingMoov() throws IOException, InterruptedException {
             var sizes = new int[40];
             for (var index = 0; index < sizes.length; index++) {
                 sizes[index] = index % 3 == 2 ? 150_000 + index * 37 : 3_000 + index;
@@ -280,7 +281,7 @@ class Mp4DemuxerTest {
                 "fate-mov-mov-t35-cdsc-track.mp4", "fate-mov-fcp_export8-236.mov"})
         @DisplayName("match ffprobe packet by packet: overlapping fragments, GPMF, a non-key first sample, ambient "
                 + "viewing environment, a T.35 metadata track, Final Cut DV")
-        void matchesFfprobe(String name) {
+        void matchesFfprobe(String name) throws Exception {
             com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe(name,
                     source -> new Mp4Demuxer(source));
         }
@@ -289,7 +290,7 @@ class Mp4DemuxerTest {
         @org.junit.jupiter.params.provider.ValueSource(strings = {"fate-mov-displaymatrix.mov",
                 "fate-mov-white_zombie_scrunch-part.mov"})
         @DisplayName("read a cut file up to the cut")
-        void cut(String name) {
+        void cut(String name) throws Exception {
             com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe(name,
                     source -> new Mp4Demuxer(source),
                     com.github.auties00.smalt.container.ThirdPartyDemux.Options.DEFAULT.cutShort());
@@ -297,7 +298,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("reads the rotation of a display matrix as ffprobe does")
-        void displayMatrix() {
+        void displayMatrix() throws IOException, InterruptedException {
             var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-mov-displaymatrix.mov");
             var probe = ContainerProbe.probe(file);
             // ffprobe's rotation is counter-clockwise, the orientation clockwise
@@ -311,7 +312,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("rejects only as malformed the samples a 32-bit offset overflow puts past the end")
-        void faststartOverflow() {
+        void faststartOverflow() throws IOException, InterruptedException {
             // the co64 offset 0x100000016 lies past the 1301-byte file: ffmpeg reports a partial file
             var file = com.github.auties00.smalt.testkit.Conformance.vector("fate-mov-faststart-4gb-overflow.mov");
             try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
@@ -327,7 +328,7 @@ class Mp4DemuxerTest {
 
         @Test
         @DisplayName("gives each sample of a recording's moov and fragment one contiguous presentation")
-        void fragmentedRecording() {
+        void fragmentedRecording() throws Exception {
             // the moov's samples have negative composition offsets, which both readers shift by 48 ticks (the cslg
             // shift) so that no frame precedes zero; ffmpeg does not shift the fragment, which leaves a 48-tick gap
             // in its presentation where ours continues from the moov's last frame
@@ -364,7 +365,7 @@ class Mp4DemuxerTest {
                 "gpmf-hero6-ble.mp4", "gpmf-hero6.mp4", "gpmf-hero6a.mp4", "gpmf-hero7.mp4", "gpmf-hero8.mp4",
                 "gpmf-karma.mp4", "gpmf-max-360mode.mp4", "gpmf-max-heromode.mp4"})
         @DisplayName("read a camera file, its GPMF and timecode tracks included, as ffprobe does")
-        void matchesFfprobe(String name) {
+        void matchesFfprobe(String name) throws Exception {
             var ours = com.github.auties00.smalt.container.ThirdPartyDemux.assertMatchesFfprobe(name,
                     source -> new Mp4Demuxer(source));
             assertTrue(ours.tracks().stream().anyMatch(track -> track.kind() == TrackKind.DATA),

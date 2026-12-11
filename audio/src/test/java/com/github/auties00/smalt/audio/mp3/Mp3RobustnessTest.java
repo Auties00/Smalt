@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -39,7 +40,7 @@ class Mp3RobustnessTest {
         return seeds;
     }
 
-    private static void decodeAll(byte[] data) {
+    private static void decodeAll(byte[] data) throws Exception {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(data))) {
             // a mutated first header can make the demuxer report another MPEG audio layer, which the
             // factory refuses with a MediaException
@@ -63,7 +64,7 @@ class Mp3RobustnessTest {
 
     @Test
     @DisplayName("packets with corrupted payloads decode or fail with a MediaException")
-    void mutatedPackets() {
+    void mutatedPackets() throws IOException, InterruptedException {
         var outcomes = new TreeMap<String, Integer>();
         var random = new SplittableRandom(99);
         for (var seed : seeds()) {

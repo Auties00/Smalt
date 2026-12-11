@@ -30,7 +30,7 @@ class OpusPhaseInversionTest {
             "6,96000,20"
     })
     @DisplayName("decoding without phase inversion matches libopus with OPUS_SET_PHASE_INVERSION_DISABLED")
-    void matchesLibopusWithoutInversion(int channels, int bitrate, String duration) {
+    void matchesLibopusWithoutInversion(int channels, int bitrate, String duration) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var encoder = new ArrayList<>(List.of("-ac", Integer.toString(channels), "-c:a", "libopus",
                 "-application", "audio", "-b:a", Integer.toString(bitrate), "-frame_duration", duration));

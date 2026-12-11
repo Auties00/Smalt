@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.jpeg;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSink;
+import java.io.IOException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -100,7 +101,7 @@ class JpegEncoderOptionsTest {
 
     @Test
     @DisplayName("encode without options and encode to a sink write the bytes of the defaults")
-    void entryPoints() {
+    void entryPoints() throws IOException, InterruptedException {
         var picture = gradient();
         var expected = JpegEncoder.encode(picture, JpegEncoderOptions.defaults());
         assertArrayEquals(expected, JpegEncoder.encode(picture));

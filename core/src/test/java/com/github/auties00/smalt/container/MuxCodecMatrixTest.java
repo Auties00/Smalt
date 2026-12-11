@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -17,6 +18,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.RawPixelFormat;
 import com.github.auties00.smalt.video.RawVideoFormat;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,7 +51,7 @@ class MuxCodecMatrixTest {
     /**
      * A muxer target: its name, file extension and factory.
      */
-    record Target(String name, String extension, Function<MediaSink, Muxer> factory) {
+    record Target(String name, String extension, Throwing.Function<MediaSink, Muxer> factory) {
         @Override
         public String toString() {
             return name;
@@ -160,7 +162,7 @@ class MuxCodecMatrixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("remuxes the stream so that Smalt reads the same packets and ffmpeg decodes the same output")
-    void remux(Case fixture) {
+    void remux(Case fixture) throws Exception {
         var input = fixture.input().get();
         var source = MuxSupport.demux(Fixtures.read(input));
         var track = source.tracks().stream().filter(candidate -> candidate.codec() == fixture.codec()).findFirst()
@@ -355,7 +357,7 @@ class MuxCodecMatrixTest {
 
         @Test
         @DisplayName("a layout padded beyond what any identifier names is refused, not stored misread")
-        void unstorableLayout() {
+        void unstorableLayout() throws Exception {
             var padded = track(RawVideoFormat.of(RawPixelFormat.YUV420P).withRowAlignment(64), 10);
             for (var target : List.of(MATROSKA, QUICKTIME)) {
                 try (var muxer = target.factory().apply(MediaSink.memory())) {
@@ -366,7 +368,7 @@ class MuxCodecMatrixTest {
 
         @Test
         @DisplayName("Matroska stores a bitmap layout no FourCC names as V_MS/VFW/FOURCC with its BITMAPINFOHEADER")
-        void bitmapInMatroska() {
+        void bitmapInMatroska() throws Exception {
             var format = RawVideoFormat.of(RawPixelFormat.BGR24).withRowAlignment(4).withBottomUp(true);
             var track = track(format, 5);
             var frame = new byte[(int) format.frameSize(5, 4)];
@@ -384,7 +386,7 @@ class MuxCodecMatrixTest {
 
         @Test
         @DisplayName("QuickTime stores a palette other than the Macintosh default as the color table of a raw entry")
-        void colorTable() {
+        void colorTable() throws Exception {
             var palette = new int[]{0xFF102030, 0xFF405060, 0xFFFFFFFF, 0xFF000000};
             var format = RawVideoFormat.of(RawPixelFormat.PAL2).withPalette(palette).withRowAlignment(2);
             var track = track(format, 8);

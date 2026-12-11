@@ -14,6 +14,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Objects;
 
@@ -120,12 +121,13 @@ public final class SubtitleReader implements AutoCloseable {
      * file with a subtitle or caption track
      * @return the reader, which the caller closes
      * @throws NullPointerException       if {@code source} is {@code null}
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no text
      *                                    subtitle track
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static SubtitleReader open(MediaSource source) throws MediaException {
+    public static SubtitleReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
         return open(source, SubtitleReaderOptions.defaults());
     }
 
@@ -136,12 +138,14 @@ public final class SubtitleReader implements AutoCloseable {
      * @param options the track to read, the markup to convert to, the text encoding and the limits
      * @return the reader, which the caller closes
      * @throws NullPointerException       if an argument is {@code null}
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      *                                    selected text subtitle track
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static SubtitleReader open(MediaSource source, SubtitleReaderOptions options) throws MediaException {
+    public static SubtitleReader open(MediaSource source, SubtitleReaderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxerOptions = DemuxerOptions.builder().limits(options.limits())
@@ -243,10 +247,11 @@ public final class SubtitleReader implements AutoCloseable {
      * Returns the next cue.
      *
      * @return the cue, or {@code null} after the last one
+     * @throws IOException        if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
-     * @throws MediaException.Io        if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public SubtitleCue read() throws MediaException {
+    public SubtitleCue read() throws IOException, MediaException, InterruptedException {
         while (ready.isEmpty() && !ended) {
             var packet = demuxer.read();
             if (packet == null) {
@@ -298,11 +303,12 @@ public final class SubtitleReader implements AutoCloseable {
      *
      * @param micros the target time in microseconds
      * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Unsupported if seeking to this target needs data the container can no longer read
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         demuxer.seek(micros);
         restart();
     }

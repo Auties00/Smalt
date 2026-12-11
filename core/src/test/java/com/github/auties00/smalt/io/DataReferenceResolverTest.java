@@ -35,7 +35,7 @@ class DataReferenceResolverTest {
         return media;
     }
 
-    private static byte[] read(Optional<MediaSource> resolved) {
+    private static byte[] read(Optional<MediaSource> resolved) throws IOException, InterruptedException {
         try (var source = resolved.orElseThrow()) {
             var bytes = new byte[(int) source.size()];
             source.readFully(0, bytes, 0, bytes.length);
@@ -49,7 +49,7 @@ class DataReferenceResolverTest {
 
     @Test
     @DisplayName("opens relative URLs, escapes decoded, and file URLs inside the directory")
-    void urls() throws IOException {
+    void urls() throws IOException, InterruptedException {
         var media = media();
         var resolver = DataReferenceResolver.directory(media);
         assertArrayEquals(new byte[]{1, 2, 3}, read(resolver.resolve(url("a.dat"))));
@@ -66,14 +66,14 @@ class DataReferenceResolverTest {
     @ValueSource(strings = {"../outside.dat", "sub/../../outside.dat", "missing.dat", "sub", "", "/etc/passwd",
             "http://example.com/a.dat", "data:text/plain,abc", "%2e%2e/outside.dat"})
     @DisplayName("resolves nothing outside the directory, missing, or of another scheme")
-    void refused(String location) throws IOException {
+    void refused(String location) throws IOException, InterruptedException {
         var resolver = DataReferenceResolver.directory(media());
         assertEquals(Optional.empty(), resolver.resolve(url(location)));
     }
 
     @Test
     @DisplayName("refuses a file URL outside the directory and an empty URN")
-    void refusedOther() throws IOException {
+    void refusedOther() throws IOException, InterruptedException {
         var resolver = DataReferenceResolver.directory(media());
         assertEquals(Optional.empty(), resolver.resolve(url(work.resolve("outside.dat").toUri().toString())));
         assertEquals(Optional.empty(), resolver.resolve(new DataReference(DataReference.Kind.URN, "", "urn:x")));
@@ -81,7 +81,7 @@ class DataReferenceResolverTest {
 
     @Test
     @DisplayName("opens an alias by its file name in the directory, wherever it pointed")
-    void aliases() throws IOException {
+    void aliases() throws IOException, InterruptedException {
         var resolver = DataReferenceResolver.directory(media());
         var alias = new DataReference(DataReference.Kind.ALIAS, "/Volumes/Disk/Movies/a.dat", "a.dat");
         assertArrayEquals(new byte[]{1, 2, 3}, read(resolver.resolve(alias)));
@@ -94,7 +94,7 @@ class DataReferenceResolverTest {
 
     @Test
     @DisplayName("does not follow a symbolic link out of the directory")
-    void symbolicLink() throws IOException {
+    void symbolicLink() throws IOException, InterruptedException {
         var media = media();
         try {
             Files.createSymbolicLink(media.resolve("link.dat"), work.resolve("outside.dat"));
@@ -106,7 +106,7 @@ class DataReferenceResolverTest {
 
     @Test
     @DisplayName("names the file of each kind of reference, and none() resolves nothing")
-    void fileNames() {
+    void fileNames() throws IOException, InterruptedException {
         assertEquals("a b.mov", url("../media/a%20b.mov?x#y").fileName());
         assertEquals("", url("media/").fileName());
         assertEquals("x.mov", new DataReference(DataReference.Kind.URN, "dir/x.mov", "urn:x").fileName());

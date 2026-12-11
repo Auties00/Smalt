@@ -17,6 +17,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.spi.ImageCodecProvider;
 
+import java.io.IOException;
 import java.util.Optional;
 
 /**
@@ -39,12 +40,13 @@ public final class TiffCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MediaSource source) {
+    public ImageInfo probe(MediaSource source) throws IOException, InterruptedException {
         return TiffDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) {
+    public DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return TiffDecoder.decode(source, options);
     }
 
@@ -54,7 +56,8 @@ public final class TiffCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) {
+    public Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
+            InterruptedException {
         return Optional.of(TiffDecoder.openPages(source, options));
     }
 
@@ -64,7 +67,8 @@ public final class TiffCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink) {
+    public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
+            throws IOException, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         TiffEncoder.encode(prepared.picture(), EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared),
                 sink);

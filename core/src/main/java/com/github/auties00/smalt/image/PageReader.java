@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -34,11 +35,12 @@ public interface PageReader extends AutoCloseable {
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the summary; its {@link ImageInfo#frameCount()} is the page count of the file
      * @throws IndexOutOfBoundsException  if {@code index} is out of range
+     * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the page headers are corrupt
      * @throws MediaException.Unsupported if the page uses a feature the decoder lacks
-     * @throws MediaException.Io          if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    ImageInfo probe(int index) throws MediaException;
+    ImageInfo probe(int index) throws IOException, MediaException, InterruptedException;
 
     /**
      * Decodes a page.
@@ -46,12 +48,13 @@ public interface PageReader extends AutoCloseable {
      * @param index the page index, from zero to {@link #pageCount()} minus one
      * @return the decoded page, in its format's native picture representation
      * @throws IndexOutOfBoundsException    if {@code index} is out of range
+     * @throws IOException            if reading the source fails
      * @throws MediaException.Malformed     if the page is corrupt
      * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page exceeds the limits
-     * @throws MediaException.Io            if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    DecodedImage read(int index) throws MediaException;
+    DecodedImage read(int index) throws IOException, MediaException, InterruptedException;
 
     /**
      * Returns the groups of related pages the file declares, such as the left and right views of a stereo pair.

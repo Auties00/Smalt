@@ -143,7 +143,8 @@ class JpegGainMapXmpTest {
     }
 
     /** Checks the Ultra HDR structure of a file and returns its two images. */
-    static List<JpegContainer.Image> assertStructure(byte[] file, GainMap gainMap) {
+    static List<JpegContainer.Image> assertStructure(byte[] file, GainMap gainMap) throws IOException,
+            InterruptedException {
         var headers = JpegContainer.headers(file, 0, file.length);
         var xmp = JpegContainer.xmp(file, headers, MediaLimits.DEFAULT);
         assertNotNull(xmp);
@@ -177,7 +178,7 @@ class JpegGainMapXmpTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("keeps the caller's properties next to the container directory and the hdrgm metadata")
-        void merged(boolean multichannel) {
+        void merged(boolean multichannel) throws IOException, InterruptedException {
             var base = JpegGainMapTest.sdr(64, 48);
             var gainMap = gainMap(base, multichannel);
             var file = JpegEncoder.encode(base, gainMap, primaryOptions(primaryXmp()), gainMapOptions(gainMapXmp()));
@@ -231,7 +232,7 @@ class JpegGainMapXmpTest {
         @ParameterizedTest(name = "base color space {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("renames the Ultra HDR prefixes the caller binds to other namespaces")
-        void reservedPrefixes(boolean baseColorSpace) {
+        void reservedPrefixes(boolean baseColorSpace) throws IOException, InterruptedException {
             var base = JpegGainMapTest.sdr(32, 32);
             var computed = gainMap(base, false);
             var gainMap = baseColorSpace ? computed : new GainMap(new GainMapMetadata(0, 2,
@@ -277,7 +278,7 @@ class JpegGainMapXmpTest {
         @ParameterizedTest(name = "multichannel {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("moves large caller properties to Extended XMP, keeping the Ultra HDR ones in the main packet")
-        void extended(boolean multichannel) {
+        void extended(boolean multichannel) throws IOException, InterruptedException {
             var base = JpegGainMapTest.sdr(48, 40);
             var gainMap = gainMap(base, multichannel);
             var file = JpegEncoder.encode(base, gainMap, primaryOptions(largeXmp(150_000)),
@@ -307,7 +308,7 @@ class JpegGainMapXmpTest {
 
         @Test
         @DisplayName("writes the gain map packet alone when the gain map applies in the alternate color space")
-        void alternateColorSpace() {
+        void alternateColorSpace() throws IOException, InterruptedException {
             var base = JpegGainMapTest.sdr(32, 32);
             var alternate = ColorProfile.of(new ColorInfo(MatrixCoefficients.IDENTITY, ColorRange.FULL,
                     ColorPrimaries.BT2020, TransferCharacteristics.PQ));
@@ -383,7 +384,7 @@ class JpegGainMapXmpTest {
         @ParameterizedTest(name = "seed {0}")
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
         @DisplayName("round-trips random caller packets of any size")
-        void random(int seed) {
+        void random(int seed) throws IOException, InterruptedException {
             var random = new java.util.Random(seed);
             var base = JpegGainMapTest.sdr(24, 16);
             var gainMap = gainMap(base, seed % 2 == 0);
@@ -476,7 +477,7 @@ class JpegGainMapXmpTest {
         @ParameterizedTest(name = "large {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("libultrahdr renders the file as Smalt does")
-        void libultrahdr(boolean large) throws IOException {
+        void libultrahdr(boolean large) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.ULTRAHDR_APP);
             var base = JpegGainMapTest.sdr(97, 61);
             var gainMap = gainMap(base, large);

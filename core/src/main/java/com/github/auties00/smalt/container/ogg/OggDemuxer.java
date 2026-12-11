@@ -22,6 +22,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -369,12 +370,13 @@ public final class OggDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no logical stream is found or a header is invalid
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public OggDemuxer(MediaSource source) throws MediaException {
+    public OggDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -383,16 +385,18 @@ public final class OggDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if no logical stream is found or a header is invalid
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public OggDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public OggDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private OggDemuxer(MediaSource source, MediaLimits limits) {
+    private OggDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.limits = limits;
@@ -771,7 +775,7 @@ public final class OggDemuxer implements Demuxer {
      * @return an in-memory source over the file's bytes, or {@code source} itself when it is in
      *         memory, larger than {@value #MAX_BUFFERED_BYTES} bytes, or of unknown size
      */
-    private static MediaSource buffered(MediaSource source) {
+    private static MediaSource buffered(MediaSource source) throws IOException, InterruptedException {
         var size = source.size();
         if (size < 0 || size > MAX_BUFFERED_BYTES || SegmentBacked.isInMemory(source)) {
             return source;
@@ -806,7 +810,7 @@ public final class OggDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @return the scanner, whose links are every link of the file
      */
-    private static OggParser scan(MediaSource source, MediaLimits limits) {
+    private static OggParser scan(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         var scanner = new OggParser(source, limits, true);
         scanner.recordPages();
         while (scanner.pump()) {
@@ -828,7 +832,8 @@ public final class OggDemuxer implements Demuxer {
      * @param first the first link, as the demux parser read it
      * @return every link found, in file order
      */
-    private List<Span> discover(MediaSource source, long size, OggParser.Link first) {
+    private List<Span> discover(MediaSource source, long size, OggParser.Link first) throws IOException,
+            InterruptedException {
         var found = new ArrayList<Span>();
         var link = first;
         while (true) {
@@ -876,7 +881,8 @@ public final class OggDemuxer implements Demuxer {
      * @param serials the serial numbers of the link's streams
      * @return the offset of that page, or {@code -1} when every page up to {@code high} belongs to the link
      */
-    private static long boundary(MediaSource source, long low, long high, Set<Integer> serials) {
+    private static long boundary(MediaSource source, long low, long high, Set<Integer> serials) throws IOException,
+            InterruptedException {
         var foreign = -1L;
         while (high - low > BISECTION_STOP) {
             var middle = low + (high - low) / 2;
@@ -963,7 +969,7 @@ public final class OggDemuxer implements Demuxer {
      * @return the last granule positions found after the headers and the pages accepted on the
      *         way, or {@code null} when the file must be scanned
      */
-    private Tail settledTail(MediaSource source, long size) {
+    private Tail settledTail(MediaSource source, long size) throws IOException, InterruptedException {
         if (parser.link != 0) {
             return null;
         }
@@ -1011,7 +1017,7 @@ public final class OggDemuxer implements Demuxer {
      *         search fails
      */
     private static Tail tail(MediaSource source, long size, long floor, Set<Integer> serials, Set<Integer> wanted,
-                             boolean strict) {
+                             boolean strict) throws IOException, InterruptedException {
         var granules = new HashMap<Integer, Long>();
         var chunks = new ArrayList<OggPageReader>();
         var end = size;
@@ -1122,11 +1128,12 @@ public final class OggDemuxer implements Demuxer {
      * <p>A packet of a chained link that construction did not describe is preceded by the
      * description of the link's stream, which {@link #tracks()} and {@link #links()} then list.
      *
+     * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
-     * @throws MediaException.Io {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             while (true) {
                 if (filter != null) {
@@ -1161,7 +1168,7 @@ public final class OggDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the input
      */
-    private Packet nextPacket() {
+    private Packet nextPacket() throws IOException, InterruptedException {
         while (true) {
             var packet = parser.output.poll();
             if (packet != null) {
@@ -1229,11 +1236,13 @@ public final class OggDemuxer implements Demuxer {
      * before its first packet is read.
      *
      * @throws UnsupportedOperationException if no stream is timestamped
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the source reads its input once and the target precedes the end of the
      * packets read or a packet of a link with a Theora or VP8 stream was read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!hasTimestamps()) {
             throw new UnsupportedOperationException("this Ogg file cannot seek: no stream is timestamped");
         }
@@ -1361,7 +1370,7 @@ public final class OggDemuxer implements Demuxer {
      * @param span the link
      * @return the parser
      */
-    private OggParser parserAt(Span span) {
+    private OggParser parserAt(Span span) throws IOException, InterruptedException {
         var created = newParser(span);
         while (created.position() < span.link().dataStart && created.pump()) {
             // the link's header packets are consumed again, which resets every mapping
@@ -1397,7 +1406,8 @@ public final class OggDemuxer implements Demuxer {
      * @return {offset, granule position} of that page, or {offset of the link's first data page,
      *         {@code -1}} when every granule position is later
      */
-    private long[] locatePage(Span span, OggParser.Stream stream, long target) {
+    private long[] locatePage(Span span, OggParser.Stream stream, long target) throws IOException,
+            InterruptedException {
         var mapping = stream.mapping;
         var start = span.link().dataStart;
         var end = span.end();
@@ -1437,7 +1447,7 @@ public final class OggDemuxer implements Demuxer {
      * @param end the offset where the stream's link ends
      * @return {offset, granule position}, or {@code null} when there is none
      */
-    private long[] granulePage(int serial, long from, long limit, long end) {
+    private long[] granulePage(int serial, long from, long limit, long end) throws IOException, InterruptedException {
         var reader = new OggPageReader(input, from, Math.min(end, limit + OggPageReader.MAX_PAGE_SIZE));
         while (reader.next()) {
             if (reader.pageOffset >= limit) {

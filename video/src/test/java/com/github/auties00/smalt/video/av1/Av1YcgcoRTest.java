@@ -121,7 +121,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lossless")
     @DisplayName("the lossless vectors decode to their R'G'B' quantized once to 8 bits")
-    void losslessRgb(Vector vector) {
+    void losslessRgb(Vector vector) throws Exception {
         var frames = decode(vector.file(".ivf"), Av1DecoderOptions.defaults());
         assertEquals(vector.frames(), frames.size());
         var max = (1 << vector.rgbDepth()) - 1;
@@ -147,7 +147,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lossless")
     @DisplayName("libaom restores the transformed samples exactly in the high bit depth mode")
-    void losslessSamples(Vector vector) {
+    void losslessSamples(Vector vector) throws Exception {
         var options = Av1DecoderOptions.builder().highBitDepth(true).build();
         var f = new int[1];
         var half = 1 << (vector.depth() - 1);
@@ -180,7 +180,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("every frame equals ImageOps.toRgba of the high bit depth decode, with one or several threads")
-    void matchesImageOps(Vector vector) {
+    void matchesImageOps(Vector vector) throws Exception {
         var file = vector.file(".ivf");
         var expected = new ArrayList<byte[]>();
         forEachFrame(file, Av1DecoderOptions.builder().highBitDepth(true).build(),
@@ -198,7 +198,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lossy")
     @DisplayName("the lossy vectors stay close to their source")
-    void lossyQuality(Vector vector) {
+    void lossyQuality(Vector vector) throws Exception {
         var frames = decode(vector.file(".ivf"), Av1DecoderOptions.defaults());
         var max = (1 << vector.rgbDepth()) - 1;
         for (var f = 0; f < frames.size(); f++) {
@@ -217,7 +217,7 @@ class Av1YcgcoRTest {
 
     @Test
     @DisplayName("frames share one recycled RGBA picture")
-    void recycled() {
+    void recycled() throws Exception {
         var pictures = new ArrayList<Picture>();
         forEachFrame(VECTORS.getFirst().file(".ivf"), Av1DecoderOptions.defaults(), pictures::add);
         assertEquals(3, pictures.size());
@@ -229,7 +229,7 @@ class Av1YcgcoRTest {
 
     @Test
     @DisplayName("the track's color description decides the matrix")
-    void trackColor() {
+    void trackColor() throws Exception {
         var file = VECTORS.getFirst().file(".ivf");
         var bt709 = new ColorInfo(MatrixCoefficients.BT709, ColorRange.FULL, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);
@@ -249,7 +249,7 @@ class Av1YcgcoRTest {
 
     @Test
     @DisplayName("8-bit streams stay Y'CbCr in the YCgCo-R matrices")
-    void eightBitStaysYuv() {
+    void eightBitStaysYuv() throws Exception {
         var file = superres("superres-fixed-8bit.ivf");
         for (var matrix : List.of(MatrixCoefficients.YCGCO_RE, MatrixCoefficients.YCGCO_RO)) {
             var count = new int[1];
@@ -265,7 +265,7 @@ class Av1YcgcoRTest {
 
     @Test
     @DisplayName("damaged packets fail with a media exception or still give opaque RGBA")
-    void damagedPackets() {
+    void damagedPackets() throws Exception {
         var file = VECTORS.getFirst().file(".ivf");
         var random = new java.util.SplittableRandom(29);
         for (var round = 0; round < 64; round++) {
@@ -321,7 +321,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("naturalStreams")
     @DisplayName("high bit depth streams of natural content match ImageOps.toRgba in both matrices and ranges")
-    void naturalContent(String name) {
+    void naturalContent(String name) throws Exception {
         var file = superres(name);
         for (var matrix : List.of(MatrixCoefficients.YCGCO_RE, MatrixCoefficients.YCGCO_RO)) {
             for (var range : ColorRange.values()) {
@@ -346,7 +346,7 @@ class Av1YcgcoRTest {
 
     @Test
     @DisplayName("one decoder follows new sequences of other sizes, depths and layouts")
-    void sequenceChanges() {
+    void sequenceChanges() throws Exception {
         var files = List.of(VECTORS.getFirst().file(".ivf"), superres("superres-10bit.ivf"),
                 superres("superres-12bit.ivf"), VECTORS.get(6).file(".ivf"), superres("superres-422-10bit.ivf"),
                 VECTORS.getFirst().file(".ivf"));
@@ -371,7 +371,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("stills")
     @DisplayName("the AVIF decoder decodes the same payload to the same RGBA")
-    void avifDecoder(Vector vector) {
+    void avifDecoder(Vector vector) throws Exception {
         var still = AvifDecoder.decode(MediaSource.of(vector.file(".avif"))).picture();
         var frame = decode(vector.file(".ivf"), Av1DecoderOptions.defaults()).getFirst();
         Tolerance.exact().assertWithin(vector.toString(), RasterTesting.tight(still), frame);
@@ -387,7 +387,7 @@ class Av1YcgcoRTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("avifdecStills")
     @DisplayName("libavif's avifdec decodes the same payload to the same RGBA")
-    void avifdec(Vector vector) throws IOException {
+    void avifdec(Vector vector) throws Exception {
         var directory = Scratch.directory("av1-ycgco-r");
         var input = directory.resolve(vector.name() + ".avif");
         Files.write(input, vector.file(".avif"));
@@ -459,7 +459,7 @@ class Av1YcgcoRTest {
     }
 
     /** {@return the frames of a stream as tight RGBA, each required to be an opaque RGBA picture} */
-    private static List<byte[]> decode(byte[] file, Av1DecoderOptions options) {
+    private static List<byte[]> decode(byte[] file, Av1DecoderOptions options) throws Exception {
         var frames = new ArrayList<byte[]>();
         forEachFrame(file, options, picture -> {
             var rgba = assertInstanceOf(RgbaPicture.class, picture);
@@ -469,12 +469,14 @@ class Av1YcgcoRTest {
         return frames;
     }
 
-    private static void forEachFrame(byte[] file, Av1DecoderOptions options, java.util.function.Consumer<Picture> sink) {
+    private static void forEachFrame(byte[] file, Av1DecoderOptions options, java.util.function.Consumer<Picture> sink)
+            throws Exception {
         forEachFrame(file, track -> track, options, sink);
     }
 
     private static void forEachFrame(byte[] file, java.util.function.UnaryOperator<VideoTrack> trackEdit,
-                                     Av1DecoderOptions options, java.util.function.Consumer<Picture> sink) {
+                                     Av1DecoderOptions options, java.util.function.Consumer<Picture> sink)
+            throws Exception {
         try (var source = MediaSource.of(file);
              var demuxer = Containers.openDemuxer(source)) {
             var track = trackEdit.apply((VideoTrack) demuxer.tracks().getFirst());
@@ -506,7 +508,7 @@ class Av1YcgcoRTest {
 
     /** Decodes the packets of several streams, one after the other, with one decoder of the first stream's track. */
     private static void decodeAll(List<byte[]> files, ColorInfo color, Av1DecoderOptions options,
-                                  java.util.function.Consumer<Picture> sink) {
+                                  java.util.function.Consumer<Picture> sink) throws Exception {
         var packets = new ArrayList<com.github.auties00.smalt.track.Packet>();
         VideoTrack first = null;
         for (var file : files) {

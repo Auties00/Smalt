@@ -86,7 +86,7 @@ class Vp8DifferentialTest {
                 "-i", file.toString(), "-f", "rawvideo", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-"));
     }
 
-    static List<byte[]> decode(List<byte[]> packets, int width, int height) {
+    static List<byte[]> decode(List<byte[]> packets, int width, int height) throws Exception {
         var frames = new ArrayList<byte[]>();
         try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(width, height))) {
             var pts = 0L;
@@ -101,7 +101,9 @@ class Vp8DifferentialTest {
 
     static void assertSameFrames(byte[] expected, List<byte[]> actual, String label) {
         var out = new ByteArrayOutputStream();
-        actual.forEach(out::writeBytes);
+        for (var element : actual) {
+            out.writeBytes(element);
+        }
         var bytes = out.toByteArray();
         if (expected.length != bytes.length) {
             fail(label + ": ffmpeg produced " + expected.length + " bytes, we produced " + bytes.length
@@ -143,7 +145,8 @@ class Vp8DifferentialTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("matches ffmpeg's libvpx and native decoders")
-    void matches(String name, int width, int height, String seconds, String source, List<String> options) throws IOException {
+    void matches(String name, int width, int height, String seconds, String source, List<String> options)
+            throws Exception {
         var file = encode(width, height, seconds, source, options);
         var ivf = Ivf.parse(Files.readAllBytes(file));
         var ours = decode(ivf.frames().stream().map(Ivf.Frame::data).toList(), width, height);
@@ -153,7 +156,7 @@ class Vp8DifferentialTest {
 
     @Test
     @DisplayName("two-pass stream with hidden alternate reference frames")
-    void altref() throws IOException {
+    void altref() throws Exception {
         var file = encodeTwoPass(176, 144, "4", List.of("-auto-alt-ref", "1", "-lag-in-frames", "16", "-b:v", "300k"));
         var ivf = Ivf.parse(Files.readAllBytes(file));
         var hidden = ivf.frames().stream().filter(f -> ((f.data()[0] >> 4) & 1) == 0).count();
@@ -165,7 +168,7 @@ class Vp8DifferentialTest {
 
     @Test
     @DisplayName("resolution change on a key frame")
-    void resolutionChange() throws IOException {
+    void resolutionChange() throws Exception {
         var first = encode(176, 144, "0.5", null, List.of("-b:v", "300k"));
         var second = encode(97, 61, "0.5", null, List.of("-b:v", "200k"));
         var packets = new ArrayList<byte[]>();
@@ -176,7 +179,9 @@ class Vp8DifferentialTest {
         expected.writeBytes(ffmpegDecode(first, "libvpx"));
         expected.writeBytes(ffmpegDecode(second, "libvpx"));
         var out = new ByteArrayOutputStream();
-        ours.forEach(out::writeBytes);
+        for (var element : ours) {
+            out.writeBytes(element);
+        }
         TOLERANCE.assertWithin("resolution change", expected.toByteArray(), out.toByteArray());
     }
 }

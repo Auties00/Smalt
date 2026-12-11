@@ -3,6 +3,7 @@ package com.github.auties00.smalt.aot;
 import com.github.auties00.smalt.aot.internal.SyntheticMedia;
 import com.github.auties00.smalt.image.YuvPicture;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -72,8 +73,10 @@ public final class TrainingMedia {
      * @param seconds the duration, positive
      * @return the file
      * @throws IllegalArgumentException if an argument is out of range
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] mp4(int width, int height, double seconds) {
+    public static byte[] mp4(int width, int height, double seconds) throws IOException, InterruptedException {
         return SyntheticMedia.mp4(width, height, seconds);
     }
 
@@ -83,8 +86,10 @@ public final class TrainingMedia {
      * @param seconds the duration, positive
      * @return the file
      * @throws IllegalArgumentException if {@code seconds} is not positive
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] m4a(double seconds) {
+    public static byte[] m4a(double seconds) throws IOException, InterruptedException {
         return SyntheticMedia.m4a(seconds);
     }
 

@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AlacAmbisonicLayoutTest {
     @Test
     @DisplayName("Smalt's ALAC of first-order ambisonics reads back in the PCM's order, bit for bit")
-    void smaltFirstOrder() {
+    void smaltFirstOrder() throws Exception {
         var layout = ChannelLayout.ofAmbisonics(1);
         var file = smalt(layout);
         AmbisonicFixtures.assertChannels(file, layout);
@@ -51,7 +51,7 @@ class AlacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("Smalt's ALAC of a sound field with a head-locked pair reads back in the PCM's order, bit for bit")
-    void smaltHeadLocked() {
+    void smaltHeadLocked() throws Exception {
         var layout = ChannelLayout.ofAmbisonics(Ambisonics.of(1), List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT));
         var file = smalt(layout);
         AmbisonicFixtures.assertChannels(file, layout);
@@ -60,7 +60,7 @@ class AlacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("ffmpeg's ALAC with an injected spatial audio box reads back in the PCM's order, bit for bit")
-    void ffmpeg() throws IOException {
+    void ffmpeg() throws IOException, InterruptedException {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var directory = Files.createDirectories(Path.of("target", "alac-ambisonic"));
         var raw = Files.write(directory.resolve("order1.raw"), AmbisonicFixtures.pcm(4));
@@ -93,7 +93,7 @@ class AlacAmbisonicLayoutTest {
     }
 
     /** Codes the fixture PCM of a layout with Smalt's ALAC encoder into an MP4 file. */
-    private static byte[] smalt(ChannelLayout layout) {
+    private static byte[] smalt(ChannelLayout layout) throws Exception {
         var channels = layout.channels();
         var encoder = new AlacEncoder(AlacEncoderOptions.builder().format(RATE, layout).bitsPerSample(16).build());
         var packets = new ArrayList<Packet>();
@@ -114,7 +114,7 @@ class AlacAmbisonicLayoutTest {
     }
 
     /** Checks that the integer output of a file is the fixture PCM, channel for channel. */
-    private static void assertExact(byte[] file, ChannelLayout layout) {
+    private static void assertExact(byte[] file, ChannelLayout layout) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             var options = AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER).build();

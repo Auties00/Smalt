@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -169,7 +170,7 @@ final class HevcTestStreams {
      * Decodes an Annex B stream fed one NAL unit per packet and returns the MD5 of every output
      * picture and the frame count.
      */
-    static Result decode(byte[] stream, HevcDecoderOptions options) {
+    static Result decode(byte[] stream, HevcDecoderOptions options) throws Exception {
         return decode(stream, options, 0, 0);
     }
 
@@ -179,11 +180,11 @@ final class HevcTestStreams {
      * component reaches the output scaled up to the picture depth, while reference MD5s hash every
      * component at its own depth; the shifted-out bits must be zero.
      */
-    static Result decode(byte[] stream, HevcDecoderOptions options, int lumaShift, int chromaShift) {
+    static Result decode(byte[] stream, HevcDecoderOptions options, int lumaShift, int chromaShift) throws Exception {
         var digest = md5();
         var count = new int[1];
         try (var decoder = new HevcDecoder(track(), options)) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 count[0]++;
                 hash(digest, unshift(frame.picture(), lumaShift, chromaShift));
             };

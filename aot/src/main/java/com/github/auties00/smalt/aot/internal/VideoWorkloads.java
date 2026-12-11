@@ -35,6 +35,7 @@ import com.github.auties00.smalt.video.vp9.Vp9EncoderOptions;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderSpeed;
 import com.github.auties00.smalt.video.vp9.Vp9Subsampling;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -369,7 +370,7 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload avifDecode() {
+    private static TrainingWorkload avifDecode() throws IOException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
         var lossy = AvifEncoder.encode(picture, AvifEncoderOptions.lossy(60));
         var grid = AvifEncoder.encode(picture, AvifEncoderOptions.lossy(60).toBuilder().speed(10).gridTileSize(64)

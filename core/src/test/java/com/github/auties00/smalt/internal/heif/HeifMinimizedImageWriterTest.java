@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,7 +40,7 @@ class HeifMinimizedImageWriterTest {
 
     private static final byte[] TIFF = {'M', 'M', 0, 42, 0, 0, 0, 8, 0, 0};
 
-    private static HeifFile parse(byte[] data) {
+    private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
     }
 
@@ -57,7 +58,7 @@ class HeifMinimizedImageWriterTest {
     /**
      * Returns the content a {@code mif3} file describes, read back through its equivalent items.
      */
-    private static MinimizedImageWriter.Content read(byte[] data) {
+    private static MinimizedImageWriter.Content read(byte[] data) throws IOException, InterruptedException {
         var file = parse(data);
         var source = MediaSource.of(data);
         var image = file.primaryItem();
@@ -95,7 +96,7 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @ValueSource(strings = {"heif-libheif-simple_osm_tile_alpha.avif", "heif-libheif-simple_osm_tile_meta.avif"})
     @DisplayName("rewrite libheif's mif3 files byte for byte from the items they describe")
-    void rewritesLibheif(String vector) {
+    void rewritesLibheif(String vector) throws IOException, InterruptedException {
         var data = Fixtures.read(Conformance.vector(vector));
         var written = MinimizedImageWriter.write(read(data)).orElseThrow();
         assertArrayEquals(data, written);
@@ -104,7 +105,7 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @EnumSource(value = ChromaFormat.class, names = {"MONOCHROME", "YUV420", "YUV422", "YUV444"})
     @DisplayName("write the chroma format, bit depth, alpha, ICC profile, Exif and XMP data the reader expands")
-    void roundTrip(ChromaFormat format) {
+    void roundTrip(ChromaFormat format) throws IOException, InterruptedException {
         var color = format == ChromaFormat.MONOCHROME
                 ? new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ)
@@ -146,7 +147,7 @@ class HeifMinimizedImageWriterTest {
     @ParameterizedTest
     @EnumSource(Orientation.class)
     @DisplayName("code every orientation as the rotation and mirroring a meta box gives it")
-    void orientations(Orientation orientation) {
+    void orientations(Orientation orientation) throws IOException, InterruptedException {
         var data = MinimizedImageWriter.write(content(ChromaFormat.YUV420, 8, ColorInfo.JPEG, null, orientation,
                 false, null, null)).orElseThrow();
         var image = parse(data).primaryItem();
@@ -169,7 +170,7 @@ class HeifMinimizedImageWriterTest {
 
     @Test
     @DisplayName("write the content light level and mastering display as the HDR properties of the image")
-    void hdr() {
+    void hdr() throws IOException, InterruptedException {
         var display = new MasteringDisplay(new Chromaticity(0.708, 0.292), new Chromaticity(0.17, 0.797),
                 new Chromaticity(0.131, 0.046), new Chromaticity(0.3127, 0.329), 1000, 0.005);
         var color = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,

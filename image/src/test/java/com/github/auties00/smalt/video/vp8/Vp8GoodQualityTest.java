@@ -50,7 +50,7 @@ class Vp8GoodQualityTest {
         return RtTestVideo.synthesize(WIDTH, HEIGHT, frames);
     }
 
-    static List<Packet> encode(Vp8EncoderOptions options, List<YuvPicture> pictures) {
+    static List<Packet> encode(Vp8EncoderOptions options, List<YuvPicture> pictures) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp8Encoder(WIDTH, HEIGHT, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -81,7 +81,7 @@ class Vp8GoodQualityTest {
         return packets.stream().filter(p -> !p.flags().contains(PacketFlag.DISCARD)).toList();
     }
 
-    static List<byte[]> decode(List<Packet> packets) {
+    static List<byte[]> decode(List<Packet> packets) throws Exception {
         var out = new ArrayList<byte[]>();
         try (var decoder = new Vp8Decoder(Vp8ConformanceTest.track(WIDTH, HEIGHT))) {
             for (var packet : packets) {
@@ -233,7 +233,7 @@ class Vp8GoodQualityTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Vp8EncoderSpeed.class, names = {"SPEED_0", "SPEED_1", "SPEED_2", "SPEED_3", "SPEED_4"})
         @DisplayName("every speed codes the shown frames in order with hidden alternate references")
-        void speeds(Vp8EncoderSpeed speed) {
+        void speeds(Vp8EncoderSpeed speed) throws Exception {
             var pictures = clip(FRAMES);
             var packets = encode(Vp8EncoderOptions.ofQuality(32).toBuilder().speed(speed).build(), pictures);
             var shown = shown(packets);
@@ -259,7 +259,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("the best quality codes a decodable stream of its own, with hidden alternate references, whatever the speed")
-        void bestQuality() {
+        void bestQuality() throws Exception {
             var pictures = clip(24);
             var good = Vp8EncoderOptions.ofQuality(32).toBuilder().speed(Vp8EncoderSpeed.SPEED_0).build();
             var best = good.toBuilder().usage(Vp8EncoderUsage.BEST_QUALITY).build();
@@ -287,7 +287,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("finer quality levels code larger, closer streams")
-        void qualityLevels() {
+        void qualityLevels() throws Exception {
             var pictures = clip(24);
             var coarse = encode(Vp8EncoderOptions.ofQuality(50).toBuilder().speed(Vp8EncoderSpeed.SPEED_3).build(),
                     pictures);
@@ -300,7 +300,7 @@ class Vp8GoodQualityTest {
         @ParameterizedTest(name = "{0} kbit/s, two pass {1}, speed {2}")
         @CsvSource({"150, false, 4", "400, false, 4", "150, true, 4", "400, true, 2", "400, false, 1"})
         @DisplayName("the variable bitrate meets its target over the clip")
-        void bitrate(int kbit, boolean twoPass, int speed) {
+        void bitrate(int kbit, boolean twoPass, int speed) throws Exception {
             var pictures = clip(60);
             var options = Vp8EncoderOptions.ofBitrate(kbit * 1000L).toBuilder().speed(Vp8EncoderSpeed.of(speed)).build();
             if (twoPass) {
@@ -314,7 +314,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("constrained quality stays below the bitrate")
-        void constrainedQuality() {
+        void constrainedQuality() throws Exception {
             var pictures = clip(30);
             var options = Vp8EncoderOptions.ofBitrate(2_000_000).toBuilder()
                     .rateControl(Vp8RateControl.CONSTRAINED_QUALITY).cqLevel(40).speed(Vp8EncoderSpeed.SPEED_3).build();
@@ -325,7 +325,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("unfiltered and disabled alternate references decode")
-        void alternateReferences() {
+        void alternateReferences() throws Exception {
             var pictures = clip(30);
             var unfiltered = encode(Vp8EncoderOptions.ofQuality(30).toBuilder().temporalFilter(0, 0).build(), pictures);
             assertEquals(pictures.size(), decode(unfiltered).size());
@@ -337,7 +337,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("a two-pass encode is deterministic and independent of the thread count")
-        void deterministic() {
+        void deterministic() throws Exception {
             var pictures = clip(30);
             var options = Vp8EncoderOptions.ofBitrate(300_000).toBuilder().speed(Vp8EncoderSpeed.SPEED_2).threads(1)
                     .build();
@@ -352,7 +352,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("a two-pass encode rejects more pictures than its first pass measured")
-        void tooManyPictures() {
+        void tooManyPictures() throws Exception {
             var pictures = clip(6);
             var options = Vp8EncoderOptions.ofBitrate(300_000);
             options = options.toBuilder().firstPassStats(firstPass(options, pictures.subList(0, 3))).build();
@@ -367,7 +367,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("requested key frames are coded as key frames")
-        void requestedKey() {
+        void requestedKey() throws Exception {
             var pictures = clip(20);
             var packets = new ArrayList<Packet>();
             try (var encoder = new Vp8Encoder(WIDTH, HEIGHT, Vp8EncoderOptions.ofQuality(36).toBuilder()
@@ -403,7 +403,9 @@ class Vp8GoodQualityTest {
             var decoded = decode(packets);
             assertEquals(pictures.size(), decoded.size());
             var raw = new ByteArrayOutputStream();
-            decoded.forEach(raw::writeBytes);
+            for (var element : decoded) {
+                raw.writeBytes(element);
+            }
             var ivf = temp.resolve("good.ivf");
             Files.write(ivf, Ivf.write(WIDTH, HEIGHT, packets.stream().map(Packet::data).toList()));
             var want = Ivf.md5(raw.toByteArray());

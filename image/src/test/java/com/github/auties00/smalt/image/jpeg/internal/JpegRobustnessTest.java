@@ -11,8 +11,10 @@ import com.github.auties00.smalt.image.jpeg.MjpegDecoder;
 import com.github.auties00.smalt.image.jpeg.JpegEncoder;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.image.jpeg.JpegTransforms;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -175,7 +177,7 @@ class JpegRobustnessTest {
     /**
      * Runs every entry point on one input and returns how the full decode ended.
      */
-    private static String run(byte[] data) {
+    private static String run(byte[] data) throws Exception {
         String result;
         try {
             JpegDecoder.decode(MediaSource.of(data), ImageDecoderOptions.defaults());
@@ -202,7 +204,7 @@ class JpegRobustnessTest {
         }
     }
 
-    private static void attempt(Runnable action) {
+    private static void attempt(Throwing.Runnable action) throws Exception {
         try {
             action.run();
         } catch (MediaException expected) {
@@ -227,7 +229,7 @@ class JpegRobustnessTest {
 
     @Test
     @DisplayName("every mutated 12-bit stream decodes, at its depth or not, or fails with a MediaException")
-    void twelveBitMutations() {
+    void twelveBitMutations() throws Exception {
         var random = new Random(20261017L);
         var outcomes = new LinkedHashMap<String, Integer>();
         var variants = 0;
@@ -254,7 +256,7 @@ class JpegRobustnessTest {
 
     @Test
     @DisplayName("a 12-bit CMYK stream decodes to 8-bit RGBA even with highBitDepth")
-    void twelveBitCmyk() {
+    void twelveBitCmyk() throws IOException, InterruptedException {
         var seeds = twelveBitSeeds();
         var cmyk = seeds.getLast();
         var narrow = JpegDecoder.decode(MediaSource.of(cmyk), ImageDecoderOptions.defaults()).picture();

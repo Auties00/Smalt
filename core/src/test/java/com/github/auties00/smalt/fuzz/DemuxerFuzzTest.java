@@ -26,77 +26,77 @@ class DemuxerFuzzTest {
             .parseHex("00112233445566778899aabbccddeeff"));
 
     @FuzzTest
-    void mp4(byte[] data) {
+    void mp4(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.MP4, data);
     }
 
     @FuzzTest
-    void matroska(byte[] data) {
+    void matroska(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.MATROSKA, data);
     }
 
     @FuzzTest
-    void matroskaLinked(byte[] data) {
+    void matroskaLinked(byte[] data) throws Exception {
         FuzzMedia.linkedMatroska(data);
     }
 
     @FuzzTest
-    void mp4Encrypted(byte[] data) {
+    void mp4Encrypted(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.MP4, data, ENCRYPTED);
     }
 
     @FuzzTest
-    void matroskaEncrypted(byte[] data) {
+    void matroskaEncrypted(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.MATROSKA, data, ENCRYPTED);
     }
 
     @FuzzTest
-    void ogg(byte[] data) {
+    void ogg(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.OGG, data);
     }
 
     @FuzzTest
-    void oggStream(byte[] data) {
+    void oggStream(byte[] data) throws Exception {
         FuzzMedia.streamDemuxer(ContainerFormat.OGG, data);
     }
 
     @FuzzTest
-    void mpegAudio(byte[] data) {
+    void mpegAudio(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.MPEG_AUDIO, data);
     }
 
     @FuzzTest
-    void adts(byte[] data) {
+    void adts(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.ADTS, data);
     }
 
     @FuzzTest
-    void wav(byte[] data) {
+    void wav(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.WAV, data);
     }
 
     @FuzzTest
-    void flac(byte[] data) {
+    void flac(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.FLAC, data);
     }
 
     @FuzzTest
-    void amr(byte[] data) {
+    void amr(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.AMR, data);
     }
 
     @FuzzTest
-    void aiff(byte[] data) {
+    void aiff(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.AIFF, data);
     }
 
     @FuzzTest
-    void caf(byte[] data) {
+    void caf(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.CAF, data);
     }
 
     @FuzzTest
-    void mpegTs(byte[] data) {
+    void mpegTs(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.MPEG_TS, data);
     }
 
@@ -105,7 +105,7 @@ class DemuxerFuzzTest {
      * packet to a track, before and after a seek to the start.
      */
     @FuzzTest
-    void mpegTsAllPrograms(byte[] data) {
+    void mpegTsAllPrograms(byte[] data) throws Exception {
         var run = Fuzz.start("mpeg-ts-all-programs");
         var options = TsDemuxerOptions.builder().limits(Fuzz.LIMITS).allPrograms().build();
         run.step("demux", () -> {
@@ -143,32 +143,32 @@ class DemuxerFuzzTest {
     }
 
     @FuzzTest
-    void subRip(byte[] data) {
+    void subRip(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.SUBRIP, data);
     }
 
     @FuzzTest
-    void webVtt(byte[] data) {
+    void webVtt(byte[] data) throws Exception {
         FuzzMedia.demuxer(ContainerFormat.WEBVTT, data);
     }
 
     @FuzzTest
-    void hls(byte[] data) {
+    void hls(byte[] data) throws Exception {
         FuzzPresentations.demuxer(ContainerFormat.HLS, data);
     }
 
     @FuzzTest
-    void dash(byte[] data) {
+    void dash(byte[] data) throws Exception {
         FuzzPresentations.demuxer(ContainerFormat.DASH, data);
     }
 
     @FuzzTest
-    void hlsLive(byte[] data) {
+    void hlsLive(byte[] data) throws Exception {
         FuzzPresentations.liveHls(data);
     }
 
     @FuzzTest
-    void dashLive(byte[] data) {
+    void dashLive(byte[] data) throws Exception {
         FuzzPresentations.liveDash(data);
     }
 }

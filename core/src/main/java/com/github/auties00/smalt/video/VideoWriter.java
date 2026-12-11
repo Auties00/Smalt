@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -158,7 +159,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param codec the codec to encode
      * @param options the settings
      */
-    private VideoWriter(Muxer muxer, Codec codec, VideoWriterOptions options) {
+    private VideoWriter(Muxer muxer, Codec codec, VideoWriterOptions options) throws IOException, InterruptedException {
         this.muxer = muxer;
         this.codec = codec;
         this.options = options;
@@ -182,10 +183,12 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IllegalArgumentException if the profile carries no video
      * @throws MediaException.Unsupported if no encoder is available for a default codec of the
      * profile
-     * @throws MediaException.Io if writing the sink fails
+     * @throws IOException if writing the sink fails
      * @see #open(MediaSink, OutputContainer, VideoWriterOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static VideoWriter open(MediaSink output, OutputContainer container) throws MediaException.Unsupported {
+    public static VideoWriter open(MediaSink output, OutputContainer container) throws IOException,
+            MediaException.Unsupported, InterruptedException {
         return open(output, container, VideoWriterOptions.defaults());
     }
 
@@ -204,12 +207,13 @@ public final class VideoWriter implements AutoCloseable {
      * the orientation is not {@link Orientation#NORMAL} and the profile stores none, the options ask
      * for alpha, name no codec that codes it in band ({@link VideoEncoders#encodesAlphaInBand(Codec)}) and
      * the profile stores no alpha stream, or the codec cannot code the size, rate or bitrate
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if no encoder is available for the codec, the options ask for
      * alpha and the codec cannot code it, or the tags are not empty and the profile cannot store tags
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static VideoWriter open(MediaSink output, OutputContainer container, VideoWriterOptions options)
-            throws MediaException.Unsupported {
+            throws IOException, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(container, "container");
         Objects.requireNonNull(options, "options");
@@ -247,10 +251,13 @@ public final class VideoWriter implements AutoCloseable {
      * codec, the options ask for alpha of a codec that codes it as a second stream and the muxer stores
      * none ({@link Muxer#supportsAlpha()}), or the codec cannot code the size, rate or bitrate
      * @throws IllegalStateException if a packet was already written to the muxer
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if no encoder is available for the codec, the options ask for
      * alpha and the codec cannot code it, or the tags are not empty and the muxer cannot store tags
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static VideoWriter open(Muxer muxer, VideoWriterOptions options) throws MediaException.Unsupported {
+    public static VideoWriter open(Muxer muxer, VideoWriterOptions options) throws IOException,
+            MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(muxer, "muxer");
         Objects.requireNonNull(options, "options");
         var codec = WriterSupport.codec(options.codec(), VideoEncoders::isSupported);
@@ -266,7 +273,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param width the coded width
      * @param height the coded height
      */
-    private void start(int width, int height) {
+    private void start(int width, int height) throws IOException, InterruptedException {
         var rate = options.frameRate();
         var bitrate = options.bitrate().orElseGet(() -> Math.clamp(
                 Math.round(DEFAULT_BITS_PER_PIXEL * width * height * rate.toDouble()),
@@ -355,9 +362,10 @@ public final class VideoWriter implements AutoCloseable {
      * @param picture the frame, of the coded size, in any representation
      * @throws IllegalArgumentException if the picture size differs from the coded size
      * @throws IllegalStateException if the writer is finished or an earlier call failed
-     * @throws MediaException.Io if writing the output fails
+     * @throws IOException if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void write(Picture picture) {
+    public void write(Picture picture) throws IOException, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         requireOpen();
         prepare(picture);
@@ -379,9 +387,10 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IllegalArgumentException if the picture size differs from the coded size, or the time
      * is negative or not after the previous frame's
      * @throws IllegalStateException if the writer is finished or an earlier call failed
-     * @throws MediaException.Io if writing the output fails
+     * @throws IOException if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void write(Picture picture, long micros) {
+    public void write(Picture picture, long micros) throws IOException, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         requireOpen();
         nonNegative(micros);
@@ -407,9 +416,10 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IllegalArgumentException if the picture size differs from the coded size, the time is
      * negative or not after the previous frame's, or the duration is not positive
      * @throws IllegalStateException if the writer is finished or an earlier call failed
-     * @throws MediaException.Io if writing the output fails
+     * @throws IOException if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void write(Picture picture, long micros, long durationMicros) {
+    public void write(Picture picture, long micros, long durationMicros) throws IOException, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         requireOpen();
         nonNegative(micros);
@@ -479,8 +489,10 @@ public final class VideoWriter implements AutoCloseable {
      *
      * @param picture the next picture
      * @throws IllegalArgumentException if the picture size differs from the coded size
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void prepare(Picture picture) {
+    private void prepare(Picture picture) throws IOException, InterruptedException {
         if (encoder == null) {
             start(picture.width(), picture.height());
         }
@@ -511,7 +523,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param pts the presentation timestamp in track time base units
      * @param frameEnd the end of the frame in track time base units, after {@code pts}
      */
-    private void encode(Picture picture, long pts, long frameEnd) {
+    private void encode(Picture picture, long pts, long frameEnd) throws IOException, InterruptedException {
         try {
             if (step == 0) {
                 encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false));
@@ -534,7 +546,7 @@ public final class VideoWriter implements AutoCloseable {
     /**
      * Writes the packets the encoder completed to the track.
      */
-    private void writePackets() {
+    private void writePackets() throws IOException, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             writePacket(packet);
         }
@@ -545,7 +557,7 @@ public final class VideoWriter implements AutoCloseable {
      *
      * @param packet a packet the encoder produced
      */
-    private void writePacket(Packet packet) {
+    private void writePacket(Packet packet) throws IOException, InterruptedException {
         if (step != 0) {
             var pts = restamp(packet.pts());
             var duration = packet.duration();
@@ -612,10 +624,11 @@ public final class VideoWriter implements AutoCloseable {
      *
      * @throws IllegalStateException if the writer is already finished, an earlier call failed, or
      * no picture was written and the options left the size to the first picture
+     * @throws IOException if writing the output fails
      * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
-     * @throws MediaException.Io if writing the output fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() throws MediaException.CapacityExceeded {
+    public void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException {
         requireOpen();
         if (encoder == null) {
             throw new IllegalStateException("no picture was written, so the coded size is unknown");

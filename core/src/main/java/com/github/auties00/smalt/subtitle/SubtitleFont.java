@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.subtitle.render.FontFace;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -120,12 +121,13 @@ public final class SubtitleFont {
      *
      * @param source the font file
      * @return the font
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static SubtitleFont read(MediaSource source) throws MediaException {
+    public static SubtitleFont read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, MediaLimits.DEFAULT);
     }
 
@@ -136,13 +138,15 @@ public final class SubtitleFont {
      * @param source the font file
      * @param limits the bounds of the font
      * @return the font
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the source is longer than {@link MediaLimits#maxBytes()} or the font
      * exceeds another limit
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static SubtitleFont read(MediaSource source, MediaLimits limits) throws MediaException {
+    public static SubtitleFont read(MediaSource source, MediaLimits limits) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         var data = SourceBytes.readAll(source, limits, false);

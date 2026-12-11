@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 
 /**
  * Receives the packets of one input track: a {@link Stage}, or a decoder that several stages share.
@@ -21,7 +22,7 @@ interface TrackReceiver {
      *
      * @param packet the packet, in decoding order
      */
-    void accept(Packet packet);
+    void accept(Packet packet) throws IOException, InterruptedException;
 
     /**
      * Prepares for the packets of a later file of a concatenation, called before its first packet of this track.
@@ -30,7 +31,7 @@ interface TrackReceiver {
      * @param track the file's track, with the identifier and time base of the first file's
      * @param startMicros the start of the file on the concatenated timeline, in microseconds
      */
-    default void startSegment(Track track, long startMicros) {
+    default void startSegment(Track track, long startMicros) throws IOException, InterruptedException {
     }
 
     /**

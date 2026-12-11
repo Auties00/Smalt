@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +50,7 @@ class TsMpegVideoTest {
             "mpeg2video; 640x480; -pix_fmt yuv422p -r 30000/1001",
             "mpeg2video; 1280x720; -r 60000/1001 -aspect 16:9"})
     @DisplayName("reads ffmpeg's stream with its configuration, size, aspect, rate, key frames and timestamps")
-    void ffmpegStream(String codec, String size, String options) {
+    void ffmpegStream(String codec, String size, String options) throws Exception {
         var file = source(codec, size, List.of(options.split(" ")));
         var probe = ContainerProbe.probe(file);
         var demuxed = ContainerProbe.demux(file, TsDemuxer::new);
@@ -155,7 +156,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("drops the pictures before the first key frame with a sequence header, and takes that header")
-    void leadingPictures() {
+    void leadingPictures() throws IOException, InterruptedException {
         var pictures = pictures(elementary("176x144", 2));
         assertEquals(10, pictures.size());
         var writer = writer();
@@ -180,7 +181,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("hands a changed sequence header to the decoder as a new configuration at its key frame")
-    void sequenceChange() {
+    void sequenceChange() throws IOException, InterruptedException {
         var first = pictures(elementary("176x144", 1));
         var second = pictures(elementary("320x240", 1));
         var writer = writer();
@@ -211,7 +212,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("gives a PES packet without timestamps the previous decoding time plus its duration")
-    void missingTimestamps() {
+    void missingTimestamps() throws IOException, InterruptedException {
         var pictures = pictures(elementary("176x144", 1));
         var writer = writer();
         for (var index = 0; index < pictures.size(); index++) {
@@ -235,7 +236,7 @@ class TsMpegVideoTest {
     @ParameterizedTest(name = "pieces of {0} bytes")
     @CsvSource({"333", "1000", "4096"})
     @DisplayName("joins a picture split inside its slices over several PES packets, the later ones without timestamps")
-    void splitPictures(int piece) {
+    void splitPictures(int piece) throws IOException, InterruptedException {
         var pictures = pictures(elementary("352x288", 2));
         var writer = writer();
         for (var index = 0; index < pictures.size(); index++) {
@@ -263,7 +264,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("starts a packet at the picture header inside a PES packet that continues the previous picture")
-    void pictureInsideContinuation() {
+    void pictureInsideContinuation() throws IOException, InterruptedException {
         var pictures = pictures(elementary("352x288", 1));
         var writer = writer();
         var tail = 0;
@@ -292,7 +293,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("drops the end of a picture whose start came before the stream")
-    void continuationFirst() {
+    void continuationFirst() throws IOException, InterruptedException {
         var pictures = pictures(elementary("352x288", 1));
         var writer = writer();
         var first = pictures.getFirst();
@@ -308,7 +309,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("takes a repeated sequence header that adds user data as the same configuration")
-    void repeatedHeaderWithUserData() {
+    void repeatedHeaderWithUserData() throws IOException, InterruptedException {
         var pictures = pictures(elementary("176x144", 2));
         var second = pictures.get(5);
         var headers = MpegVideoHeaders.config(second).length;
@@ -346,7 +347,7 @@ class TsMpegVideoTest {
 
     @Test
     @DisplayName("names the codec of an MPEG-1 stream that a stream type of MPEG-2 video carries")
-    void mpeg1InMpeg2StreamType() {
+    void mpeg1InMpeg2StreamType() throws IOException, InterruptedException {
         var stream = elementary("mpeg1video", "176x144", 1);
         var writer = writer();
         var pictures = pictures(stream);

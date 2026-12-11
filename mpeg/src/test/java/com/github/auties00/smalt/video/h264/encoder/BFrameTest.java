@@ -128,7 +128,7 @@ class BFrameTest {
     @ParameterizedTest(name = "{0} {1} bFrames={2}")
     @MethodSource("decoderStreams")
     @DisplayName("Smalt's decoder outputs the B pictures in presentation order, equal to the encoder's reconstruction")
-    void smaltDecoder(H264Profile profile, H264EncoderSpeed speed, int bFrames) {
+    void smaltDecoder(H264Profile profile, H264EncoderSpeed speed, int bFrames) throws Exception {
         var width = 96;
         var height = 64;
         var frames = 20;
@@ -190,7 +190,7 @@ class BFrameTest {
     class Packets {
         @Test
         @DisplayName("come out in decoding order with every presentation timestamp once and decoding timestamps that never decrease")
-        void timestamps() {
+        void timestamps() throws Exception {
             var setup = setup(96, 64, H264Profile.MAIN, H264EncoderSpeed.BALANCED, H264RateControl.CONSTANT_QUALITY, 8, 3);
             var pictures = EncoderHarness.sequence(96, 64, 40, 3, 2.0);
             var packets = new ArrayList<Packet>();
@@ -225,7 +225,7 @@ class BFrameTest {
 
         @Test
         @DisplayName("a key frame request ends the group before the requested picture")
-        void keyframeRequest() {
+        void keyframeRequest() throws Exception {
             var setup = setup(96, 64, H264Profile.MAIN, H264EncoderSpeed.BALANCED, H264RateControl.CONSTANT_QUALITY, 8, 3);
             var pictures = EncoderHarness.sequence(96, 64, 30, 5, 2.0);
             var packets = new ArrayList<Packet>();
@@ -255,7 +255,7 @@ class BFrameTest {
     class Options {
         @Test
         @DisplayName("the look-ahead and the B frames stay in range, and unusable combinations code no B pictures")
-        void validation() {
+        void validation() throws Exception {
             var file = H264EncoderOptions.forFile();
             assertThrows(IllegalArgumentException.class, () -> file.toBuilder().bFrames(9).build());
             assertThrows(IllegalArgumentException.class, () -> file.toBuilder().bFrames(-1).build());
@@ -280,7 +280,7 @@ class BFrameTest {
 
         @Test
         @DisplayName("a real-time encoder with a look-ahead configured still emits a packet per frame")
-        void realtimeIgnoresLookahead() {
+        void realtimeIgnoresLookahead() throws Exception {
             var options = H264EncoderOptions.forRealtime();
             var picture = EncoderHarness.synthetic(64, 48, 0, 1, 1.0);
             try (var encoder = new H264Encoder(64, 48, options)) {

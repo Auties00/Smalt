@@ -8,10 +8,12 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.Behaviors;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
 import com.github.auties00.smalt.testkit.io.SimulatedStream;
+import java.io.IOException;
 import org.opentest4j.AssertionFailedError;
 import org.opentest4j.MultipleFailuresError;
 
@@ -53,7 +55,7 @@ import java.util.function.Supplier;
  *       the reference read indices, and over sources that fail from {@code k} on, both with whole reads and
  *       with reads cut to random sizes, and, when the flow passes over a stream read once, over such a
  *       stream that fails from a read on: each run gives the reference text or throws
- *       {@link MediaException.Io} caused by the injected fault.</li>
+ *       {@link IOException} caused by the injected fault.</li>
  * </ol>
  * Every flow is bounded by a timeout. Failures of all behaviors are collected and reported together.
  */
@@ -96,7 +98,7 @@ public final class ImageDecoderAsserts {
         private boolean scaled = true;
         private boolean pages = true;
         private boolean animation = true;
-        private final Map<String, Function<MediaSource, ?>> decoders = new LinkedHashMap<>();
+        private final Map<String, Throwing.Function<MediaSource, ?>> decoders = new LinkedHashMap<>();
 
         private Builder(String name, byte[] data) {
             Dumps.golden(name);
@@ -126,7 +128,7 @@ public final class ImageDecoderAsserts {
          * @param decoder decodes a source without closing it
          * @return this builder
          */
-        public Builder decoder(String label, Function<MediaSource, ?> decoder) {
+        public Builder decoder(String label, Throwing.Function<MediaSource, ?> decoder) {
             decoders.put(Objects.requireNonNull(label, "label"), Objects.requireNonNull(decoder, "decoder"));
             return this;
         }
@@ -203,7 +205,7 @@ public final class ImageDecoderAsserts {
          * @throws MultipleFailuresError if any behavior fails
          * @throws AssertionFailedError if the reference flow fails or the golden dump differs
          */
-        public void run() {
+        public void run() throws Exception {
             var failures = new ArrayList<Throwable>();
             var counting = SimulatedSource.of(data);
             String reference;
@@ -257,7 +259,7 @@ public final class ImageDecoderAsserts {
          * input), and, when the flow passes over a stream read once, over such a stream that fails from a
          * read on.
          */
-        private void faults(List<Throwable> failures, String reference, long reads, boolean readOnce) {
+        private void faults(List<Throwable> failures, String reference, long reads, boolean readOnce) throws Exception {
             faults(failures, reference, "whole reads", reads,
                     (index, permanent) -> SimulatedSource.failing(data, index, permanent));
             var chunked = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
@@ -285,7 +287,7 @@ public final class ImageDecoderAsserts {
         }
 
         private void faults(List<Throwable> failures, String reference, String delivery, long reads,
-                            FaultySource factory) {
+                            FaultySource factory) throws Exception {
             var reported = 0;
             for (var index : Behaviors.faultIndices(reads, maxFaultReads)) {
                 var source = factory.open(index, false);
@@ -308,7 +310,8 @@ public final class ImageDecoderAsserts {
             }
         }
 
-        private AssertionFailedError fault(String behavior, String reference, Supplier<String> flow) {
+        private AssertionFailedError fault(String behavior, String reference, Throwing.Supplier<String> flow)
+                throws Exception {
             try {
                 var text = flow.get();
                 if (!text.equals(reference)) {
@@ -320,7 +323,7 @@ public final class ImageDecoderAsserts {
                 if (Behaviors.isCleanFault(failure)) {
                     return null;
                 }
-                return new AssertionFailedError(behavior + ": expected MediaException.Io caused by the injected fault"
+                return new AssertionFailedError(behavior + ": expected IOException caused by the injected fault"
                         + " but got " + failure, failure);
             } catch (RuntimeException failure) {
                 return new AssertionFailedError(behavior + ": " + failure, failure);
@@ -335,7 +338,7 @@ public final class ImageDecoderAsserts {
             SimulatedSource open(long index, boolean permanent);
         }
 
-        private static void check(List<Throwable> failures, String behavior, Runnable body) {
+        private static void check(List<Throwable> failures, String behavior, Throwing.Runnable body) throws Exception {
             try {
                 body.run();
             } catch (AssertionFailedError | MultipleFailuresError failure) {
@@ -355,7 +358,7 @@ public final class ImageDecoderAsserts {
         /**
          * Runs the decoding flow over a source and returns its text.
          */
-        private String flow(MediaSource source) {
+        private String flow(MediaSource source) throws Exception {
             return flow(source, null);
         }
 
@@ -365,7 +368,7 @@ public final class ImageDecoderAsserts {
          * {@code null}, a new source it supplies, as a stream that is read once cannot be read a second
          * time.
          */
-        private String flow(MediaSource source, Supplier<MediaSource> fresh) {
+        private String flow(MediaSource source, Supplier<MediaSource> fresh) throws Exception {
             var opened = new ArrayList<MediaSource>();
             Supplier<MediaSource> next = fresh == null ? () -> source : () -> {
                 var created = fresh.get();
@@ -375,11 +378,13 @@ public final class ImageDecoderAsserts {
             try {
                 return Behaviors.withTimeout(timeout, name, () -> steps(source, next));
             } finally {
-                opened.forEach(MediaSource::close);
+                for (var element : opened) {
+                    element.close();
+                }
             }
         }
 
-        private String steps(MediaSource source, Supplier<MediaSource> next) {
+        private String steps(MediaSource source, Supplier<MediaSource> next) throws Exception {
             var text = new StringBuilder();
             var format = Images.detect(source);
             text.append("format ").append(format.map(ImageFormat::name).orElse("none")).append('\n');

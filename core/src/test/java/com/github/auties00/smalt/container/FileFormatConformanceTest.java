@@ -431,7 +431,7 @@ class FileFormatConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     @DisplayName("demuxes like the GPAC dump and ffprobe, or rejects what it does not support")
-    void conformance(String path) {
+    void conformance(String path) throws Exception {
         try {
             check(path);
         } catch (TestAbortedException skip) {
@@ -441,7 +441,7 @@ class FileFormatConformanceTest {
         }
     }
 
-    private void check(String path) {
+    private void check(String path) throws Exception {
         var file = file(path);
         var expectation = EXPECTATIONS.get(path);
         if (expectation == null && path.startsWith("under_consideration/cenc/")) {
@@ -516,7 +516,7 @@ class FileFormatConformanceTest {
         return track.id() == 2 ? 1000 : 0;
     }
 
-    private void demuxes(String path, Path file, ToLongFunction<Track> offset, boolean keyframes) {
+    private void demuxes(String path, Path file, ToLongFunction<Track> offset, boolean keyframes) throws Exception {
         var probe = ContainerProbe.probe(file);
         var ours = ContainerProbe.demux(file, Mp4Demuxer::new);
         DemuxAssertions.assertPacketsMatch(ours, probe, offset, true, 0, keyframes);
@@ -536,7 +536,7 @@ class FileFormatConformanceTest {
         }
     }
 
-    private void layered(String path, Path file, ToLongFunction<Track> offset, boolean keyframes) {
+    private void layered(String path, Path file, ToLongFunction<Track> offset, boolean keyframes) throws Exception {
         var probe = ContainerProbe.probe(file);
         var data = ContainerProbe.packetData(file);
         assertEquals(probe.packets().size(), data.size(), "ffprobe packet data count");
@@ -791,7 +791,7 @@ class FileFormatConformanceTest {
         return null;
     }
 
-    private void external(String path, Path file, String sibling) {
+    private void external(String path, Path file, String sibling) throws Exception {
         var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> ContainerProbe.demux(file, Mp4Demuxer::new));
         assertEquals("mp4 external data reference", failure.feature());
         try {
@@ -814,7 +814,7 @@ class FileFormatConformanceTest {
     }
 
     /** Demuxes until the first sample past the end of the file, which must fail as malformed. */
-    private static void truncated(Path file) {
+    private static void truncated(Path file) throws IOException, InterruptedException {
         var probe = ContainerProbe.probe(file);
         var delivered = new ArrayList<Packet>();
         List<Track> tracks;

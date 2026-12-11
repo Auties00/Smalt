@@ -1224,7 +1224,7 @@ public final class Vp9RtEncoder {
         for (var i = 0; i < loopFilters.length; i++) {
             loopFilters[i] = new Vp9LoopFilter(lfParams);
         }
-        filterFront = new Vp9Wavefront(sbRows, true);
+        filterFront = new Vp9Wavefront(sbRows);
         wavefront = new Vp9RtWavefront(this, maxTiles * sbRows);
         mvCostRow = mvCostRowLp;
         mvCostCol = mvCostColLp;

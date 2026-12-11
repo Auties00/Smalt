@@ -79,11 +79,11 @@ import com.github.auties00.smalt.transcode.Transcoder;
 import com.github.auties00.smalt.transcode.VideoTranscodeOptions;
 import com.github.auties00.smalt.video.FieldOrder;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 import static com.github.auties00.smalt.aot.internal.WorkloadFactory.file;
 
@@ -138,7 +138,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload transcode() {
+    private static TrainingWorkload transcode() throws IOException, InterruptedException {
         var source = SyntheticFiles.mp4(640, 360, 3);
         var outputs = List.of(
                 TranscodeOptions.of(OutputContainer.WEBM),
@@ -165,7 +165,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload videoProcessing() {
+    private static TrainingWorkload videoProcessing() throws IOException, InterruptedException {
         var source = SyntheticFiles.mp4(320, 180, 2);
         var hdr = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED, ColorPrimaries.BT2020,
                 TransferCharacteristics.PQ);
@@ -207,7 +207,7 @@ final class TranscodeWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload containers() {
+    private static TrainingWorkload containers() throws IOException, InterruptedException {
         var source = SyntheticFiles.mp4(320, 180, 2);
         var tracks = new ArrayList<Track>();
         var packets = new ArrayList<Packet>();
@@ -220,7 +220,7 @@ final class TranscodeWorkloads {
         var pcm = pcm(SyntheticAudio.music(48000, 1));
         var pcmTrack = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48000))
                 .sampleRate(48000).layout(ChannelLayout.STEREO).build();
-        List<Function<MediaSink, Muxer>> muxers = List.of(
+        List<MuxerFactory> muxers = List.of(
                 FragmentedMp4Muxer::new,
                 sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.matroska()),
                 TsMuxer::new);
@@ -229,9 +229,13 @@ final class TranscodeWorkloads {
             files.add(source);
             for (var factory : muxers) {
                 var sink = MediaSink.memory();
-                try (var muxer = factory.apply(sink)) {
-                    tracks.forEach(muxer::addTrack);
-                    packets.forEach(muxer::writePacket);
+                try (var muxer = factory.open(sink)) {
+                    for (var track : tracks) {
+                        muxer.addTrack(track);
+                    }
+                    for (var packet : packets) {
+                        muxer.writePacket(packet);
+                    }
                     muxer.finish();
                 }
                 files.add(sink.toByteArray());
@@ -246,13 +250,13 @@ final class TranscodeWorkloads {
             var remuxed = MediaSink.memory();
             Mp4Remuxer.remux(MediaSource.of(files.get(2)), remuxed, RemuxOptions.video());
             files.add(remuxed.toByteArray());
-            List<Function<MediaSink, Muxer>> pcmMuxers = List.of(
+            List<MuxerFactory> pcmMuxers = List.of(
                     sink -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime()),
                     sink -> new Mp4Muxer(sink, Mp4MuxerOptions.mp4()),
                     FragmentedMp4Muxer::new);
             for (var factory : pcmMuxers) {
                 var sink = MediaSink.memory();
-                try (var muxer = factory.apply(sink)) {
+                try (var muxer = factory.open(sink)) {
                     muxer.addTrack(pcmTrack);
                     muxer.writePacket(new Packet(1, pcm, 0, 0, pcm.length / 4, true));
                     muxer.finish();
@@ -560,5 +564,21 @@ final class TranscodeWorkloads {
             limited.setFrames(frames);
             Codecs.encode(encoder, limited, packet -> Blackhole.consume(packet.data().length));
         }));
+    }
+
+    /**
+     * Opens a muxer over a sink.
+     */
+    @FunctionalInterface
+    private interface MuxerFactory {
+        /**
+         * Opens the muxer.
+         *
+         * @param sink the output
+         * @return the muxer
+         * @throws IOException if writing the output fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         */
+        Muxer open(MediaSink sink) throws IOException, InterruptedException;
     }
 }

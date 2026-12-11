@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -97,11 +98,12 @@ public final class HeifToneMaps {
      * @param limits the bounds of the item data
      * @param brand whether the {@code tmap} brand is required
      * @return the tone map, or {@code null} when the file has none that counts
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata of a counting item is invalid
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ToneMap find(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                               boolean brand) {
+                               boolean brand) throws IOException, InterruptedException {
         if (brand && !file.hasBrand("tmap")) {
             return null;
         }
@@ -152,9 +154,11 @@ public final class HeifToneMaps {
      * @param limits the bounds of the item data
      * @param brand whether the tone map needs the {@code tmap} brand
      * @return the images, auxiliary items first, then thumbnails, then the gain map, each in item order
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Auxiliary> auxiliaries(MediaSource source, HeifFile file, HeifItem primary, MediaLimits limits,
-                                              boolean brand) {
+                                              boolean brand) throws IOException, InterruptedException {
         var result = new ArrayList<Auxiliary>();
         for (var item : file.auxiliariesOf(primary.id())) {
             var auxiliary = item.property(HeifProperty.AuxiliaryType.class);

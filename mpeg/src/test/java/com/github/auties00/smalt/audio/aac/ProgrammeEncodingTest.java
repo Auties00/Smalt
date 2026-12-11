@@ -136,7 +136,7 @@ class ProgrammeEncodingTest {
         return out.toByteArray();
     }
 
-    private static Path aac(String name, AacEncoderOptions options, AudioBuffer input) {
+    private static Path aac(String name, AacEncoderOptions options, AudioBuffer input) throws Exception {
         var encoder = new AacEncoder(options);
         var packets = new ArrayList<Packet>();
         Codecs.encode(encoder, input, packets::add);
@@ -148,7 +148,7 @@ class ProgrammeEncodingTest {
     @ParameterizedTest(name = "{0} at {1} bit/s")
     @CsvSource({"stereo, 128000", "surround, 384000"})
     @DisplayName("AAC matches or beats ffmpeg's segmental SNR within 1 dB")
-    void aac(String programme, int bitrate) {
+    void aac(String programme, int bitrate) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = programme(programme);
         var name = "aac-" + programme + "-" + bitrate;
@@ -161,7 +161,7 @@ class ProgrammeEncodingTest {
     @ParameterizedTest(name = "{0} at {1} bit/s")
     @CsvSource({"stereo, 192000", "surround, 448000"})
     @DisplayName("AC-3 comes within 3 dB of ffmpeg's segmental SNR")
-    void ac3(String programme, int bitrate) {
+    void ac3(String programme, int bitrate) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = programme(programme);
         var name = "ac3-" + programme + "-" + bitrate;
@@ -180,7 +180,7 @@ class ProgrammeEncodingTest {
     @ParameterizedTest(name = "{0} at {1} bit/s")
     @CsvSource({"stereo, 192000", "surround, 448000"})
     @DisplayName("E-AC-3 comes within 3 dB of ffmpeg's segmental SNR")
-    void eac3(String programme, int bitrate) {
+    void eac3(String programme, int bitrate) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = programme(programme);
         var name = "eac3-" + programme + "-" + bitrate;
@@ -198,7 +198,7 @@ class ProgrammeEncodingTest {
 
     @Test
     @DisplayName("HE-AAC at 48 kbit/s decodes in ffmpeg and keeps more bandwidth than ffmpeg's AAC-LC at that rate")
-    void heAac() {
+    void heAac() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var input = stereo();
         var options = AacEncoderOptions.builder().format(48000, ChannelLayout.STEREO).bitrate(48000)

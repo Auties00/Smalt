@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @DisplayName("AAC API additions")
 class AacApiAdditionsTest {
-    private static List<Packet> encode(AudioEncoder encoder) {
+    private static List<Packet> encode(AudioEncoder encoder) throws Exception {
         var packets = new ArrayList<Packet>();
         var buffer = new AudioBuffer(ChannelLayout.STEREO, 48_000, 1500);
         for (var block = 0; block < 8; block++) {
@@ -43,7 +43,7 @@ class AacApiAdditionsTest {
 
     @Test
     @DisplayName("AacEncoder() encodes as AacEncoder(AacEncoderOptions.defaults())")
-    void defaultEncoder() {
+    void defaultEncoder() throws Exception {
         try (var plain = new AacEncoder(); var explicit = new AacEncoder(AacEncoderOptions.defaults())) {
             assertEquals(AacEncoderOptions.defaults(), plain.options());
             assertArrayEquals(explicit.codecConfig().orElseThrow(), plain.codecConfig().orElseThrow());

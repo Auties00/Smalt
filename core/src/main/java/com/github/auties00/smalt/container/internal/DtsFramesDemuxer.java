@@ -16,6 +16,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -206,11 +207,13 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @param dataEnd the offset of the end of the data, or {@code -1} when unknown
      * @param limits the resource bounds
      * @param format the container format {@link #format()} reports
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no valid core frame starts within the first bytes of the data
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DtsFramesDemuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits,
-                            ContainerFormat format) {
+                            ContainerFormat format) throws IOException, InterruptedException {
         this.format = format;
         this.limits = limits;
         this.source = source;
@@ -264,8 +267,11 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @param dataStart the offset of the first sample byte
      * @param dataEnd the offset of the end of the samples, or {@code -1} when unknown
      * @return {@code true} when the samples are DTS frames
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static boolean startsWithFrames(MediaSource source, long dataStart, long dataEnd) {
+    public static boolean startsWithFrames(MediaSource source, long dataStart, long dataEnd) throws IOException,
+            InterruptedException {
         var limit = dataEnd < 0 ? WINDOW : (int) Math.min(WINDOW, dataEnd - dataStart);
         var lead = new byte[limit];
         var read = readFully(source, dataStart, lead, 0, limit);
@@ -365,7 +371,8 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @param length the number of bytes wanted
      * @return the number of bytes read, fewer than {@code length} only at the end of the input
      */
-    private static int readFully(MediaSource source, long position, byte[] target, int offset, int length) {
+    private static int readFully(MediaSource source, long position, byte[] target, int offset, int length)
+            throws IOException, InterruptedException {
         var done = 0;
         while (done < length) {
             var read = source.read(position + done, target, offset + done, length - done);
@@ -402,7 +409,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @param at the offset
      * @return the number of bytes available from {@code at}
      */
-    private int fill(long at) {
+    private int fill(long at) throws IOException, InterruptedException {
         var base = form.swapped ? at - ((at - dataStart) & 1) : at;
         var held = bufferStart + bufferLength - base;
         if (base < bufferStart || held < 0) {
@@ -457,9 +464,11 @@ public final class DtsFramesDemuxer implements Demuxer {
      *
      * @return the stored length of the frame, read from the buffer at {@link #position}, or {@code -1} at the end of
      * the stream
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if a frame needs a larger buffer than the limits allow
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private int measure() {
+    private int measure() throws IOException, InterruptedException {
         while (position < end) {
             var available = fill(position);
             var at = (int) (position - bufferStart);
@@ -512,7 +521,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      * Walks the frames of the data, counting the samples and indexing every sixteenth frame; a frame that is not
      * valid ends the walk.
      */
-    private void walk() {
+    private void walk() throws IOException, InterruptedException {
         var walkIndex = new SeekIndex();
         position = first;
         var time = 0L;
@@ -573,10 +582,12 @@ public final class DtsFramesDemuxer implements Demuxer {
      * <p>Every frame is a key frame; the next packet is the one that holds the sample presented at {@code micros},
      * with its exact timestamp.
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the end of the data is unknown
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("DTS in a WAVE file of unknown size cannot seek");
         }
@@ -597,7 +608,7 @@ public final class DtsFramesDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         try {
             while (true) {
                 var length = measure();

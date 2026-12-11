@@ -81,11 +81,11 @@ class Ac3MetadataTest {
         return headers;
     }
 
-    private static byte[] ac3(Ac3EncoderOptions options, AudioBuffer input) {
+    private static byte[] ac3(Ac3EncoderOptions options, AudioBuffer input) throws Exception {
         return Ac3EncoderTest.concatenate(Ac3EncoderTest.encode(options, input));
     }
 
-    private static byte[] eac3(Eac3EncoderOptions options, AudioBuffer input) {
+    private static byte[] eac3(Eac3EncoderOptions options, AudioBuffer input) throws Exception {
         return Ac3EncoderTest.concatenate(Eac3EncoderTest.encode(options, input));
     }
 
@@ -102,7 +102,7 @@ class Ac3MetadataTest {
     class Ac3Frames {
         @Test
         @DisplayName("keep the A/52 syntax with the default levels and flags under the default metadata")
-        void defaults() {
+        void defaults() throws Exception {
             var input = Ac3EncoderTest.signal(SURROUND, 48000, 0.5);
             var stream = ac3(Ac3EncoderOptions.of(48000, SURROUND), input);
             for (var header : headers(stream)) {
@@ -122,7 +122,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("write the alternate syntax of Annex D with every field of the metadata")
-        void alternateSyntax() {
+        void alternateSyntax() throws Exception {
             var input = Ac3EncoderTest.signal(SURROUND, 48000, 0.5);
             var options = Ac3EncoderOptions.of(48000, SURROUND).toBuilder().dialogueLevel(-24).metadata(full()).build();
             var stream = ac3(options, input);
@@ -154,7 +154,7 @@ class Ac3MetadataTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"MINUS_3_DB, MINUS_3_DB, 0, 0", "MINUS_4_5_DB, MINUS_6_DB, 1, 1", "MINUS_6_DB, SILENT, 2, 2"})
         @DisplayName("code the center and surround mix levels")
-        void mixLevels(Ac3MixLevel center, Ac3MixLevel surround, int centerCode, int surroundCode) {
+        void mixLevels(Ac3MixLevel center, Ac3MixLevel surround, int centerCode, int surroundCode) throws Exception {
             var input = Ac3EncoderTest.signal(SURROUND, 48000, 0.2);
             var metadata = Ac3Metadata.builder().centerMixLevel(center).surroundMixLevel(surround).build();
             var stream = ac3(Ac3EncoderOptions.of(48000, SURROUND).toBuilder().metadata(metadata).build(), input);
@@ -166,7 +166,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("write the Dolby Surround mode of a 2/0 program")
-        void surroundMode() {
+        void surroundMode() throws Exception {
             var input = Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 0.2);
             var metadata = Ac3Metadata.builder().surroundMode(Ac3Indication.ENCODED).build();
             var stream = ac3(Ac3EncoderOptions.defaults().toBuilder().metadata(metadata).build(), input);
@@ -179,7 +179,7 @@ class Ac3MetadataTest {
     class Eac3Frames {
         @Test
         @DisplayName("carry no mixing or informational metadata under the default metadata")
-        void defaults() {
+        void defaults() throws Exception {
             var input = Ac3EncoderTest.signal(SURROUND, 48000, 0.5);
             for (var header : headers(eac3(Eac3EncoderOptions.of(48000, SURROUND), input))) {
                 assertFalse(header.mixingMetadata);
@@ -190,7 +190,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("write every field of the mixing and informational metadata of a 3/2 program")
-        void surround() {
+        void surround() throws Exception {
             var input = Ac3EncoderTest.signal(SURROUND, 48000, 0.5);
             var options = Eac3EncoderOptions.of(48000, SURROUND).toBuilder().metadata(full()).build();
             var stream = eac3(options, input);
@@ -222,7 +222,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("write the Dolby Surround and Dolby Headphone modes of a 2/0 program, and take the legacy levels")
-        void stereo() {
+        void stereo() throws Exception {
             var input = Ac3EncoderTest.signal(ChannelLayout.STEREO, 48000, 0.3);
             var metadata = Ac3Metadata.builder().surroundMode(Ac3Indication.NOT_ENCODED)
                     .headphoneMode(Ac3Indication.ENCODED).build();
@@ -245,7 +245,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("leave the metadata out of the dependent substream of a 7.1 program")
-        void dependent() {
+        void dependent() throws Exception {
             var input = Ac3EncoderTest.signal(ChannelLayout.SURROUND_7_1, 48000, 0.3);
             var options = Eac3EncoderOptions.of(48000, ChannelLayout.SURROUND_7_1).toBuilder().metadata(full()).build();
             var headers = headers(eac3(options, input));
@@ -348,7 +348,7 @@ class Ac3MetadataTest {
         @CsvSource({"FILM_STANDARD, 0.9, -31", "FILM_STANDARD, 0.001, -31", "FILM_LIGHT, 0.1, -31",
                 "MUSIC_STANDARD, 0.0005, -31", "MUSIC_LIGHT, 0.5, -31", "SPEECH, 0.003, -31", "FILM_STANDARD, 0.2, -20"})
         @DisplayName("write line mode words that bring a steady sine to the gain of the profile")
-        void lineMode(Ac3DynamicRangeProfile profile, double amplitude, int dialogueLevel) {
+        void lineMode(Ac3DynamicRangeProfile profile, double amplitude, int dialogueLevel) throws Exception {
             var metadata = Ac3Metadata.builder().lineModeProfile(profile).build();
             var input = sine(amplitude, 4);
             for (var enhanced : new boolean[]{false, true}) {
@@ -370,7 +370,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("write RF mode words that keep a decoder adding 11 dB below full scale")
-        void rfMode() {
+        void rfMode() throws Exception {
             var metadata = Ac3Metadata.builder().rfModeProfile(Ac3DynamicRangeProfile.FILM_STANDARD).build();
             var input = Ac3EncoderTest.stereoMusic(48000, 4);
             var stream = eac3(Eac3EncoderOptions.defaults().toBuilder().metadata(metadata).build(), input);
@@ -396,7 +396,7 @@ class Ac3MetadataTest {
 
         @Test
         @DisplayName("write the same words into every substream of a 7.1 program")
-        void substreams() {
+        void substreams() throws Exception {
             var metadata = Ac3Metadata.builder().lineModeProfile(Ac3DynamicRangeProfile.MUSIC_STANDARD)
                     .rfModeProfile(Ac3DynamicRangeProfile.SPEECH).build();
             var input = Ac3EncoderTest.signal(ChannelLayout.SURROUND_7_1, 48000, 0.5);

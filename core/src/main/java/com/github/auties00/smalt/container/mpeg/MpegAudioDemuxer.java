@@ -23,6 +23,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -279,10 +280,11 @@ public final class MpegAudioDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no MPEG audio frame is found
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MpegAudioDemuxer(MediaSource source) throws MediaException {
+    public MpegAudioDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -291,14 +293,16 @@ public final class MpegAudioDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no MPEG audio frame is found
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MpegAudioDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public MpegAudioDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options.limits());
     }
 
-    private MpegAudioDemuxer(MediaSource source, MediaLimits limits) {
+    private MpegAudioDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         this.kept = new ArrayDeque<>(0);
@@ -429,7 +433,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @return the sample count converted to the track rate
      */
     private long countSamples(FrameCursor walk, long firstFrame, int firstRate, FrameCursor reader, byte[] firstData,
-                              long budget) {
+                              long budget) throws IOException, InterruptedException {
         pendingFirst = true;
         var used = budget > 0 ? 0L : -1L;
         if (used >= 0) {
@@ -482,7 +486,8 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @return the bytes of the budget used after keeping the frame, or {@code -1} when keeping
      *         stops
      */
-    private long keep(FrameCursor cursor, byte[] data, long used, long budget) {
+    private long keep(FrameCursor cursor, byte[] data, long used, long budget) throws IOException,
+            InterruptedException {
         var cost = used + cursor.frameLength + PACKET_OVERHEAD;
         if (cost > budget) {
             return -1;
@@ -583,9 +588,11 @@ public final class MpegAudioDemuxer implements Demuxer {
      * {@inheritDoc}
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an MPEG audio stream of unknown size cannot seek");
         }
@@ -609,7 +616,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      *
      * @param target the target in the track's time base
      */
-    private void seekExactly(long target) {
+    private void seekExactly(long target) throws IOException, InterruptedException {
         if (index == null) {
             buildIndex();
         }
@@ -662,7 +669,7 @@ public final class MpegAudioDemuxer implements Demuxer {
     /**
      * Walks every frame from the first audio frame, indexing every sixteenth one.
      */
-    private void buildIndex() {
+    private void buildIndex() throws IOException, InterruptedException {
         var walk = new FrameCursor(source, regionStart, regionEnd);
         walk.restore(firstAudio, firstReference, firstFreeFormat, regionEnd);
         var built = new SeekIndex();
@@ -703,7 +710,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      *
      * @param target the target in the track's time base
      */
-    private void seekEstimated(long target) {
+    private void seekEstimated(long target) throws IOException, InterruptedException {
         var samplesPerFrame = MpegAudioHeader.samplesPerFrame(firstReference);
         var payload = regionEnd - firstAudio;
         var total = vbr != null && vbr.frames() > 0 ? vbr.frames() * samplesPerFrame : -1L;
@@ -757,7 +764,7 @@ public final class MpegAudioDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         try {
             if (replaying) {
                 var packet = kept.poll();

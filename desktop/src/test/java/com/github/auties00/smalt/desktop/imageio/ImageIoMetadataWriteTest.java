@@ -62,13 +62,13 @@ class ImageIoMetadataWriteTest {
         return image;
     }
 
-    static byte[] source() {
+    static byte[] source() throws IOException, InterruptedException {
         var options = ImageEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3()).exif(exif(6))
                 .xmp(XMP).build();
         return Images.encode(BufferedImages.toPicture(pattern(40, 30)), ImageFormat.WEBP, options);
     }
 
-    static IIOImage readImage(byte[] file) throws IOException {
+    static IIOImage readImage(byte[] file) throws IOException, InterruptedException {
         return ImageIoBandsTest.with(file, reader -> new IIOImage(reader.read(0), null, reader.getImageMetadata(0)));
     }
 
@@ -84,7 +84,7 @@ class ImageIoMetadataWriteTest {
         return out.toByteArray();
     }
 
-    static DecodedImage decode(byte[] file) {
+    static DecodedImage decode(byte[] file) throws IOException, InterruptedException {
         return Images.decode(MediaSource.of(file));
     }
 
@@ -95,7 +95,7 @@ class ImageIoMetadataWriteTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"webp, true", "avif, true", "jxl, true", "smalt-tiff, false", "apng, false"})
     @DisplayName("a file read through ImageIO is written again with its ICC profile, EXIF block and XMP packet")
-    void readAndWrite(String format, boolean exif) throws IOException {
+    void readAndWrite(String format, boolean exif) throws IOException, InterruptedException {
         var source = source();
         var expected = decode(source);
         var written = decode(write(format, readImage(source)));
@@ -111,7 +111,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("the ICC profile and EXIF block of the JDK JPEG plug-in's metadata are written")
-    void jdkJpeg() throws IOException {
+    void jdkJpeg() throws IOException, InterruptedException {
         var image = pattern(24, 16);
         var writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), null);
@@ -155,7 +155,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("the ICC profile and XMP packet of the JDK PNG plug-in's metadata are written")
-    void jdkPng() throws IOException {
+    void jdkPng() throws IOException, InterruptedException {
         var image = pattern(24, 16);
         var writer = ImageIO.getImageWritersByFormatName("png").next();
         var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), null);
@@ -200,7 +200,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("writer metadata is filled through its native and standard trees and reset")
-    void filled() throws IOException {
+    void filled() throws IOException, InterruptedException {
         var writer = ImageIO.getImageWritersByFormatName("webp").next();
         try {
             var image = pattern(16, 16);

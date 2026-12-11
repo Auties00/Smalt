@@ -11,6 +11,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -335,7 +336,7 @@ final class OggParser {
      *
      * @return {@code false} at the end of the input
      */
-    boolean pump() {
+    boolean pump() throws IOException, InterruptedException {
         if (exhausted) {
             return false;
         }

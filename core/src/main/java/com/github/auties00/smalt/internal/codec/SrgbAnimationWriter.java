@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.color.ColorTransform;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -45,12 +46,12 @@ public final class SrgbAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void write(RgbaPicture picture, long durationMicros) {
+    public void write(RgbaPicture picture, long durationMicros) throws IOException, InterruptedException {
         writer.write(converter.convert(Objects.requireNonNull(picture, "picture")), durationMicros);
     }
 
     @Override
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         writer.finish();
     }
 

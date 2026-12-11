@@ -40,7 +40,7 @@ class MpegDecoderBehaviorTest {
             "mp4/h264-444.mp4", "ts/h264-aac.ts", "mp4/quicktime.mov", "mp4/dolby-vision-p84.mp4",
             "matroska/dolby-vision-p84.mkv", "ts/dolby-vision-p84.ts"})
     @DisplayName("video samples: identical frames under every source behavior and clean faults")
-    void video(String sample) throws IOException {
+    void video(String sample) throws Exception {
         ReaderAsserts.video(sample, Files.readAllBytes(SAMPLES.resolve(sample))).run();
     }
 
@@ -49,21 +49,21 @@ class MpegDecoderBehaviorTest {
             "amr/nb.amr", "amr/wb.awb", "amr/nb-stereo.amr", "amr/wb-3ch.awb", "mp4/h263-amr.3gp", "wav/aac-raw.wav",
             "wav/ac3.wav", "wav/iec61937-ac3.wav", "wav/iec61937-aac.wav", "wav/amr.wav"})
     @DisplayName("audio samples: identical samples under every source behavior and clean faults")
-    void audio(String sample) throws IOException {
+    void audio(String sample) throws Exception {
         ReaderAsserts.audio(sample, Files.readAllBytes(SAMPLES.resolve(sample))).run();
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"ac3/ac3.ac3", "ac3/eac3.eac3"})
     @DisplayName("raw AC-3 and E-AC-3 samples carried in Matroska: identical samples under every source behavior and clean faults")
-    void ac3Samples(String sample) throws IOException {
+    void ac3Samples(String sample) throws Exception {
         ReaderAsserts.audio(sample + ".mkv", Ac3Matroska.of(Files.readAllBytes(SAMPLES.resolve(sample)))).run();
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"surround-7.1.4", "stereo-coupled"})
     @DisplayName("E-AC-3 tools of Smalt's encoder (dependent substreams, pre-noise data, enhanced coupling, metadata): identical samples under every source behavior")
-    void eac3Tools(String name) throws IOException {
+    void eac3Tools(String name) throws Exception {
         ReaderAsserts.audio("ac3/smalt-" + name + ".ec3.mkv", Ac3Matroska.of(Eac3ToolStreams.stream(name))).run();
     }
 
@@ -71,7 +71,7 @@ class MpegDecoderBehaviorTest {
     @ValueSource(strings = {"mpegff-male_amr122.3gp", "mpeg4audio-al00_08.mp4",
             "eac3-csi_miami_5.1_256_spx_small.eac3"})
     @DisplayName("audio smoke vectors (raw E-AC-3 carried in Matroska): identical samples under every source behavior and clean faults")
-    void audioVector(String name) throws IOException {
+    void audioVector(String name) throws Exception {
         var file = name.startsWith("mpeg4audio-")
                 ? com.github.auties00.smalt.audio.aac.Mpeg4AudioVectors.file(name.substring("mpeg4audio-".length()))
                 : Conformance.vector(name);
@@ -88,7 +88,7 @@ class MpegDecoderBehaviorTest {
             "heic-pillow-tests-images-heif-RGBA_10__29x100.heif", "heic-nokia-MIAF002.heic", "heic-nokia-C053.heic",
             "heic-pillow-tests-images-heif_other-L_exif_xmp_iptc.heic", "heic-nokia-multilayer004.heic"})
     @DisplayName("HEIC smoke vectors: identical pictures under every source behavior and clean faults")
-    void heic(String name) throws IOException {
+    void heic(String name) throws Exception {
         ImageDecoderAsserts.of("vectors/" + name, Files.readAllBytes(Conformance.vector(name))).run();
     }
 
@@ -98,7 +98,7 @@ class MpegDecoderBehaviorTest {
             "valid-unci-wide-blocks.heic", "valid-unci-cmyk.heic", "valid-unci-bayer.heic", "valid-unci-brot-units.heic",
             "valid-unci-420-rows.heic", "valid-unci-420-multiy.heic"})
     @DisplayName("HEIF items decoded by region: identical pictures under every source behavior")
-    void heifItemRegions(String name) throws IOException {
+    void heifItemRegions(String name) throws Exception {
         RegionAsserts.behaviors("region/heif-items/" + name,
                 Files.readAllBytes(HEIF_SEEDS.resolve(name)));
     }
@@ -109,7 +109,7 @@ class MpegDecoderBehaviorTest {
             "valid-unci-wide-blocks.heic", "valid-unci-cmyk.heic", "valid-unci-bayer.heic", "valid-unci-brot-units.heic",
             "valid-unci-420-rows.heic", "valid-unci-420-multiy.heic"})
     @DisplayName("HEIF items of other codecs (the HEIC fuzz seeds): identical pictures under every source behavior")
-    void heifItems(String name) throws IOException {
+    void heifItems(String name) throws Exception {
         ImageDecoderAsserts.of("heif-items/" + name, Files.readAllBytes(HEIF_SEEDS.resolve(name))).run();
     }
 
@@ -118,7 +118,7 @@ class MpegDecoderBehaviorTest {
             "scc/scc-ra-420-10.hevc, 192, 128, 1, 10", "planes/planes-intra-8.bit, 128, 96, 3, 8",
             "planes/planes-ld-8.bit, 128, 96, 3, 8", "planes/planes-ra-10.bit, 128, 96, 3, 10"})
     @DisplayName("HEVC screen content and separate color plane vectors in MP4: identical frames under every source behavior")
-    void hevcExtensions(String vector, int width, int height, int chromaFormatIdc, int bitDepth) throws IOException {
+    void hevcExtensions(String vector, int width, int height, int chromaFormatIdc, int bitDepth) throws Exception {
         var stream = Files.readAllBytes(HEVC_VECTORS.resolve(vector));
         ReaderAsserts.video("hevc/" + vector + ".mp4", HevcSamples.mp4(stream, width, height, chromaFormatIdc,
                 bitDepth)).run();
@@ -128,7 +128,7 @@ class MpegDecoderBehaviorTest {
     @CsvSource({"multilayer/shvc-2x-ld.hevc, 64, 48", "multilayer/mvhevc-ld.hevc, 128, 96",
             "multilayer/alpha-ld.hevc, 128, 96"})
     @DisplayName("multi-layer HEVC in MP4: identical base layer frames, alpha attached, under every source behavior")
-    void hevcLayers(String vector, int width, int height) throws IOException {
+    void hevcLayers(String vector, int width, int height) throws Exception {
         var stream = Files.readAllBytes(HEVC_VECTORS.resolve(vector));
         ReaderAsserts.video("hevc/" + vector + ".mp4", HevcSamples.mp4Layered(stream, width, height)).run();
     }
@@ -136,7 +136,7 @@ class MpegDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"planes/planes-intra-8.bit"})
     @DisplayName("HEIC item coded with separate color planes: identical pictures under every source behavior")
-    void heicSeparatePlanes(String vector) throws IOException {
+    void heicSeparatePlanes(String vector) throws Exception {
         var stream = Files.readAllBytes(HEVC_VECTORS.resolve(vector));
         ImageDecoderAsserts.of("heif-items/" + vector + ".heic", HevcSamples.heic(stream, 128, 96, 3, 8)).run();
     }
@@ -144,7 +144,7 @@ class MpegDecoderBehaviorTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"valid-portrait.heic"})
     @DisplayName("HEIC gain maps and auxiliary images (the HEIC gain map fuzz seeds) under every source behavior")
-    void heicGainMap(String name) throws IOException {
+    void heicGainMap(String name) throws Exception {
         var data = Files.readAllBytes(HEIF_SEEDS.resolveSibling("heicGainMap").resolve(name));
         ImageDecoderAsserts.of("gainmap/" + name, data)
                 .decoder("gain map", source -> HeicDecoder.decodeGainMap(source).map(GainMap::image).orElse(null))

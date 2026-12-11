@@ -108,7 +108,7 @@ class GifConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("tests")
     @DisplayName("decodes as the suite expects")
-    void conforms(String test) {
+    void conforms(String test) throws IOException, InterruptedException {
         var conf = parse(text(PREFIX + test + ".conf"));
         var config = conf.get("config");
         var data = bytes(config.get("input"));

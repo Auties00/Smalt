@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.jpeg.JpegEncoder;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -135,7 +136,7 @@ class HeicJpegTest {
 
         @Test
         @DisplayName("an item decodes to the planes of the JPEG decoder, with or without a jpgC property")
-        void item() {
+        void item() throws IOException, InterruptedException {
             var jpeg = jpeg(pattern(70, 45, 1, false));
             var expected = JpegDecoder.decode(MediaSource.of(jpeg)).picture();
             var whole = heif("jpeg");
@@ -154,7 +155,7 @@ class HeicJpegTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ChromaFormat.class, names = {"MONOCHROME", "YUV422", "YUV444", "YUV440"})
         @DisplayName("an item of another chroma format decodes to the planes of the JPEG decoder")
-        void chromaFormats(ChromaFormat format) {
+        void chromaFormats(ChromaFormat format) throws IOException, InterruptedException {
             var jpeg = JpegEncoder.encode(pattern(33, 21, 7, false), JpegEncoderOptions.builder().chromaFormat(format)
                     .build());
             var expected = JpegDecoder.decode(MediaSource.of(jpeg)).picture();
@@ -167,7 +168,7 @@ class HeicJpegTest {
 
         @Test
         @DisplayName("a grid of JPEG tiles is stitched from the tile decodes")
-        void grid() {
+        void grid() throws IOException, InterruptedException {
             var tiles = new ArrayList<Picture>();
             var builder = heif("jpeg");
             var ids = new int[4];
@@ -194,7 +195,7 @@ class HeicJpegTest {
 
         @Test
         @DisplayName("the color properties of the item replace the JPEG color")
-        void color() {
+        void color() throws IOException, InterruptedException {
             var jpeg = jpeg(pattern(16, 16, 2, false));
             var builder = heif("jpeg");
             builder.primary(builder.item("jpeg", jpeg, plain(HeifBuilder.ispe(16, 16)),

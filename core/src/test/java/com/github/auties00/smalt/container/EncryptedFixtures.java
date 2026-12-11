@@ -4,6 +4,7 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -69,7 +70,7 @@ public final class EncryptedFixtures {
      * @param demuxer the demuxer, read to its end
      * @return the packets of each track, in the order the demuxer returned them
      */
-    public static Map<Integer, List<Packet>> packets(Demuxer demuxer) {
+    public static Map<Integer, List<Packet>> packets(Demuxer demuxer) throws IOException, InterruptedException {
         var result = new LinkedHashMap<Integer, List<Packet>>();
         Packet packet;
         while ((packet = demuxer.read()) != null) {

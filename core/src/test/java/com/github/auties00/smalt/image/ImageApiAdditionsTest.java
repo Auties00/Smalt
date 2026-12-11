@@ -164,14 +164,14 @@ class ImageApiAdditionsTest {
 
         @Test
         @DisplayName("Images.detect reads a source or a file")
-        void images(@TempDir Path directory) throws IOException {
+        void images(@TempDir Path directory) throws IOException, InterruptedException {
             assertEquals(Optional.of(ImageFormat.PNG), Images.detect(MediaSource.of(PNG_SIGNATURE)));
             assertEquals(Optional.empty(), Images.detect(MediaSource.of(new byte[100])));
             var file = Files.write(directory.resolve("image.bin"), PNG_SIGNATURE);
             assertEquals(Optional.of(ImageFormat.PNG), Images.detect(file));
             // deleting succeeds on every OS only if the call closed the file
             Files.delete(file);
-            assertThrows(MediaException.Io.class, () -> Images.detect(file));
+            assertThrows(IOException.class, () -> Images.detect(file));
         }
 
         @ParameterizedTest
@@ -199,7 +199,7 @@ class ImageApiAdditionsTest {
                     () -> Images.decode(file, ImageDecoderOptions.ofMinimumSize(8, 8)));
             assertThrows(MediaException.Unsupported.class, () -> Images.probe(file));
             Files.delete(file);
-            assertThrows(MediaException.Io.class, () -> Images.probe(file));
+            assertThrows(IOException.class, () -> Images.probe(file));
         }
 
         @Test

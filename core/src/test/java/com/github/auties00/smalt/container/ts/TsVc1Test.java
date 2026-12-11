@@ -4,6 +4,7 @@ import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -79,7 +80,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("describes the track from the sequence header of the first key frame")
-    void track() {
+    void track() throws IOException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, concat(headers, FRAME), true);
@@ -96,7 +97,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("joins a PES packet that starts with a field start code to the frame before it")
-    void continuation() {
+    void continuation() throws IOException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, concat(headers, FRAME), true);
@@ -115,7 +116,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("times a frame whose PES packet carries no timestamp one frame after the frame before it")
-    void untimedFrame() {
+    void untimedFrame() throws IOException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, concat(headers, FRAME), true);
@@ -132,7 +133,7 @@ class TsVc1Test {
 
     @Test
     @DisplayName("drops the frames before the first key frame with a sequence header")
-    void leading() {
+    void leading() throws IOException, InterruptedException {
         var headers = concat(sequenceHeader(), ENTRY_POINT);
         var writer = stream();
         writer.pes(0x100, 0xFD, 0, -1, FRAME, false);

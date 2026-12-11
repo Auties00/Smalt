@@ -186,7 +186,7 @@ class JpegEncoderQualityTest {
     @ParameterizedTest(name = "q{0}")
     @ValueSource(ints = {10, 50, 75, 92, 100})
     @DisplayName("optimized Huffman tables are smaller than the standard tables and decode to the same pixels")
-    void optimizedIsSmaller(int quality) throws IOException {
+    void optimizedIsSmaller(int quality) throws IOException, InterruptedException {
         for (var source : sources().toList()) {
             var rgb = Files.readAllBytes(raw((String) source.get()[1], "rgb24"));
             var picture = rgba(WIDTH, HEIGHT, rgb);
@@ -203,7 +203,7 @@ class JpegEncoderQualityTest {
 
     @Test
     @DisplayName("restart intervals decode cleanly in ffmpeg and to the same pixels")
-    void restartIntervals() throws IOException {
+    void restartIntervals() throws IOException, InterruptedException {
         var rgb = Files.readAllBytes(raw("testsrc2=size=640x480:rate=1,format=rgb24", "rgb24"));
         var picture = rgba(WIDTH, HEIGHT, rgb);
         for (var format : List.of(ChromaFormat.YUV420, ChromaFormat.YUV422, ChromaFormat.MONOCHROME)) {
@@ -233,7 +233,7 @@ class JpegEncoderQualityTest {
         assertTrue(small.length < 20_000);
     }
 
-    private static YuvPicture decode(byte[] jpeg) {
+    private static YuvPicture decode(byte[] jpeg) throws IOException, InterruptedException {
         return (YuvPicture) JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();
     }
 }

@@ -63,7 +63,8 @@ class CencVideoGoldenTest {
         return golden().keySet().stream().map(key -> key.substring(0, key.lastIndexOf(':'))).distinct();
     }
 
-    private static byte[] mux(Track track, List<Packet> packets, CommonEncryption encryption) {
+    private static byte[] mux(Track track, List<Packet> packets, CommonEncryption encryption) throws IOException,
+            InterruptedException {
         var out = new ByteArrayOutputStream();
         var options = FragmentedMp4MuxerOptions.builder().fragmentMicros(1_000_000);
         if (encryption != null) {

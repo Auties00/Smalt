@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.provider.image.WebpAnimationWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.Objects;
 
@@ -211,10 +212,11 @@ public final class WebpAnimationEncoder {
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish(MediaSink sink) throws MediaException.CapacityExceeded {
+    public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }

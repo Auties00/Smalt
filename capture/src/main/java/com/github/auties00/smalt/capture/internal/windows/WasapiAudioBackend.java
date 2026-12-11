@@ -119,6 +119,7 @@ public final class WasapiAudioBackend implements AudioBackend {
      *
      * @implNote This implementation activates the process loopback of the audio engine, present from
      * Windows 10 build 20348, which follows the processes the tree gains.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public AudioCaptureSession openProcessLoopback(long processId, ProcessLoopbackMode mode, AudioStreamOptions options) throws InterruptedException {

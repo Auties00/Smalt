@@ -93,7 +93,7 @@ class MjpegDecoderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(ChromaFormat.class)
     @DisplayName("decodes a frame to the planes of the still decoder, also at an offset")
-    void sameAsStill(ChromaFormat format) {
+    void sameAsStill(ChromaFormat format) throws IOException, InterruptedException {
         var jpeg = jpeg(format);
         var still = (YuvPicture) JpegDecoder.decode(MediaSource.of(jpeg)).picture();
         var decoder = new MjpegDecoder();
@@ -107,7 +107,7 @@ class MjpegDecoderTest {
 
     @Test
     @DisplayName("turns every packet into one key frame with the packet's timestamps")
-    void packets() {
+    void packets() throws Exception {
         var jpeg = jpeg(ChromaFormat.YUV422);
         var frames = new ArrayList<VideoFrame>();
         try (var decoder = new MjpegDecoder(track(Codec.MJPEG))) {
@@ -165,7 +165,7 @@ class MjpegDecoderTest {
     @ValueSource(strings = {"227x149-yuv420-baseline.jpg", "227x149-yuv422-progressive.jpg",
             "227x149-monochrome-arithmetic.jpg", "227x149-yuv440-progressive-arithmetic.jpg", "64x48-yuv444-baseline-q100.jpg"})
     @DisplayName("decodes a 12-bit frame like the still decoder: rounded to 8 bits, or at 12 bits with highBitDepth")
-    void twelveBit(String file) {
+    void twelveBit(String file) throws IOException, InterruptedException {
         var jpeg = resource("cjpeg12/" + file);
         var narrow = new MjpegDecoder().decodeFrame(jpeg, 0, jpeg.length);
         assertArrayEquals(planes((YuvPicture) JpegDecoder.decode(MediaSource.of(jpeg)).picture()),
@@ -193,7 +193,7 @@ class MjpegDecoderTest {
             "mjpeg-samples-canon-ixus-MVI_0005.AVI", "mjpeg-samples-fuji-s602-mjpeg.avi", "mjpeg-samples-mjpa.mov",
             "mjpeg-fate-mjpeg_field_order.avi", "mjpeg-fate-mjpegb_part.mov"})
     @DisplayName("decodes third-party Motion-JPEG as ffmpeg does")
-    void thirdParty(String name, @TempDir Path directory) throws IOException {
+    void thirdParty(String name, @TempDir Path directory) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var path = com.github.auties00.smalt.testkit.Conformance.vector(name);
         var demuxed = path;
@@ -288,7 +288,7 @@ class MjpegDecoderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = JpegEncoderOptions.ColorSpace.class, names = {"RGB", "CMYK", "YCCK"})
     @DisplayName("decodes RGB, CMYK and YCCK frames to the RGBA the still decoder gives")
-    void colorSpaces(JpegEncoderOptions.ColorSpace colorSpace) {
+    void colorSpaces(JpegEncoderOptions.ColorSpace colorSpace) throws IOException, InterruptedException {
         var jpeg = coded(colorSpace, colorSpace.ordinal());
         var still = assertInstanceOf(RgbaPicture.class, JpegDecoder.decode(MediaSource.of(jpeg)).picture());
         var frame = assertInstanceOf(RgbaPicture.class, new MjpegDecoder().decodeFrame(jpeg, 0, jpeg.length));
@@ -305,7 +305,7 @@ class MjpegDecoderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = JpegEncoderOptions.ColorSpace.class, names = {"RGB", "CMYK", "YCCK"})
     @DisplayName("decodes RGB, CMYK and YCCK Motion-JPEG in Matroska as ImageMagick and ffmpeg do")
-    void colorSpacesFfmpeg(JpegEncoderOptions.ColorSpace colorSpace) throws IOException {
+    void colorSpacesFfmpeg(JpegEncoderOptions.ColorSpace colorSpace) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var frames = List.of(coded(colorSpace, 1), coded(colorSpace, 2), coded(colorSpace, 3));
         var track = VideoTrack.builder().id(1).codec(Codec.MJPEG).timeBase(new Rational(1, 1000)).width(48)

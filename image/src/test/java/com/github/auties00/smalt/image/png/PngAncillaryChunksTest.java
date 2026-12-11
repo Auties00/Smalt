@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PngAncillaryChunksTest {
     private static final Path DIRECTORY = Scratch.directory("png-ancillary");
 
-    private static PngAncillaryChunks read(byte[] png) {
+    private static PngAncillaryChunks read(byte[] png) throws IOException, InterruptedException {
         return PngDecoder.readAncillaryChunks(MediaSource.of(png));
     }
 
@@ -123,7 +123,7 @@ class PngAncillaryChunksTest {
     class Suite {
         @Test
         @DisplayName("bKGD, sBIT and tIME equal exiftool's reading of every valid image")
-        void textualChunks() {
+        void textualChunks() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var names = PngSuiteTest.valid().toList();
             var files = new ArrayList<Path>();
@@ -154,7 +154,7 @@ class PngAncillaryChunksTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ps1n0g08", "ps1n2c16", "ps2n0g08", "ps2n2c16"})
         @DisplayName("sPLT equals the chunk exiftool extracts, parsed by its layout")
-        void suggestedPalette(String name) {
+        void suggestedPalette(String name) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var file = write(name + ".png", PngSuiteTest.file(name));
             var raw = exiftoolBinary(file, "SuggestedPalette");
@@ -187,7 +187,7 @@ class PngAncillaryChunksTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"ch1n3p04", "ch2n3p08"})
         @DisplayName("hIST equals the chunk exiftool extracts, one count per palette entry")
-        void histogram(String name) {
+        void histogram(String name) throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var file = write(name + ".png", PngSuiteTest.file(name));
             var raw = exiftoolBinary(file, "PaletteHistogram");
@@ -201,7 +201,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("an image without these chunks reports none")
-        void empty() {
+        void empty() throws IOException, InterruptedException {
             var chunks = read(PngSuiteTest.file("basn2c08"));
             assertTrue(chunks.isEmpty(), chunks.toString());
         }
@@ -264,7 +264,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("oFFs, pCAL, sCAL and sTER are read as stored")
-        void read() {
+        void read() throws IOException, InterruptedException {
             var chunks = PngAncillaryChunksTest.read(file);
             assertEquals(new ImageOffset(-5, 70000, OffsetUnit.MICROMETER), chunks.offset().orElseThrow());
             var calibration = chunks.pixelCalibration().orElseThrow();
@@ -277,7 +277,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("exiftool reads the same sCAL and sTER values")
-        void againstExiftool() {
+        void againstExiftool() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var path = write("extensions.png", file);
             var tags = exiftool(List.of(path), "SubjectUnits#", "SubjectPixelWidth", "SubjectPixelHeight",
@@ -323,7 +323,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("invalid extension chunks are ignored")
-        void invalid() {
+        void invalid() throws IOException, InterruptedException {
             var chunks = PngAncillaryChunksTest.read(png(2, 8, List.of(
                     chunk("oFFs", bytes(i32(1), i32(2), 2)),
                     chunk("pCAL", bytes("x", 0, i32(5), i32(5), 0, 2, "", 0, "1", 0, "2")),
@@ -337,7 +337,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("these chunks after the image data are ignored")
-        void afterImageData() {
+        void afterImageData() throws IOException, InterruptedException {
             var chunks = PngAncillaryChunksTest.read(png(2, 8, List.of(), List.of(chunk("oFFs", bytes(i32(1), i32(2),
                     0)), chunk("sTER", bytes(0)))));
             assertTrue(chunks.isEmpty());
@@ -349,7 +349,7 @@ class PngAncillaryChunksTest {
     class Core {
         @Test
         @DisplayName("tIME is read wherever it is, including a leap second")
-        void time() {
+        void time() throws IOException, InterruptedException {
             var stored = bytes(0x07, 0xE8, 2, 29, 23, 59, 60);
             var chunks = read(png(0, 8, List.of(), List.of(chunk("tIME", stored))));
             var time = chunks.modificationTime().orElseThrow();
@@ -361,7 +361,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("the first of each chunk wins, and sPLT repeats only under distinct names")
-        void duplicates() {
+        void duplicates() throws IOException, InterruptedException {
             var chunks = read(png(0, 8, List.of(
                     chunk("bKGD", bytes(0, 7)), chunk("bKGD", bytes(0, 9)),
                     chunk("sPLT", bytes("a", 0, 8, 1, 2, 3, 4, 0, 5)),
@@ -378,7 +378,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("bKGD, sBIT and hIST follow the color type, the depth and the palette")
-        void colorTypeRules() {
+        void colorTypeRules() throws IOException, InterruptedException {
             var palette = chunk("PLTE", bytes(1, 2, 3, 4, 5, 6));
             var indexed = read(png(3, 8, List.of(chunk("sBIT", bytes(5, 6, 7)), palette, chunk("bKGD", bytes(1)),
                     chunk("hIST", bytes(0, 10, 1, 0))), List.of()));
@@ -399,7 +399,7 @@ class PngAncillaryChunksTest {
 
         @Test
         @DisplayName("a chunk with a bad CRC is ignored and a truncated tail ends the scan")
-        void damage() {
+        void damage() throws IOException, InterruptedException {
             var files = PngFiles.create().ihdr(2, 2, 8, 0, 0).chunk("bKGD", bytes(0, 7), true)
                     .idat(PngFiles.zlib(PngFiles.unfiltered(new byte[4], 2)));
             assertTrue(read(files.iend().bytes()).isEmpty());

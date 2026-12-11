@@ -51,7 +51,7 @@ class AacEncoderTest {
         }
     }
 
-    static Encoded encode(AacEncoderOptions config, float[][] input) {
+    static Encoded encode(AacEncoderOptions config, float[][] input) throws Exception {
         var encoder = new AacEncoder(config);
         var packets = new ArrayList<Packet>();
         Codecs.encode(encoder, new AudioBuffer(config.layout(), config.sampleRate(), input, input[0].length),
@@ -109,7 +109,7 @@ class AacEncoderTest {
         @ParameterizedTest(name = "{0} Hz")
         @ValueSource(ints = {7350, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000})
         @DisplayName("decodes cleanly with ffmpeg at every sampling rate, identically with this decoder")
-        void rates(int rate) {
+        void rates(int rate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = TestSignals.generate(TestSignals.Kind.MUSIC, rate, 2, 2);
             var bitrate = Math.min(6 * rate * 2 - 1000, Math.max(24000, rate * 2));
@@ -126,7 +126,7 @@ class AacEncoderTest {
         @ParameterizedTest(name = "{0} channels at {1} bps")
         @CsvSource({"1, 16000", "1, 64000", "2, 32000", "2, 320000", "6, 384000"})
         @DisplayName("decodes cleanly with ffmpeg for every layout and bitrate extreme")
-        void layouts(int channels, int bitrate) {
+        void layouts(int channels, int bitrate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = TestSignals.generate(TestSignals.Kind.TRANSIENTS, 48000, channels, 3);
             var encoded = encode(AacEncoderOptions.of(48000, layout(channels), bitrate), input);
@@ -144,7 +144,7 @@ class AacEncoderTest {
 
         @Test
         @DisplayName("codes silence as silence in minimal frames")
-        void silence() {
+        void silence() throws Exception {
             var input = new float[2][48000 * 3];
             var encoded = encode(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000), input);
             var decoder = new AacDecoder(AacDecoderRobustnessTest.track(encoded.config()));
@@ -162,7 +162,7 @@ class AacEncoderTest {
 
         @Test
         @DisplayName("clips out-of-range input instead of wrapping and codes NaN as silence")
-        void clipping() {
+        void clipping() throws Exception {
             var input = new float[1][48000];
             for (var i = 0; i < input[0].length; i++) {
                 input[0][i] = (float) (3 * Math.sin(2 * Math.PI * 1000 * i / 48000.0));
@@ -185,7 +185,7 @@ class AacEncoderTest {
 
         @Test
         @DisplayName("keeps the energy before an attack low (pre-echo)")
-        void preEcho() {
+        void preEcho() throws Exception {
             var input = new float[1][48000];
             var random = new Random(3);
             for (var i = 24000; i < 24000 + 2000; i++) {
@@ -214,7 +214,7 @@ class AacEncoderTest {
         @CsvSource({"48000, 1, 16000", "44100, 1, 32000", "48000, 2, 64000", "48000, 2, 128000", "44100, 2, 128000",
                 "48000, 2, 192000", "48000, 2, 256000", "48000, 2, 320000", "24000, 1, 24000", "96000, 2, 256000"})
         @DisplayName("keeps the bitrate within 5 percent over 30 seconds")
-        void accuracy(int rate, int channels, int bitrate) {
+        void accuracy(int rate, int channels, int bitrate) throws Exception {
             var input = TestSignals.generate(TestSignals.Kind.MUSIC, rate, channels, 30);
             var encoded = encode(AacEncoderOptions.of(rate, layout(channels), bitrate), input);
             var actual = encoded.bytes() * 8.0 * rate / (encoded.packets().size() * 1024.0);
@@ -226,7 +226,7 @@ class AacEncoderTest {
 
         @Test
         @DisplayName("codes at a constant quality in VBR mode: near the nominal bitrate, better with it, sizes following the signal")
-        void variable() {
+        void variable() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 10);
             var previousSnr = Double.NEGATIVE_INFINITY;
@@ -252,7 +252,7 @@ class AacEncoderTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = TestSignals.Kind.class, names = {"SPEECH", "MUSIC", "TRANSIENTS", "NOISE"})
         @DisplayName("matches or beats ffmpeg's segmental SNR (within 1 dB) at every tested bitrate")
-        void segmentalSnr(TestSignals.Kind kind) {
+        void segmentalSnr(TestSignals.Kind kind) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             int[][] configs = {{48000, 1, 16000}, {48000, 1, 32000}, {48000, 2, 64000}, {48000, 2, 128000},
                     {48000, 2, 192000}, {44100, 2, 256000}};
@@ -273,7 +273,7 @@ class AacEncoderTest {
         @ParameterizedTest(name = "{0} bps per channel")
         @ValueSource(ints = {16000, 24000, 32000, 48000, 64000, 96000, 128000})
         @DisplayName("keeps at least ffmpeg's audio bandwidth")
-        void bandwidth(int channelBitrate) {
+        void bandwidth(int channelBitrate) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var random = new Random(5);
             var input = new float[2][48000 * 3];
@@ -312,7 +312,7 @@ class AacEncoderTest {
 
         @Test
         @DisplayName("produces identical packets whatever the input block sizes, with sample timestamps")
-        void blockSizes() {
+        void blockSizes() throws Exception {
             var input = TestSignals.generate(TestSignals.Kind.MUSIC, 48000, 2, 2);
             var whole = encode(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000), input);
             var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000));
@@ -340,7 +340,7 @@ class AacEncoderTest {
 
         @Test
         @DisplayName("emits nothing for no input and rejects input after a flush or of the wrong format")
-        void states() {
+        void states() throws Exception {
             var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.MONO, 64000));
             var packets = new ArrayList<Packet>();
             assertThrows(IllegalArgumentException.class,

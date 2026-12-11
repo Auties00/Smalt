@@ -5,6 +5,7 @@ import com.github.auties00.smalt.internal.io.ReadAheadCache;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -266,7 +267,7 @@ final class TsScanner {
      * @param sink receives the packets the parsers complete
      * @return {@code false} at the end of the scanned range
      */
-    boolean step(ElementaryParser.UnitSink sink) {
+    boolean step(ElementaryParser.UnitSink sink) throws IOException, InterruptedException {
         while (true) {
             var size = geometry.packetSize();
             if (position > end - size) {
@@ -565,7 +566,7 @@ final class TsScanner {
      * @param from the offset where the search starts
      * @return the offset of the packet start, or {@code -1} when none is found before the end
      */
-    private long resynchronize(long from) {
+    private long resynchronize(long from) throws IOException, InterruptedException {
         var size = geometry.packetSize();
         var sync = geometry.syncOffset();
         var window = new byte[RESYNC_WINDOW + 2 * size + sync + 1];

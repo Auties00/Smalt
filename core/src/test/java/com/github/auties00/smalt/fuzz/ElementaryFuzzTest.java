@@ -10,7 +10,7 @@ import com.github.auties00.smalt.track.Codec;
  */
 class ElementaryFuzzTest {
     @FuzzTest
-    void rawVideo(byte[] data) {
+    void rawVideo(byte[] data) throws Exception {
         FuzzMedia.video(Codec.RAW_VIDEO, data);
     }
 }

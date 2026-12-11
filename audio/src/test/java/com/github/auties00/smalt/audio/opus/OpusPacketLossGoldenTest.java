@@ -170,7 +170,7 @@ class OpusPacketLossGoldenTest {
 
     @Test
     @DisplayName("routes the channels of a single stream through a mapping table that is not the identity")
-    void singleStreamMapping() {
+    void singleStreamMapping() throws Exception {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, 2).bitrate(128000).build());
         var planes = OpusMultistreamApiTest.tones(com.github.auties00.smalt.audio.ChannelLayout.STEREO, 48000, 9600);
         var packets = OpusMultistreamApiTest.encode(encoder, planes);

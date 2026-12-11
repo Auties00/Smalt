@@ -62,7 +62,8 @@ class TranscodeTagsCodecTest {
                 .build();
     }
 
-    private static byte[] tagged(String extension, List<String> input, List<String> codec) {
+    private static byte[] tagged(String extension, List<String> input, List<String> codec) throws IOException,
+            InterruptedException {
         var output = new java.util.ArrayList<>(List.of("-map_metadata", "-1"));
         output.addAll(codec);
         return TagEditor.write(Fixtures.read(Fixtures.ffmpeg(extension, input, output)), sample(),
@@ -113,7 +114,7 @@ class TranscodeTagsCodecTest {
     @MethodSource("conversions")
     @DisplayName("keeps the tags, cover and chapters and drops the encoder and ReplayGain of the input")
     void encodes(String name, String extension, List<String> input, List<String> codec, OutputContainer container,
-                 Codec target) throws IOException {
+                 Codec target) throws Exception {
         var sink = MediaSink.memory();
         var options = TranscodeOptions.of(container).toBuilder()
                 .audio(AudioTranscodeOptions.builder().codec(target).gainDb(-1).build()).build();
@@ -138,7 +139,7 @@ class TranscodeTagsCodecTest {
 
     @Test
     @DisplayName("cuts the chapters of a trimmed video transcode to WebM, which stores no cover")
-    void video() throws IOException {
+    void video() throws Exception {
         var input = tagged("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=96x64:rate=25:duration=3", "-f", "lavfi",
                 "-i", "sine=frequency=440:sample_rate=48000:duration=3"), List.of("-c:v", "libx264", "-preset",
                 "ultrafast", "-c:a", "aac", "-shortest"));

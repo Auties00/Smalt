@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.packaging.LowLatencyPlaylists;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -20,7 +21,7 @@ class StreamingFuzzTest {
      * status, and a playlist only with 200.
      */
     @FuzzTest
-    void lowLatencyPlaylists(byte[] data) {
+    void lowLatencyPlaylists(byte[] data) throws Exception {
         var run = Fuzz.start("LL-HLS playlists");
         var text = new String(data, StandardCharsets.UTF_8);
         var newline = text.indexOf('\n');

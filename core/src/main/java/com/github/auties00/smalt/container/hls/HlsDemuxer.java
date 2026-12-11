@@ -26,7 +26,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 
-import java.io.InterruptedIOException;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -169,11 +169,12 @@ public final class HlsDemuxer implements Demuxer {
      * so a presentation is read with {@link #HlsDemuxer(MediaSource, DemuxerOptions)} and a resolver.
      *
      * @param source the playlist
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public HlsDemuxer(MediaSource source) throws MediaException {
+    public HlsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -182,15 +183,17 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param source the playlist, master or media, not closed by the demuxer
      * @param options the limits, the resolver of the files the playlist names, and the decryption keys
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, or a key method cannot be
      * decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public HlsDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public HlsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options, HlsDemuxerOptions.defaults());
     }
 
@@ -202,17 +205,19 @@ public final class HlsDemuxer implements Demuxer {
      * @param source the playlist, master or media, not closed by the demuxer
      * @param options the limits, the resolver of the files the playlist names, and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
+     * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
+     * playlist
+     * @throws IOException if reading fails, or the wait for a followed live playlist is interrupted
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved, a key method cannot be
      * decrypted, or a live media playlist read on its own is to be followed
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
-     * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
-     * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
-     * playlist
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public HlsDemuxer(MediaSource source, DemuxerOptions options, HlsDemuxerOptions hlsOptions) throws MediaException {
+    public HlsDemuxer(MediaSource source, DemuxerOptions options, HlsDemuxerOptions hlsOptions) throws IOException,
+            MediaException, InterruptedException {
         this(text(SourceBytes.readAll(Objects.requireNonNull(source, "source"),
                 Objects.requireNonNull(options, "options").limits(), true)), "", options, hlsOptions);
     }
@@ -225,7 +230,8 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the demuxing options
      * @param hlsOptions the HLS options
      */
-    private HlsDemuxer(String playlistText, String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions) {
+    private HlsDemuxer(String playlistText, String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(hlsOptions, "hlsOptions");
         var lines = HlsPlaylist.lines(playlistText, options.limits());
         var resolver = options.dataReferences();
@@ -489,7 +495,7 @@ public final class HlsDemuxer implements Demuxer {
      * timeout
      */
     private static Planned awaitMedia(Planned plan, DataReferenceResolver resolver, DemuxerOptions options,
-                                      HlsDemuxerOptions hlsOptions) {
+                                      HlsDemuxerOptions hlsOptions) throws IOException, InterruptedException {
         var waited = 0L;
         while (startItems(plan.playlist(), true, hlsOptions, null).isEmpty() && !plan.playlist().ended()) {
             var target = plan.playlist().targetMicros();
@@ -501,15 +507,7 @@ public final class HlsDemuxer implements Demuxer {
             if (waited >= limit) {
                 break;
             }
-            try {
-                hlsOptions.sleeper().sleep(Duration.of(target, ChronoUnit.MICROS));
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                var cause = new InterruptedIOException("interrupted while waiting to reload " + plan.uri());
-                cause.initCause(exception);
-                throw new MediaException.Io("interrupted while waiting to reload the HLS playlist " + plan.uri(),
-                        cause);
-            }
+            hlsOptions.sleeper().sleep(Duration.of(target, ChronoUnit.MICROS));
             waited += target;
             var reloaded = readPlaylist(plan.uri(), plan.media(), resolver, options, plan.imported());
             if (!reloaded.text().equals(plan.text())) {
@@ -528,7 +526,8 @@ public final class HlsDemuxer implements Demuxer {
      * @param start the honored {@code EXT-X-START} of the playlist
      * @param playlist the first media playlist
      */
-    private void seekToStart(HlsPlaylist.Start start, HlsPlaylist.MediaPlaylist playlist) {
+    private void seekToStart(HlsPlaylist.Start start, HlsPlaylist.MediaPlaylist playlist) throws IOException,
+            InterruptedException {
         if (!merge.isSeekable() || playlist.segments().isEmpty()) {
             return;
         }
@@ -609,7 +608,7 @@ public final class HlsDemuxer implements Demuxer {
      * @param streams receives the streams of the merge, in order, as each is made
      */
     private static void timeline(List<OpenedStream> opened, LiveStream.Shared shared,
-                                 List<StreamMerge.Stream> streams) {
+                                 List<StreamMerge.Stream> streams) throws IOException, InterruptedException {
         var originTicks = shared.originTicks();
         var resolver = shared.resolver();
         var options = shared.options();
@@ -841,15 +840,16 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param playlist the master or media playlist
      * @return the demuxer, which the caller closes
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HlsDemuxer open(Path playlist) throws MediaException {
+    public static HlsDemuxer open(Path playlist) throws IOException, MediaException, InterruptedException {
         return open(playlist, DemuxerOptions.defaults());
     }
 
@@ -860,15 +860,17 @@ public final class HlsDemuxer implements Demuxer {
      * @param playlist the master or media playlist
      * @param options the limits and the decryption keys
      * @return the demuxer, which the caller closes
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static HlsDemuxer open(Path playlist, DemuxerOptions options) throws MediaException {
+    public static HlsDemuxer open(Path playlist, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         return open(playlist, options, HlsDemuxerOptions.defaults());
     }
 
@@ -880,18 +882,19 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
      * @return the demuxer, which the caller closes
+     * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
+     * playlist
+     * @throws IOException if reading fails, or the wait for a followed live playlist is interrupted
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names is not in its directory, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
-     * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
-     * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
-     * playlist
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HlsDemuxer open(Path playlist, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(playlist, "playlist");
         Objects.requireNonNull(options, "options");
         var directory = playlist.toAbsolutePath().getParent();
@@ -922,18 +925,19 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits, the resolver of the playlist and the files it names, and the decryption keys
      * @param hlsOptions the variant, renditions and start to read, and how a live playlist is followed
      * @return the demuxer, which the caller closes
+     * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
+     * playlist
+     * @throws IOException if reading fails, or the wait for a followed live playlist is interrupted
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if the playlist or a file it names cannot be resolved, or a key method
      * cannot be decrypted
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
-     * @throws MediaException.Io if reading fails, or the wait for a followed live playlist is interrupted
-     * @throws IllegalStateException if the variant selector of the HLS options returns no variant of the master
-     * playlist
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HlsDemuxer open(String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(uri, "uri");
         Objects.requireNonNull(options, "options");
         return new HlsDemuxer(fetch(uri, options.dataReferences(), options), uri, options, hlsOptions);
@@ -1001,7 +1005,8 @@ public final class HlsDemuxer implements Demuxer {
      * @return the playlist to read
      */
     private static Planned readPlaylist(String uri, HlsPlaylist.Media media, DataReferenceResolver resolver,
-                                        DemuxerOptions options, Map<String, String> imported) {
+                                        DemuxerOptions options, Map<String, String> imported) throws IOException,
+            InterruptedException {
         var text = fetch(uri, resolver, options);
         var lines = HlsPlaylist.lines(text, options.limits());
         if (HlsPlaylist.isMaster(lines)) {
@@ -1019,7 +1024,8 @@ public final class HlsDemuxer implements Demuxer {
      * @param options the limits
      * @return the text
      */
-    static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) {
+    static String fetch(String uri, DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
+            InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
@@ -1036,7 +1042,8 @@ public final class HlsDemuxer implements Demuxer {
      * @return the opened stream
      */
     static Opened open(Planned plan, List<HlsPlaylist.Segment> segments, DataReferenceResolver resolver,
-                               DemuxerOptions options, Map<String, byte[]> keys) {
+                               DemuxerOptions options, Map<String, byte[]> keys) throws IOException,
+            InterruptedException {
         var section = segments.getFirst().section();
         HlsPlaylist.Key sampleKey = null;
         var parts = new ArrayList<SegmentSource.Part>();
@@ -1049,7 +1056,11 @@ public final class HlsDemuxer implements Demuxer {
                 if (key.uri() == null) {
                     throw new MediaException.Malformed("an AES-128 key without a URI");
                 }
-                aesKey = keys.computeIfAbsent(key.uri(), uri -> keyBytes(uri, resolver, options));
+                aesKey = keys.get(key.uri());
+                if (aesKey == null) {
+                    aesKey = keyBytes(key.uri(), resolver, options);
+                    keys.put(key.uri(), aesKey);
+                }
                 iv = key.iv() != null ? key.iv() : sequenceIv(segment.sequence());
             } else if (key != null) {
                 sampleKey = key;
@@ -1141,9 +1152,10 @@ public final class HlsDemuxer implements Demuxer {
      *
      * @param source the segments
      * @return {@code true} for AC-3 or E-AC-3 packed audio
-     * @throws MediaException.Io if reading the segments fails
+     * @throws IOException if reading the segments fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static boolean isAc3(MediaSource source) {
+    private static boolean isAc3(MediaSource source) throws IOException, InterruptedException {
         var header = new byte[4096];
         var length = source.read(0, header, 0, header.length);
         if (length <= 0) {
@@ -1167,7 +1179,8 @@ public final class HlsDemuxer implements Demuxer {
      * @return {@code true} for WebVTT segments
      */
     private static boolean isWebVtt(HlsPlaylist.Segment segment, SegmentSource.Part part,
-                                    DataReferenceResolver resolver, DemuxerOptions options) {
+                                    DataReferenceResolver resolver, DemuxerOptions options) throws IOException,
+            InterruptedException {
         var path = segment.uri();
         var query = path.indexOf('?');
         if (query >= 0) {
@@ -1214,7 +1227,7 @@ public final class HlsDemuxer implements Demuxer {
      * @return {@code true} when its first byte is the sync byte {@code 0x47}
      */
     private static boolean isTransportStream(SegmentSource.Part part, DataReferenceResolver resolver,
-                                             DemuxerOptions options) {
+                                             DemuxerOptions options) throws IOException, InterruptedException {
         try (var source = new SegmentSource(List.of(part), resolver, options.limits())) {
             var head = new byte[1];
             return source.size() >= 188 && source.read(0, head, 0, 1) == 1 && head[0] == 0x47;
@@ -1228,9 +1241,12 @@ public final class HlsDemuxer implements Demuxer {
      * @param resolver opens it
      * @param options the limits
      * @return the 16-byte key
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the key is not 16 bytes
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static byte[] keyBytes(String uri, DataReferenceResolver resolver, DemuxerOptions options) {
+    private static byte[] keyBytes(String uri, DataReferenceResolver resolver, DemuxerOptions options)
+            throws IOException, InterruptedException {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             if (source.size() != 16) {
                 throw new MediaException.Malformed("the AES-128 key " + uri + " is " + source.size()
@@ -1255,12 +1271,15 @@ public final class HlsDemuxer implements Demuxer {
      * @param fetched the keys read so far, by URI
      * @return the key
      * @throws IllegalStateException if the keys of the options return a key that is not 16 bytes long
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the method is not {@code SAMPLE-AES}
      * @throws MediaException.MissingKey if the options give no key and the key format is not {@code identity} or
      * the key has no URI
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
-                                             DemuxerOptions options, Map<String, byte[]> fetched) {
+                                             DemuxerOptions options, Map<String, byte[]> fetched) throws IOException,
+            InterruptedException {
         if (!key.method().equals("SAMPLE-AES")) {
             throw new MediaException.Unsupported.Feature("hls", "the key method " + key.method()
                     + " for transport stream "
@@ -1273,7 +1292,11 @@ public final class HlsDemuxer implements Demuxer {
                         + "SAMPLE-AES key of format " + key.format() + (key.uri() == null ? " without a URI" : " at "
                         + key.uri()) + ": supply it through DemuxerOptions.decryptionKeys");
             }
-            given = fetched.computeIfAbsent(key.uri(), uri -> keyBytes(uri, resolver, options));
+            given = fetched.get(key.uri());
+            if (given == null) {
+                given = keyBytes(key.uri(), resolver, options);
+                fetched.put(key.uri(), given);
+            }
         } else if (given.length != 16) {
             throw new IllegalStateException("the decryption keys returned a SAMPLE-AES key of " + given.length
                     + " bytes, not 16");
@@ -1482,9 +1505,11 @@ public final class HlsDemuxer implements Demuxer {
      *
      * <p>The duration is the longest stream's, or the longest sum of a media playlist's segment durations; -1 when a
      * live playlist is followed.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         if (playlistDuration < 0) {
             return -1;
         }
@@ -1493,7 +1518,7 @@ public final class HlsDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         return merge.read();
     }
 
@@ -1503,7 +1528,7 @@ public final class HlsDemuxer implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         merge.seek(micros);
     }
 

@@ -77,14 +77,14 @@ class TiffConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("pics")
     @DisplayName("pics-3.8.0 images decode like libtiff")
-    void picsSet(String name) {
+    void picsSet(String name) throws IOException, InterruptedException {
         check(name, LibTiff.pics().get(name));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("suite")
     @DisplayName("libtiff test-suite images decode like libtiff")
-    void testSuite(String name) {
+    void testSuite(String name) throws IOException, InterruptedException {
         check(name, LibTiff.sources().get(name));
     }
 
@@ -96,7 +96,7 @@ class TiffConformanceTest {
             "bigtiff_two_strip_long8", "byte_bigtiff_strip5lines", "uint16_nodata_65535_bigtiff",
             "byte_bigtiff_invalid_slong8_for_stripoffsets"})
     @DisplayName("GDAL's BigTIFF files decode like libtiff, strip and tile offsets of every type in both byte orders")
-    void gdalBigTiff(String name) throws IOException {
+    void gdalBigTiff(String name) throws IOException, InterruptedException {
         var file = "tiff-gdal-" + name + ".tif";
         check(file, Files.readAllBytes(Conformance.vector(file)));
     }
@@ -113,7 +113,7 @@ class TiffConformanceTest {
 
     @Test
     @DisplayName("directory chains that loop end at the last new page")
-    void loops() {
+    void loops() throws IOException, InterruptedException {
         for (var name : new String[]{"test_ifd_loop_to_self.tif", "test_ifd_loop_to_first.tif", "test_ifd_loop_subifd.tif",
                 "test_two_ifds.tif", "tiff_with_subifd_chain.tif"}) {
             var data = LibTiff.sources().get(name);
@@ -138,7 +138,7 @@ class TiffConformanceTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("depths")
     @DisplayName("every depth of the GraphicsMagick depth set matches its 8-bit rendition within the depth's step")
-    void depthSet(String name) {
+    void depthSet(String name) throws IOException, InterruptedException {
         // every file reduces the same 32-bit master to its depth (GraphicsMagick truncates), so each
         // decodes to the 8-bit file within one step of its own depth; the naive CMYK conversion
         // doubles the rounding of the 8-bit file
@@ -158,7 +158,7 @@ class TiffConformanceTest {
 
     @Test
     @DisplayName("the PNM references of libtiff's suite match exactly, 16-bit included")
-    void pnmReferences() {
+    void pnmReferences() throws IOException, InterruptedException {
         var sources = LibTiff.sources();
         assertPnm(sources.get("minisblack-1c-8b.tiff"), sources.get("minisblack-1c-8b.pgm"));
         assertPnm(sources.get("rgb-3c-8b.tiff"), sources.get("rgb-3c-8b.ppm"));
@@ -166,7 +166,7 @@ class TiffConformanceTest {
         assertPnm(sources.get("miniswhite-1c-1b.tiff"), sources.get("miniswhite-1c-1b.pbm"));
     }
 
-    private static void assertPnm(byte[] tiff, byte[] pnm) {
+    private static void assertPnm(byte[] tiff, byte[] pnm) throws IOException, InterruptedException {
         var reference = Pnm.read(pnm);
         var decoded = TiffDecoder.decode(MediaSource.of(tiff), ImageDecoderOptions.builder().highBitDepth(true)
                 .build());
@@ -188,7 +188,7 @@ class TiffConformanceTest {
         }
     }
 
-    private static void check(String name, byte[] data) {
+    private static void check(String name, byte[] data) throws IOException, InterruptedException {
         LibTiff.assume("tiff2rgba");
         assertNotNull(data, name);
         RgbaPicture picture;

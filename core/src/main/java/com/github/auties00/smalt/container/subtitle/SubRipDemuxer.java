@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.internal.subtitle.SubRipText;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 
 /**
  * Demuxes a SubRip ({@code .srt}) file into one {@link Codec#SUBRIP} track.
@@ -25,10 +26,11 @@ public final class SubRipDemuxer extends CueFileDemuxer {
      * Opens a SubRip file under the default limits.
      *
      * @param source the input
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public SubRipDemuxer(MediaSource source) throws MediaException {
+    public SubRipDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -37,10 +39,12 @@ public final class SubRipDemuxer extends CueFileDemuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the limits and the text encoding
+     * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public SubRipDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public SubRipDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         super(Codec.SUBRIP, null, SubRipText.parse(readText(source, options)));
     }
 

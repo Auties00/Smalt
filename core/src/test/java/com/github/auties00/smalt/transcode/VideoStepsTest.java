@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.field.Plane;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -90,7 +91,7 @@ class VideoStepsTest {
         return target;
     }
 
-    static List<Received> telecine(int frames, Rational rate) {
+    static List<Received> telecine(int frames, Rational rate) throws IOException, InterruptedException {
         var recorder = new Recorder();
         var step = new TelecineStep(recorder, rate, TIME_BASE);
         var tick = rate.invert();
@@ -107,7 +108,7 @@ class VideoStepsTest {
     class Telecine {
         @Test
         @DisplayName("turns four film frames into AA BB BC CD DD at five fourths of the rate")
-        void cadence() {
+        void cadence() throws IOException, InterruptedException {
             var frames = telecine(24, new Rational(24000, 1001));
             assertEquals(30, frames.size());
             var outTick = new Rational(1001, 30000);
@@ -128,7 +129,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("ends a cadence cut after the mixed frame with the whole frame")
-        void partial() {
+        void partial() throws IOException, InterruptedException {
             var frames = telecine(3, new Rational(24, 1));
             assertEquals(4, frames.size());
             assertArrayEquals(planes(film(2)), planes(frames.get(3).picture()));
@@ -138,7 +139,7 @@ class VideoStepsTest {
     @Nested
     @DisplayName("inverse telecine")
     class Inverse {
-        static List<Received> inverse(List<Received> input, Rational rate) {
+        static List<Received> inverse(List<Received> input, Rational rate) throws IOException, InterruptedException {
             var recorder = new Recorder();
             var step = new FieldMatcher(recorder, rate, TIME_BASE);
             for (var frame : input) {
@@ -150,7 +151,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("recovers every film frame bit for bit at four fifths of the rate")
-        void roundTrip() {
+        void roundTrip() throws IOException, InterruptedException {
             var telecined = telecine(24, new Rational(24000, 1001));
             var frames = inverse(telecined, new Rational(30000, 1001));
             assertEquals(24, frames.size());
@@ -164,7 +165,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("finds the cadence wherever the stream starts in it")
-        void phase() {
+        void phase() throws IOException, InterruptedException {
             var telecined = telecine(40, new Rational(24000, 1001));
             for (var skip = 1; skip < 5; skip++) {
                 var frames = inverse(telecined.subList(skip, telecined.size()), new Rational(30000, 1001));
@@ -208,7 +209,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("recovers 16-bit RGBA film frames, judging combing at their depth")
-        void deep() {
+        void deep() throws IOException, InterruptedException {
             var recorder = new Recorder();
             var rate = new Rational(24, 1);
             var telecine = new TelecineStep(recorder, rate, TIME_BASE);
@@ -229,7 +230,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("ends the output timeline after the last frame of a group cut short")
-        void partialGroup() {
+        void partialGroup() throws IOException, InterruptedException {
             var telecined = telecine(6, new Rational(24, 1));
             var recorder = new Recorder();
             var step = new FieldMatcher(recorder, new Rational(30, 1), TIME_BASE);
@@ -243,7 +244,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("leaves frames of true interlaced motion combed, with their scan, for a deinterlacer")
-        void interlacedMotion() {
+        void interlacedMotion() throws IOException, InterruptedException {
             var input = new ArrayList<Received>();
             for (var index = 0; index < 10; index++) {
                 input.add(new Received(weave(film(2 * index), film(2 * index + 1)), index * 3003L, 3003,
@@ -270,7 +271,7 @@ class VideoStepsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Deinterlacer.class)
         @DisplayName("makes a frame of each field at the field rate, in display order")
-        void fieldRate(Deinterlacer method) {
+        void fieldRate(Deinterlacer method) throws IOException, InterruptedException {
             var woven = weave(film(0), film(1));
             for (var order : List.of(FieldOrder.TOP_FIRST, FieldOrder.BOTTOM_FIRST)) {
                 var recorder = new Recorder();
@@ -301,7 +302,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("passes progressive frames through, twice at the field rate")
-        void progressive() {
+        void progressive() throws IOException, InterruptedException {
             var picture = film(3);
             var recorder = new Recorder();
             var frameRate = new DeinterlaceStep(new FrameSink() {
@@ -326,7 +327,7 @@ class VideoStepsTest {
     @Nested
     @DisplayName("constant-rate conversion")
     class Rate {
-        static Recorder convert(FrameRateConversion conversion, long end) {
+        static Recorder convert(FrameRateConversion conversion, long end) throws IOException, InterruptedException {
             var recorder = new Recorder();
             var step = new RateStep(recorder, new Rational(30, 1), TIME_BASE, conversion);
             // 20 frames per second: one frame every 4500 ticks
@@ -339,7 +340,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("shows at each tick the last frame at or before it, up to the end")
-        void dropRepeat() {
+        void dropRepeat() throws IOException, InterruptedException {
             var recorder = convert(FrameRateConversion.DROP_REPEAT, 18000);
             assertEquals(List.of(0L, 3000L, 6000L, 9000L, 12000L, 15000L),
                     recorder.frames.stream().map(Received::time).toList());
@@ -352,7 +353,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("blends the frames on either side of a tick by their distance")
-        void blend() {
+        void blend() throws IOException, InterruptedException {
             var recorder = convert(FrameRateConversion.BLEND, 18000);
             assertEquals(6, recorder.frames.size());
             // tick times 0, 3000, 6000, 9000, 12000, 15000 against frames at 0, 4500, 9000, 13500
@@ -375,7 +376,7 @@ class VideoStepsTest {
 
         @Test
         @DisplayName("shows the first frame at the ticks before it")
-        void lateStart() {
+        void lateStart() throws IOException, InterruptedException {
             var recorder = new Recorder();
             var step = new RateStep(recorder, new Rational(30, 1), TIME_BASE, FrameRateConversion.BLEND);
             step.accept(film(5), 7000, 3000, FieldOrder.PROGRESSIVE);

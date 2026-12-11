@@ -18,6 +18,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
 import com.github.auties00.smalt.video.vp8.Vp8Decoder;
 import com.github.auties00.smalt.video.vp8.internal.Vp8KeyFrameSettings;
+import java.io.IOException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -94,7 +95,7 @@ class SharedPoolCodecTest {
         return encoder.finish();
     }
 
-    private static long decodeVideo() {
+    private static long decodeVideo() throws Exception {
         var track = VideoTrack.builder().id(1).codec(Codec.VP8).timeBase(new Rational(1, 30)).width(WIDTH)
                 .height(HEIGHT)
                 .build();
@@ -114,7 +115,7 @@ class SharedPoolCodecTest {
         return crc.getValue();
     }
 
-    private static long decodeAnimation() {
+    private static long decodeAnimation() throws IOException, InterruptedException {
         var crc = new CRC32();
         try (var reader = WebpDecoder.openAnimation(MediaSource.of(animation), ImageDecoderOptions.defaults())) {
             for (var current = reader.read(); current != null; current = reader.read()) {

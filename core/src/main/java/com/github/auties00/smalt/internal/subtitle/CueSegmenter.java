@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,8 +34,10 @@ public final class CueSegmenter<T> {
          * @param end the segment end, after {@code start}
          * @param cues the values of the cues shown, in arrival order, empty in a gap; valid only
          * during the call
+         * @throws IOException if writing the sink fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        void segment(long start, long end, List<T> cues);
+        void segment(long start, long end, List<T> cues) throws IOException, InterruptedException;
     }
 
     /**
@@ -90,8 +93,10 @@ public final class CueSegmenter<T> {
      * @param end the cue end; a cue that ends at or before its start, or at or before the emitted
      * segments, is ignored
      * @param value the value the cue carries
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public void offer(long start, long end, T value) {
+    public void offer(long start, long end, T value) throws IOException, InterruptedException {
         if (!started) {
             started = true;
             cursor = Math.min(0, start);
@@ -106,8 +111,10 @@ public final class CueSegmenter<T> {
 
     /**
      * Emits the segments up to the end of the last cue shown.
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish() {
+    public void finish() throws IOException, InterruptedException {
         var last = cursor;
         for (var entry : active) {
             last = Math.max(last, entry.end());
@@ -127,7 +134,7 @@ public final class CueSegmenter<T> {
      *
      * @param time the time to reach, in microseconds
      */
-    private void advance(long time) {
+    private void advance(long time) throws IOException, InterruptedException {
         while (cursor < time) {
             var boundary = time;
             for (var entry : active) {

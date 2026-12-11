@@ -144,6 +144,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @implNote This implementation lists the devices again as soon as the configuration manager reports a
      * camera or monitor interface arriving or leaving, the screens every second and the cameras every five
      * seconds besides.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public AutoCloseable watch(Consumer<VideoDeviceEvent> sink) throws InterruptedException {
@@ -171,6 +172,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @throws CaptureException.Unsupported if Media Foundation is not installed, or the camera
      * offers no media type of the mode's size and frame rate
      * in a pixel format this backend converts
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
@@ -182,6 +184,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      *
      * @implNote This implementation selects the camera's Motion-JPEG, H.264 or HEVC media type with a
      * Media Foundation source reader and copies each sample as the camera sent it.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws InterruptedException {
@@ -199,6 +202,7 @@ public final class WindowsCaptureBackend implements CaptureBackend {
      * @implNote This implementation duplicates the monitor in 16-bit floating point and encodes the linear
      * scRGB light as BT.2100 PQ; where duplication is unavailable, GDI copies the monitor in 8-bit sRGB,
      * encoded the same way.
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
     public HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options) throws InterruptedException {

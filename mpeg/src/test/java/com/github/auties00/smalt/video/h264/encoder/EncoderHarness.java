@@ -73,15 +73,16 @@ final class EncoderHarness {
         }
     }
 
-    static Encoded encode(H264Setup config, List<? extends Picture> pictures) {
+    static Encoded encode(H264Setup config, List<? extends Picture> pictures) throws Exception {
         return encode(config, pictures, 1.0);
     }
 
-    static Encoded encode(H264Setup config, List<? extends Picture> pictures, double aq) {
+    static Encoded encode(H264Setup config, List<? extends Picture> pictures, double aq) throws Exception {
         return encode(config, pictures, aq, 3200);
     }
 
-    static Encoded encode(H264Setup config, List<? extends Picture> pictures, double aq, int macroblockBits) {
+    static Encoded encode(H264Setup config, List<? extends Picture> pictures, double aq, int macroblockBits)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         var reconstructions = new ArrayList<byte[]>();
         try (var encoder = config.encoder()) {

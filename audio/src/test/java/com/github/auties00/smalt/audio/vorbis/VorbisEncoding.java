@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -66,12 +67,12 @@ final class VorbisEncoding {
     }
 
     /** Encodes planar samples in chunks of growing irregular sizes and flushes. */
-    static List<Packet> encode(VorbisEncoderOptions options, float[][] samples) {
+    static List<Packet> encode(VorbisEncoderOptions options, float[][] samples) throws Exception {
         return encode(new VorbisEncoder(options), samples, 1);
     }
 
     /** Encodes planar samples with an encoder, starting with chunks of {@code chunk} samples. */
-    static List<Packet> encode(VorbisEncoder encoder, float[][] samples, int chunk) {
+    static List<Packet> encode(VorbisEncoder encoder, float[][] samples, int chunk) throws Exception {
         var packets = new ArrayList<Packet>();
         var length = samples[0].length;
         var position = 0;
@@ -99,7 +100,8 @@ final class VorbisEncoding {
     }
 
     /** Writes an Ogg Vorbis file. */
-    static byte[] ogg(VorbisEncoder encoder, List<Packet> packets, long samples) {
+    static byte[] ogg(VorbisEncoder encoder, List<Packet> packets, long samples) throws IOException,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new OggMuxer(sink)) {
             muxer.addTrack(track(encoder, samples));

@@ -54,7 +54,7 @@ class AacAmbisonicLayoutTest {
     @ParameterizedTest(name = "order {0}")
     @ValueSource(ints = {1, 3})
     @DisplayName("ffmpeg's AAC with an injected spatial audio box decodes to the PCM's component order")
-    void injected(int order) throws IOException {
+    void injected(int order) throws IOException, InterruptedException {
         var coded = encode(order);
         var channels = (order + 1) * (order + 1);
         var map = new long[channels];
@@ -68,7 +68,7 @@ class AacAmbisonicLayoutTest {
     @ParameterizedTest(name = "order {0}")
     @ValueSource(ints = {1, 3})
     @DisplayName("ffmpeg's AAC remuxed by Smalt with an ambisonic layout decodes to the PCM's component order")
-    void remuxed(int order) throws IOException {
+    void remuxed(int order) throws IOException, InterruptedException {
         var coded = encode(order);
         var layout = ChannelLayout.ofAmbisonics(order);
         var sink = MediaSink.memory();
@@ -89,7 +89,7 @@ class AacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("double output of a program configuration keeps the codec's order and reports its components")
-    void exactOutputKeepsCodecOrder() throws IOException {
+    void exactOutputKeepsCodecOrder() throws IOException, InterruptedException {
         var coded = encode(3);
         var map = new long[16];
         for (var k = 0; k < 16; k++) {
@@ -128,7 +128,7 @@ class AacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("a component order other than ACN is honored through the reordering")
-    void permutedMap() throws IOException {
+    void permutedMap() throws IOException, InterruptedException {
         // the file holds the PCM's channels; a map naming channel k as component perm[k] relabels them
         var coded = encode(1);
         long[] map = {3, 1, 2, 0};
@@ -148,7 +148,7 @@ class AacAmbisonicLayoutTest {
 
     @Test
     @DisplayName("the committed sample of the spatial media injector decodes with its components in ACN order")
-    void committedSample() throws IOException {
+    void committedSample() throws IOException, InterruptedException {
         // core's behavior sample: pink noise panned to channel k at gain 1 / (k + 1), coded by ffmpeg as 4.0
         var file = Files.readAllBytes(Path.of("..", "core", "src", "test", "resources", "samples", "mp4",
                 "ambisonic-aac.mp4"));
@@ -199,7 +199,7 @@ class AacAmbisonicLayoutTest {
      * Decodes a file with the stream decoder and checks its layout, and that ambisonic channel {@code k} carries the
      * tone of PCM channel {@code k}.
      */
-    private static void assertComponents(byte[] file, ChannelLayout expected) {
+    private static void assertComponents(byte[] file, ChannelLayout expected) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var track = (AudioTrack) demuxer.tracks().getFirst();
             assertEquals(Codec.AAC, track.codec());
@@ -213,7 +213,7 @@ class AacAmbisonicLayoutTest {
         }
     }
 
-    private static float[][] decode(Demuxer demuxer, AudioTrack track) {
+    private static float[][] decode(Demuxer demuxer, AudioTrack track) throws IOException, InterruptedException {
         try (var decoder = AudioStreamDecoder.create(track)) {
             assertEquals(track.layout().orElseThrow(), decoder.layout(), "the output is the declared layout");
             var planes = new float[track.layout().orElseThrow().channels()][FRAMES];

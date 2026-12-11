@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.tags.TagFiles;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -202,12 +203,13 @@ public final class TagEditor {
      *
      * @param source the file, read from offset zero; not closed
      * @return the tags, pictures and chapters
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaTags read(MediaSource source) throws MediaException {
+    public static MediaTags read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, TagReadOptions.defaults());
     }
 
@@ -217,15 +219,17 @@ public final class TagEditor {
      * @param source the file, read from offset zero; not closed
      * @param options the reading options
      * @return the tags, pictures and chapters
+     * @throws IOException if reading fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaTags read(MediaSource source, TagReadOptions options) throws MediaException {
+    public static MediaTags read(MediaSource source, TagReadOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         var limits = options.limits();
-        return Guards.malformed(METADATA, () -> TagFiles.open(source, limits).read());
+        return Guards.reading(METADATA, () -> TagFiles.open(source, limits).read());
     }
 
     /**
@@ -233,12 +237,13 @@ public final class TagEditor {
      *
      * @param file the file, opened and closed by this method
      * @return the tags, pictures and chapters
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaTags read(Path file) throws MediaException {
+    public static MediaTags read(Path file) throws IOException, MediaException, InterruptedException {
         return read(file, TagReadOptions.defaults());
     }
 
@@ -248,12 +253,14 @@ public final class TagEditor {
      * @param file the file, opened and closed by this method
      * @param options the reading options
      * @return the tags, pictures and chapters
+     * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
-     * @throws MediaException.Io if the file cannot be read
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MediaTags read(Path file, TagReadOptions options) throws MediaException {
+    public static MediaTags read(Path file, TagReadOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(options, "options");
         try (var source = MediaSource.of(file)) {
             return read(source, options);
@@ -267,12 +274,14 @@ public final class TagEditor {
      * @param tags the tags, pictures and chapters to store; everything else the file held is removed, apart from the
      * items {@link MediaTags} cannot represent
      * @return how the file was changed
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static TagWriteResult write(Path file, MediaTags tags) throws MediaException {
+    public static TagWriteResult write(Path file, MediaTags tags) throws IOException, MediaException,
+            InterruptedException {
         return write(file, tags, TagWriteOptions.defaults());
     }
 
@@ -288,16 +297,18 @@ public final class TagEditor {
      * @param tags the tags, pictures and chapters to store
      * @param options how to write them
      * @return how the file was changed
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static TagWriteResult write(Path file, MediaTags tags, TagWriteOptions options) throws MediaException {
+    public static TagWriteResult write(Path file, MediaTags tags, TagWriteOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        var outcome = Guards.malformed(METADATA, () -> FileEdits.apply(file, options.inPlace(),
+        var outcome = Guards.reading(METADATA, () -> FileEdits.apply(file, options.inPlace(),
                 source -> TagFiles.open(source, options.limits()).plan(tags, options)));
         return switch (outcome) {
             case UNCHANGED -> TagWriteResult.UNCHANGED;
@@ -316,18 +327,19 @@ public final class TagEditor {
      * @param sink the destination, written from its current position; not closed
      * @param tags the tags, pictures and chapters to store
      * @param options how to write them
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void write(MediaSource source, MediaSink sink, MediaTags tags, TagWriteOptions options)
-            throws MediaException {
+            throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        Guards.malformed(METADATA, () -> {
+        Guards.reading(METADATA, () -> {
             TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
             return null;
         });
@@ -341,10 +353,11 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws MediaException.Io if reading or writing fails
+     * @throws IOException if reading or writing fails
      * @see #stripLocation(Path, TagWriteOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TagWriteResult stripLocation(Path file) throws MediaException {
+    public static TagWriteResult stripLocation(Path file) throws IOException, MediaException, InterruptedException {
         return stripLocation(file, TagWriteOptions.defaults());
     }
 
@@ -359,12 +372,14 @@ public final class TagEditor {
      * @param file the file, rewritten in place or replaced
      * @param options how to write the tags
      * @return how the file was changed; {@link TagWriteResult#UNCHANGED} when it recorded no location
+     * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
-     * @throws MediaException.Io if reading or writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TagWriteResult stripLocation(Path file, TagWriteOptions options) throws MediaException {
+    public static TagWriteResult stripLocation(Path file, TagWriteOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
         var tags = read(file, TagReadOptions.builder().limits(options.limits()).build());
@@ -381,11 +396,14 @@ public final class TagEditor {
      * @param file the original file
      * @param options how to write the tags
      * @return the edited file, or {@code file} itself when it records no location
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws MediaException {
+    public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
         var tags = read(MediaSource.of(file), TagReadOptions.builder().limits(options.limits()).build());
@@ -402,14 +420,17 @@ public final class TagEditor {
      * @param tags the tags, pictures and chapters to store
      * @param options how to write them
      * @return the edited file
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws MediaException {
+    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
-        return Guards.malformed(METADATA, () -> FileEdits.apply(file, TagFiles.open(MediaSource.of(file), options.limits()).plan(tags, options)));
+        return Guards.reading(METADATA, () -> FileEdits.apply(file, TagFiles.open(MediaSource.of(file), options.limits()).plan(tags, options)));
     }
 }

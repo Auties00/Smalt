@@ -43,6 +43,7 @@ import com.github.auties00.smalt.video.vp8.Vp8EncoderSpeed;
 import com.github.auties00.smalt.video.vp9.Vp9Encoder;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderOptions;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderSpeed;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -109,7 +110,7 @@ class RegistryCoverageTest {
     class ImageEncoding {
         @Test
         @DisplayName("produces the bytes of each format's encoder, through byte arrays and sinks")
-        void bitIdentical() {
+        void bitIdentical() throws IOException, InterruptedException {
             var picture = picture();
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(85));
             assertArrayEquals(jpeg, Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.ofQuality(85)));
@@ -133,7 +134,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("codes lossless JPEG in RGB, which decodes to the same pixels")
-        void losslessJpeg() {
+        void losslessJpeg() throws IOException, InterruptedException {
             var picture = picture();
             var jpeg = Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.lossless());
             assertArrayEquals(JpegEncoder.encode(picture, JpegEncoderOptions.ofLossless()), jpeg);
@@ -168,7 +169,7 @@ class RegistryCoverageTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"OPUS", "AAC"})
         @DisplayName("encodes packets a registry decoder accepts")
-        void roundTrip(Codec codec) {
+        void roundTrip(Codec codec) throws Exception {
             var packets = new ArrayList<Packet>();
             try (var encoder = AudioEncoders.create(codec, AudioEncoderOptions.of(48_000, ChannelLayout.MONO))) {
                 var block = new AudioBuffer(ChannelLayout.MONO, 48_000, 4800);
@@ -294,7 +295,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("codes non-real-time AV1 with the good-quality usage: frames held back, drained by flush")
-        void av1GoodQuality() {
+        void av1GoodQuality() throws Exception {
             var frames = 40;
             var packets = new ArrayList<Packet>();
             var duringEncode = 0;
@@ -331,7 +332,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("codes non-real-time VP8 with the good-quality usage: hidden frames in packets of their own")
-        void vp8GoodQuality() {
+        void vp8GoodQuality() throws Exception {
             var frames = 40;
             var packets = new ArrayList<Packet>();
             var duringEncode = 0;
@@ -368,7 +369,7 @@ class RegistryCoverageTest {
 
         @Test
         @DisplayName("codes non-real-time VP9 with the good-quality usage: frames held back, drained by flush")
-        void vp9GoodQuality() {
+        void vp9GoodQuality() throws Exception {
             var frames = 40;
             var packets = new ArrayList<Packet>();
             var duringEncode = 0;
@@ -404,7 +405,7 @@ class RegistryCoverageTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"H264", "VP8", "VP9", "AV1"})
         @DisplayName("encodes a key frame from the first picture")
-        void encodes(Codec codec) {
+        void encodes(Codec codec) throws Exception {
             var packets = new ArrayList<Packet>();
             try (var encoder = VideoEncoders.create(codec, VideoEncoderOptions.forRealtime(48, 32, new Rational(30, 1), 200_000))) {
                 Codecs.encode(encoder, new VideoFrame(picture(), 0, 3000, false), packets::add);

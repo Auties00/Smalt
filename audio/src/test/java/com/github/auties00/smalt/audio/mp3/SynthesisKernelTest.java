@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
+import java.io.IOException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -99,7 +100,7 @@ class SynthesisKernelTest {
 
     @Test
     @DisplayName("whole streams decode bit-identically with either kernel")
-    void wholeStreams() {
+    void wholeStreams() throws Exception {
         for (var file : new java.nio.file.Path[]{Mp3Fixtures.lame(44100, 2, 1.5, "-b:a", "256k"),
                 Mp3Fixtures.lame(22050, 1, 1.5, "-q:a", "4"),
                 Mp3Fixtures.lame(48000, 2, 1.0, "-b:a", "192k")}) {

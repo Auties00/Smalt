@@ -62,7 +62,7 @@ class Av1EncoderSuperresTest {
     @ParameterizedTest(name = "{0} 8/{1} {2} {3}-bit")
     @MethodSource("streams")
     @DisplayName("codes the predicted frames at the reduced width, decoding to dav1d's output exactly")
-    void codes(Av1EncoderUsage usage, int denominator, ChromaFormat format, int depth) throws IOException {
+    void codes(Av1EncoderUsage usage, int denominator, ChromaFormat format, int depth) throws Exception {
         var sources = new ArrayList<Picture>();
         for (var p : Vp9TestVideo.synthesize(WIDTH, HEIGHT, FRAMES)) {
             sources.add(Av1EncoderPictureFormatTest.convert(p, format, depth));
@@ -121,7 +121,7 @@ class Av1EncoderSuperresTest {
 
     @Test
     @DisplayName("keeps super-resolution across a real-time change of picture size")
-    void resize() {
+    void resize() throws Exception {
         // at 8/10 the coded widths 102 and 77 keep the references within twice the new coded width
         var options = options(Av1EncoderUsage.REALTIME, 10);
         var packets = new ArrayList<Packet>();

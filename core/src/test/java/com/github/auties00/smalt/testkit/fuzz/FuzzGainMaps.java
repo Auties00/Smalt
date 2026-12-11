@@ -11,6 +11,8 @@ import com.github.auties00.smalt.image.gainmap.GainMapOptions;
 import com.github.auties00.smalt.image.gainmap.GainMaps;
 import com.github.auties00.smalt.io.MediaSource;
 
+import com.github.auties00.smalt.testkit.Throwing;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,16 +36,19 @@ public final class FuzzGainMaps {
      */
     public interface Decoder {
         /** Decodes the base image. */
-        DecodedImage decode(MediaSource source, ImageDecoderOptions options);
+        DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, InterruptedException;
 
         /** Decodes the gain map. */
-        Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options);
+        Optional<GainMap> gainMap(MediaSource source, ImageDecoderOptions options) throws IOException,
+                InterruptedException;
 
         /** Lists the auxiliary images. */
-        List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits);
+        List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
+                InterruptedException;
 
         /** Decodes an auxiliary image. */
-        DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options);
+        DecodedImage auxiliaryImage(MediaSource source, int index, ImageDecoderOptions options) throws IOException,
+                InterruptedException;
     }
 
     /**
@@ -54,11 +59,11 @@ public final class FuzzGainMaps {
      * @param decoder the entry points
      * @return the run
      */
-    public static FuzzRun run(String target, byte[] data, Decoder decoder) {
+    public static FuzzRun run(String target, byte[] data, Decoder decoder) throws Exception {
         var run = Fuzz.start(target);
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
         var gainMap = run.value("gain map", () -> decoder.gainMap(MediaSource.of(data), options)).flatMap(map -> map);
-        gainMap.ifPresent(map -> {
+        Throwing.ifPresent(gainMap, map -> {
             check(map.image().width(), map.image().height(), "gain map");
             run.output();
             run.step("render", () -> {
@@ -86,7 +91,7 @@ public final class FuzzGainMaps {
             });
         });
         var listed = run.value("auxiliary images", () -> decoder.auxiliaryImages(MediaSource.of(data), Fuzz.LIMITS));
-        listed.ifPresent(images -> {
+        Throwing.ifPresent(listed, images -> {
             for (var index = 0; index < Math.min(images.size(), MAX_AUXILIARY); index++) {
                 var image = images.get(index);
                 if (image.index() != index) {

@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.HeifSequenceBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -45,19 +46,19 @@ class AvifAlphaDepthTest {
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
     /** An alpha payload: luma made of a gradient, gray at 8 or 10 bits. */
-    private static Coded alpha(int width, int height, String pixelFormat) {
+    private static Coded alpha(int width, int height, String pixelFormat) throws IOException, InterruptedException {
         return encode("scale=" + width + ":" + height + ",format=gray,geq=lum='X*5+Y*2'", width, height, pixelFormat);
     }
 
     /** The luma of an alpha payload decoded on its own, at its depth, and its range. */
-    private static Picture standalone(Coded coded) {
+    private static Picture standalone(Coded coded) throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         builder.primary(still(builder, coded));
         return AvifDecoder.decode(MediaSource.of(builder.build()), WIDE).picture();
     }
 
     /** The full-range alpha samples an alpha payload gives once resampled to a size, at its depth. */
-    private static int[] resampled(Coded coded, int width, int height) {
+    private static int[] resampled(Coded coded, int width, int height) throws IOException, InterruptedException {
         var picture = standalone(coded);
         var mono = switch (picture) {
             case YuvPicture yuv -> YuvPicture.builder().size(yuv.width(), yuv.height())
@@ -108,7 +109,7 @@ class AvifAlphaDepthTest {
     class Stills {
         @Test
         @DisplayName("resample a half-size alpha item to the color size")
-        void halfSize() {
+        void halfSize() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alpha(32, 32, "gray");
             var builder = new HeifBuilder();
@@ -121,7 +122,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("rescale 8-bit alpha to 10-bit color, resampled, and reduce it back in the 8-bit decode")
-        void eightUnderTen() {
+        void eightUnderTen() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p10le");
             var alpha = alpha(40, 24, "gray");
             var builder = new HeifBuilder();
@@ -138,7 +139,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("rescale 10-bit alpha of the color size to 8-bit color")
-        void tenUnderEight() {
+        void tenUnderEight() throws IOException, InterruptedException {
             var color = tile(0, 0, "yuv420p");
             var alpha = alpha(64, 64, "gray10le");
             var builder = new HeifBuilder();
@@ -151,7 +152,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("resample the half-size alpha item of each grid tile to the tile")
-        void perTile() {
+        void perTile() throws IOException, InterruptedException {
             var colors = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"));
             var alphas = List.of(alpha(32, 32, "gray"), encode("scale=32:32,format=gray,geq=lum='255-X*6'", 32, 32,
                     "gray"));
@@ -177,7 +178,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("resample an alpha grid whose output size differs from the color grid")
-        void alphaGrid() {
+        void alphaGrid() throws IOException, InterruptedException {
             var colors = List.of(tile(0, 0, "yuv420p"), tile(64, 0, "yuv420p"), tile(0, 64, "yuv420p"),
                     tile(64, 64, "yuv420p"));
             var alphas = List.of(alpha(64, 64, "gray"), encode("scale=64:64,format=gray,geq=lum='255-X*3'", 64, 64,
@@ -240,7 +241,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("resample half-size alpha frames of another depth to the color frames")
-        void alphaFrames() {
+        void alphaFrames() throws IOException, InterruptedException {
             var colors = new ArrayList<Coded>();
             var alphas = new ArrayList<Coded>();
             for (var i = 0; i < 3; i++) {
@@ -273,7 +274,7 @@ class AvifAlphaDepthTest {
 
         @Test
         @DisplayName("play the 10-bit animations AvifEncoder writes as 16-bit RGBA under highBitDepth")
-        void encoded() {
+        void encoded() throws IOException, InterruptedException {
             var options = AvifEncoderOptions.builder().bitDepth(10).quality(80).speed(9).build();
             var sink = new java.io.ByteArrayOutputStream();
             var frames = new ArrayList<RgbaPicture>();
@@ -332,7 +333,7 @@ class AvifAlphaDepthTest {
     class Hostile {
         @Test
         @DisplayName("raise only MediaException for truncated and mutated files with resampled alpha")
-        void mutations() {
+        void mutations() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var ids = new int[2];
             for (var i = 0; i < 2; i++) {
@@ -373,7 +374,7 @@ class AvifAlphaDepthTest {
     class Xmp {
         @Test
         @DisplayName("round-trip the XMP packet AvifEncoder embeds, and report none without one")
-        void roundTrip() {
+        void roundTrip() throws IOException, InterruptedException {
             var packet = ("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
                     + "<rdf:Description rdf:about='' xmlns:dc='http://purl.org/dc/elements/1.1/'><dc:title>caf" + (char) 0xE9
                     + "</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>").getBytes(StandardCharsets.UTF_8);

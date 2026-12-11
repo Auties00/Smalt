@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.StandardTag;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -372,8 +373,11 @@ public final class VorbisComment {
      * @param tags the tags, chapters and pictures to store
      * @param inlinePictures whether pictures are written as fields
      * @return the block
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(String vendor, MediaTags tags, boolean inlinePictures) {
+    public static byte[] encode(String vendor, MediaTags tags, boolean inlinePictures) throws IOException,
+            InterruptedException {
         var fields = new ArrayList<String>();
         var hasTrackTotal = tags.contains("TRACKTOTAL") || tags.contains("TOTALTRACKS");
         var hasDiscTotal = tags.contains("DISCTOTAL") || tags.contains("TOTALDISCS");

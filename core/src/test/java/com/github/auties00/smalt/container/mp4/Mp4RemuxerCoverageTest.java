@@ -43,16 +43,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("Mp4Remuxer codec coverage")
 class Mp4RemuxerCoverageTest {
-    static Mp4RemuxerTest.Output remux(Path input, String name, RemuxOptions options) {
+    static Mp4RemuxerTest.Output remux(Path input, String name, RemuxOptions options) throws InterruptedException {
         return Mp4RemuxerTest.remux(input, name, options);
     }
 
-    static ContainerProbe.Demuxed demux(Path file) {
+    static ContainerProbe.Demuxed demux(Path file) throws Exception {
         return ContainerProbe.demux(file, Containers::openDemuxer);
     }
 
     /** Asserts that Smalt reads the same payloads, in order, from each track of the input and the output. */
-    static void assertSamePackets(Path input, Path output, List<Track> outputTracks) {
+    static void assertSamePackets(Path input, Path output, List<Track> outputTracks) throws Exception {
         var before = demux(input);
         var after = ContainerProbe.demux(output, Mp4Demuxer::new);
         assertEquals(outputTracks.size(), after.tracks().size());
@@ -118,7 +118,7 @@ class Mp4RemuxerCoverageTest {
     class Codecs {
         @Test
         @DisplayName("remuxes WebM VP9 and Opus into MP4 with bit-identical packets and a derived vpcC")
-        void vp9() {
+        void vp9() throws Exception {
             var input = Fixtures.ffmpeg("webm", Mp4Fixtures.both(160, 120, 2, 48000), List.of("-c:v", "libvpx-vp9", "-b:v", "200k",
                     "-deadline", "realtime", "-cpu-used", "8", "-g", "15", "-c:a", "libopus"));
             var output = remux(input, "webm-vp9", RemuxOptions.video());
@@ -134,7 +134,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("remuxes Matroska AV1 with AC-3 and E-AC-3 into MP4 with bit-identical packets")
-        void av1Ac3() {
+        void av1Ac3() throws Exception {
             var input = Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=2",
                     "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
                     "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000:duration=2"), List.of("-map", "0", "-map", "1", "-map", "2",
@@ -157,7 +157,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("remuxes 3GPP AMR-NB into M4A with the same frames")
-        void amr() {
+        void amr() throws Exception {
             var input = Fixtures.ffmpeg("3gp", Mp4Fixtures.audio(8000, 1), List.of("-c:a", "libopencore_amrnb", "-ar", "8000",
                     "-ac", "1", "-b:a", "12.2k"));
             var output = remux(input, "amr", RemuxOptions.audio());
@@ -168,7 +168,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("remuxes a Motion-JPEG and 24-bit PCM movie into a QuickTime file that ffprobe reads alike")
-        void motionJpegPcm() {
+        void motionJpegPcm() throws Exception {
             var input = Fixtures.ffmpeg("mov", Mp4Fixtures.both(320, 240, 1, 48000), List.of("-c:v", "mjpeg",
                     "-c:a", "pcm_s24le", "-ac", "2"));
             var options = RemuxOptions.video().toBuilder().brand(Mp4MuxerOptions.Brand.QUICKTIME).build();
@@ -184,7 +184,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("remuxes QuickTime H.264 and PCM into an ISO file through the planned single-pass layout")
-        void plannedPcm() throws IOException {
+        void plannedPcm() throws Exception {
             var input = Fixtures.ffmpeg("mov", Mp4Fixtures.both(160, 120, 1.5, 48000), List.of("-c:v", "libx264", "-g", "15",
                     "-c:a", "pcm_s24le", "-ac", "2"));
             // the muxer that spools below writes no tags
@@ -201,7 +201,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("retimes Matroska PCM and keeps its samples")
-        void matroskaPcm() {
+        void matroskaPcm() throws Exception {
             var input = Fixtures.ffmpeg("mkv", Mp4Fixtures.audio(44100, 1.3), List.of("-c:a", "pcm_s16le", "-ac", "2"));
             var options = RemuxOptions.audio().toBuilder().brand(Mp4MuxerOptions.Brand.MP4).build();
             var output = remux(input, "mkv-pcm", options);
@@ -226,7 +226,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("keeps every audio track, or the ones named, in the order named")
-        void severalAudioTracks() {
+        void severalAudioTracks() throws Exception {
             var input = multiTrack();
             var every = remux(input, "mkv-all-audio", RemuxOptions.video().toBuilder().allAudioTracks().build());
             assertEquals(List.of(Codec.H264, Codec.OPUS, Codec.AAC), every.result().tracks().stream().map(Track::codec).toList());
@@ -259,7 +259,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("copies the 3GPP timed text samples of an MP4 input as they are")
-        void timedText() {
+        void timedText() throws InterruptedException {
             var input = subtitled("mp4", "mov_text");
             var output = remux(input, "mp4-mov-text", RemuxOptions.video().toBuilder().allSubtitleTracks().build());
             assertEquals(List.of(Codec.H264, Codec.AAC, Codec.MOV_TEXT), output.result().tracks().stream().map(Track::codec).toList());
@@ -277,7 +277,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("cuts the WebVTT cues of a Matroska input into wvtt samples")
-        void webVtt() {
+        void webVtt() throws Exception {
             var input = subtitled("mkv", "webvtt");
             var output = remux(input, "mkv-webvtt", RemuxOptions.video().toBuilder().allSubtitleTracks().build());
             var tracks = ContainerProbe.demux(output.file(), Mp4Demuxer::new);
@@ -303,7 +303,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("rejects subtitles it cannot copy and identifiers of the wrong kind")
-        void rejects() {
+        void rejects() throws Exception {
             var input = subtitled("mkv", "srt");
             var failure = assertThrows(MediaException.Unsupported.Feature.class,
                     () -> remux(input, "mkv-subrip", RemuxOptions.video().toBuilder().allSubtitleTracks().build()));
@@ -329,7 +329,7 @@ class Mp4RemuxerCoverageTest {
     class Inputs {
         @Test
         @DisplayName("remuxes an MPEG transport stream with H.264 and AAC, retiming the 90 kHz audio")
-        void transportStream() {
+        void transportStream() throws Exception {
             var input = Fixtures.ffmpeg("ts", Mp4Fixtures.both(160, 120, 2, 44100), List.of("-c:v", "libx264", "-bf", "2", "-g", "15",
                     "-c:a", "aac"));
             var output = remux(input, "ts", RemuxOptions.video());
@@ -347,7 +347,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("remuxes Ogg Opus and Ogg FLAC into M4A that decodes to the same samples")
-        void ogg() {
+        void ogg() throws Exception {
             var opus = Fixtures.ffmpeg("ogg", Mp4Fixtures.audio(48000, 1.5), List.of("-c:a", "libopus", "-ac", "2"));
             var output = remux(opus, "ogg-opus", RemuxOptions.audio());
             assertEquals(ContainerFormat.OGG, output.result().inputFormat());
@@ -361,7 +361,7 @@ class Mp4RemuxerCoverageTest {
 
         @Test
         @DisplayName("plans a large local transport stream in a first reading pass, byte for byte like a spooled one")
-        void largeTransportStream() throws IOException {
+        void largeTransportStream() throws IOException, InterruptedException {
             var input = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=2",
                             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2"),
                     List.of("-vf", "noise=alls=100:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-bf", "2",
@@ -383,7 +383,7 @@ class Mp4RemuxerCoverageTest {
     class Transcoding {
         @Test
         @DisplayName("hands MOV remuxes with Motion-JPEG, PCM and two audio tracks to the remuxer")
-        void movRemux() throws IOException {
+        void movRemux() throws Exception {
             var inputs = new ArrayList<>(Mp4Fixtures.both(320, 240, 1, 48000));
             inputs.addAll(List.of("-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=1"));
             var input = Fixtures.ffmpeg("mov", inputs, List.of("-map", "0", "-map", "1", "-map", "2", "-c:v", "mjpeg",

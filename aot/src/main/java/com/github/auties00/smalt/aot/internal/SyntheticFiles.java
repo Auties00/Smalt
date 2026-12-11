@@ -18,6 +18,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,8 +53,10 @@ final class SyntheticFiles {
      * @param seconds the duration, positive
      * @return the file
      * @throws IllegalArgumentException if an argument is out of range
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] mp4(int width, int height, double seconds) {
+    static byte[] mp4(int width, int height, double seconds) throws IOException, InterruptedException {
         if (width <= 0 || height <= 0 || width % 2 != 0 || height % 2 != 0) {
             throw new IllegalArgumentException("size must be positive and even: " + width + "x" + height);
         }
@@ -83,8 +86,10 @@ final class SyntheticFiles {
      * @param seconds the duration, positive
      * @return the file
      * @throws IllegalArgumentException if {@code seconds} is not positive
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    static byte[] m4a(double seconds) {
+    static byte[] m4a(double seconds) throws IOException, InterruptedException {
         checkSeconds(seconds);
         var aac = new AacEncoder(AacEncoderOptions.of(RATE, ChannelLayout.STEREO, 128_000));
         var audio = aac(aac, seconds);
@@ -129,7 +134,8 @@ final class SyntheticFiles {
      * @param audio  the packets of track 2
      * @return the file
      */
-    private static byte[] mux(List<? extends Track> tracks, List<Packet> video, List<Packet> audio) {
+    private static byte[] mux(List<? extends Track> tracks, List<Packet> video, List<Packet> audio) throws IOException,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.defaults())) {
             for (var track : tracks) {

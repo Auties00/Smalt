@@ -48,7 +48,7 @@ public final class Av1EncTesting {
     }
 
     /** Decodes temporal units with the module's decoder, returning one picture per shown frame. */
-    public static List<YuvPicture> decode(int width, int height, List<byte[]> units) {
+    public static List<YuvPicture> decode(int width, int height, List<byte[]> units) throws Exception {
         var track = track(width, height);
         var out = new ArrayList<YuvPicture>();
         try (var decoder = new Av1Decoder(track)) {

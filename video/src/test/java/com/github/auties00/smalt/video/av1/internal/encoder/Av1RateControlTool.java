@@ -71,7 +71,7 @@ final class Av1RateControlTool {
         return options;
     }
 
-    private static List<Segment> resizeRun(List<YuvPicture> source, int width, int height, int kbps) {
+    private static List<Segment> resizeRun(List<YuvPicture> source, int width, int height, int kbps) throws Exception {
         var segments = new ArrayList<Segment>();
         var w3 = (width * 3 / 4) & ~1;
         var h3 = (height * 3 / 4) & ~1;
@@ -91,7 +91,8 @@ final class Av1RateControlTool {
         return segments;
     }
 
-    private static List<Segment> bandwidthRun(List<YuvPicture> source, int width, int height, int kbps) {
+    private static List<Segment> bandwidthRun(List<YuvPicture> source, int width, int height, int kbps)
+            throws Exception {
         var segments = new ArrayList<Segment>();
         try (var enc = new Av1Encoder(width, height, options(kbps));
              var dec = new Av1Decoder(Av1EncTesting.track(width, height))) {
@@ -108,7 +109,7 @@ final class Av1RateControlTool {
     }
 
     private static Segment run(Av1Encoder enc, Av1Decoder dec, String name, List<YuvPicture> source, int first, int count, int width,
-                               int height, int kbps) {
+                               int height, int kbps) throws Exception {
         var units = new ArrayList<byte[]>();
         var pictures = new ArrayList<YuvPicture>();
         var coded = new boolean[count];

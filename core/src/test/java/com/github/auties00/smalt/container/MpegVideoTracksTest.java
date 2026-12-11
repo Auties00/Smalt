@@ -8,6 +8,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -34,7 +35,7 @@ class MpegVideoTracksTest {
             "mpeg2video; mov; -tag:v xd5c", "mpeg2video; mov; -tag:v hdv2", "mpeg2video; mov; -tag:v AVmp",
             "mpeg1video; mkv; ", "mpeg2video; mkv; -pix_fmt yuv422p"})
     @DisplayName("reads the track with its configuration, size, aspect and packets")
-    void track(String codec, String container, String options) {
+    void track(String codec, String container, String options) throws Exception {
         var output = new ArrayList<>(List.of("-c:v", codec, "-g", "6", "-bf", "2", "-q:v", "5"));
         if (options != null) {
             output.addAll(List.of(options.split(" ")));

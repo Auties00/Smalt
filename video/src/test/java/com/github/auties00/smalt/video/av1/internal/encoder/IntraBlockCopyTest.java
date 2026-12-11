@@ -22,7 +22,7 @@ class IntraBlockCopyTest {
     private record Result(byte[] obus, boolean allowIntrabc, int loopFilterLevel, double psnr) {
     }
 
-    private static Result encode(StillTesting.Planes planes, StillSettings settings) {
+    private static Result encode(StillTesting.Planes planes, StillSettings settings) throws Exception {
         var holder = new StillFrameEncoder[1];
         var obus = StillTesting.encode(planes, settings, holder);
         try (var encoder = holder[0]) {
@@ -42,7 +42,7 @@ class IntraBlockCopyTest {
     @DisplayName("a list of repeated items uses intra block copy and decodes to the reconstruction")
     @CsvSource({"1, 8, 100, 6", "1, 8, 40, 6", "1, 8, 180, 6", "1, 8, 100, 0", "1, 8, 100, 8", "3, 8, 100, 6",
             "2, 10, 100, 6", "0, 12, 100, 6", "1, 10, 60, 4", "1, 8, 0, 6", "3, 8, 0, 6"})
-    void textPage(int layout, int depth, int q, int speed) {
+    void textPage(int layout, int depth, int q, int speed) throws Exception {
         var planes = StillTesting.textPage(448, 256, layout, depth, 5);
         var result = encode(planes, screenSettings(q, speed));
         System.out.printf("list layout %d %d-bit q%d s%d: %d bytes, %.2f dB%n", layout, depth, q, speed,
@@ -55,7 +55,7 @@ class IntraBlockCopyTest {
     @ParameterizedTest(name = "{0}x{1} tiles")
     @DisplayName("tiles copy from their own area only and decode to the reconstruction")
     @CsvSource({"1, 0", "0, 1", "1, 1", "2, 2"})
-    void tiles(int colsLog2, int rowsLog2) {
+    void tiles(int colsLog2, int rowsLog2) throws Exception {
         var planes = StillTesting.textPage(640, 384, SequenceHeader.LAYOUT_I420, 8, 9);
         var settings = screenSettings(100, 6).tiles(colsLog2, rowsLog2).threads(0);
         var result = encode(planes, settings);
@@ -65,7 +65,7 @@ class IntraBlockCopyTest {
 
     @Test
     @DisplayName("the list costs fewer bits at the same quality with intra block copy than without it")
-    void gain() {
+    void gain() throws Exception {
         var planes = StillTesting.textPage(448, 256, SequenceHeader.LAYOUT_I420, 8, 5);
         int[] quantizers = {40, 100, 180};
         var with = new Result[quantizers.length];
@@ -105,7 +105,7 @@ class IntraBlockCopyTest {
 
     @Test
     @DisplayName("a frame whose blocks use no intra block copy drops the allowance and keeps its filters")
-    void unused() {
+    void unused() throws Exception {
         // one row of four superblocks: no source lies four superblocks before any block
         var planes = StillTesting.textPage(256, 64, SequenceHeader.LAYOUT_I420, 8, 5);
         var result = encode(planes, screenSettings(140, 6));
@@ -116,7 +116,7 @@ class IntraBlockCopyTest {
 
     @Test
     @DisplayName("the speeds that search no palette search no intra block copy")
-    void fastestSpeeds() {
+    void fastestSpeeds() throws Exception {
         var planes = StillTesting.textPage(448, 256, SequenceHeader.LAYOUT_I420, 8, 5);
         assertFalse(encode(planes, screenSettings(100, 9)).allowIntrabc());
     }

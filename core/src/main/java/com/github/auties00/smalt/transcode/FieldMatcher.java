@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.field.Plane;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.FieldOrder;
+import java.io.IOException;
 
 /**
  * Removes 2:3 pulldown (inverse telecine): field matching, then decimation.
@@ -123,7 +124,8 @@ final class FieldMatcher implements FrameSink {
     }
 
     @Override
-    public void accept(Picture picture, long time, long duration, FieldOrder scan) {
+    public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,
+            InterruptedException {
         if (origin == Long.MIN_VALUE) {
             origin = time;
         }
@@ -145,7 +147,7 @@ final class FieldMatcher implements FrameSink {
     /**
      * Matches the current frame and adds it to the group.
      */
-    private void match() {
+    private void match() throws IOException, InterruptedException {
         var bottomFirst = currentScan == FieldOrder.BOTTOM_FIRST;
         var kept = Plane.of(current)[0];
         var depth = depth(current);
@@ -226,7 +228,7 @@ final class FieldMatcher implements FrameSink {
      *
      * @param decimate whether one frame is dropped
      */
-    private void flushGroup(boolean decimate) {
+    private void flushGroup(boolean decimate) throws IOException, InterruptedException {
         var dropped = -1;
         if (decimate) {
             var least = Long.MAX_VALUE;
@@ -254,7 +256,7 @@ final class FieldMatcher implements FrameSink {
     }
 
     @Override
-    public void finish(long end) {
+    public void finish(long end) throws IOException, InterruptedException {
         if (following != null) {
             spare = previous;
             previous = current;

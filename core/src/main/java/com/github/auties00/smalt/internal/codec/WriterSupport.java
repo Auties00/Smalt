@@ -7,6 +7,7 @@ import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -107,8 +108,10 @@ public final class WriterSupport {
      *
      * @param muxer the muxer whose track is declared
      * @param tags the tags, which are not written when empty
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static void writeTags(Muxer muxer, MediaTags tags) {
+    public static void writeTags(Muxer muxer, MediaTags tags) throws IOException, InterruptedException {
         if (!tags.isEmpty()) {
             muxer.setTags(tags);
         }

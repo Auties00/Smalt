@@ -13,6 +13,7 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.TrackKind;
 import org.junit.jupiter.api.DisplayName;
@@ -171,7 +172,7 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.metadata.Mp4ChapterTrackTest#files")
         @DisplayName("writes a chapter track that Smalt and ffprobe read without the chpl box")
-        void writesTrack(Case container, @TempDir Path directory) {
+        void writesTrack(Case container, @TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(container.file(), directory);
             var before = TagFixtures.packetHash(file);
             TagEditor.write(file, tags(CHAPTERS));
@@ -207,7 +208,7 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.metadata.Mp4ChapterTrackTest#files")
         @DisplayName("replaces the chapter track in the space of the old one and removes it with the chapters")
-        void replacesTrack(Case container, @TempDir Path directory) throws IOException {
+        void replacesTrack(Case container, @TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(container.file(), directory);
             var before = TagFixtures.packetHash(file);
             var originalBoxes = Mp4Atoms.top(Fixtures.read(file)).size();
@@ -237,7 +238,7 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.metadata.Mp4ChapterTrackTest#files")
         @DisplayName("keeps the chapter track byte for byte while the chapters do not change")
-        void keepsTrack(Case container, @TempDir Path directory) {
+        void keepsTrack(Case container, @TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(container.file(), directory);
             TagEditor.write(file, tags(CHAPTERS));
             var first = Fixtures.read(file);
@@ -253,7 +254,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("starts a late first chapter with an empty edit")
-        void lateFirstChapter(@TempDir Path directory) {
+        void lateFirstChapter(@TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var chapters = List.of(Chapter.of(500_000, 1_200_000, "Late"), Chapter.of(1_200_000, 1_800_000, "Later"));
             TagEditor.write(file, tags(chapters));
@@ -270,7 +271,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("keeps chapter titles longer than chpl holds, untitled chapters and microsecond starts")
-        void titlesAndPrecision(@TempDir Path directory) {
+        void titlesAndPrecision(@TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var longTitle = "\u00E9".repeat(400);
             var chapters = List.of(Chapter.of(0, 333_333, longTitle), Chapter.of(333_333, 1_000_001, null),
@@ -293,7 +294,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("reads more chapters than chpl holds from the chapter track and keeps them on rewrite")
-        void manyChapters(@TempDir Path directory) {
+        void manyChapters(@TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var chapters = manyChapterList();
             TagEditor.write(file, tags(chapters));
@@ -311,7 +312,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("replaces an empty chap reference instead of adding a second one")
-        void emptyReference() {
+        void emptyReference() throws IOException, InterruptedException {
             var data = TagEditor.write(Fixtures.read(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"))),
                     tags(CHAPTERS), TagWriteOptions.defaults());
             var audio = Mp4Atoms.all(data, "moov/trak").stream()
@@ -334,7 +335,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("reads chpl when a full box disagrees with the chapter track")
-        void disagreeingTrack(@TempDir Path directory) {
+        void disagreeingTrack(@TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             var chapters = manyChapterList();
             TagEditor.write(file, tags(chapters));
@@ -356,7 +357,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("places the chapter samples before moov and gives them a 64-bit offset only when needed")
-        void layout(@TempDir Path directory) {
+        void layout(@TempDir Path directory) throws IOException, InterruptedException {
             var file = TagFixtures.copy(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), directory);
             TagEditor.write(file, tags(CHAPTERS));
             var data = Fixtures.read(file);
@@ -377,7 +378,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("edits damaged files with chapter tracks without failing other than with MediaException")
-        void robustness() {
+        void robustness() throws IOException, InterruptedException {
             var base = MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"));
             var edited = TagEditor.write(Fixtures.read(base), tags(CHAPTERS), TagWriteOptions.defaults());
             var random = new Random(7);
@@ -407,12 +408,12 @@ class Mp4ChapterTrackTest {
     @DisplayName("Mp4Muxer")
     class Muxing {
         static Stream<Arguments> muxers() {
-            Function<MediaSink, Muxer> fast = Mp4Muxer::new;
-            Function<MediaSink, Muxer> progressive = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(false)
+            Throwing.Function<MediaSink, Muxer> fast = Mp4Muxer::new;
+            Throwing.Function<MediaSink, Muxer> progressive = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(false)
                     .build());
-            Function<MediaSink, Muxer> m4a = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder()
+            Throwing.Function<MediaSink, Muxer> m4a = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder()
                     .brand(Mp4MuxerOptions.Brand.M4A).build());
-            Function<MediaSink, Muxer> quickTime = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder()
+            Throwing.Function<MediaSink, Muxer> quickTime = sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder()
                     .brand(Mp4MuxerOptions.Brand.QUICKTIME).build());
             var audio = MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac"));
             var video = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", TagFixtures.VIDEO, "-f", "lavfi", "-i",
@@ -429,7 +430,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("muxers")
         @DisplayName("writes a chapter track that Smalt and ffprobe read without the chpl box")
-        void writesTrack(String name, Path input, Function<MediaSink, Muxer> factory, @TempDir Path directory) {
+        void writesTrack(String name, Path input, Throwing.Function<MediaSink, Muxer> factory, @TempDir Path directory)
+                throws Exception {
             var output = MuxedTagsTest.remux(input, factory, tags(CHAPTERS));
             assertChapterTrack(output);
             var trackOnly = Mp4Atoms.withoutNeroChapters(output);
@@ -450,7 +452,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("writes more chapters than chpl holds into the chapter track")
-        void manyChapters(@TempDir Path directory) {
+        void manyChapters(@TempDir Path directory) throws Exception {
             var chapters = manyChapterList();
             var output = MuxedTagsTest.remux(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), Mp4Muxer::new,
                     tags(chapters));
@@ -464,7 +466,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("writes no chapter track without chapters")
-        void noChapters() {
+        void noChapters() throws Exception {
             var output = MuxedTagsTest.remux(MuxedTagsTest.untagged("m4a", List.of("-c:a", "aac")), Mp4Muxer::new,
                     tags(List.of()));
             assertEquals(1, Mp4Atoms.all(output, "moov/trak").size());
@@ -486,12 +488,12 @@ class Mp4ChapterTrackTest {
         }
 
         static Stream<Arguments> muxers() {
-            Function<MediaSink, Muxer> plain = FragmentedMp4Muxer::new;
-            Function<MediaSink, Muxer> single = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder()
+            Throwing.Function<MediaSink, Muxer> plain = FragmentedMp4Muxer::new;
+            Throwing.Function<MediaSink, Muxer> single = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder()
                     .segmentIndex(FragmentedMp4MuxerOptions.SegmentIndex.SINGLE).build());
-            Function<MediaSink, Muxer> indexed = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder()
+            Throwing.Function<MediaSink, Muxer> indexed = sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions.builder()
                     .segmentIndex(FragmentedMp4MuxerOptions.SegmentIndex.PER_FRAGMENT).randomAccessIndex(true).build());
-            Function<MediaSink, Muxer> shortFragments = sink -> new FragmentedMp4Muxer(sink,
+            Throwing.Function<MediaSink, Muxer> shortFragments = sink -> new FragmentedMp4Muxer(sink,
                     FragmentedMp4MuxerOptions.builder().fragmentMicros(200_000).build());
             return Stream.of(
                     Arguments.of("audio", audio(), plain),
@@ -502,14 +504,14 @@ class Mp4ChapterTrackTest {
         }
 
         /** Remuxes into a streaming sink, which the muxer cannot seek back into. */
-        static byte[] remuxStreaming(Path input, MediaTags tags) {
+        static byte[] remuxStreaming(Path input, MediaTags tags) throws Exception {
             var bytes = new ByteArrayOutputStream();
             MuxedTagsTest.remux(input, sink -> new FragmentedMp4Muxer(MediaSink.of(bytes)), tags);
             return bytes.toByteArray();
         }
 
         /** Remuxes into one sink per segment and joins the segments, initialization segment first. */
-        static byte[] remuxSegments(Path input, MediaTags tags, List<Segment.Kind> kinds) {
+        static byte[] remuxSegments(Path input, MediaTags tags, List<Segment.Kind> kinds) throws Exception {
             var bytes = new ByteArrayOutputStream();
             SegmentSink segments = segment -> {
                 kinds.add(segment.kind());
@@ -579,7 +581,7 @@ class Mp4ChapterTrackTest {
             return durations;
         }
 
-        static long durationMicros(byte[] data) {
+        static long durationMicros(byte[] data) throws IOException, InterruptedException {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data))) {
                 return demuxer.durationMicros();
             }
@@ -588,7 +590,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("muxers")
         @DisplayName("writes a chapter track in the first fragment that Smalt, ffprobe and MP4Box read without chpl")
-        void writesTrack(String name, Path input, Function<MediaSink, Muxer> factory, @TempDir Path directory) {
+        void writesTrack(String name, Path input, Throwing.Function<MediaSink, Muxer> factory, @TempDir Path directory)
+                throws Exception {
             var output = MuxedTagsTest.remux(input, factory, tags(CHAPTERS));
             var durations = assertChapterFragment(output, CHAPTERS);
             // the declared end of the last chapter, bounded by the end of the two-second movie
@@ -627,8 +630,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("muxers")
         @DisplayName("ends an open last chapter at the movie end on a seekable output")
-        void openLastChapterSeekable(String name, Path input, Function<MediaSink, Muxer> factory,
-                                     @TempDir Path directory) {
+        void openLastChapterSeekable(String name, Path input, Throwing.Function<MediaSink, Muxer> factory,
+                                     @TempDir Path directory) throws Exception {
             var chapters = List.of(Chapter.of(0, 600_000, "One"), Chapter.of(600_000, 600_000, "Rest"));
             var output = MuxedTagsTest.remux(input, factory, tags(chapters));
             // the patched duration replaces the zero written in the fragment: a patch at the wrong offset would
@@ -650,7 +653,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("bounds a last chapter that ends after the movie by the movie end on a seekable output")
-        void longLastChapter() {
+        void longLastChapter() throws Exception {
             var chapters = List.of(Chapter.of(0, 600_000, "One"), Chapter.of(600_000, 900_000_000, "Long"));
             var output = MuxedTagsTest.remux(audio(), FragmentedMp4Muxer::new, tags(chapters));
             var durations = assertChapterFragment(output, chapters);
@@ -659,7 +662,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("gives an open last chapter no duration on a streaming output, which reads back to the movie end")
-        void openLastChapterStreaming(@TempDir Path directory) {
+        void openLastChapterStreaming(@TempDir Path directory) throws Exception {
             var chapters = List.of(Chapter.of(0, 600_000, "One"), Chapter.of(600_000, 600_000, "Rest"));
             var output = remuxStreaming(audio(), tags(chapters));
             var durations = assertChapterFragment(output, chapters);
@@ -676,7 +679,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("keeps a declared last end on a streaming output")
-        void declaredEndStreaming() {
+        void declaredEndStreaming() throws Exception {
             var output = remuxStreaming(audio(), tags(CHAPTERS));
             var durations = assertChapterFragment(output, CHAPTERS);
             assertEquals(500, durations[2]);
@@ -687,7 +690,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("puts the chapter track in the first media segment of a segmented output")
-        void segments() {
+        void segments() throws Exception {
             var kinds = new ArrayList<Segment.Kind>();
             var output = remuxSegments(video(), tags(CHAPTERS), kinds);
             assertEquals(Segment.Kind.INIT, kinds.getFirst());
@@ -700,7 +703,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("starts the chapter fragment at a late first chapter")
-        void lateFirstChapter(@TempDir Path directory) {
+        void lateFirstChapter(@TempDir Path directory) throws Exception {
             var chapters = List.of(Chapter.of(500_000, 1_200_000, "Late"), Chapter.of(1_200_000, 1_800_000, "Later"));
             var output = MuxedTagsTest.remux(audio(), FragmentedMp4Muxer::new, tags(chapters));
             assertChapterFragment(output, chapters);
@@ -713,7 +716,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("counts microsecond boundaries in a microsecond timescale")
-        void microsecondTimescale() {
+        void microsecondTimescale() throws Exception {
             var chapters = List.of(Chapter.of(0, 333_333, "A"), Chapter.of(333_333, 1_000_001, null),
                     Chapter.of(1_000_001, 1_900_000, "é".repeat(400)));
             var output = MuxedTagsTest.remux(audio(), FragmentedMp4Muxer::new, tags(chapters));
@@ -727,7 +730,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("writes more chapters than chpl holds into the chapter track")
-        void manyChapters(@TempDir Path directory) {
+        void manyChapters(@TempDir Path directory) throws Exception {
             var chapters = manyChapterList();
             var output = MuxedTagsTest.remux(audio(), FragmentedMp4Muxer::new, tags(chapters));
             assertChapterFragment(output, chapters);
@@ -739,7 +742,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("numbers the timecode track after the chapter track")
-        void withTimecode(@TempDir Path directory) {
+        void withTimecode(@TempDir Path directory) throws Exception {
             var tags = tags(CHAPTERS).toBuilder().set("timecode", "01:00:00:00").build();
             var output = MuxedTagsTest.remux(video(), FragmentedMp4Muxer::new, tags);
             var chapterId = Mp4Atoms.trackId(output, assertChapterTrack(output));
@@ -764,7 +767,7 @@ class Mp4ChapterTrackTest {
 
         @Test
         @DisplayName("writes no chapter track in a CMAF track file or without chapters")
-        void noTrack() {
+        void noTrack() throws Exception {
             var cmaf = MuxedTagsTest.remux(audio(), sink -> new FragmentedMp4Muxer(sink, FragmentedMp4MuxerOptions
                     .builder().brand(FragmentedMp4MuxerOptions.Brand.CMAF).build()), tags(CHAPTERS));
             assertEquals(1, Mp4Atoms.all(cmaf, "moov/trak").size());
@@ -780,7 +783,8 @@ class Mp4ChapterTrackTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("muxers")
         @DisplayName("lets TagEditor replace the chapters of its output, freeing the old chapter track's fragment")
-        void tagEditor(String name, Path input, Function<MediaSink, Muxer> factory, @TempDir Path directory) {
+        void tagEditor(String name, Path input, Throwing.Function<MediaSink, Muxer> factory, @TempDir Path directory)
+                throws Exception {
             var output = MuxedTagsTest.remux(input, factory, tags(CHAPTERS));
             var oldId = Mp4Atoms.trackId(output, assertChapterTrack(output));
             var traks = Mp4Atoms.all(output, "moov/trak").size();
@@ -816,7 +820,7 @@ class Mp4ChapterTrackTest {
 
     @Test
     @DisplayName("reads the chapter track of a 5-hour LibriVox audiobook as ffprobe does, cover art left out")
-    void audiobook() {
+    void audiobook() throws IOException, InterruptedException {
         var file = com.github.auties00.smalt.testkit.Conformance.vector("librivox-MobyDickOrTheWhalePart1_librivox.m4b");
         var tags = TagEditor.read(file);
         var expected = TagFixtures.ffprobeChapters(file);

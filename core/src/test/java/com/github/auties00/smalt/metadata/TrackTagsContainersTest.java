@@ -12,7 +12,9 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.TrackDisposition;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -72,7 +74,7 @@ class TrackTagsContainersTest {
     }
 
     /** A muxer under test and the dispositions its container keeps of {@link #written()}. */
-    record Case(String name, String extension, Function<MediaSink, Muxer> factory, List<Set<TrackDisposition>> kept,
+    record Case(String name, String extension, Throwing.Function<MediaSink, Muxer> factory, List<Set<TrackDisposition>> kept,
                 boolean otherTags) {
         @Override
         public String toString() {
@@ -95,7 +97,7 @@ class TrackTagsContainersTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("muxers")
     @DisplayName("writes the names, tags and dispositions of the tracks that the demuxer and ffprobe read back")
-    void muxes(Case muxer) {
+    void muxes(Case muxer) throws Exception {
         var source = MuxSupport.demux(Fixtures.read(fixture()));
         var tags = written();
         var output = MuxSupport.toMemory(source.tracks(), source.order(), sink -> {
@@ -158,7 +160,7 @@ class TrackTagsContainersTest {
 
     @Test
     @DisplayName("writes each disposition MP4 and Matroska store, as ffprobe reads it")
-    void dispositions() {
+    void dispositions() throws Exception {
         var source = MuxSupport.demux(Fixtures.read(fixture()));
         var tags = MediaTags.builder()
                 .track(TrackTags.of(2, "Dubbed audio", DEFAULT, DUB, FORCED))
@@ -195,7 +197,7 @@ class TrackTagsContainersTest {
 
     @Test
     @DisplayName("keeps one enabled audio track in an MP4 file when no audio track is the default")
-    void enabledAudio() {
+    void enabledAudio() throws Exception {
         var source = MuxSupport.demux(Fixtures.read(fixture()));
         var tags = MediaTags.builder().track(TrackTags.of(2, "Audio A")).track(TrackTags.of(3, "Audio B")).build();
         var mp4 = MuxSupport.toMemory(source.tracks(), source.order(), sink -> {
@@ -212,7 +214,7 @@ class TrackTagsContainersTest {
 
     @Test
     @DisplayName("edits the names, tags and flags of the tracks of a Matroska file, keeping the others")
-    void editsMatroska(@TempDir Path directory) {
+    void editsMatroska(@TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(fixture(), directory);
         var hash = TagFixtures.packetHash(file);
         var read = TagEditor.read(file);
@@ -278,7 +280,7 @@ class TrackTagsContainersTest {
 
     @Test
     @DisplayName("keeps the tags of the other Matroska tracks when unknown items are dropped")
-    void matroskaTrackTagsWithoutUnknown(@TempDir Path directory) {
+    void matroskaTrackTagsWithoutUnknown(@TempDir Path directory) throws IOException, InterruptedException {
         var file = TagFixtures.copy(fixture(), directory);
         var read = TagEditor.read(file);
         assertTrue(read.track(2).orElseThrow().tags().get("DURATION").isPresent(), read.toString());

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.process.Biquad;
 import com.github.auties00.smalt.audio.process.BiquadFilter;
 import com.github.auties00.smalt.audio.process.TimeStretcher;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -25,7 +26,7 @@ final class AudioChain {
          * @param planes the samples, one plane per channel, from index zero, valid during the call
          * @param frames the number of frames
          */
-        void accept(float[][] planes, int frames);
+        void accept(float[][] planes, int frames) throws IOException, InterruptedException;
     }
 
     private final int channels;
@@ -134,7 +135,7 @@ final class AudioChain {
      * @param frames the number of frames
      * @param receiver receives the output
      */
-    void process(float[][] planes, int frames, Receiver receiver) {
+    void process(float[][] planes, int frames, Receiver receiver) throws IOException, InterruptedException {
         frames = removeCuts(planes, frames);
         if (frames == 0) {
             return;
@@ -152,7 +153,7 @@ final class AudioChain {
      *
      * @param receiver receives the output
      */
-    void finish(Receiver receiver) {
+    void finish(Receiver receiver) throws IOException, InterruptedException {
         if (stretcher != null) {
             stretcher.finish();
             drain(receiver);
@@ -164,7 +165,7 @@ final class AudioChain {
      *
      * @param receiver receives the output
      */
-    private void drain(Receiver receiver) {
+    private void drain(Receiver receiver) throws IOException, InterruptedException {
         int count;
         while ((count = stretcher.read(stretched, 0, stretched[0].length)) > 0) {
             deliver(stretched, count, receiver);
@@ -221,7 +222,7 @@ final class AudioChain {
      * @param frames the number of frames
      * @param receiver receives the output
      */
-    private void deliver(float[][] planes, int frames, Receiver receiver) {
+    private void deliver(float[][] planes, int frames, Receiver receiver) throws IOException, InterruptedException {
         if (filter != null) {
             filter.process(planes, 0, frames);
         }

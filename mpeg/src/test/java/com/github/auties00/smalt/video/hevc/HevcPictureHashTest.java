@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,7 +77,7 @@ class HevcPictureHashTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("vectors")
     @DisplayName("verifies every hash and decodes like the HM reference decoder")
-    void verified(Vector vector) {
+    void verified(Vector vector) throws Exception {
         var pictures = new int[1];
         var decoded = decode(vector.stream(), pictures);
         assertEquals(vector.pictures(), pictures[0], vector + " pictures");
@@ -144,15 +145,15 @@ class HevcPictureHashTest {
         throw new IllegalStateException("payload offset " + payloadOffset + " past the NAL unit");
     }
 
-    private static byte[] decode(byte[] stream, int[] pictures) {
+    private static byte[] decode(byte[] stream, int[] pictures) throws Exception {
         return decode(HevcTestStreams.splitAnnexB(stream), pictures);
     }
 
-    private static byte[] decode(List<byte[]> nals, int[] pictures) {
+    private static byte[] decode(List<byte[]> nals, int[] pictures) throws Exception {
         var raw = new ByteArrayOutputStream();
         var options = HevcDecoderOptions.builder().highBitDepth(true).hashVerification(true).build();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
-            Consumer<VideoFrame> sink = frame -> {
+            Throwing.Consumer<VideoFrame> sink = frame -> {
                 pictures[0]++;
                 raw.writeBytes(HevcTestStreams.raw(frame.picture()));
             };

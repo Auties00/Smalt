@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
 import com.github.auties00.smalt.io.MediaSink;
@@ -16,6 +17,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,7 +25,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * Reads, writes and converts text subtitles, and reads bitmap subtitles.
@@ -147,12 +148,13 @@ public final class Subtitles {
      * file with a text subtitle or caption track
      * @return the cues in start order, their text in the track's markup
      * ({@link SubtitleReader#markup()})
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no
      * subtitle track
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<SubtitleCue> read(MediaSource source) throws MediaException {
+    public static List<SubtitleCue> read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, SubtitleReaderOptions.defaults());
     }
 
@@ -162,12 +164,14 @@ public final class Subtitles {
      * @param source the input
      * @param options the track to read, the markup to convert to, the text encoding and the limits
      * @return the cues in start order
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      * selected subtitle track
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws MediaException {
+    public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws IOException,
+            MediaException, InterruptedException {
         var cues = new ArrayList<SubtitleCue>();
         try (var reader = SubtitleReader.open(source, options)) {
             for (var cue = reader.read(); cue != null; cue = reader.read()) {
@@ -184,12 +188,14 @@ public final class Subtitles {
      * file with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
      * samples
      * @return the cues in start order
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<BitmapCue> readBitmaps(MediaSource source) throws MediaException {
+    public static List<BitmapCue> readBitmaps(MediaSource source) throws IOException, MediaException,
+            InterruptedException {
         return readBitmaps(source, SubtitleReaderOptions.defaults());
     }
 
@@ -206,13 +212,15 @@ public final class Subtitles {
      * @param source the input
      * @param options the track to read and the limits
      * @return the cues in start order
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected bitmap
      * subtitle track, or a TTML image is neither in the input nor supplied by the resolver, or is not a PNG image
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) throws MediaException {
+    public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) throws IOException,
+            MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits())
@@ -271,9 +279,11 @@ public final class Subtitles {
      * @throws NullPointerException if a cue is {@code null}
      * @throws IllegalArgumentException if {@code format} is not a text subtitle file format that core or a provider
      * writes
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, ContainerFormat format, MediaSink sink) {
+    public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, ContainerFormat format, MediaSink sink)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(format, "format");
         var codec = switch (format) {
             case SUBRIP -> Codec.SUBRIP;
@@ -305,11 +315,12 @@ public final class Subtitles {
      * @throws NullPointerException if a cue is {@code null}
      * @throws IllegalArgumentException if the container is not a text subtitle file format that core or a provider
      * on the module or class path writes
+     * @throws IOException if writing fails
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
-     * @throws MediaException.Io if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, String container, MediaSink sink)
-            throws MediaException.Unsupported {
+            throws IOException, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(container, "container");
         var format = ContainerFormat.ofShortName(container);
         if (format.isPresent()) {
@@ -336,9 +347,11 @@ public final class Subtitles {
      * @param profile the profile of the document
      * @param sink the output, written from its position; not closed
      * @throws NullPointerException if a cue is {@code null}
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static void writeTtml(List<SubtitleCue> cues, SubtitleMarkup markup, TtmlProfile profile, MediaSink sink) {
+    public static void writeTtml(List<SubtitleCue> cues, SubtitleMarkup markup, TtmlProfile profile, MediaSink sink)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(cues, "cues");
         Objects.requireNonNull(markup, "markup");
         Objects.requireNonNull(profile, "profile");
@@ -375,10 +388,11 @@ public final class Subtitles {
      * @param muxer creates the muxer of the file
      * @param sink the output
      * @throws NullPointerException if a cue is {@code null}
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec, Supplier<Muxer> muxer,
-                              MediaSink sink) {
+    private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec, IoSupplier<Muxer> muxer,
+                              MediaSink sink) throws IOException, InterruptedException {
         Objects.requireNonNull(cues, "cues");
         Objects.requireNonNull(markup, "markup");
         Objects.requireNonNull(sink, "sink");

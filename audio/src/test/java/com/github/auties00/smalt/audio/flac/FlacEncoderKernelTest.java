@@ -137,7 +137,7 @@ class FlacEncoderKernelTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {8, 16, 20, 24, 32})
         @DisplayName("encoders on either kernel write byte-identical streams at every level")
-        void streams(int bits) {
+        void streams(int bits) throws Exception {
             var vector = vector();
             for (var level = 0; level <= 8; level++) {
                 var options = FlacEncoderOptions.ofCompressionLevel(level).toBuilder().bitsPerSample(bits)

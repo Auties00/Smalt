@@ -9,6 +9,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoReader;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class VideoEffectsTranscodeTest {
     static final Rational FPS = new Rational(10, 1);
 
-    static byte[] clip(int frames) {
+    static byte[] clip(int frames) throws Exception {
         return rawMatroska(raw(0, 32, 16, FPS, frames, index -> gradient(32, 16, index)));
     }
 
@@ -37,7 +38,7 @@ class VideoEffectsTranscodeTest {
 
     @Test
     @DisplayName("fades in from a color and out to it, sample for sample")
-    void fades() {
+    void fades() throws Exception {
         var fadeList = List.of(Fade.in(500_000), Fade.out(1_500_000, 500_000));
         var options = rawOptions(VideoTranscodeOptions.builder().fadeColor(0xFF0000).fades(fadeList)).build();
         var frames = video(transcode(clip(20), options));
@@ -83,7 +84,7 @@ class VideoEffectsTranscodeTest {
 
     @Test
     @DisplayName("a speed of 2 halves every timestamp and doubles the frame rate")
-    void speed() {
+    void speed() throws Exception {
         var output = transcode(clip(20), rawOptions(VideoTranscodeOptions.builder()).speed(2).build());
         var frames = video(output);
         assertEquals(20, frames.size());
@@ -101,7 +102,7 @@ class VideoEffectsTranscodeTest {
 
     @Test
     @DisplayName("a slower speed with a constant output rate repeats frames on the output timeline")
-    void slowerConstantRate() {
+    void slowerConstantRate() throws Exception {
         var output = transcode(clip(10), rawOptions(VideoTranscodeOptions.builder().frameRate(FPS)).speed(0.5).build());
         var frames = video(output);
         assertEquals(20, frames.size());

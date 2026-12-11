@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -45,7 +46,7 @@ class RegionDamageTest {
         return picture;
     }
 
-    static Map<String, byte[]> files() {
+    static Map<String, byte[]> files() throws IOException, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var rgb = picture(211, 157, false, 1);
         var rgba = picture(181, 133, true, 2);
@@ -67,13 +68,17 @@ class RegionDamageTest {
 
     @TestFactory
     @DisplayName("a region of a damaged file equals the crop of its whole decode, or fails cleanly")
-    Stream<DynamicTest> damagedFiles() {
-        return files().entrySet().stream().flatMap(file -> {
+    Stream<DynamicTest> damagedFiles() throws IOException, InterruptedException {
+        var tests = new java.util.ArrayList<DynamicTest>();
+        for (var file : files().entrySet()) {
             var info = Images.probe(MediaSource.of(file.getValue()));
             var regions = RegionAsserts.damageRegions(info.width(), info.height());
-            return RegionAsserts.damaged(file.getValue()).entrySet().stream().map(variant -> DynamicTest.dynamicTest(
-                    file.getKey() + " " + variant.getKey(), () -> RegionAsserts.assertDamaged(file.getKey() + " "
-                            + variant.getKey(), o -> Images.decode(MediaSource.of(variant.getValue()), o), regions)));
-        });
+            for (var variant : RegionAsserts.damaged(file.getValue()).entrySet()) {
+                tests.add(DynamicTest.dynamicTest(file.getKey() + " " + variant.getKey(),
+                        () -> RegionAsserts.assertDamaged(file.getKey() + " " + variant.getKey(),
+                                o -> Images.decode(MediaSource.of(variant.getValue()), o), regions)));
+            }
+        }
+        return tests.stream();
     }
 }

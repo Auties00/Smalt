@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.heic.HeicStructureTest.Coded;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -159,7 +160,7 @@ public class HeicGainMapTest {
     class Portrait {
         @Test
         @DisplayName("lists the depth map, matte and gain map with their plane sizes")
-        void listing() {
+        void listing() throws IOException, InterruptedException {
             var file = portrait(64, 48, exif(1, 2, 3, 100));
             var listed = HeicDecoder.auxiliaryImages(MediaSource.of(file));
             assertEquals(3, listed.size());
@@ -186,7 +187,7 @@ public class HeicGainMapTest {
         @ParameterizedTest(name = "maker33 {0}/{1}, maker48 {2}/{3}")
         @CsvSource({"1, 2, 3, 100", "1, 2, 1, 500", "3, 2, 1, 500", "3, 2, 1, 10"})
         @DisplayName("converts Apple's gain map with the headroom of the maker note")
-        void apple(int n33, int d33, int n48, int d48) {
+        void apple(int n33, int d33, int n48, int d48) throws IOException, InterruptedException {
             var file = portrait(128, 96, exif(n33, d33, n48, d48));
             var gainMap = HeicDecoder.decodeGainMap(MediaSource.of(file)).orElseThrow();
             var maker33 = (double) n33 / d33;
@@ -227,7 +228,7 @@ public class HeicGainMapTest {
 
         @Test
         @DisplayName("ignores Apple's gain map without the maker note or the version")
-        void appleWithoutHeadroom() {
+        void appleWithoutHeadroom() throws IOException, InterruptedException {
             var builder = heic();
             var primary = still(builder, color(64, 48));
             builder.primary(primary);
@@ -265,7 +266,7 @@ public class HeicGainMapTest {
 
         @Test
         @DisplayName("reads the ISO 21496-1 gain map and the alternate color of the tmap item")
-        void iso() {
+        void iso() throws IOException, InterruptedException {
             var metadata = GainMapMetadata.of(0, 2.5, new GainMapChannel(-0.5, 2.5, 1.2, 0.01, 0.02));
             var file = file(payload(metadata), true);
             var gainMap = HeicDecoder.decodeGainMap(MediaSource.of(file)).orElseThrow();
@@ -284,7 +285,7 @@ public class HeicGainMapTest {
 
         @Test
         @DisplayName("ignores a tmap item the alternatives group does not prefer, or of another version")
-        void ignored() {
+        void ignored() throws IOException, InterruptedException {
             var metadata = GainMapMetadata.of(0, 1, GainMapChannel.of(0, 1));
             assertTrue(HeicDecoder.decodeGainMap(MediaSource.of(file(payload(metadata), false))).isEmpty());
             var versioned = payload(metadata);
@@ -329,7 +330,7 @@ public class HeicGainMapTest {
 
     @Test
     @DisplayName("an iPhone HDR photo lists its gain map and converts it with the headroom of its maker note")
-    void iphone() {
+    void iphone() throws IOException, InterruptedException {
         com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.FFMPEG);
         var bytes = HeicVectors.read(com.github.auties00.smalt.testkit.Conformance.vector(
                 "heic-apple-hdr-heic-hdr-sample.heic"));
@@ -369,7 +370,7 @@ public class HeicGainMapTest {
 
     @Test
     @DisplayName("never fails with an unchecked exception on damaged files")
-    void damaged() {
+    void damaged() throws IOException, InterruptedException {
         var file = portrait(64, 48, exif(1, 2, 3, 100));
         var random = new Random(5);
         for (var i = 0; i < 200; i++) {

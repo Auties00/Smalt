@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class Mp3TargetBitrateTest {
     @Test
     @DisplayName("steps constant bitrate frames to the bitrate at or below each target")
-    void constant() {
+    void constant() throws Exception {
         var options = Mp3EncoderOptions.builder().format(44100, ChannelLayout.STEREO).cbr(128000).build();
         try (var encoder = new Mp3Encoder(options)) {
             TargetBitrate.assertFollows(encoder, PacketLoss.signal(44100, 2, 6), 0.1, 0.02,
@@ -34,7 +34,7 @@ class Mp3TargetBitrateTest {
 
     @Test
     @DisplayName("steers average bitrate streams to each new average within 10%")
-    void average() {
+    void average() throws Exception {
         var options = Mp3EncoderOptions.builder().format(44100, ChannelLayout.STEREO).abr(160000).build();
         try (var encoder = new Mp3Encoder(options)) {
             TargetBitrate.assertFollows(encoder, PacketLoss.signal(44100, 2, 12), 1.0, 0.1,
@@ -47,7 +47,7 @@ class Mp3TargetBitrateTest {
 
     @Test
     @DisplayName("decodes every frame of a stream whose bitrate changed")
-    void decodes() {
+    void decodes() throws Exception {
         var options = Mp3EncoderOptions.builder().format(24000, ChannelLayout.MONO).cbr(64000).build();
         try (var encoder = new Mp3Encoder(options)) {
             var signal = PacketLoss.signal(24000, 1, 2);

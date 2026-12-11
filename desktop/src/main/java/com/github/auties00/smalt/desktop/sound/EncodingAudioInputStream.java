@@ -55,10 +55,11 @@ final class EncodingAudioInputStream extends AudioInputStream {
      * @return the stream
      * @throws IllegalArgumentException if the codec cannot code the source's format or the coded format asked
      * for
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if no encoder of the codec is present
      */
     static EncodingAudioInputStream open(AudioInputStream source, EncodedFiles.Target target, int outputRate,
-                                         int outputChannels) {
+                                         int outputChannels) throws IOException {
         var pump = new Pump(source, target, outputRate, outputChannels);
         var track = pump.encoder.writer().track();
         var format = new AudioFormat(SmaltAudioFormats.encodingOf(target.codec()), track.sampleRate(),
@@ -148,7 +149,8 @@ final class EncodingAudioInputStream extends AudioInputStream {
          * @param outputRate the coded sample rate, or {@link AudioSystem#NOT_SPECIFIED}
          * @param outputChannels the coded channel count, or {@link AudioSystem#NOT_SPECIFIED}
          */
-        private Pump(AudioInputStream source, EncodedFiles.Target target, int outputRate, int outputChannels) {
+        private Pump(AudioInputStream source, EncodedFiles.Target target, int outputRate, int outputChannels)
+                throws IOException {
             this.source = Objects.requireNonNull(source, "source");
             this.target = Objects.requireNonNull(target, "target");
             var format = source.getFormat();

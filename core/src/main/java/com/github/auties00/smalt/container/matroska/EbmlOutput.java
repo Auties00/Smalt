@@ -4,6 +4,7 @@ import com.github.auties00.smalt.internal.tags.Ebml;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -125,7 +126,7 @@ final class EbmlOutput {
      *
      * @param sink the destination, written from its position
      */
-    void writeTo(MediaSink sink) {
+    void writeTo(MediaSink sink) throws IOException, InterruptedException {
         sink.write(ByteBuffer.wrap(buffer, 0, size));
     }
 

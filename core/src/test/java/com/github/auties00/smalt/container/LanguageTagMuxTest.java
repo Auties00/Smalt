@@ -8,11 +8,13 @@ import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,7 @@ class LanguageTagMuxTest {
                 .layout(ChannelLayout.MONO).bitsPerSample(16).language(language).languageTag(tag).build();
     }
 
-    static byte[] mux(Track track, Function<MediaSink, Muxer> factory) {
+    static byte[] mux(Track track, Throwing.Function<MediaSink, Muxer> factory) throws Exception {
         var packets = new ArrayList<Packet>();
         for (var index = 0; index < 4; index++) {
             packets.add(new Packet(1, new byte[320], index * 160L, index * 160L, 160, true));
@@ -111,7 +113,7 @@ class LanguageTagMuxTest {
     class Matroska {
         @Test
         @DisplayName("writes LanguageBCP47 next to Language, which mkvinfo and Smalt read back")
-        void written() {
+        void written() throws Exception {
             var output = mux(pcm(null, "en-US"), MatroskaMuxer::new);
             assertTrue(contains(output, LANGUAGE_BCP47));
             var read = MuxSupport.demux(output).tracks().getFirst();
@@ -127,7 +129,7 @@ class LanguageTagMuxTest {
 
         @Test
         @DisplayName("writes no LanguageBCP47 for a bare ISO 639-2 code, nor any in WebM")
-        void notWritten() {
+        void notWritten() throws Exception {
             assertFalse(contains(mux(pcm("fre", null), MatroskaMuxer::new), LANGUAGE_BCP47));
             var opus = AudioTrack.builder().id(1).codec(Codec.OPUS).timeBase(Rational.timeBaseOf(48_000))
                     .sampleRate(48_000).layout(ChannelLayout.STEREO).languageTag("en-US").build();
@@ -158,7 +160,7 @@ class LanguageTagMuxTest {
 
         @Test
         @DisplayName("writes an elng box after the handler, which exiftool and Smalt read back")
-        void written() {
+        void written() throws Exception {
             var output = mux(pcm(null, "zh-Hant-TW"), sink -> new Mp4Muxer(sink, Mp4MuxerOptions.mp4()));
             assertTrue(contains(output, ELNG));
             var read = MuxSupport.demux(output).tracks().getFirst();
@@ -173,7 +175,7 @@ class LanguageTagMuxTest {
 
         @Test
         @DisplayName("writes no elng box for a bare ISO 639-2 code")
-        void notWritten() {
+        void notWritten() throws Exception {
             assertFalse(contains(mux(pcm("ger", null), sink -> new Mp4Muxer(sink, Mp4MuxerOptions.mp4())), ELNG));
         }
     }

@@ -19,8 +19,8 @@ import java.util.concurrent.locks.ReentrantLock;
  * module's shared pool with {@link ParallelBands#beginBlocking()}, so another helper may run
  * posted work meanwhile.
  *
- * <p>An interruptible wavefront fails a wait that an interrupt ends; the others keep waiting and
- * return with the interrupt status still set, so that an interrupt never fails a decode.
+ * <p>A wait is part of a bounded computation, so an interrupt does not end it: the worker keeps waiting and
+ * returns with the interrupt status still set, for the caller's next blocking call to see.
  *
  * @implNote This implementation keeps every row's counter on its own 64-byte cache line, so a
  * worker publishing its row does not invalidate the line the other workers poll. A waiting worker
@@ -76,18 +76,12 @@ final class Vp9Wavefront {
     private final String workers;
 
     /**
-     * Whether an interrupt fails a blocked wait.
-     */
-    private final boolean interruptible;
-
-    /**
      * Constructs a wavefront of loop filter workers.
      *
      * @param capacity the largest number of rows
-     * @param interruptible whether an interrupt fails a blocked wait
      */
-    Vp9Wavefront(int capacity, boolean interruptible) {
-        this(capacity, DEFAULT_SPINS, "loop filter thread", interruptible);
+    Vp9Wavefront(int capacity) {
+        this(capacity, DEFAULT_SPINS, "loop filter thread");
     }
 
     /**
@@ -96,13 +90,11 @@ final class Vp9Wavefront {
      * @param capacity the largest number of rows
      * @param spins the busy-wait iterations before a waiting worker blocks
      * @param workers what the workers are, for example {@code "loop filter thread"}
-     * @param interruptible whether an interrupt fails a blocked wait
      */
-    Vp9Wavefront(int capacity, int spins, String workers, boolean interruptible) {
+    Vp9Wavefront(int capacity, int spins, String workers) {
         this.capacity = capacity;
         this.spins = spins;
         this.workers = workers;
-        this.interruptible = interruptible;
         this.progress = new AtomicIntegerArray(capacity * STRIDE);
         this.published = new Condition[capacity];
         for (var row = 0; row < capacity; row++) {
@@ -153,8 +145,6 @@ final class Vp9Wavefront {
      * @param needed the progress to wait for
      * @return the row's progress, at least {@code needed}
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the wavefront is interruptible and the thread is interrupted
-     * while blocked
      */
     int awaitProgress(int row, int needed) {
         var index = row * STRIDE;
@@ -180,8 +170,6 @@ final class Vp9Wavefront {
      * @param needed the progress to wait for
      * @return the row's progress
      * @throws CancellationException if the wavefront was aborted
-     * @throws IllegalStateException if the wavefront is interruptible and the thread is interrupted
-     * while blocked
      */
     private int block(int row, int needed) {
         var index = row * STRIDE;
@@ -194,16 +182,9 @@ final class Vp9Wavefront {
                 if (aborted.get()) {
                     throw new CancellationException("another " + workers + " failed");
                 }
-                if (interruptible) {
-                    published[row].await();
-                } else {
-                    published[row].awaitUninterruptibly();
-                }
+                published[row].awaitUninterruptibly();
             }
             return value;
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted while waiting for another " + workers, exception);
         } finally {
             lock.unlock();
             progress.decrementAndGet(index + 1);

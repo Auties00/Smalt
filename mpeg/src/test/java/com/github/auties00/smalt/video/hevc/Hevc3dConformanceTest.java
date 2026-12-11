@@ -202,7 +202,7 @@ class Hevc3dConformanceTest {
 
     @org.junit.jupiter.api.Test
     @DisplayName("the depth views are output as depth layers and the texture views as primary views")
-    void layerTypes() throws IOException {
+    void layerTypes() throws Exception {
         var vector = vectors().getFirst();
         var stream = stream(vector);
         var vps = HevcMultilayerConformanceTest.vps(stream);
@@ -220,7 +220,7 @@ class Hevc3dConformanceTest {
             }
         }
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), HevcMultilayerConformanceTest.options(ols, 1))) {
-            java.util.function.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame ->
+            com.github.auties00.smalt.testkit.Throwing.Consumer<com.github.auties00.smalt.video.VideoFrame> sink = frame ->
                     frame.sideData().layer().ifPresent(layer -> types.put(layer.id(), layer));
             for (var nal : HevcTestStreams.splitAnnexB(stream)) {
                 Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);

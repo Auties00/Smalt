@@ -12,6 +12,7 @@ import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Codec;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -457,10 +458,11 @@ public enum OutputContainer {
      *
      * @param sink the output, written from its position
      * @return the muxer, which the caller finishes and closes
+     * @throws IOException if writing the sink fails
      * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the sink cannot hold the
      *                                                               file
      */
-    Muxer createMuxer(MediaSink sink) {
+    Muxer createMuxer(MediaSink sink) throws IOException {
         return Containers.openMuxer(this, sink);
     }
 }

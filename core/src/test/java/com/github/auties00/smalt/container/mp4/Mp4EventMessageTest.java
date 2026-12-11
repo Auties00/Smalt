@@ -64,7 +64,7 @@ class Mp4EventMessageTest {
         return out.toByteArray();
     }
 
-    private static List<EventMessage> events(byte[] file) {
+    private static List<EventMessage> events(byte[] file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             while (demuxer.read() != null) {
                 // the events of every fragment are read with it
@@ -73,7 +73,7 @@ class Mp4EventMessageTest {
         }
     }
 
-    private static List<EventMessage> streamedEvents(byte[] file) {
+    private static List<EventMessage> streamedEvents(byte[] file) throws InterruptedException {
         try (var stream = new ByteArrayInputStream(file); var source = MediaSource.of(stream, file.length);
              var demuxer = new Mp4Demuxer(source)) {
             var packets = 0;
@@ -118,7 +118,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("places Media3's version 0 boxes at the earliest presentation time of their segment's sidx")
-    void media3VersionZero() {
+    void media3VersionZero() throws IOException, InterruptedException {
         var file = join("media3-dash-multi-segment-with-emsg0-segment_init.mp4",
                 "media3-dash-multi-segment-with-emsg0-segment_1.m4s",
                 "media3-dash-multi-segment-with-emsg0-segment_2.m4s");
@@ -133,7 +133,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("reads Media3's version 1 boxes as its playback dump reports them, and writes them back byte for byte")
-    void media3VersionOne() {
+    void media3VersionOne() throws IOException, InterruptedException {
         var file = bytes(Conformance.vector("media3-dash-multi-segment-with-emsg1-video.mp4"));
         var expected = dumped("media3-dash-multi-segment-with-emsg1.dump");
         var events = events(file);
@@ -153,7 +153,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("reads livesim2's SCTE-35 box as the splice_insert it carries times it, and writes it back byte for byte")
-    void livesimScte35() {
+    void livesimScte35() throws IOException, InterruptedException {
         var file = join("dash-livesim2-scte35_2-testpic_2s-V300-init.mp4",
                 "dash-livesim2-scte35_2-testpic_2s-V300-897817501.m4s");
         var events = events(file);
@@ -239,7 +239,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("skips a box that does not parse and keeps reading the media")
-    void skipsMalformedBox() {
+    void skipsMalformedBox() throws IOException, InterruptedException {
         var file = bytes(Conformance.vector("media3-dash-multi-segment-with-emsg1-video.mp4"));
         var damaged = file.clone();
         var first = indexOf(damaged, "emsg") - 4;
@@ -283,7 +283,7 @@ class Mp4EventMessageTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"segments", "file", "indexed"})
     @DisplayName("writes each event before the moof of the fragment its time falls in, read back as written")
-    void writes(String layout) {
+    void writes(String layout) throws IOException, InterruptedException {
         var input = encode();
         var segments = new ArrayList<byte[]>();
         var starts = new ArrayList<long[]>();
@@ -331,7 +331,9 @@ class Mp4EventMessageTest {
                 };
             }, options) : new FragmentedMp4Muxer(file, options);
             try (muxer) {
-                demuxer.tracks().forEach(muxer::addTrack);
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
                 // the first three events are known ahead of time, the last arrives after its time has passed
                 events.subList(0, 3).forEach(muxer::addEventMessage);
                 Packet packet;
@@ -349,7 +351,9 @@ class Mp4EventMessageTest {
         byte[] whole;
         if (layout.equals("segments")) {
             var out = new ByteArrayOutputStream();
-            segments.forEach(out::writeBytes);
+            for (var element : segments) {
+                out.writeBytes(element);
+            }
             whole = out.toByteArray();
             // each event opens the media segment its time falls in, after the styp and sidx; the late one opens the
             // first segment written after it was added
@@ -411,7 +415,7 @@ class Mp4EventMessageTest {
 
     @Test
     @DisplayName("starts a new fragment where asked, whatever the fragment duration")
-    void startFragment() {
+    void startFragment() throws IOException, InterruptedException {
         var input = encode();
         var starts = new ArrayList<Long>();
         try (var source = MediaSource.of(input); var demuxer = new Mp4Demuxer(source)) {
@@ -422,7 +426,9 @@ class Mp4EventMessageTest {
                 return MediaSink.memory();
             }, FragmentedMp4MuxerOptions.cmaf().toBuilder().fragmentMicros(10_000_000).build());
             try (muxer) {
-                demuxer.tracks().forEach(muxer::addTrack);
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
                 Packet packet;
                 while ((packet = demuxer.read()) != null) {
                     if (packet.keyframe() && demuxer.tracks().getFirst().timeBase().toMicros(packet.pts()) == 1_500_000) {

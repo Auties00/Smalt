@@ -91,7 +91,7 @@ class Vp9EncoderScalabilityTest {
      * with the MD5 of the module's decode of them.
      */
     static Run encodeAndDecode(int width, int height, Vp9EncoderOptions options, List<YuvPicture> pictures,
-                               List<byte[]> decoded) {
+                               List<byte[]> decoded) throws Exception {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(width, height, options)) {
             for (var i = 0; i < pictures.size(); i++) {
@@ -175,7 +175,7 @@ class Vp9EncoderScalabilityTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("configurations")
         @DisplayName("frames coded in tile rows decode to the reconstruction and signal the tile rows")
-        void decodes(String name, int width, int height, Vp9EncoderOptions options, int rowsLog2) throws IOException {
+        void decodes(String name, int width, int height, Vp9EncoderOptions options, int rowsLog2) throws Exception {
             var run = Vp9VideoEncoderTest.encode(new Vp9Setup(width, height, options),
                     Vp9TestVideo.synthesize(width, height, 20));
             assertEquals(20, run.packets().size());
@@ -187,7 +187,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the stream coded in tile rows does not depend on the threads")
-        void threads() {
+        void threads() throws Exception {
             var frames = Vp9TestVideo.synthesize(640, 360, 8);
             var options = realtime(600_000).tileRowsLog2(2).tileColumnsLog2(1);
             var one = Vp9VideoEncoderTest.encode(new Vp9Setup(640, 360, options.threads(1).build()), frames);
@@ -200,7 +200,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the good-quality lookahead loop codes tile rows")
-        void goodQuality() throws IOException {
+        void goodQuality() throws Exception {
             var pictures = Vp9TestVideo.synthesize(176, 144, 24);
             var decoded = new ArrayList<byte[]>();
             var options = Vp9EncoderOptions.ofQuality(32).toBuilder().speed(Vp9EncoderSpeed.SPEED_4).tileRowsLog2(1)
@@ -246,7 +246,7 @@ class Vp9EncoderScalabilityTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("configurations")
         @DisplayName("every frame is coded at once and decodes to the reconstruction")
-        void decodes(String name, Vp9EncoderOptions options) throws IOException {
+        void decodes(String name, Vp9EncoderOptions options) throws Exception {
             var width = options.threads() > 1 ? 640 : 176;
             var height = options.threads() > 1 ? 144 : 144;
             var run = Vp9VideoEncoderTest.encode(new Vp9Setup(width, height, options),
@@ -279,7 +279,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("a natural clip meets its bitrate with a higher quality than real-time coding")
-        void natural() throws IOException {
+        void natural() throws Exception {
             var frames = Vp9VideoEncoderTest.clip("johnny480.yuv", 640, 480, 45);
             var good = Vp9VideoEncoderTest.encode(new Vp9Setup(640, 480, goodCbr(500_000, Vp9EncoderSpeed.SPEED_4)
                     .threads(4).build()), frames, 45, true, i -> false, null);
@@ -309,7 +309,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("frames are dropped when the buffer runs dry, and the stream still decodes")
-        void drops() throws IOException {
+        void drops() throws Exception {
             var frames = Vp9TestVideo.synthesize(320, 240, 60);
             var kept = Vp9VideoEncoderTest.encode(new Vp9Setup(320, 240, goodCbr(8_000, Vp9EncoderSpeed.SPEED_4)
                     .build()), frames);
@@ -347,7 +347,7 @@ class Vp9EncoderScalabilityTest {
     class GoodErrorResilience {
         @Test
         @DisplayName("every frame, hidden alternate references included, is error resilient and decodes alike")
-        void decodes() throws IOException {
+        void decodes() throws Exception {
             var pictures = Vp9TestVideo.synthesize(176, 144, 30);
             var decoded = new ArrayList<byte[]>();
             var options = Vp9EncoderOptions.ofQuality(32).toBuilder().speed(Vp9EncoderSpeed.SPEED_3)
@@ -373,7 +373,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("without error resilience no frame sets it")
-        void off() {
+        void off() throws Exception {
             var pictures = Vp9TestVideo.synthesize(176, 144, 12);
             var run = encodeAndDecode(176, 144, Vp9EncoderOptions.ofQuality(32).toBuilder()
                     .speed(Vp9EncoderSpeed.SPEED_4).build(), pictures, new ArrayList<>());
@@ -446,7 +446,7 @@ class Vp9EncoderScalabilityTest {
          * reconstruction of every superframe, and keeps every layer's reconstruction.
          */
         static Layered encode(int width, int height, Vp9EncoderOptions options, IntFunction<YuvPicture> pictures,
-                              int count) {
+                              int count) throws Exception {
             var layers = options.spatialLayers();
             var packets = new ArrayList<Packet>();
             var recon = new ArrayList<List<byte[]>>();
@@ -485,7 +485,7 @@ class Vp9EncoderScalabilityTest {
          * Checks that the frames of every layer, with the frames of the layers below them, decode
          * to that layer's reconstruction with the module's decoder and with ffmpeg's decoders.
          */
-        static void assertLayersDecode(Layered run) throws IOException {
+        static void assertLayersDecode(Layered run) throws Exception {
             for (var layer = 0; layer < run.layers(); layer++) {
                 var sub = run.upTo(layer);
                 var index = new int[1];
@@ -570,7 +570,7 @@ class Vp9EncoderScalabilityTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("configurations")
         @DisplayName("every layer decodes to its reconstruction, alone with the layers below or with all")
-        void decodes(String name, int width, int height, Vp9EncoderOptions options) throws IOException {
+        void decodes(String name, int width, int height, Vp9EncoderOptions options) throws Exception {
             var pictures = Vp9TestVideo.synthesize(width, height, 24);
             var run = encode(width, height, options, pictures::get, pictures.size());
             assertEquals(24, run.packets().size());
@@ -593,7 +593,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the stream does not depend on the threads")
-        void threads() {
+        void threads() throws Exception {
             var pictures = Vp9TestVideo.synthesize(640, 360, 6);
             var options = layered(800_000, 3);
             var one = encode(640, 360, options.threads(1).build(), pictures::get, 6);
@@ -605,7 +605,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("a natural clip meets its bitrate with every layer decodable")
-        void natural() throws IOException {
+        void natural() throws Exception {
             var frames = Vp9VideoEncoderTest.clip("johnny480.yuv", 640, 480, 45);
             var run = encode(640, 480, realtime(900_000).spatialLayers(3).threads(4).build(), frames, 45);
             assertEquals(45, run.packets().size());
@@ -621,7 +621,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("an empty buffer drops whole superframes, and the stream still decodes")
-        void drops() throws IOException {
+        void drops() throws Exception {
             var pictures = Vp9TestVideo.synthesize(320, 240, 60);
             var run = encode(320, 240, realtime(12_000).spatialLayers(2).build(), pictures::get, 60);
             assertTrue(run.packets().size() < 60, "no superframe was dropped");

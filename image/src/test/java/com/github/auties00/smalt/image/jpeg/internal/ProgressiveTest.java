@@ -139,7 +139,8 @@ class ProgressiveTest {
     @ParameterizedTest(name = "{0} {1} restart={3}")
     @MethodSource("scripts")
     @DisplayName("decodes re-encoded progressive streams to the baseline coefficients and pixels")
-    void roundTrip(ChromaFormat format, String name, List<TestJpegWriter.Scan> script, int restart) {
+    void roundTrip(ChromaFormat format, String name, List<TestJpegWriter.Scan> script, int restart) throws IOException,
+            InterruptedException {
         var baseline = ppmToJpeg(testorigPpm(), format);
         var original = coefficients(baseline);
         var writer = TestJpegWriter.of(original);

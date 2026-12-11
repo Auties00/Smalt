@@ -7,10 +7,12 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -61,7 +63,7 @@ class H264RealWorldTest {
     }
 
     /** Collects the MD5 of the planar samples of each frame, up to a count. */
-    static final class Md5s implements Consumer<VideoFrame> {
+    static final class Md5s implements Throwing.Consumer<VideoFrame> {
         final List<String> md5s = new ArrayList<>();
 
         final int limit;
@@ -102,7 +104,7 @@ class H264RealWorldTest {
 
     @Test
     @DisplayName("Netflix's x264 encode of Sintel decodes every frame as ffmpeg does")
-    void netflixSintel() {
+    void netflixSintel() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = Conformance.vector("h264-netflix-Sintel_Weapon_1920x816_QP32.264");
         var sink = new Md5s(0);
@@ -124,7 +126,7 @@ class H264RealWorldTest {
             "h264-netflix-Meridian_UHD4k5994_HDR_P3PQ.mp4, 90, 3840, 2160",
             "bluray-sintel-cut-00000.m2ts, 48, 1920, 1080"})
     @DisplayName("files of other encoders demux and decode as ffmpeg decodes them")
-    void containers(String vector, int frames, int width, int height) {
+    void containers(String vector, int frames, int width, int height) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var file = Conformance.vector(vector);
         var sink = new Md5s(frames);

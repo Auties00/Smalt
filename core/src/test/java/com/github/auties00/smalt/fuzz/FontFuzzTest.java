@@ -6,6 +6,7 @@ import com.github.auties00.smalt.subtitle.SubtitleFont;
 import com.github.auties00.smalt.subtitle.SubtitleMarkup;
 import com.github.auties00.smalt.subtitle.SubtitleRenderer;
 import com.github.auties00.smalt.subtitle.SubtitleStyle;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 
 /**
@@ -16,9 +17,9 @@ import com.github.auties00.smalt.testkit.fuzz.Fuzz;
  */
 class FontFuzzTest {
     @FuzzTest
-    void font(byte[] data) {
+    void font(byte[] data) throws Exception {
         var run = Fuzz.start("font");
-        run.value("read", () -> SubtitleFont.of(data)).ifPresent(font -> {
+        Throwing.ifPresent(run.value("read", () -> SubtitleFont.of(data)), font -> {
             var style = SubtitleStyle.builder(font).size(0.2).build();
             run.value("render", () -> SubtitleRenderer.render(SubtitleCue.of(0, 1,
                     "#T O <b>oB</b>\n<i>C H</i> <u>z</u> ffi بلا אָ é"),

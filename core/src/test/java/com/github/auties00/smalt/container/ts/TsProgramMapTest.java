@@ -10,6 +10,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -61,12 +62,13 @@ class TsProgramMapTest {
     }
 
     /** Returns the packet counts of each stream of a file, as Smalt reads the file alone. */
-    static List<Integer> counts(Path file) {
+    static List<Integer> counts(Path file) throws Exception {
         var demuxed = ContainerProbe.demux(file, TsDemuxer::new);
         return demuxed.tracks().stream().map(track -> demuxed.packetsOf(track).size()).toList();
     }
 
-    static void assertConcatenated(ContainerProbe.Demuxed demuxed, Path first, Path second, boolean extraExposed) {
+    static void assertConcatenated(ContainerProbe.Demuxed demuxed, Path first, Path second, boolean extraExposed)
+            throws Exception {
         var tracks = demuxed.tracks();
         assertEquals(extraExposed ? 3 : 2, tracks.size());
         assertEquals(0x100, tracks.get(0).id());
@@ -90,7 +92,7 @@ class TsProgramMapTest {
 
     @Test
     @DisplayName("follows a change inside the probe window")
-    void insideProbe() {
+    void insideProbe() throws Exception {
         var first = first(2, false);
         var second = second();
         var data = TsWriter.concat(Fixtures.read(first), Fixtures.read(second));
@@ -99,7 +101,7 @@ class TsProgramMapTest {
 
     @Test
     @DisplayName("finds a change after the probe window when opening")
-    void afterProbe() {
+    void afterProbe() throws Exception {
         var first = first(4, true);
         var second = second();
         var data = TsWriter.concat(Fixtures.read(first), Fixtures.read(second));
@@ -112,7 +114,7 @@ class TsProgramMapTest {
 
     @Test
     @DisplayName("measures a source of unknown size with random access to find the change")
-    void unsized() {
+    void unsized() throws Exception {
         var first = first(4, true);
         var second = second();
         var data = TsWriter.concat(Fixtures.read(first), Fixtures.read(second));
@@ -124,7 +126,7 @@ class TsProgramMapTest {
 
     @Test
     @DisplayName("refuses a change that adds a stream to a stream read once, after the packets before it")
-    void readOnce() {
+    void readOnce() throws Exception {
         var first = first(4, true);
         var second = second();
         var data = TsWriter.concat(Fixtures.read(first), Fixtures.read(second));
@@ -161,7 +163,7 @@ class TsProgramMapTest {
     @ParameterizedTest(name = "probe window {0}")
     @ValueSource(longs = {PROBE, 8 << 20})
     @DisplayName("seeks into the second recording with its tracks mapped")
-    void seek(long probe) {
+    void seek(long probe) throws IOException, InterruptedException {
         // the second recording continues the first one's timeline, which a seek needs
         var first = first(4, true);
         var second = second(4);
@@ -185,7 +187,7 @@ class TsProgramMapTest {
 
     @Test
     @DisplayName("treats a stream list that changes under the same version as a change")
-    void sameVersion() {
+    void sameVersion() throws Exception {
         var first = first(2, false);
         var second = Fixtures.ffmpeg("ts", List.of(
                         "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=2",
@@ -204,7 +206,7 @@ class TsProgramMapTest {
 
     @Test
     @DisplayName("gives a stream that takes over a PID of another coding a track of its own")
-    void reusedPid() {
+    void reusedPid() throws Exception {
         // the first recording has AAC on 0x101; the second puts MP2 there and AAC on 0x102
         var first = first(2, false);
         var second = Fixtures.ffmpeg("ts", List.of(

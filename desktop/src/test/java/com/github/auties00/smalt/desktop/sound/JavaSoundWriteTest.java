@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,7 +43,7 @@ class JavaSoundWriteTest {
         return new AudioInputStream(new ByteArrayInputStream(bytes), format, frames);
     }
 
-    static float[][] decode(Path path) {
+    static float[][] decode(Path path) throws IOException, InterruptedException {
         try (var source = MediaSource.of(path); var reader = AudioReader.open(source)) {
             assertEquals(ContainerFormat.OGG, reader.format());
             assertEquals(Codec.OPUS, reader.track().codec());

@@ -58,7 +58,8 @@ class JpegDifferentialTest {
     @ParameterizedTest(name = "{0} {1}x{2} q:v {3} huffman {4}")
     @MethodSource("ffmpegFiles")
     @DisplayName("matches ffmpeg's decode of ffmpeg-encoded files")
-    void ffmpegEncoded(String pixelFormat, int width, int height, int q, String huffman) throws IOException {
+    void ffmpegEncoded(String pixelFormat, int width, int height, int q, String huffman) throws IOException,
+            InterruptedException {
         var path = Fixtures.ffmpeg("jpg", List.of("-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height
                         + ":rate=1,format=rgb24,noise=alls=12:allf=u"),
                 huffman.equals("slices")
@@ -93,7 +94,7 @@ class JpegDifferentialTest {
     @ParameterizedTest(name = "{0}x{1} q{2}")
     @MethodSource("grayCases")
     @DisplayName("matches ffmpeg's decode of gray files")
-    void gray(int width, int height, int quality) throws IOException {
+    void gray(int width, int height, int quality) throws IOException, InterruptedException {
         var source = Fixtures.ffmpeg("raw", List.of("-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height + ":rate=1,format=rgb24"),
                 List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24"));
         var rgb = Files.readAllBytes(source);

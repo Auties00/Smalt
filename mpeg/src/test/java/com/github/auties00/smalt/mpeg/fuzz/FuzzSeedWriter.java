@@ -38,6 +38,7 @@ import com.github.auties00.smalt.testkit.fuzz.FuzzSeeds;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderSpeed;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -72,7 +73,7 @@ import static com.github.auties00.smalt.testkit.fuzz.FuzzSeeds.write;
 class FuzzSeedWriter {
     @Test
     @DisplayName("writes the seeds of the video decoder targets")
-    void videos() {
+    void videos() throws IOException, InterruptedException {
         seed("h264", "valid-baseline-mp4.bin", Codec.H264, ffmpeg("mp4", video(32, 32, 3), "-c:v", "libx264",
                 "-preset", "ultrafast", "-profile:v", "baseline"));
         seed("h264", "valid-high-bframes-cabac.bin", Codec.H264, ffmpeg("mp4", video(48, 32, 4), "-c:v", "libx264",
@@ -106,7 +107,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the audio decoder targets")
-    void audios() {
+    void audios() throws IOException, InterruptedException {
         seed("aac", "valid-lc-m4a.bin", Codec.AAC, ffmpeg("m4a", tone(8000, 0.3), "-c:a", "aac", "-b:a", "16k"));
         seed("aac", "valid-lc-stereo-adts.bin", Codec.AAC, ffmpeg("aac", tone(44100, 0.1), "-ac", "2",
                 "-c:a", "aac", "-b:a", "64k"));
@@ -130,7 +131,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the AAC metadata target")
-    void aacMetadata() {
+    void aacMetadata() throws Exception {
         // 5.1 and HE-AAC stereo with every kind of metadata Smalt's encoder writes: dynamic_range_info, the MPEG-4
         // ancillary data with downmixing levels and heavy compression, and the uniDrc() loudness payloads
         var surround = AacEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1).bitrate(192000)
@@ -147,7 +148,7 @@ class FuzzSeedWriter {
     /**
      * Encodes 0.2 s of tones with the options and writes them as a seed of the AAC metadata target.
      */
-    private static void writeMetadataSeed(String name, AacEncoderOptions options, int flags) {
+    private static void writeMetadataSeed(String name, AacEncoderOptions options, int flags) throws Exception {
         var channels = options.layout().channels();
         var frames = options.sampleRate() / 5;
         var planes = new float[channels][frames];
@@ -274,7 +275,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC target that the HEIC encoder makes")
-    void heicEncoder() {
+    void heicEncoder() throws IOException, InterruptedException {
         var options = HeicEncoderOptions.ofQuality(30).toBuilder().speed(HevcEncoderSpeed.FASTEST).threads(1);
         write(MpegFuzzTest.class, "heic", "valid-encoder-grid-alpha.heic",
                 HeicEncoder.encode(gradient(100, 30, 0, true), options.gridTileSize(64).build()));
@@ -309,7 +310,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the HEIC seed of a sequence whose alpha track is timed unlike its color track")
-    void heicSequenceAlpha() {
+    void heicSequenceAlpha() throws IOException, InterruptedException {
         var color = ffmpeg("mp4", video(32, 32, 6), "-c:v", "libx265", "-preset", "ultrafast", "-x265-params",
                 "keyint=3:min-keyint=3:bframes=0:scenecut=0:log-level=error", "-tag:v", "hvc1");
         var alpha = ffmpeg("mp4", List.of("-f", "lavfi", "-i",
@@ -326,7 +327,7 @@ class FuzzSeedWriter {
 
     /** Adds the HEVC track of an MP4 file to a sequence, with its sync samples and a duration of its own per sample. */
     private static int sequenceTrack(com.github.auties00.smalt.testkit.HeifSequenceBuilder builder, Path mp4, int delta,
-                                     byte[]... entryChildren) {
+                                     byte[]... entryChildren) throws IOException, InterruptedException {
         try (var source = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var samples = new ArrayList<byte[]>();
@@ -363,7 +364,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC target")
-    void heic() {
+    void heic() throws IOException, InterruptedException {
         write(MpegFuzzTest.class, "heic", "valid-still.heic", still(ffmpeg("mp4", video(64, 64, 1), "-frames:v",
                 "1", "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=0")));
         write(MpegFuzzTest.class, "heic", "valid-10bit.heic", still(ffmpeg("mp4", video(32, 32, 1), "-frames:v",
@@ -412,7 +413,7 @@ class FuzzSeedWriter {
      * Builds a collection around one HEVC picture: three master images, a hidden one and an alternatives group, a
      * stereo pair and a burst, for the page reader.
      */
-    private static byte[] collection(Path mp4) {
+    private static byte[] collection(Path mp4) throws IOException, InterruptedException {
         try (var source = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var data = demuxer.read().data();
@@ -430,7 +431,7 @@ class FuzzSeedWriter {
         }
     }
 
-    private static byte[] avcStill(Path mp4) {
+    private static byte[] avcStill(Path mp4) throws IOException, InterruptedException {
         try (var source = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packet = demuxer.read();
@@ -486,7 +487,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the H.264 parameter set target")
-    void streams() {
+    void streams() throws IOException, InterruptedException {
         var mp4 = ffmpeg("mp4", video(48, 32, 1), "-c:v", "libx264", "-preset", "ultrafast", "-vf", "crop=46:30");
         write(MpegFuzzTest.class, "h264Info", "valid-avcc-cropped.bin", firstTrack(mp4).codecConfig().orElseThrow());
         var interlaced = ffmpeg("mp4", video(32, 64, 2), "-c:v", "libx264", "-preset", "ultrafast",
@@ -596,13 +597,13 @@ class FuzzSeedWriter {
         }
     }
 
-    private static VideoTrack firstTrack(Path file) {
+    private static VideoTrack firstTrack(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             return (VideoTrack) demuxer.tracks().getFirst();
         }
     }
 
-    private static byte[] still(Path mp4) {
+    private static byte[] still(Path mp4) throws IOException, InterruptedException {
         try (var source = MediaSource.of(mp4); var demuxer = Containers.openDemuxer(source)) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packet = demuxer.read();
@@ -883,13 +884,14 @@ class FuzzSeedWriter {
         return parts;
     }
 
-    private static void seed(String method, String name, Codec codec, Path file) {
+    private static void seed(String method, String name, Codec codec, Path file) throws IOException,
+            InterruptedException {
         write(MpegFuzzTest.class, method, name, FuzzSeeds.packets(file, codec, 0, 6));
     }
 
     @Test
     @DisplayName("writes the E-AC-3 seeds of Smalt's encoder tools: dependent substreams, pre-noise data, enhanced coupling, metadata")
-    void eac3Tools() {
+    void eac3Tools() throws Exception {
         for (var name : com.github.auties00.smalt.audio.ac3.Eac3ToolStreams.NAMES) {
             var parts = new ArrayList<FuzzPackets.Part>();
             var stream = com.github.auties00.smalt.audio.ac3.Eac3ToolStreams.stream(name);

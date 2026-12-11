@@ -56,8 +56,13 @@ public final class Catalog {
      * @param codec the codec
      * @return the track and its packets
      */
-    public static Streams.Encoded stream(Codec codec) {
-        return CACHE.computeIfAbsent(codec, Catalog::make);
+    public static Streams.Encoded stream(Codec codec) throws Exception {
+        var cached = CACHE.get(codec);
+        if (cached == null) {
+            cached = make(codec);
+            CACHE.put(codec, cached);
+        }
+        return cached;
     }
 
     /**
@@ -69,14 +74,19 @@ public final class Catalog {
      * @param codec the codec
      * @return the track and its packets
      */
-    public static Streams.Encoded stream(OutputContainer container, Codec codec) {
+    public static Streams.Encoded stream(OutputContainer container, Codec codec) throws Exception {
         if (container == OutputContainer.MOV && codec == Codec.RAW_VIDEO) {
-            return QUICKTIME_CACHE.computeIfAbsent(codec, ignored -> rawVideo(RawVideoFormat.of(RawPixelFormat.UYVY422)));
+            var cached = QUICKTIME_CACHE.get(codec);
+            if (cached == null) {
+                cached = rawVideo(RawVideoFormat.of(RawPixelFormat.UYVY422));
+                QUICKTIME_CACHE.put(codec, cached);
+            }
+            return cached;
         }
         return stream(codec);
     }
 
-    private static Streams.Encoded rawVideo(RawVideoFormat format) {
+    private static Streams.Encoded rawVideo(RawVideoFormat format) throws Exception {
         var encoder = new RawVideoEncoder(format, 64, 64, Streams.FRAME_RATE, null);
         var duration = encoder.timeBase().denominator() / (encoder.timeBase().numerator() * 25L);
         var packets = new ArrayList<Packet>();
@@ -90,7 +100,7 @@ public final class Catalog {
         return new Streams.Encoded(track, packets);
     }
 
-    private static Streams.Encoded make(Codec codec) {
+    private static Streams.Encoded make(Codec codec) throws Exception {
         if (VideoEncoders.isSupported(codec)) {
             // H.264 and HEVC in file mode: length-prefixed packets with an avcC or hvcC record, and B-frames.
             var realtime = codec != Codec.H264 && codec != Codec.HEVC;

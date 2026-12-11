@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.metadata.IptcData;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.Oracle;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -50,7 +51,7 @@ class TiffEncoderMetadataTest {
             .with(ExifData.Directory.GPS, 0x0004, new ExifValue.Rationals(ExifValue.Type.RATIONAL,
                     new long[]{9, 11, 0}, new long[]{1, 1, 1}));
 
-    static byte[] encode(TiffEncoderOptions options) {
+    static byte[] encode(TiffEncoderOptions options) throws IOException, InterruptedException {
         return TiffEncoder.encode(TiffEncoderTest.picture(23, 11, false, false, 1), options);
     }
 
@@ -60,7 +61,7 @@ class TiffEncoderMetadataTest {
         @ParameterizedTest(name = "{0} x {1}")
         @CsvSource({"300, 300", "72.5, 96", "118.11, 0.5", "4294967295, 1", "1E-7, 1E12", "0.3333333333333333, 1"})
         @DisplayName("is written as the closest 32-bit rationals in inches")
-        void dotsPerInch(double horizontal, double vertical) {
+        void dotsPerInch(double horizontal, double vertical) throws IOException, InterruptedException {
             var encoded = encode(TiffEncoderOptions.builder().density(PixelDensity.ofDotsPerInch(horizontal, vertical)).build());
             var page = TiffDecoder.openPages(MediaSource.of(encoded)).page(0);
             var resolution = page.density().orElseThrow();
@@ -72,7 +73,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("reduces exact fractions and defaults to 72 dots per inch")
-        void fractions() {
+        void fractions() throws IOException, InterruptedException {
             assertArrayEquals(new long[]{145, 2}, TiffEncoder.rational(72.5));
             assertArrayEquals(new long[]{300, 1}, TiffEncoder.rational(300));
             assertArrayEquals(new long[]{1, 3}, TiffEncoder.rational(1 / 3.0));
@@ -84,7 +85,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("comes from the EXIF metadata when the options give none, unit included")
-        void fromExif() {
+        void fromExif() throws IOException, InterruptedException {
             var exif = EXIF.with(ExifData.Directory.IFD0, 0x011A, ExifValue.ofRational(118, 1))
                     .with(ExifData.Directory.IFD0, 0x011B, ExifValue.ofRational(59, 1))
                     .with(ExifData.Directory.IFD0, 0x0128, ExifValue.ofShort(3));
@@ -99,7 +100,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("is printed by tiffinfo")
-        void libtiff() {
+        void libtiff() throws IOException, InterruptedException {
             LibTiff.assume("tiffinfo");
             var file = LibTiff.write("resolution.tif", encode(TiffEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300, 150))
@@ -130,7 +131,7 @@ class TiffEncoderMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Orientation.class)
         @DisplayName("is written as given and read back by the decoder")
-        void written(Orientation orientation) {
+        void written(Orientation orientation) throws IOException, InterruptedException {
             var encoded = encode(TiffEncoderOptions.builder().orientation(orientation).build());
             assertArrayEquals(new long[]{orientation.exifCode()}, TiffEncoderModesTest.tag(encoded, 274));
             assertEquals(orientation, TiffDecoder.decode(MediaSource.of(encoded)).orientation());
@@ -138,7 +139,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("is absent by default and taken from the EXIF metadata when the options give none")
-        void automatic() {
+        void automatic() throws IOException, InterruptedException {
             assertNull(TiffEncoderModesTest.tag(encode(TiffEncoderOptions.defaults()), 274));
             var exif = EXIF.withOrientation(Orientation.ROTATE_270);
             var encoded = encode(TiffEncoderOptions.builder().exif(exif).build());
@@ -154,7 +155,7 @@ class TiffEncoderMetadataTest {
         @ParameterizedTest(name = "big-endian {0}")
         @CsvSource({"false, false", "true, false", "false, true", "true, true"})
         @DisplayName("writes EXIF directories that the decoder and the metadata reader return")
-        void exif(boolean bigEndian, boolean bigTiff) {
+        void exif(boolean bigEndian, boolean bigTiff) throws IOException, InterruptedException {
             var encoded = encode(TiffEncoderOptions.builder().exif(EXIF.withThumbnail(new byte[]{(byte) 0xFF, (byte) 0xD8,
                     (byte) 0xFF, (byte) 0xD9})).bigEndian(bigEndian).bigTiff(bigTiff).build());
             var decoded = TiffDecoder.decode(MediaSource.of(encoded));
@@ -179,7 +180,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("writes the XMP packet and the IPTC data, read back by the metadata reader")
-        void xmpAndIptc() {
+        void xmpAndIptc() throws IOException, InterruptedException {
             var xmp = XmpPacket.empty().with(XmpPacket.DC, "title", "A page").with(XmpPacket.XMP, "Rating", "4");
             var iptc = IptcData.of(List.of(new IptcData.DataSet(2, 5, "Object".getBytes(StandardCharsets.UTF_8)),
                     new IptcData.DataSet(2, 120, "A caption of odd length".getBytes(StandardCharsets.UTF_8))));
@@ -196,7 +197,7 @@ class TiffEncoderMetadataTest {
             assertTrue(ImageMetadata.read(none).iptc().isEmpty());
         }
 
-        static java.nio.file.Path exifFile() {
+        static java.nio.file.Path exifFile() throws IOException, InterruptedException {
             return LibTiff.write("exif.tif", encode(TiffEncoderOptions.builder().exif(EXIF)
                     .xmp(XmpPacket.empty().with(XmpPacket.DC, "title", "A page"))
                     .iptc(IptcData.of(List.of(new IptcData.DataSet(2, 5, "Object".getBytes(StandardCharsets.UTF_8)))))
@@ -205,7 +206,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("lists the EXIF and GPS directories in tiffinfo")
-        void tiffinfo() {
+        void tiffinfo() throws IOException, InterruptedException {
             LibTiff.assume("tiffinfo");
             var file = exifFile();
             var info = new String(LibTiff.run("tiffinfo", List.of(file.toString())), StandardCharsets.UTF_8);
@@ -216,7 +217,7 @@ class TiffEncoderMetadataTest {
 
         @Test
         @DisplayName("writes metadata exiftool reads without a warning")
-        void exiftool() {
+        void exiftool() throws IOException, InterruptedException {
             Oracle.assume("exiftool");
             var file = exifFile();
             var text = new String(Oracle.run("exiftool", Duration.ofMinutes(1), new byte[0],

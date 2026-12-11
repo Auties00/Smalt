@@ -53,7 +53,8 @@ class SpatialAudioTest {
     private static final ChannelLayout HEAD_LOCKED = ChannelLayout.ofAmbisonics(Ambisonics.of(1),
             List.of(Speaker.FRONT_LEFT, Speaker.FRONT_RIGHT));
 
-    private static Path write(String name, Mp4MuxerOptions.Brand brand, ChannelLayout layout) {
+    private static Path write(String name, Mp4MuxerOptions.Brand brand, ChannelLayout layout)
+            throws InterruptedException {
         var target = OUTPUT.resolve(name + (brand == Mp4MuxerOptions.Brand.QUICKTIME ? ".mov" : ".mp4"));
         var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48000))
                 .sampleRate(48000).layout(layout).build();
@@ -74,7 +75,7 @@ class SpatialAudioTest {
         return target;
     }
 
-    private static AudioTrack read(Path file) {
+    private static AudioTrack read(Path file) throws Exception {
         return (AudioTrack) ContainerProbe.demux(file, Mp4Demuxer::new).tracks().stream()
                 .filter(track -> track.kind() == TrackKind.AUDIO).findFirst().orElseThrow();
     }
@@ -180,7 +181,7 @@ class SpatialAudioTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.container.mp4.SpatialAudioTest#writable")
         @DisplayName("round trips full SN3D layouts through both brands")
-        void roundTrip(ChannelLayout layout) {
+        void roundTrip(ChannelLayout layout) throws Exception {
             for (var brand : List.of(Mp4MuxerOptions.Brand.MP4, Mp4MuxerOptions.Brand.QUICKTIME)) {
                 var file = write("round-trip-" + layout.channels() + "-" + Integer.toHexString(layout.hashCode()) + "-"
                         + brand, brand, layout);
@@ -191,7 +192,7 @@ class SpatialAudioTest {
 
         @Test
         @DisplayName("writes the fields of the RFC, the head-locked flag and the channel map")
-        void fields() {
+        void fields() throws InterruptedException {
             var order1 = sa3d(Fixtures.read(write("fields-1", Mp4MuxerOptions.Brand.MP4, ChannelLayout.ofAmbisonics(1))));
             assertArrayEquals(Arrays.copyOfRange(box(0, 0, 1, 0, 0, 4, 0, 1, 2, 3), 8, 36), order1);
             var locked = sa3d(Fixtures.read(write("fields-locked", Mp4MuxerOptions.Brand.QUICKTIME, HEAD_LOCKED)));
@@ -205,7 +206,7 @@ class SpatialAudioTest {
 
         @Test
         @DisplayName("writes no box for layouts the RFC cannot describe")
-        void notWritable() {
+        void notWritable() throws Exception {
             var layouts = List.of(ChannelLayout.ofAmbisonics(Ambisonics.ofFurseMalham(4)),
                     ChannelLayout.ofAmbisonics(Ambisonics.of(1, Ambisonics.Normalization.N3D)),
                     ChannelLayout.ofAmbisonics(new Ambisonics(Ambisonics.Normalization.SN3D, List.of(0, 1, 3))),
@@ -222,7 +223,7 @@ class SpatialAudioTest {
         @ParameterizedTest
         @EnumSource(value = Mp4MuxerOptions.Brand.class, names = {"MP4", "QUICKTIME"})
         @DisplayName("ffprobe reads Smalt's box as an ambisonic layout")
-        void ffprobe(Mp4MuxerOptions.Brand brand) {
+        void ffprobe(Mp4MuxerOptions.Brand brand) throws InterruptedException {
             Oracle.assume(Oracle.Tool.FFPROBE);
             var cases = List.of(ChannelLayout.ofAmbisonics(1), HEAD_LOCKED, ChannelLayout.ofAmbisonics(2),
                     ChannelLayout.ofAmbisonics(new Ambisonics(Ambisonics.Normalization.SN3D, List.of(0, 3, 1, 2))));
@@ -238,7 +239,7 @@ class SpatialAudioTest {
 
         @Test
         @DisplayName("keeps the box when remuxed")
-        void remux() {
+        void remux() throws Exception {
             for (var layout : List.of(ChannelLayout.ofAmbisonics(1), HEAD_LOCKED)) {
                 var file = write("remux-source-" + layout.channels(), Mp4MuxerOptions.Brand.MP4, layout);
                 for (var brand : List.of(Mp4MuxerOptions.Brand.MP4, Mp4MuxerOptions.Brand.QUICKTIME)) {
@@ -256,7 +257,7 @@ class SpatialAudioTest {
     class Foreign {
         @Test
         @DisplayName("reads the box the spatial media injector writes, agreeing with ffprobe")
-        void injector() {
+        void injector() throws Exception {
             var plain = foreign(4, box(0, 0, 1, 0, 0, 4, 0, 1, 2, 3), "injector-foa");
             assertEquals(ChannelLayout.ofAmbisonics(1), read(plain).layout().orElseThrow());
             var locked = foreign(6, box(0, 0x80, 1, 0, 0, 6, 0, 1, 2, 3, 4, 5), "injector-locked");
@@ -293,7 +294,7 @@ class SpatialAudioTest {
         @ParameterizedTest
         @MethodSource("com.github.auties00.smalt.container.mp4.SpatialAudioTest$Foreign#damaged")
         @DisplayName("ignores damaged or unknown boxes")
-        void damagedBoxes(byte[] box) {
+        void damagedBoxes(byte[] box) throws Exception {
             if (box.length == 12) {
                 ByteBuffer.wrap(box).putInt(0, 12);
             }

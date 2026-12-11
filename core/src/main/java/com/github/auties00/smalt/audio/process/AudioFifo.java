@@ -129,8 +129,8 @@ public final class AudioFifo {
      * @param frames the number of frames to copy; non-negative
      * @throws NullPointerException      if an array is {@code null}
      * @throws IllegalArgumentException  if the plane count differs from {@link #channels()}
-     * @throws IndexOutOfBoundsException if the range exceeds a source plane
      * @throws IllegalStateException     if the FIFO would exceed {@link #maxFrames()}
+     * @throws IndexOutOfBoundsException if the range exceeds a source plane
      */
     public void write(float[][] input, int offset, int frames) {
         Objects.requireNonNull(input, "input");

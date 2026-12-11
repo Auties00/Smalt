@@ -5,6 +5,7 @@ package com.github.auties00.smalt.container.ogg;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -343,7 +344,7 @@ final class OggPageReader {
      * @param needed the number of bytes, at most the buffer size
      * @return {@code false} when the source ends first
      */
-    private boolean fill(int needed) {
+    private boolean fill(int needed) throws IOException, InterruptedException {
         var available = bufferLength - index;
         if (available >= needed) {
             return true;
@@ -377,7 +378,7 @@ final class OggPageReader {
      *
      * @return {@code true} when a page was read, {@code false} at the end of the input
      */
-    boolean next() {
+    boolean next() throws IOException, InterruptedException {
         while (true) {
             if (bufferStart + index >= end) {
                 return false;

@@ -9,12 +9,14 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.SampleEncryption;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -77,13 +79,15 @@ class CencKeysTest {
     private record Demuxed(List<Track> tracks, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Demuxed demux(java.nio.file.Path file, DemuxerOptions options) {
+    private static Demuxed demux(java.nio.file.Path file, DemuxerOptions options) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source, options)) {
             return new Demuxed(demuxer.tracks(), EncryptedFixtures.packets(demuxer));
         }
     }
 
-    private static Demuxed decrypt(java.nio.file.Path file, DecryptionKeys keys) {
+    private static Demuxed decrypt(java.nio.file.Path file, DecryptionKeys keys) throws IOException,
+            InterruptedException {
         return demux(file, DemuxerOptions.builder().decryptionKeys(keys).build());
     }
 
@@ -96,7 +100,7 @@ class CencKeysTest {
      * Writes the packets of a clear file into a fragmented or progressive file, encrypted as given or clear.
      */
     private static java.nio.file.Path write(java.nio.file.Path clear, CommonEncryption encryption, boolean fragmented,
-                                            boolean fastStart, String name) {
+                                            boolean fastStart, String name) throws Exception {
         var output = Scratch.directory("cenc-keys").resolve(name + ".mp4");
         var input = decrypt(clear, DecryptionKeys.none());
         try (var sink = MediaSink.of(output)) {
@@ -106,7 +110,9 @@ class CencKeysTest {
                     options.encryption(encryption);
                 }
                 try (var muxer = new FragmentedMp4Muxer(sink, options.build())) {
-                    input.tracks().forEach(muxer::addTrack);
+                    for (var element : input.tracks()) {
+                        muxer.addTrack(element);
+                    }
                     copyPackets(clear, muxer::writePacket);
                     muxer.finish();
                 }
@@ -116,7 +122,9 @@ class CencKeysTest {
                     options.encryption(encryption);
                 }
                 try (var muxer = new Mp4Muxer(sink, options.build())) {
-                    input.tracks().forEach(muxer::addTrack);
+                    for (var element : input.tracks()) {
+                        muxer.addTrack(element);
+                    }
                     copyPackets(clear, muxer::writePacket);
                     muxer.finish();
                 }
@@ -125,7 +133,8 @@ class CencKeysTest {
         return output;
     }
 
-    private static void copyPackets(java.nio.file.Path clear, java.util.function.Consumer<Packet> sink) {
+    private static void copyPackets(java.nio.file.Path clear, Throwing.Consumer<Packet> sink)
+            throws Exception {
         try (var source = MediaSource.of(clear); var demuxer = new Mp4Demuxer(source)) {
             Packet packet;
             while ((packet = demuxer.read()) != null) {
@@ -150,7 +159,7 @@ class CencKeysTest {
     @ParameterizedTest(name = "fragmented {0}")
     @ValueSource(booleans = {true, false})
     @DisplayName("encrypts each track with its own key")
-    void trackKeys(boolean fragmented) {
+    void trackKeys(boolean fragmented) throws Exception {
         var clear = clip();
         var tracks = decrypt(clear, DecryptionKeys.none()).tracks();
         var videoId = trackOf(tracks, VideoTrack.class);
@@ -187,7 +196,7 @@ class CencKeysTest {
     @ParameterizedTest(name = "{0} fast start {1}")
     @CsvSource({"CENC, true", "CBC1, true", "CENS, true", "CBCS, true", "CENC, false", "CBCS, false"})
     @DisplayName("encrypts a progressive file, its auxiliary information in the sample table")
-    void progressive(CommonEncryption.Scheme scheme, boolean fastStart) {
+    void progressive(CommonEncryption.Scheme scheme, boolean fastStart) throws Exception {
         var clear = clip();
         var encryption = CommonEncryption.builder().scheme(scheme).keyId(VIDEO_KEY_ID).key(VIDEO_KEY).build();
         var name = "progressive-" + scheme + "-" + fastStart;
@@ -210,7 +219,7 @@ class CencKeysTest {
     @ParameterizedTest(name = "fragmented {0}")
     @ValueSource(booleans = {true, false})
     @DisplayName("rotates the keys every crypto period through seig groups")
-    void keyRotation(boolean fragmented) {
+    void keyRotation(boolean fragmented) throws Exception {
         var clear = clip();
         var encryption = CommonEncryption.builder().keyRotation(1_000_000, CencKeysTest::periodKey).build();
         var name = "rotation-" + fragmented;

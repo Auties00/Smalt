@@ -202,7 +202,7 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("takes the extension of a program config element carried in a raw data block")
-        void inBand() {
+        void inBand() throws Exception {
             var block = blockWithExtension();
             var decoded = AacTestSupport.decodeAll(new AacDecoder(AacEncoderLayoutsTest.track(HexFormat.of().parseHex(HEAD + "00"), RATE)),
                     List.of(block, block));
@@ -212,7 +212,7 @@ class AacHeightExtensionTest {
 
         @Test
         @DisplayName("keeps the extension of an in-band element in the configuration an ADTS demuxer builds")
-        void adts() throws IOException {
+        void adts() throws IOException, InterruptedException {
             var block = blockWithExtension();
             var data = AacTestSupport.writeAdts(HexFormat.of().parseHex(HEAD + "00"), List.of(block, block));
             try (var demuxer = new AdtsDemuxer(MediaSource.of(data))) {
@@ -373,7 +373,7 @@ class AacHeightExtensionTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("layouts")
         @DisplayName("puts every input channel on its loudspeaker through this module's decoder")
-        void decoder(String name, ChannelLayout layout) {
+        void decoder(String name, ChannelLayout layout) throws Exception {
             var input = AacEncoderLayoutsTest.tones(layout, RATE, RATE);
             var encoded = AacEncoderTest.encode(options(layout), input);
             var decoded = AacTestSupport.decodeAll(new AacDecoder(AacEncoderLayoutsTest.track(encoded.config(), RATE)), encoded.frames());
@@ -386,7 +386,7 @@ class AacHeightExtensionTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.audio.aac.AacHeightExtensionTest#fixtures")
         @DisplayName("decodes the same samples as ffmpeg, whose channels carry one input channel each")
-        void ffmpeg(Fixture fixture) {
+        void ffmpeg(Fixture fixture) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var layout = fixture.layout();
             var input = AacEncoderLayoutsTest.tones(layout, RATE, RATE);
@@ -412,7 +412,7 @@ class AacHeightExtensionTest {
         @ParameterizedTest(name = "{0}, {1}-sample frames")
         @CsvSource({"HE, 1024", "HE, 960", "LC, 960"})
         @DisplayName("keeps the extension through HE-AAC signaling and 960-sample frames")
-        void profiles(AacProfile profile, int frameLength) {
+        void profiles(AacProfile profile, int frameLength) throws Exception {
             var layout = fixtures().filter(fixture -> fixture.name().equals("7.1.4")).findFirst().orElseThrow().layout();
             var options = AacEncoderOptions.builder().format(RATE, layout).bitrate(48000 * layout.channels())
                     .profile(profile).frameLength(frameLength).build();

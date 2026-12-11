@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -191,10 +192,12 @@ final class JpegFile implements ImageFile {
      *
      * @param source the JPEG file
      * @param limits the resource bounds
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with a start-of-image marker or a
      * segment is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    JpegFile(MediaSource source, MediaLimits limits) {
+    JpegFile(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = source;
         this.limits = limits;
         var size = source.size();
@@ -474,11 +477,13 @@ final class JpegFile implements ImageFile {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file ends before a scan or an end-of-image marker, so that it holds
      * no image an edited copy could keep
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public EditPlan plan(Resolved target) {
+    public EditPlan plan(Resolved target) throws IOException, InterruptedException {
         if (scanStart >= source.size()) {
             throw new MediaException.Malformed("JPEG file ends before its image data");
         }
@@ -659,7 +664,7 @@ final class JpegFile implements ImageFile {
      * @param pieces the output pieces, the MPF segment being a copied range
      * @param index the index of the MPF piece
      */
-    private void patchMultiPicture(List<Piece> pieces, int index) {
+    private void patchMultiPicture(List<Piece> pieces, int index) throws IOException, InterruptedException {
         var range = (Copy) pieces.get(index);
         var after = 0L;
         for (var i = index + 1; i < pieces.size(); i++) {

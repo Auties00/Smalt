@@ -390,7 +390,7 @@ class JpegEncoderModesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cjpegCases")
     @DisplayName("decodes, and a lossless file gives back its samples")
-    void decodes(Case c) {
+    void decodes(Case c) throws IOException, InterruptedException {
         var jpeg = encode(c);
         var pnm = pnm(c.input());
         var options = options(c.args(), pnm);
@@ -490,7 +490,7 @@ class JpegEncoderModesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("turbojpeg")
     @DisplayName("matches TurboJPEG's CMYK, YCCK and density output byte for byte")
-    void matchesTurbojpeg(String name, String line) {
+    void matchesTurbojpeg(String name, String line) throws IOException, InterruptedException {
         var f = line.split(",");
         var width = Integer.parseInt(f[1]);
         var height = Integer.parseInt(f[2]);

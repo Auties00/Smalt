@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.color.ColorTransform;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.metadata.XmpPacket;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -166,7 +167,7 @@ class EncodeMetadataTest {
 
         @Test
         @DisplayName("records an RGB profile for an animation or converts every frame through it")
-        void animation() {
+        void animation() throws IOException, InterruptedException {
             var options = ImageEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build();
             var recorded = EncodeMetadata.animationColor(options, true);
             assertEquals(ColorProfile.adobeRgb(), recorded.profile());

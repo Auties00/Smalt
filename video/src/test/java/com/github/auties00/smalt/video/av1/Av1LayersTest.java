@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -91,7 +92,7 @@ class Av1LayersTest {
     @ParameterizedTest(name = "{0} operating point {1}, all layers {2}")
     @MethodSource("cases")
     @DisplayName("every frame matches aomdec's output for the operating point and layer setting")
-    void operatingPoint(String vector, int point, boolean allLayers) {
+    void operatingPoint(String vector, int point, boolean allLayers) throws Exception {
         var expected = REFERENCES.get(key(vector, point, allLayers));
         var options = Av1DecoderOptions.builder().operatingPoint(point).allLayers(allLayers);
         assertEquals(expected, decode(vector, options.build()), "default threads");
@@ -101,7 +102,7 @@ class Av1LayersTest {
 
     @Test
     @DisplayName("the operating points of a two-layer stream decode different frames, and every layer adds frames")
-    void pointsDiffer() {
+    void pointsDiffer() throws Exception {
         var vector = "av1-1-b8-22-svc-L2T2-2.ivf";
         var full = decode(vector, Av1DecoderOptions.defaults());
         var base = decode(vector, Av1DecoderOptions.builder().operatingPoint(3).build());
@@ -111,9 +112,9 @@ class Av1LayersTest {
         assertTrue(layered.containsAll(full), "the highest layer is among all layers");
     }
 
-    static List<Frame> decode(String vector, Av1DecoderOptions options) {
+    static List<Frame> decode(String vector, Av1DecoderOptions options) throws Exception {
         var frames = new ArrayList<Frame>();
-        Consumer<VideoFrame> sink = frame -> {
+        Throwing.Consumer<VideoFrame> sink = frame -> {
             var picture = (YuvPicture) frame.picture();
             frames.add(new Frame(picture.width(), picture.height(), md5(picture)));
         };

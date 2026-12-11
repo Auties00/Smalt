@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.tiff;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.tiff.internal.TiffDirectory;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -404,7 +405,7 @@ public final class GeoTiff {
      * @param directory the page directory
      * @return the georeferencing, or {@code null} when the page has none of the GeoTIFF tags
      */
-    static GeoTiff read(TiffDirectory directory) {
+    static GeoTiff read(TiffDirectory directory) throws IOException, InterruptedException {
         var scale = doubles(directory, MODEL_PIXEL_SCALE_TAG);
         var ties = doubles(directory, MODEL_TIEPOINT_TAG);
         var matrix = doubles(directory, MODEL_TRANSFORMATION_TAG);
@@ -508,7 +509,7 @@ public final class GeoTiff {
      * @param tag the tag number
      * @return the values, or {@code null} when absent or unreadable
      */
-    private static double[] doubles(TiffDirectory directory, int tag) {
+    private static double[] doubles(TiffDirectory directory, int tag) throws IOException, InterruptedException {
         try {
             return directory.doubles(tag);
         } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
@@ -523,7 +524,7 @@ public final class GeoTiff {
      * @param tag the tag number
      * @return the values, or {@code null} when absent or unreadable
      */
-    private static long[] integers(TiffDirectory directory, int tag) {
+    private static long[] integers(TiffDirectory directory, int tag) throws IOException, InterruptedException {
         try {
             return directory.longs(tag);
         } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
@@ -537,7 +538,7 @@ public final class GeoTiff {
      * @param directory the directory to read from
      * @return the text, ISO 8859-1 decoded so that indexes are byte offsets, or {@code null}
      */
-    private static String ascii(TiffDirectory directory) {
+    private static String ascii(TiffDirectory directory) throws IOException, InterruptedException {
         try {
             var bytes = directory.bytes(GEO_ASCII_PARAMS_TAG);
             return bytes == null ? null : new String(bytes, StandardCharsets.ISO_8859_1);

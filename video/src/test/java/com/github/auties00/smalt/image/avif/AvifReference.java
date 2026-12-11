@@ -14,6 +14,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.Duration;
@@ -180,7 +181,7 @@ final class AvifReference {
      * Reconstructs the primary image of a file at its source depth, cropped by its clean aperture,
      * with its alpha plane when it has a single alpha item.
      */
-    static Planes primary(byte[] data) {
+    static Planes primary(byte[] data) throws IOException, InterruptedException {
         var source = MediaSource.of(data);
         var file = HeifFile.parse(source, MediaLimits.DEFAULT);
         var primary = file.primaryItem();
@@ -197,7 +198,8 @@ final class AvifReference {
         return crop(image, geometry.x(), geometry.y(), geometry.width(), geometry.height());
     }
 
-    private static Planes reconstruct(MediaSource source, HeifFile file, HeifItem item, boolean alpha) {
+    private static Planes reconstruct(MediaSource source, HeifFile file, HeifItem item, boolean alpha)
+            throws IOException, InterruptedException {
         if (item.type().equals("av01")) {
             var config = item.property(HeifProperty.Av1Configuration.class);
             var extent = item.property(HeifProperty.SpatialExtent.class);

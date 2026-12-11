@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -39,7 +40,7 @@ class AlacFinalConfigTest {
     record Source(AudioTrack track, List<Packet> packets, byte[] finalConfig) {
     }
 
-    static Source source() throws IOException {
+    static Source source() throws IOException, InterruptedException {
         var demuxed = MuxSupport.demux(Files.readAllBytes(Path.of("src", "test", "resources", "samples", "mp4",
                 "alac.m4a")));
         var track = (AudioTrack) demuxed.tracks().getFirst();
@@ -52,10 +53,13 @@ class AlacFinalConfigTest {
                 finalConfig);
     }
 
-    static void mux(Source source, Function<MediaSink, Muxer> factory, MediaSink sink, byte[] update) {
+    static void mux(Source source, Throwing.Function<MediaSink, Muxer> factory, MediaSink sink, byte[] update)
+            throws Exception {
         try (var muxer = factory.apply(sink)) {
             muxer.addTrack(source.track());
-            source.packets().forEach(muxer::writePacket);
+            for (var element : source.packets()) {
+                muxer.writePacket(element);
+            }
             if (update != null) {
                 muxer.updateCodecConfig(source.track().id(), update);
             }
@@ -63,13 +67,14 @@ class AlacFinalConfigTest {
         }
     }
 
-    static byte[] toMemory(Source source, Function<MediaSink, Muxer> factory, byte[] update) {
+    static byte[] toMemory(Source source, Throwing.Function<MediaSink, Muxer> factory, byte[] update)
+            throws Exception {
         var sink = MediaSink.memory();
         mux(source, factory, sink, update);
         return sink.toByteArray();
     }
 
-    static byte[] config(byte[] file) {
+    static byte[] config(byte[] file) throws IOException, InterruptedException {
         var track = MuxSupport.demux(file).tracks().getFirst();
         return AudioConfigs.alacConfig(track.codecConfig().orElseThrow());
     }
@@ -77,9 +82,9 @@ class AlacFinalConfigTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"m4a", "mkv"})
     @DisplayName("stores the final ALACSpecificConfig, and the file decodes cleanly")
-    void stored(String container) throws IOException {
+    void stored(String container) throws Exception {
         var source = source();
-        Function<MediaSink, Muxer> factory = container.equals("m4a")
+        Throwing.Function<MediaSink, Muxer> factory = container.equals("m4a")
                 ? sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a()) : MatroskaMuxer::new;
         var output = toMemory(source, factory, source.finalConfig());
         assertArrayEquals(source.finalConfig(), config(output));
@@ -90,7 +95,7 @@ class AlacFinalConfigTest {
 
     @Test
     @DisplayName("writes the configuration's sample size into the MP4 sample entry of a track that declares none")
-    void sampleSize() {
+    void sampleSize() throws IOException, InterruptedException {
         var config = ByteBuffer.allocate(24).putInt(4096).put((byte) 0).put((byte) 24).put((byte) 40).put((byte) 10)
                 .put((byte) 14).put((byte) 2).putShort((short) 255).putInt(0).putInt(0).putInt(48000).array();
         var track = AudioTrack.builder().id(1).codec(com.github.auties00.smalt.track.Codec.ALAC)
@@ -116,7 +121,7 @@ class AlacFinalConfigTest {
 
     @Test
     @DisplayName("keeps the initial configuration in Matroska streams, live Matroska and fragmented MP4")
-    void notStored() throws IOException {
+    void notStored() throws Exception {
         var source = source();
         var stream = new ByteArrayOutputStream();
         try (var sink = MediaSink.of(stream)) {
@@ -133,9 +138,9 @@ class AlacFinalConfigTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"m4a", "mkv"})
     @DisplayName("rejects a configuration of another stream or without an ALACSpecificConfig")
-    void rejected(String container) throws IOException {
+    void rejected(String container) throws Exception {
         var source = source();
-        Function<MediaSink, Muxer> factory = container.equals("m4a")
+        Throwing.Function<MediaSink, Muxer> factory = container.equals("m4a")
                 ? sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a()) : MatroskaMuxer::new;
         for (var field : new int[]{3, 5, 9, 23}) {
             var other = source.finalConfig().clone();

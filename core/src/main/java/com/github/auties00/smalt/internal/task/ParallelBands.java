@@ -1,5 +1,8 @@
 package com.github.auties00.smalt.internal.task;
 
+import com.github.auties00.smalt.internal.io.IoSupplier;
+
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayDeque;
@@ -662,6 +665,83 @@ public final class ParallelBands {
     }
 
     /**
+     * The computation of one band that reads a byte source.
+     */
+    @FunctionalInterface
+    public interface IoBand {
+        /**
+         * Runs the band.
+         *
+         * @param index the index of the band, from zero to the band count minus one
+         * @throws IOException if reading the source fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         */
+        void run(int index) throws IOException, InterruptedException;
+    }
+
+    /**
+     * Runs the bands of an operation that read a byte source, as {@link #run(int, Band)} does.
+     *
+     * <p>The {@link IOException} or {@link InterruptedException} of the first failing band in index order is
+     * rethrown on the calling thread, with those of the other bands suppressed in it; an unchecked failure of any
+     * band takes precedence, with the checked ones suppressed in it.
+     *
+     * @param bands the number of bands, positive
+     * @param band the computation of one band
+     * @throws IOException if a band fails reading the source
+     * @throws RuntimeException the unchecked exception of the first failing band
+     * @throws Error the error of the first failing band
+     * @throws InterruptedException if a band is interrupted while it waits for the source
+     */
+    public static void runIo(int bands, IoBand band) throws IOException, InterruptedException {
+        var failures = new Exception[Math.max(1, bands)];
+        try {
+            run(bands, index -> {
+                try {
+                    band.run(index);
+                } catch (IOException | InterruptedException exception) {
+                    failures[index] = exception;
+                }
+            });
+        } catch (RuntimeException | Error failure) {
+            for (var checked : failures) {
+                if (checked != null) {
+                    failure.addSuppressed(checked);
+                }
+            }
+            throw failure;
+        }
+        Exception first = null;
+        for (var checked : failures) {
+            if (checked == null) {
+                continue;
+            }
+            if (first == null) {
+                first = checked;
+            } else {
+                first.addSuppressed(checked);
+            }
+        }
+        if (first instanceof IOException io) {
+            throw io;
+        }
+        if (first != null) {
+            throw (InterruptedException) first;
+        }
+    }
+
+    /**
+     * Starts a computation without a result that reads a byte source, as {@link #submit(Callable)} does; its
+     * failures are rethrown by {@link Pending#joinIo()}.
+     *
+     * @param body the computation
+     * @return the handle to wait for the computation with
+     */
+    public static Pending<Void> startIo(IoSupplier<Void> body) {
+        return submit(body::get);
+    }
+
+    /**
      * Runs the stages of a pipeline and returns when all have completed.
      *
      * <p>Stage {@code k} may wait for the progress of any stage before it, never for a later one.
@@ -699,10 +779,10 @@ public final class ParallelBands {
      * @param tasks the computations
      * @param <T> the result type
      * @return the results, index for index, in an unmodifiable list that may hold {@code null}
-     * @throws RuntimeException the unchecked exception of the first failing computation
-     * @throws Error the error of the first failing computation
      * @throws IllegalStateException wrapping the checked exception of the first failing
      * computation
+     * @throws RuntimeException the unchecked exception of the first failing computation
+     * @throws Error the error of the first failing computation
      */
     @SuppressWarnings("unchecked")
     public static <T> List<T> invokeAll(List<? extends Callable<? extends T>> tasks) {
@@ -767,9 +847,9 @@ public final class ParallelBands {
      *
      * @param count the number of tasks
      * @param body the computation of one task
+     * @throws IllegalStateException wrapping the checked exception of the first failing task
      * @throws RuntimeException the unchecked exception of the first failing task
      * @throws Error the error of the first failing task
-     * @throws IllegalStateException wrapping the checked exception of the first failing task
      */
     private static void runInline(int count, Band body) {
         if (count == 1) {
@@ -833,9 +913,9 @@ public final class ParallelBands {
      * Rethrows a failure unchanged when it is unchecked, wrapped otherwise.
      *
      * @param failure the failure, or {@code null}
+     * @throws IllegalStateException wrapping a checked failure
      * @throws RuntimeException the failure, when it is one
      * @throws Error the failure, when it is one
-     * @throws IllegalStateException wrapping a checked failure
      */
     private static void rethrow(Throwable failure) {
         switch (failure) {
@@ -1419,9 +1499,9 @@ public final class ParallelBands {
          * Rethrows the failure of the first failing task in index order, with the later failures
          * suppressed in it.
          *
+         * @throws IllegalStateException wrapping a checked first failure
          * @throws RuntimeException the first failure, when it is one
          * @throws Error the first failure, when it is one
-         * @throws IllegalStateException wrapping a checked first failure
          */
         void rethrow() {
             Failure.rethrowFirst(failures);
@@ -1441,9 +1521,9 @@ public final class ParallelBands {
          * the other tasks, in index order, suppressed in it; does nothing for an empty list.
          *
          * @param head the latest recorded failure, or {@code null}
+         * @throws IllegalStateException wrapping a checked first failure
          * @throws RuntimeException the first failure, when it is one
          * @throws Error the first failure, when it is one
-         * @throws IllegalStateException wrapping a checked first failure
          */
         static void rethrowFirst(Failure head) {
             if (head == null) {
@@ -1600,10 +1680,10 @@ public final class ParallelBands {
          * and returns its result.
          *
          * @return the result
-         * @throws RuntimeException the unchecked exception the computation threw
-         * @throws Error the error the computation threw
          * @throws IllegalStateException wrapping the checked exception the computation threw, or
          * if the computation was canceled
+         * @throws RuntimeException the unchecked exception the computation threw
+         * @throws Error the error the computation threw
          */
         public T join() {
             checkpoint();
@@ -1613,6 +1693,36 @@ public final class ParallelBands {
             awaitDone();
             if (failure != null) {
                 rethrow(failure);
+            }
+            if (state == CANCELED) {
+                throw new IllegalStateException("codec task canceled");
+            }
+            return result;
+        }
+
+        /**
+         * Waits for a computation started with {@link ParallelBands#startIo(IoSupplier)}, as {@link #join()}
+         * does, and rethrows its {@link IOException} or {@link InterruptedException} as itself.
+         *
+         * @return the result
+         * @throws IllegalStateException if the computation was canceled
+         * @throws IOException if the computation failed reading its source
+         * @throws RuntimeException the unchecked exception the computation threw
+         * @throws Error the error the computation threw
+         * @throws InterruptedException if the computation was interrupted while it waited for its source
+         */
+        public T joinIo() throws IOException, InterruptedException {
+            checkpoint();
+            if (runOne() && posted) {
+                BOARD.remove(this);
+            }
+            awaitDone();
+            switch (failure) {
+                case null -> {
+                }
+                case IOException io -> throw io;
+                case InterruptedException interrupted -> throw interrupted;
+                default -> rethrow(failure);
             }
             if (state == CANCELED) {
                 throw new IllegalStateException("codec task canceled");

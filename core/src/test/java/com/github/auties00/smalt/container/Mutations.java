@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -132,7 +133,7 @@ public final class Mutations {
      * Runs an operation on every variant, requiring each to succeed or fail with a
      * {@link MediaException} within a time bound, and returns the outcome counts.
      */
-    public static TreeMap<String, Integer> run(List<Variant> variants, Duration timeout, Consumer<MediaSource> operation) {
+    public static TreeMap<String, Integer> run(List<Variant> variants, Duration timeout, Throwing.Consumer<MediaSource> operation) {
         var outcomes = new TreeMap<String, Integer>();
         for (var variant : variants) {
             var outcome = assertTimeoutPreemptively(timeout, () -> {

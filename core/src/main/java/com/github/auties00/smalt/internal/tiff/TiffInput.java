@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.tiff;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Objects;
 
 /**
@@ -26,8 +27,10 @@ public interface TiffInput {
      * @param offset the index in {@code target} of the first byte stored
      * @param length the number of bytes wanted
      * @return the number of bytes stored, from 0 to {@code length}
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    int readAvailable(long position, byte[] target, int offset, int length);
+    int readAvailable(long position, byte[] target, int offset, int length) throws IOException, InterruptedException;
 
     /**
      * Returns an input over a whole array, which is not copied.
@@ -71,7 +74,8 @@ public interface TiffInput {
             }
 
             @Override
-            public int readAvailable(long position, byte[] target, int offset, int length) {
+            public int readAvailable(long position, byte[] target, int offset, int length) throws IOException,
+                    InterruptedException {
                 return SourceBytes.readAvailable(source, position, target, offset, length);
             }
         };

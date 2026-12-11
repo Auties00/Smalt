@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -384,7 +385,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param section the section index
      * @param offsetMicros the time added to its timestamps
      */
-    void place(int section, long offsetMicros) {
+    void place(int section, long offsetMicros) throws IOException, InterruptedException {
         placed[section] = offsetMicros;
         leaders[section] = section;
         targets[section] = saturatedAdd(startMicros(section), offsetMicros);
@@ -412,9 +413,11 @@ final class DiscontinuityDemuxer implements Demuxer {
      *
      * @param section the section index
      * @return the time in microseconds, zero for a section whose first packets carry no timestamp
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the section is corrupt
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    long startMicros(int section) {
+    long startMicros(int section) throws IOException, InterruptedException {
         if (starts[section] != UNMEASURED) {
             return starts[section];
         }
@@ -452,7 +455,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param section the section index
      * @return {@code true} when a packet read ahead of it has a timestamp
      */
-    boolean isTimed(int section) {
+    boolean isTimed(int section) throws IOException, InterruptedException {
         startMicros(section);
         for (var packet : lookahead.get(section)) {
             if (packet.pts() != Packet.NO_TIMESTAMP || packet.dts() != Packet.NO_TIMESTAMP) {
@@ -468,7 +471,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param section the section index
      * @return the offset in microseconds
      */
-    long offsetMicros(int section) {
+    long offsetMicros(int section) throws IOException, InterruptedException {
         if (placed[section] != UNMEASURED) {
             return placed[section];
         }
@@ -540,7 +543,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * Prepares the section being read: moves its demuxer back to its start when it was read before, measures its
      * start, and queues the codec configuration its first packets carry.
      */
-    private void enter() {
+    private void enter() throws IOException, InterruptedException {
         entered = true;
         var section = sections.get(index);
         if (rewind[index]) {
@@ -617,7 +620,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * or the demuxer is live.
      */
     @Override
-    public long durationMicros() {
+    public long durationMicros() throws IOException, InterruptedException {
         if (live) {
             return -1;
         }
@@ -627,7 +630,7 @@ final class DiscontinuityDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() {
+    public Packet read() throws IOException, InterruptedException {
         while (index < sections.size()) {
             if (!entered) {
                 enter();
@@ -678,7 +681,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param outer the identifier of its track
      * @return {@code true} to leave the packet out
      */
-    private boolean repeats(Packet packet, int outer) {
+    private boolean repeats(Packet packet, int outer) throws IOException, InterruptedException {
         var time = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
         if (time == Packet.NO_TIMESTAMP) {
             return false;
@@ -723,7 +726,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param outer the identifier of its track
      * @return {@code true} to leave the packet out
      */
-    private boolean overruns(Packet packet, int outer) {
+    private boolean overruns(Packet packet, int outer) throws IOException, InterruptedException {
         var next = index + 1;
         if (next >= sections.size() || leaders[next] != next || !outerIds.get(next).containsValue(outer)
                 || sections.get(next).discontinuity() == sections.get(index).discontinuity()
@@ -742,9 +745,11 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param outer the identifier of its track
      * @param time the timestamp, in the time base of the section's track
      * @return the moved timestamp
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if it does not fit in a {@code long}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long outerTime(Packet packet, int outer, long time) {
+    private long outerTime(Packet packet, int outer, long time) throws IOException, InterruptedException {
         var from = innerTracks.get(index).get(packet.trackId()).timeBase();
         var to = tracks.get(outer - 1).timeBase();
         try {
@@ -761,9 +766,11 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param packet a packet of the section being read
      * @param outer the identifier of its track
      * @return the moved packet
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a timestamp does not fit in a {@code long}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private Packet move(Packet packet, int outer) {
+    private Packet move(Packet packet, int outer) throws IOException, InterruptedException {
         var from = innerTracks.get(index).get(packet.trackId()).timeBase();
         var to = tracks.get(outer - 1).timeBase();
         var same = sameTimeBase[outer - 1];
@@ -812,9 +819,11 @@ final class DiscontinuityDemuxer implements Demuxer {
      * it are read from their start.
      *
      * @throws UnsupportedOperationException if the demuxer is live
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) {
+    public void seek(long micros) throws IOException, InterruptedException {
         if (live) {
             throw new UnsupportedOperationException("a followed live playlist cannot seek");
         }
@@ -850,7 +859,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param section the section index
      * @return the time in microseconds
      */
-    private long approximateStart(int section) {
+    private long approximateStart(int section) throws IOException, InterruptedException {
         var leader = leaders[section];
         var base = leader == leaders[0] ? startMicros(leaders[0]) : targets[leader];
         return base + sections.get(section).positionMicros() - sections.get(leader).positionMicros();

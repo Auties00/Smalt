@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image;
 
 import com.github.auties00.smalt.exception.MediaException;
+import java.io.IOException;
 
 /**
  * Encodes the pages of a multi-image file one by one into a sink, the writing counterpart of
@@ -21,7 +22,7 @@ import com.github.auties00.smalt.exception.MediaException;
  *
  * <p>Implementations must reject a write or a finish after {@link #finish()} with
  * {@link IllegalStateException}, a page the format cannot hold with {@link IllegalArgumentException}
- * before writing any of it, and must translate output failures into {@link MediaException.Io}.
+ * before writing any of it, and must translate output failures into {@link IOException}.
  *
  * <p>An instance is single-use and not thread-safe.
  */
@@ -32,13 +33,14 @@ public interface PageWriter extends AutoCloseable {
      * @param picture the page
      * @throws IllegalArgumentException if the format cannot hold the page
      * @throws IllegalStateException if the writer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options (a
      * lossless writer given more bits per sample than the format holds)
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(Picture picture)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded;
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Adds a decoded page, with the metadata the format can carry: its orientation, color profile,
@@ -50,12 +52,13 @@ public interface PageWriter extends AutoCloseable {
      * @param page the decoded page, its picture and metadata
      * @throws IllegalArgumentException if the format cannot hold the page
      * @throws IllegalStateException if the writer is finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     default void write(DecodedImage page)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         write(page.picture());
     }
 
@@ -68,10 +71,11 @@ public interface PageWriter extends AutoCloseable {
      * Completes the file and writes the rest of it to the sink.
      *
      * @throws IllegalStateException if no page was written or the writer is already finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void finish() throws MediaException.CapacityExceeded;
+    void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

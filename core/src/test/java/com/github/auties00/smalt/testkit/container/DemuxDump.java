@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,7 @@ public final class DemuxDump {
      * @param demuxer the demuxer, positioned anywhere
      * @return the header lines
      */
-    public static String header(Demuxer demuxer) {
+    public static String header(Demuxer demuxer) throws IOException, InterruptedException {
         var text = new StringBuilder();
         text.append("format ").append(demuxer.format()).append('\n');
         text.append("duration ").append(demuxer.durationMicros()).append('\n');

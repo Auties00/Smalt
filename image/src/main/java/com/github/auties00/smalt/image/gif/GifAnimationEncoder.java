@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.provider.image.GifAnimationWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.Objects;
 
@@ -201,11 +202,12 @@ public final class GifAnimationEncoder {
      *
      * @param sink the output, written from its position; not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
-     * @throws MediaException.Io if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void finish(MediaSink sink) throws MediaException.Unsupported {
+    public void finish(MediaSink sink) throws IOException, MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(finish());
     }

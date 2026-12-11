@@ -74,7 +74,7 @@ class JxlFeaturesTest {
         }
     }
 
-    static DecodedImage decode(String name, ImageDecoderOptions options) {
+    static DecodedImage decode(String name, ImageDecoderOptions options) throws IOException, InterruptedException {
         return JxlDecoder.decode(MediaSource.of(resource(name)), options);
     }
 
@@ -82,7 +82,7 @@ class JxlFeaturesTest {
         return JxlDifferentialTest.tight((RgbaPicture) image.picture());
     }
 
-    static Rgba16Picture png16(String name) {
+    static Rgba16Picture png16(String name) throws IOException, InterruptedException {
         return ImageOps.toRgba16(Images.decode(MediaSource.of(resource(name)), DEEP).picture());
     }
 
@@ -153,7 +153,7 @@ class JxlFeaturesTest {
     class Spot {
         @Test
         @DisplayName("an XYB image composites its spot color in linear light as djxl renders it")
-        void xybLinear() {
+        void xybLinear() throws IOException, InterruptedException {
             var expected = eightBit(png16("spot-xyb.png"));
             var actual = rgba(decode("spot-xyb.jxl", ImageDecoderOptions.defaults()));
             LOSSY.assertWithin("spot-xyb", expected, actual);
@@ -163,7 +163,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("blending in the output color space would not match djxl, so the vector checks the linear blend")
-        void encodedBlendDiffers() {
+        void encodedBlendDiffers() throws IOException, InterruptedException {
             var channels = (Channel8Picture) decode("spot-xyb.jxl", ImageDecoderOptions.builder().keepChannels(true)
                     .build()).picture();
             var count = channels.layout().count();
@@ -184,7 +184,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("channel pictures keep the spot channel apart, the color uncomposited")
-        void channelsUncomposited() {
+        void channelsUncomposited() throws IOException, InterruptedException {
             var image = decode("spot-xyb.jxl", ImageDecoderOptions.builder().keepChannels(true).build());
             var picture = (Channel8Picture) image.picture();
             assertEquals(4, picture.layout().count());
@@ -204,7 +204,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("decodeFloat keeps the spot channel apart")
-        void floatUncomposited() {
+        void floatUncomposited() throws IOException, InterruptedException {
             var image = JxlDecoder.decodeFloat(MediaSource.of(resource("spot-xyb.jxl")));
             assertEquals(List.of(JxlChannelType.SPOT_COLOR), image.extraChannelTypes());
             var reference = eightBit(png16("spot-xyb.nospot.png"));
@@ -220,7 +220,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("the animation reader composites spot colors as decode does")
-        void animation() {
+        void animation() throws IOException, InterruptedException {
             try (var reader = JxlDecoder.openAnimation(MediaSource.of(resource("spot-xyb.jxl")))) {
                 var frame = reader.read();
                 assertArrayEquals(rgba(decode("spot-xyb.jxl", ImageDecoderOptions.defaults())),
@@ -231,7 +231,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"spot-gray-xyb", "spot-gray"})
         @DisplayName("a gray image composites the red component of its spot color as djxl renders it")
-        void gray(String name) {
+        void gray(String name) throws IOException, InterruptedException {
             var codestream = JxlCodestream.open(resource(name + ".jxl"), MediaLimits.DEFAULT);
             assertTrue(codestream.header().isGray());
             assertEquals(name.endsWith("xyb"), codestream.header().xybEncoded());
@@ -262,7 +262,7 @@ class JxlFeaturesTest {
     class GrayIcc {
         @Test
         @DisplayName("decode to their embedded gray profile, matching djxl's linear output through the curve")
-        void parametric() {
+        void parametric() throws IOException, InterruptedException {
             var image = decode("gray-icc.jxl", ImageDecoderOptions.defaults());
             var codestream = JxlCodestream.open(resource("gray-icc.jxl"), MediaLimits.DEFAULT);
             assertTrue(codestream.header().xybEncoded() && codestream.header().isGray());
@@ -284,7 +284,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("the conformance grayscale case, whose profile has a sampled curve, matches the linear reference")
-        void sampledCurve() {
+        void sampledCurve() throws IOException, InterruptedException {
             var test = JxlVectors.find("grayscale");
             var data = JxlVectors.read(test.input());
             var image = JxlDecoder.decode(MediaSource.of(data), DEEP);
@@ -353,7 +353,8 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"preview-vardct, 160, 120, 40, 30", "preview-modular, 120, 90, 30, 23"})
         @DisplayName("decode as djxl decodes them, the image after them unchanged")
-        void preview(String name, int width, int height, int previewWidth, int previewHeight) {
+        void preview(String name, int width, int height, int previewWidth, int previewHeight) throws IOException,
+                InterruptedException {
             var tolerance = name.endsWith("modular") ? LOSSLESS : LOSSY;
             var preview = JxlDecoder.decodePreview(MediaSource.of(resource(name + ".jxl"))).orElseThrow();
             assertEquals(previewWidth, preview.picture().width());
@@ -369,7 +370,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("is what decode returns under a size hint it satisfies")
-        void sizeHint() {
+        void sizeHint() throws IOException, InterruptedException {
             var preview = rgba(JxlDecoder.decodePreview(MediaSource.of(resource("preview-vardct.jxl"))).orElseThrow());
             var hinted = decode("preview-vardct.jxl", ImageDecoderOptions.builder().minSize(40, 30).build());
             assertEquals(40, hinted.picture().width());
@@ -381,20 +382,20 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("is passed over when it is smaller than the hint")
-        void tooSmall() {
+        void tooSmall() throws IOException, InterruptedException {
             var image = decode("preview-modular.jxl", ImageDecoderOptions.builder().minSize(31, 23).build());
             assertEquals(120, image.picture().width(), "no smaller rendition of a single-pass modular image");
         }
 
         @Test
         @DisplayName("is empty for a file without one")
-        void absent() {
+        void absent() throws IOException, InterruptedException {
             assertTrue(JxlDecoder.decodePreview(MediaSource.of(resource("progressive.jxl"))).isEmpty());
         }
 
         @Test
         @DisplayName("does not change the probe")
-        void probe() {
+        void probe() throws IOException, InterruptedException {
             var info = JxlDecoder.probe(MediaSource.of(resource("preview-vardct.jxl")));
             assertEquals(160, info.width());
             assertEquals(1, info.frameCount());
@@ -407,7 +408,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "hint {0}x{1}")
         @CsvSource({"80, 60, 2", "40, 30, 4", "41, 30, 2", "79, 59, 2"})
         @DisplayName("of a progressive VarDCT file use its first pass, as djxl -s 2 renders it")
-        void passes(int minWidth, int minHeight, int factor) {
+        void passes(int minWidth, int minHeight, int factor) throws IOException, InterruptedException {
             var image = decode("progressive.jxl", ImageDecoderOptions.builder().minSize(minWidth, minHeight).build());
             assertEquals(160 / factor, image.picture().width());
             assertEquals(120 / factor, image.picture().height());
@@ -417,7 +418,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("by 8 of a VarDCT file is its LF image")
-        void lf() {
+        void lf() throws IOException, InterruptedException {
             var image = decode("progressive.jxl", ImageDecoderOptions.builder().minSize(20, 15).build());
             assertEquals(20, image.picture().width());
             assertEquals(15, image.picture().height());
@@ -431,7 +432,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "hint {0}x{1}")
         @CsvSource({"80, 60, 2", "40, 30, 4", "20, 15, 8"})
         @DisplayName("of a squeezed lossless file average the unsqueezed channels like a box filter")
-        void squeezed(int minWidth, int minHeight, int factor) {
+        void squeezed(int minWidth, int minHeight, int factor) throws IOException, InterruptedException {
             var image = decode("progressive-lossless.jxl", ImageDecoderOptions.builder()
                     .minSize(minWidth, minHeight).build());
             assertEquals(160 / factor, image.picture().width());
@@ -440,7 +441,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("fall back to the full image when an extra channel arrives only in the last pass")
-        void incompleteExtraChannel() {
+        void incompleteExtraChannel() throws IOException, InterruptedException {
             var full = rgba(decode("alpha-unsqueezed.jxl", ImageDecoderOptions.defaults()));
             var hinted = decode("alpha-unsqueezed.jxl", ImageDecoderOptions.builder().minSize(40, 12).build());
             assertEquals(320, hinted.picture().width());
@@ -449,7 +450,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("reduce an image whose squeezed extra channel is complete without the passes")
-        void squeezedExtraChannel() {
+        void squeezedExtraChannel() throws IOException, InterruptedException {
             var hinted = decode("spot-xyb.jxl", ImageDecoderOptions.builder().minSize(12, 8).build());
             assertEquals(12, hinted.picture().width());
             // decoded without the HF passes: close to the box average of the full image, as the LF image is
@@ -458,7 +459,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("of an animation reduce its first frame")
-        void animation() {
+        void animation() throws IOException, InterruptedException {
             var image = decode("indexed.jxl", ImageDecoderOptions.builder().minSize(12, 8).build());
             assertEquals(12, image.picture().width());
             assertEquals(8, image.picture().height());
@@ -466,7 +467,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("keep channel pictures reduced")
-        void channels() {
+        void channels() throws IOException, InterruptedException {
             var image = decode("progressive.jxl", ImageDecoderOptions.builder().minSize(80, 60).keepChannels(true)
                     .highBitDepth(true).build());
             assertEquals(80, image.picture().width());
@@ -482,7 +483,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"gainmap-plain.jxl", "gainmap-brob.jxl"})
         @DisplayName("the jhgm box decodes to its metadata, color encoding and gain map image")
-        void gainMap(String name) {
+        void gainMap(String name) throws IOException, InterruptedException {
             var gainMap = JxlDecoder.decodeGainMap(MediaSource.of(resource(name))).orElseThrow();
             assertEquals(0, gainMap.version());
             assertArrayEquals(METADATA, gainMap.metadata());
@@ -497,7 +498,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("a stored alternate ICC profile is decompressed")
-        void alternateIcc() {
+        void alternateIcc() throws IOException, InterruptedException {
             var donor = resource("gray-icc.jxl");
             var stream = iccStream(donor);
             var icc = JxlCodestream.open(donor, MediaLimits.DEFAULT).icc();
@@ -521,7 +522,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("the jhgm box converts to the ISO 21496-1 model and renders its base")
-        void toGainMap() {
+        void toGainMap() throws IOException, InterruptedException {
             var metadata = com.github.auties00.smalt.image.gainmap.GainMapMetadata.of(0, 2,
                     com.github.auties00.smalt.image.gainmap.GainMapChannel.of(-0.25, 2));
             var iso = metadata.toByteArray();
@@ -563,14 +564,14 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("files without a jhgm box have no gain map")
-        void absent() {
+        void absent() throws IOException, InterruptedException {
             assertTrue(JxlDecoder.decodeGainMap(MediaSource.of(resource("progressive.jxl"))).isEmpty());
             assertTrue(JxlDecoder.decodeGainMap(MediaSource.of(resource("indexed.jxl"))).isEmpty());
         }
 
         @Test
         @DisplayName("a truncated jhgm box or a gain map that is not a bare codestream is malformed")
-        void malformed() {
+        void malformed() throws IOException, InterruptedException {
             var base = resource("progressive.jxl");
             for (var content : List.of(new byte[]{0, 0, 10, 1, 2}, new byte[]{0, 0, 0, 0, 0, 0, 0, 0},
                     new byte[]{0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3}, new byte[]{0, 0, 0, 2, 0x50, (byte) 0xB4})) {
@@ -583,7 +584,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("readBoxes lists the boxes in file order, brob ones decompressed")
-        void readBoxes() {
+        void readBoxes() throws IOException, InterruptedException {
             var plain = JxlDecoder.readBoxes(MediaSource.of(resource("gainmap-plain.jxl")));
             assertEquals(List.of("jhgm", "jumb"), plain.stream().map(JxlBox::type).toList());
             assertFalse(plain.getFirst().compressed());
@@ -597,7 +598,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("brob boxes of any type are decompressed, those of codestream boxes left out")
-        void brob() {
+        void brob() throws IOException, InterruptedException {
             var exif = new byte[]{0, 0, 0, 0, 'I', 'I', 42, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0};
             var file = JxlBoxes.container(resource("progressive.jxl"), JxlBoxes.brob("Exif", exif),
                     JxlBoxes.brob("jxlc", new byte[]{1, 2}), JxlBoxes.brob("brob", new byte[]{1}),
@@ -612,7 +613,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("a brob box that inflates past the byte limit fails readBoxes and decodeGainMap, not decode")
-        void brobBomb() throws IOException {
+        void brobBomb() throws IOException, InterruptedException {
             byte[] stream;
             try (var input = JxlFeaturesTest.class.getResourceAsStream(
                     "/com/github/auties00/smalt/image/jxl/brotli/runs.bin.q9-w22.br")) {
@@ -640,7 +641,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("a corrupt brob box fails readBoxes but not the image decode")
-        void corruptBrob() {
+        void corruptBrob() throws IOException, InterruptedException {
             var file = JxlBoxes.container(resource("progressive.jxl"), JxlBoxes.box("brob",
                     new byte[]{'j', 'u', 'm', 'b', (byte) 0xFF, (byte) 0xFF, (byte) 0xFF}));
             assertThrows(MediaException.Malformed.class, () -> JxlDecoder.readBoxes(MediaSource.of(file)));
@@ -649,7 +650,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("JxlBox and JxlGainMap compare their bytes")
-        void values() {
+        void values() throws IOException, InterruptedException {
             var box = new JxlBox("jumb", new byte[]{1, 2}, true);
             assertEquals(box, new JxlBox("jumb", new byte[]{1, 2}, true));
             assertNotEquals(box, new JxlBox("jumb", new byte[]{1, 2}, false));
@@ -671,14 +672,14 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"indexed.jxl", "indexed-cropped.jxl"})
         @DisplayName("returns after a seek the frames a linear read returns")
-        void matchesLinear(String name) {
+        void matchesLinear(String name) throws Exception {
             var data = resource(name);
             AnimationSeeks.assertMatchesSequential(() -> JxlDecoder.openAnimation(MediaSource.of(data)), name.length());
         }
 
         @Test
         @DisplayName("the frames match the source animation")
-        void source() {
+        void source() throws IOException, InterruptedException {
             try (var source = Images.openAnimation(MediaSource.of(resource("indexed.apng")));
                  var decoded = JxlDecoder.openAnimation(MediaSource.of(resource("indexed.jxl")))) {
                 assertEquals(8, decoded.frameCount());
@@ -711,7 +712,7 @@ class JxlFeaturesTest {
             }
         }
 
-        private static byte[] png(String name) {
+        private static byte[] png(String name) throws IOException, InterruptedException {
             return com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(ImageOps.toEightBit(
                     com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(read(name)),
                             ImageDecoderOptions.defaults()).picture())));
@@ -719,7 +720,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("blends the cropped frames of cropped_traffic_light as its reference frames show")
-        void croppedFrames() {
+        void croppedFrames() throws IOException, InterruptedException {
             try (var reader = JxlDecoder.openAnimation(MediaSource.of(read("cropped_traffic_light.jxl")),
                     ImageDecoderOptions.defaults())) {
                 for (var index = 0; index < 4; index++) {
@@ -736,7 +737,7 @@ class JxlFeaturesTest {
 
         @Test
         @DisplayName("draws the splines of a first frame as its reference render shows")
-        void splineOnFirstFrame() {
+        void splineOnFirstFrame() throws IOException, InterruptedException {
             var image = JxlDecoder.decode(MediaSource.of(read("spline_on_first_frame.jxl")));
             var ours = com.github.auties00.smalt.testkit.image.RasterTesting.tight(ImageOps.toRgba(
                     ImageOps.toEightBit(image.picture())));
@@ -759,7 +760,7 @@ class JxlFeaturesTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"splines.jxl", "spline_on_first_frame.jxl", "square-extended-size-container.jxl"})
         @DisplayName("decodes splines and a container of 64-bit box sizes as djxl does")
-        void againstDjxl(String name) {
+        void againstDjxl(String name) throws IOException, InterruptedException {
             com.github.auties00.smalt.testkit.Oracle.assume(com.github.auties00.smalt.testkit.Oracle.Tool.DJXL);
             var file = read(name);
             var input = com.github.auties00.smalt.testkit.image.RasterTesting.write("testdata-" + name, file);

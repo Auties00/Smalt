@@ -55,7 +55,7 @@ class VideoProcessingTranscodeTest {
     static final ColorInfo HDR10 = new ColorInfo(MatrixCoefficients.BT2020_NCL, ColorRange.LIMITED,
             ColorPrimaries.BT2020, TransferCharacteristics.PQ);
 
-    static Path transcode(Path input, Path output, VideoTranscodeOptions video) {
+    static Path transcode(Path input, Path output, VideoTranscodeOptions video) throws Exception {
         try (var in = MediaSource.of(input); var out = MediaSink.of(output)) {
             Transcoder.transcode(in, out, TranscodeOptions.of(OutputContainer.MP4).toBuilder().video(video)
                     .subtitles(SubtitleTranscodeOptions.drop()).build());
@@ -68,7 +68,8 @@ class VideoProcessingTranscodeTest {
     }
 
     /** Decodes every frame with Smalt at full depth and maps it to 8-bit RGBA. */
-    static List<RgbaPicture> frames(Path file, Function<com.github.auties00.smalt.image.Picture, RgbaPicture> map) {
+    static List<RgbaPicture> frames(Path file, Function<com.github.auties00.smalt.image.Picture, RgbaPicture> map)
+            throws Exception {
         var frames = new ArrayList<RgbaPicture>();
         try (var reader = VideoReader.open(MediaSource.of(file), VideoDecoderOptions.builder().highBitDepth(true)
                 .build())) {
@@ -170,7 +171,7 @@ class VideoProcessingTranscodeTest {
                             "smpte2084", "-colorspace", "bt2020nc", "-tag:v", "hvc1"));
         }
 
-        static void assertMatchesToSrgb(Path source, Path output, double minimum) {
+        static void assertMatchesToSrgb(Path source, Path output, double minimum) throws Exception {
             var expected = frames(source, picture -> subsampled(ImageOps.toSrgb(replicated(picture))));
             var actual = frames(output, ImageOps::toRgba);
             assertEquals(expected.size(), actual.size());
@@ -183,7 +184,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("tone-maps HDR10 HEVC to SDR H.264 as ImageOps.toSrgb renders the decoded frames")
-        void hevcToSdr(@TempDir Path directory) {
+        void hevcToSdr(@TempDir Path directory) throws Exception {
             var source = hdr10Hevc();
             var output = transcode(source, directory.resolve("sdr.mp4"), h264().color(ColorInfo.BT709_LIMITED).build());
             assertMatchesToSrgb(source, output, 34);
@@ -195,7 +196,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("keeps HDR10 when re-encoding without a color, at 10 bits, then tone-maps that AV1")
-        void av1(@TempDir Path directory) {
+        void av1(@TempDir Path directory) throws Exception {
             var source = hdr10Hevc();
             var av1 = transcode(source, directory.resolve("hdr.mp4"), VideoTranscodeOptions.encode(Codec.AV1)
                     .toBuilder().bitrate(4_000_000).build());
@@ -209,7 +210,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("converts SDR to PQ AV1 at 10 bits, which clipping back restores")
-        void sdrToPq(@TempDir Path directory) {
+        void sdrToPq(@TempDir Path directory) throws Exception {
             var source = Fixtures.testVideo("mp4", 160, 96, 1, List.of("-c:v", "libx264", "-qp", "0", "-pix_fmt",
                     "yuv420p"));
             var pq = transcode(source, directory.resolve("pq.mp4"), VideoTranscodeOptions.encode(Codec.AV1).toBuilder()
@@ -265,7 +266,7 @@ class VideoProcessingTranscodeTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Deinterlacer.class)
         @DisplayName("removes the combing of interlaced frames at the frame and the field rate")
-        void combing(Deinterlacer method, @TempDir Path directory) {
+        void combing(Deinterlacer method, @TempDir Path directory) throws Exception {
             var source = interlaced();
             var woven = transcode(source, directory.resolve("woven.mp4"), h264().build());
             var progressive = transcode(source, directory.resolve("frame.mp4"), h264().deinterlacer(method).build());
@@ -285,7 +286,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("copies a progressive stream even with a deinterlacer set")
-        void progressiveCopy(@TempDir Path directory) {
+        void progressiveCopy(@TempDir Path directory) throws Exception {
             var source = Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=1"),
                     List.of("-c:v", "libx264", "-field_order", "progressive"));
             try (var in = MediaSource.of(source); var out = MediaSink.of(directory.resolve("copy.mp4"))) {
@@ -307,7 +308,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("telecines 24000/1001 to 30000/1001 and removes it again")
-        void roundTrip(@TempDir Path directory) {
+        void roundTrip(@TempDir Path directory) throws Exception {
             var source = film();
             var telecined = transcode(source, directory.resolve("tc.mp4"), h264().bitrate(20_000_000)
                     .pulldown(Pulldown.TELECINE).build());
@@ -337,7 +338,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("removes the pulldown of ffmpeg's telecine filter")
-        void ffmpegTelecine(@TempDir Path directory) {
+        void ffmpegTelecine(@TempDir Path directory) throws Exception {
             Oracle.assumeFilter("telecine");
             var source = film();
             var telecined = Fixtures.ffmpeg("mp4", List.of("-i", source.toString()), List.of("-vf",
@@ -377,7 +378,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("blends frames when converting 24 to 30 frames per second")
-        void blend(@TempDir Path directory) {
+        void blend(@TempDir Path directory) throws Exception {
             var source = film();
             var repeated = transcode(source, directory.resolve("repeat.mp4"), h264().frameRate(new Rational(30, 1))
                     .build());
@@ -421,7 +422,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("burns a subtitle track in only while each cue is shown")
-        void burnIn(@TempDir Path directory) throws IOException {
+        void burnIn(@TempDir Path directory) throws Exception {
             var source = withSubtitles(directory);
             var plain = frames(transcode(source, directory.resolve("plain.mp4"), h264().build()), ImageOps::toRgba);
             var burned = frames(transcode(source, directory.resolve("burned.mp4"), h264().subtitleBurnIn(
@@ -453,7 +454,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("burns the cues of an input read once as their packets arrive")
-        void burnInForwardOnly(@TempDir Path directory) throws IOException {
+        void burnInForwardOnly(@TempDir Path directory) throws Exception {
             var source = withSubtitles(directory);
             var plain = frames(transcode(source, directory.resolve("plain.mp4"), h264().build()), ImageOps::toRgba);
             var output = directory.resolve("burned.mp4");
@@ -478,7 +479,7 @@ class VideoProcessingTranscodeTest {
 
         @Test
         @DisplayName("burns given cues and places a watermark")
-        void cuesAndWatermark(@TempDir Path directory) {
+        void cuesAndWatermark(@TempDir Path directory) throws Exception {
             var source = Fixtures.testVideo("mp4", 160, 96, 1, List.of("-c:v", "libx264", "-qp", "0"));
             var mark = RgbaPicture.allocate(24, 12, false);
             java.util.Arrays.fill(mark.pixels(), (byte) 255);

@@ -77,7 +77,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("encodes libjpeg-turbo 3.2.1's testorig.png, its cjpeg source, as cjpeg -dct int does")
-    void testorigPng() throws IOException {
+    void testorigPng() throws IOException, InterruptedException {
         // 3.2.1 replaced testorig.ppm with testorig.png (within one level of it); cjpeg reads its pixels from a PPM
         var png = com.github.auties00.smalt.image.png.PngDecoder.decode(MediaSource.of(java.nio.file.Files.readAllBytes(
                 com.github.auties00.smalt.testkit.Conformance.vector("ljt-testorig.png"))), ImageDecoderOptions.defaults());
@@ -99,7 +99,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("embeds libjpeg-turbo's 28 kB test3.icc in APP2 segments as cjpeg -icc does")
-    void largeIcc() throws IOException {
+    void largeIcc() throws IOException, InterruptedException {
         var icc = java.nio.file.Files.readAllBytes(com.github.auties00.smalt.testkit.Conformance.vector("ljt-test3.icc"));
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), JpegEncoderOptions.builder()
@@ -127,7 +127,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("grayscale q75 equals cjpeg -gray -dct int, and decodes to djpeg's reference")
-    void gray() {
+    void gray() throws IOException, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.MONOCHROME));
         assertEquals("72b51f894b8f4a10b3ee3066770aa38d", md5(jpeg));
@@ -137,7 +137,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("4:4:4 q75 decodes to djpeg's reference with rows 1..6 skipped")
-    void yuv444() {
+    void yuv444() throws IOException, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV444));
         var decoded = JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();
@@ -151,7 +151,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("testorig.jpg decoded with rows 15..31 skipped matches djpeg -skip 15,31")
-    void skip() {
+    void skip() throws IOException, InterruptedException {
         var decoded = JpegDecoder.decode(MediaSource.of(JpegTestVectors.testorig()), ImageDecoderOptions.defaults()).picture();
         var rgb = toRgb(decoded, true);
         var rowBytes = decoded.width() * 3;

@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
 import com.github.auties00.smalt.video.hevc.internal.HevcSps;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +50,7 @@ class HevcDisplayWindowTest {
     record Demuxed(VideoTrack track, List<Packet> packets) {
     }
 
-    static Demuxed demux(Path file) {
+    static Demuxed demux(Path file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(Fixtures.read(file)))) {
             var track = (VideoTrack) demuxer.tracks().getFirst();
             var packets = new ArrayList<Packet>();
@@ -85,7 +86,7 @@ class HevcDisplayWindowTest {
         throw new AssertionError("no sequence parameter set");
     }
 
-    static List<YuvPicture> decode(Demuxed demuxed, HevcDecoderOptions options) {
+    static List<YuvPicture> decode(Demuxed demuxed, HevcDecoderOptions options) throws Exception {
         var pictures = new ArrayList<YuvPicture>();
         try (var decoder = new HevcDecoder(demuxed.track(), options)) {
             for (var packet : demuxed.packets()) {
@@ -115,7 +116,7 @@ class HevcDisplayWindowTest {
     @ParameterizedTest(name = "setsar {0}")
     @CsvSource({"64/45, 64, 45", "16/11, 16, 11", "7/5, 7, 5", "1/1, 1, 1"})
     @DisplayName("keeps the VUI sample aspect ratio, from the table or as Extended_SAR, as ffprobe reads it")
-    void sampleAspect(String sar, int width, int height) {
+    void sampleAspect(String sar, int width, int height) throws IOException, InterruptedException {
         var file = stream(sar, null);
         var config = demux(file).track().codecConfig().orElseThrow();
         var parsed = sps(config);
@@ -129,7 +130,7 @@ class HevcDisplayWindowTest {
 
     @Test
     @DisplayName("keeps the default display window in luma samples")
-    void window() {
+    void window() throws IOException, InterruptedException {
         var parsed = sps(demux(stream("1/1", "8,4,16,2")).track().codecConfig().orElseThrow());
         assertEquals(16, parsed.displayLeft);
         assertEquals(8, parsed.displayTop);
@@ -139,7 +140,7 @@ class HevcDisplayWindowTest {
 
     @Test
     @DisplayName("crops by the default display window only when asked, as ffmpeg's -apply_defdispwin does")
-    void crop() {
+    void crop() throws Exception {
         var file = stream("1/1", "8,4,16,2");
         var demuxed = demux(file);
         var full = decode(demuxed, HevcDecoderOptions.defaults());
@@ -164,7 +165,7 @@ class HevcDisplayWindowTest {
 
     @Test
     @DisplayName("ignores the default display window of a stream without one")
-    void noWindow() {
+    void noWindow() throws Exception {
         var demuxed = demux(stream("1/1", null));
         var windowed = decode(demuxed, HevcDecoderOptions.builder().defaultDisplayWindow(true).build());
         assertEquals(176, windowed.getFirst().width());
@@ -174,7 +175,7 @@ class HevcDisplayWindowTest {
     @ParameterizedTest(name = "display-window {0}")
     @CsvSource(delimiter = ';', value = {"100,100,100,100; 200", "70000,0,0,0; 0"})
     @DisplayName("ignores a default display window no picture could hold, as ffmpeg does, and still decodes")
-    void invalidWindow(String window, int keptLeft) {
+    void invalidWindow(String window, int keptLeft) throws Exception {
         var file = stream("1/1", window);
         var demuxed = demux(file);
         // offsets above 65535 chroma samples are dropped while parsing; smaller ones are kept and checked when cropping

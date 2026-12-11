@@ -138,19 +138,26 @@ final class Presentations {
     }
 
     /** Opens every input once, builds the renditions with them, and packages them into a directory. */
-    static PackagingResult pack(Path directory, PackagingOptions options, List<Input> inputs) {
+    static PackagingResult pack(Path directory, PackagingOptions options, List<Input> inputs) throws IOException,
+            InterruptedException {
         var sources = new LinkedHashMap<Path, MediaSource>();
         try {
             var renditions = new ArrayList<Rendition>();
             for (var input : inputs) {
-                var source = sources.computeIfAbsent(input.file(), MediaSource::of);
+                var source = sources.get(input.file());
+                if (source == null) {
+                    source = MediaSource.of(input.file());
+                    sources.put(input.file(), source);
+                }
                 var builder = Rendition.builder(source);
                 input.settings().accept(builder);
                 renditions.add(builder.build());
             }
             return Packager.pack(renditions, PackageOutput.directory(directory), options);
         } finally {
-            sources.values().forEach(MediaSource::close);
+            for (var element : sources.values()) {
+                element.close();
+            }
         }
     }
 
@@ -164,17 +171,17 @@ final class Presentations {
     }
 
     /** Opens the HLS demuxer of a playlist on disk. */
-    static HlsDemuxer hls(Path playlist) {
+    static HlsDemuxer hls(Path playlist) throws IOException, InterruptedException {
         return HlsDemuxer.open(playlist);
     }
 
     /** Opens the DASH demuxer of a manifest on disk. */
-    static DashDemuxer dash(Path manifest) {
+    static DashDemuxer dash(Path manifest) throws IOException, InterruptedException {
         return DashDemuxer.open(manifest);
     }
 
     /** Returns the packets of each track of a demuxer, by track identifier. */
-    static Map<Integer, List<Packet>> packets(Demuxer demuxer) {
+    static Map<Integer, List<Packet>> packets(Demuxer demuxer) throws IOException, InterruptedException {
         var packets = new LinkedHashMap<Integer, List<Packet>>();
         for (var track : demuxer.tracks()) {
             packets.put(track.id(), new ArrayList<>());
@@ -186,7 +193,7 @@ final class Presentations {
     }
 
     /** Returns the packets of the first track of a kind of a file. */
-    static Stream source(Path file, TrackKind kind) {
+    static Stream source(Path file, TrackKind kind) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = Containers.openDemuxer(source)) {
             var track = demuxer.tracks().stream().filter(candidate -> candidate.kind() == kind
                     && (kind != TrackKind.DATA || candidate.codec().isSubtitle() || candidate.codec() == Codec.TTML))
@@ -239,7 +246,7 @@ final class Presentations {
     }
 
     /** Returns the tracks of a demuxer with their packets, in track order. */
-    static List<Stream> streams(Demuxer demuxer) {
+    static List<Stream> streams(Demuxer demuxer) throws IOException, InterruptedException {
         var packets = packets(demuxer);
         var streams = new ArrayList<Stream>();
         for (var track : demuxer.tracks()) {
@@ -291,7 +298,7 @@ final class Presentations {
     }
 
     /** Returns the cues of a subtitle file, in WebVTT markup. */
-    static List<SubtitleCue> cues(Path file) {
+    static List<SubtitleCue> cues(Path file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file)) {
             var markup = Subtitles.markupOf(source(file, TrackKind.DATA).track().codec());
             var cues = new ArrayList<SubtitleCue>();
@@ -399,7 +406,7 @@ final class Presentations {
         }
 
         @Override
-        public MediaSink open(String name) {
+        public MediaSink open(String name) throws IOException {
             var file = directory.resolve(name);
             var sink = MediaSink.of(file);
             var bytes = new ByteArrayOutputStream();
@@ -420,7 +427,7 @@ final class Presentations {
                 }
 
                 @Override
-                public void write(ByteBuffer data) {
+                public void write(ByteBuffer data) throws IOException, InterruptedException {
                     var copy = new byte[data.remaining()];
                     data.duplicate().get(copy);
                     bytes.writeBytes(copy);
@@ -428,7 +435,7 @@ final class Presentations {
                 }
 
                 @Override
-                public void close() {
+                public void close() throws IOException {
                     sink.close();
                     versions.computeIfAbsent(name, ignored -> new ArrayList<>()).add(bytes.toByteArray());
                     observer.accept(name, bytes.toByteArray());

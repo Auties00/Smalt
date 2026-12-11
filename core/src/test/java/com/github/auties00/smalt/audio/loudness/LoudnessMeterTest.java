@@ -3,6 +3,7 @@ package com.github.auties00.smalt.audio.loudness;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -411,7 +412,7 @@ class LoudnessMeterTest {
         record Signal(ChannelLayout layout, int rate, float[][] planes) {
         }
 
-        private static Signal decode(byte[] wav) {
+        private static Signal decode(byte[] wav) throws IOException, InterruptedException {
             try (var reader = com.github.auties00.smalt.audio.AudioReader.open(
                     com.github.auties00.smalt.io.MediaSource.of(wav))) {
                 var blocks = new ArrayList<float[][]>();
@@ -478,7 +479,7 @@ class LoudnessMeterTest {
                 "1kHz Sine -40 LUFS-16bit.wav, -40.0",
                 "EBU-reference_listening_signal_pinknoise_500Hz_2kHz_R128.wav, -23.0"})
         @DisplayName("measures the integrated loudness of the EBU Tech 3341 test set within 0.1 LU")
-        void integrated(String name, double expected) {
+        void integrated(String name, double expected) throws IOException, InterruptedException {
             var signal = decode(member(name));
             var meter = meter(signal);
             meter(signal, meter);
@@ -490,7 +491,7 @@ class LoudnessMeterTest {
                 "seq-3342-4-16bit.wav, 15", "seq-3341-7_seq-3342-5-24bit.wav, 5",
                 "seq-3341-2011-8_seq-3342-6-24bit-v02.wav, 15"})
         @DisplayName("measures the loudness range of the EBU Tech 3342 test set within 1 LU")
-        void loudnessRange(String name, double expected) {
+        void loudnessRange(String name, double expected) throws IOException, InterruptedException {
             var signal = decode(member(name));
             var meter = meter(signal);
             meter(signal, meter);
@@ -499,7 +500,7 @@ class LoudnessMeterTest {
 
         @Test
         @DisplayName("keeps the short-term loudness of EBU Tech 3341 case 9 at -23 LUFS once 3 s have passed")
-        void constantShortTerm() {
+        void constantShortTerm() throws IOException, InterruptedException {
             var signal = decode(member("seq-3341-9-24bit.wav"));
             var meter = meter(signal);
             var step = signal.rate() / 100;
@@ -514,7 +515,7 @@ class LoudnessMeterTest {
 
         @Test
         @DisplayName("keeps the momentary loudness of EBU Tech 3341 case 12 at -23 LUFS once 0.4 s have passed")
-        void constantMomentary() {
+        void constantMomentary() throws IOException, InterruptedException {
             var signal = decode(member("seq-3341-12-24bit.wav"));
             var meter = meter(signal);
             var step = signal.rate() / 100;
@@ -531,7 +532,7 @@ class LoudnessMeterTest {
         @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20})
         @DisplayName("reaches a maximum short-term loudness of -23 LUFS in EBU Tech 3341 case 10 and a maximum "
                 + "momentary loudness of -23 LUFS in case 13")
-        void maxima(int index) {
+        void maxima(int index) throws IOException, InterruptedException {
             var shortTerm = decode(member("seq-3341-10-" + index + "-24bit.wav"));
             assertEquals(-23.0, meter(shortTerm, meter(shortTerm))[1], 0.1, "10-" + index);
             var name = "seq-3341-13-" + index + "-24bit.wav" + (index <= 2 ? "" : ".wav");
@@ -545,7 +546,7 @@ class LoudnessMeterTest {
                 "seq-3341-19-24bit.wav.wav, 3.0", "seq-3341-20-24bit.wav.wav, 0.0", "seq-3341-21-24bit.wav.wav, 0.0",
                 "seq-3341-22-24bit.wav.wav, 0.0", "seq-3341-23-24bit.wav.wav, 0.0"})
         @DisplayName("measures the true peak of the EBU Tech 3341 test set within +0.2 and -0.4 dB")
-        void truePeak(String name, double expected) {
+        void truePeak(String name, double expected) throws IOException, InterruptedException {
             var signal = decode(member(name));
             var meter = meter(signal);
             meter(signal, meter);

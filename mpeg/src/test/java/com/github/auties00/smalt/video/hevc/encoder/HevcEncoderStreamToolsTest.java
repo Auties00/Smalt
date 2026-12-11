@@ -64,7 +64,7 @@ class HevcEncoderStreamToolsTest {
     class Slices {
         @Test
         @DisplayName("each picture is divided into slices of whole rows that every decoder reconstructs")
-        void rows() {
+        void rows() throws Exception {
             var pictures = HevcEncoderHarness.sequence(192, 320, 4, 21);
             var options = base().slices(3).bFrames(1).keyframeInterval(4).threads(3).build();
             var encoded = HevcEncoderHarness.encode(192, 320, options, pictures);
@@ -86,7 +86,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("the stream does not depend on the thread count, and a picture holds at most one slice per row")
-        void threads() {
+        void threads() throws Exception {
             var pictures = HevcEncoderHarness.sequence(128, 192, 3, 22);
             var options = base().slices(8).bFrames(0).keyframeInterval(8);
             var one = HevcEncoderHarness.encode(128, 192, options.threads(1).build(), pictures);
@@ -98,7 +98,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("a slice decodes without the others")
-        void independent() {
+        void independent() throws Exception {
             var pictures = HevcEncoderHarness.sequence(64, 192, 1, 23);
             var lossless = base().slices(3).lossless(true).bFrames(0).pictureHash(HevcPictureHash.NONE).build();
             var encoded = HevcEncoderHarness.encode(64, 192, lossless, pictures);
@@ -153,7 +153,7 @@ class HevcEncoderStreamToolsTest {
         @Test
         @DisplayName("only the first picture is an IDR picture; each cycle starts with a recovery point and refreshes "
                 + "one row per picture below which a slice starts without loop filtering across it")
-        void structure() {
+        void structure() throws Exception {
             var pictures = HevcEncoderHarness.sequence(WIDTH, HEIGHT, 12, 31);
             var encoded = HevcEncoderHarness.encode(WIDTH, HEIGHT, options(), pictures);
             assertEquals(pictures.size(), encoded.packets().size());
@@ -190,7 +190,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("a decoder that starts at a recovery point outputs the exact pictures from the end of its cycle on")
-        void recovers() {
+        void recovers() throws Exception {
             var pictures = HevcEncoderHarness.sequence(WIDTH, HEIGHT, 16, 32);
             var encoded = HevcEncoderHarness.encode(WIDTH, HEIGHT, options(), pictures);
             var full = HevcEncoderHarness.raw(HevcEncoderHarness.decode(encoded));
@@ -210,7 +210,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("a keyframe request codes an IDR picture and restarts the cycle")
-        void request() {
+        void request() throws Exception {
             var pictures = HevcEncoderHarness.sequence(WIDTH, HEIGHT, 8, 33);
             var packets = new ArrayList<Packet>();
             try (var encoder = new HevcEncoder(WIDTH, HEIGHT, options())) {
@@ -274,7 +274,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("each picture's NAL units carry its layer and the parameter sets announce nested sub-layers")
-        void signaling() {
+        void signaling() throws Exception {
             var pictures = HevcEncoderHarness.sequence(96, 64, 12, 41);
             var encoded = HevcEncoderHarness.encode(96, 64, options(), pictures);
             assertEquals(pictures.size(), encoded.packets().size());
@@ -299,7 +299,7 @@ class HevcEncoderStreamToolsTest {
         @ParameterizedTest(name = "layers 0 to {0}")
         @ValueSource(ints = {0, 1})
         @DisplayName("the NAL units of the lower layers form a stream that every decoder reconstructs exactly")
-        void subBitstream(int highest) {
+        void subBitstream(int highest) throws Exception {
             var pictures = HevcEncoderHarness.sequence(96, 64, 12, 42);
             var encoded = HevcEncoderHarness.encode(96, 64, options(), pictures);
             var full = HevcEncoderHarness.decode(encoded);
@@ -399,7 +399,7 @@ class HevcEncoderStreamToolsTest {
             }
         }
 
-        static Encoded encode(HevcEncoderOptions options) {
+        static Encoded encode(HevcEncoderOptions options) throws Exception {
             var height = options.fieldOrder().isInterlaced() ? 2 * HEIGHT : HEIGHT;
             var pictures = clip(height);
             var encoded = HevcEncoderHarness.encode(WIDTH, height, options, pictures);
@@ -422,7 +422,7 @@ class HevcEncoderStreamToolsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("cases")
         @DisplayName("the stream conforms to the decoder it signals")
-        void conforms(Case test) {
+        void conforms(Case test) throws Exception {
             var stream = encode(test.options());
             var report = stream.verify();
             var options = test.options();
@@ -457,7 +457,7 @@ class HevcEncoderStreamToolsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("cases")
         @DisplayName("ffmpeg parses the same HRD parameters and timing, and every decoder reconstructs the pictures")
-        void decoders(Case test) {
+        void decoders(Case test) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var stream = encode(test.options());
             var report = stream.verify();
@@ -557,7 +557,7 @@ class HevcEncoderStreamToolsTest {
 
             @Test
             @DisplayName("rejects the encoder's constant bitrate stream without its filler data")
-            void rejectsMissingFiller() {
+            void rejectsMissingFiller() throws Exception {
                 var stream = encode(cbr(300_000).build());
                 var nals = new ArrayList<>(stream.nals());
                 var display = new ArrayList<>(stream.display());
@@ -648,7 +648,7 @@ class HevcEncoderStreamToolsTest {
         @ParameterizedTest(name = "{0} bits per second")
         @ValueSource(longs = {150_000, 400_000})
         @DisplayName("the second pass lands within 3% of the bitrate times the measured duration")
-        void targetSize(long bitrate) {
+        void targetSize(long bitrate) throws Exception {
             var pictures = varied();
             var stats = firstPass(options(bitrate).build(), pictures);
             assertEquals(pictures.size(), stats.frameCount());
@@ -663,7 +663,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("the second pass lands closer to the target than a single pass, also at another speed and bitrate")
-        void closer() {
+        void closer() throws Exception {
             var pictures = varied();
             var stats = firstPass(options(200_000).build(), pictures);
             var target = 300_000 * 4.0;

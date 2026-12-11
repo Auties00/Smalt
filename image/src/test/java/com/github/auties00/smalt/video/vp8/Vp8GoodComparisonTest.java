@@ -73,7 +73,7 @@ class Vp8GoodComparisonTest {
     }
 
     /** Returns the bitrate in kbit/s and the mean luma PSNR of a stream decoded with the module's decoder. */
-    static double[] measure(List<byte[]> packets, List<YuvPicture> source) {
+    static double[] measure(List<byte[]> packets, List<YuvPicture> source) throws Exception {
         long bytes = 0;
         var psnr = 0.0;
         var shown = new int[1];
@@ -104,7 +104,7 @@ class Vp8GoodComparisonTest {
     }
 
     /** Encodes a clip with this module's encoder; speed -1 stands for the best quality. */
-    static List<byte[]> smalt(List<YuvPicture> source, int kbps, int speed, boolean twoPass) {
+    static List<byte[]> smalt(List<YuvPicture> source, int kbps, int speed, boolean twoPass) throws Exception {
         var options = Vp8EncoderOptions.ofBitrate(kbps * 1000L).toBuilder().speed(Vp8EncoderSpeed.of(Math.max(speed, 0)))
                 .usage(speed < 0 ? Vp8EncoderUsage.BEST_QUALITY : Vp8EncoderUsage.GOOD_QUALITY).build();
         if (twoPass) {

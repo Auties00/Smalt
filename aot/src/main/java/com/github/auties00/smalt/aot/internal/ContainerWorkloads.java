@@ -38,6 +38,7 @@ import com.github.auties00.smalt.transcode.TranscodeOptions;
 import com.github.auties00.smalt.transcode.Transcoder;
 import com.github.auties00.smalt.transcode.VideoTranscodeOptions;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -85,7 +86,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload audio() {
+    private static TrainingWorkload audio() throws IOException, InterruptedException {
         var m4a = SyntheticFiles.m4a(2);
         var aac = read(m4a);
         var big = pcm(Codec.PCM_S16BE, true);
@@ -127,7 +128,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload video() {
+    private static TrainingWorkload video() throws IOException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 2);
         var stream = read(mp4);
         var concat = TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder().video(VideoTranscodeOptions.copy())
@@ -148,7 +149,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload joinedInputs() {
+    private static TrainingWorkload joinedInputs() throws IOException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 2);
         var m4a = SyntheticFiles.m4a(2);
         var flac = transcode(m4a, TranscodeOptions.of(OutputContainer.FLAC).toBuilder()
@@ -234,11 +235,15 @@ final class ContainerWorkloads {
      * @param options the options of the WAVE muxer
      * @return the file
      */
-    private static byte[] wav(Tracks tracks, WavMuxerOptions options) {
+    private static byte[] wav(Tracks tracks, WavMuxerOptions options) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new WavMuxer(sink, options)) {
-            tracks.tracks().forEach(muxer::addTrack);
-            tracks.packets().forEach(muxer::writePacket);
+            for (var track : tracks.tracks()) {
+                muxer.addTrack(track);
+            }
+            for (var packet : tracks.packets()) {
+                muxer.writePacket(packet);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -250,7 +255,7 @@ final class ContainerWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload presentations() {
+    private static TrainingWorkload presentations() throws IOException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 4);
         return TrainingWorkload.of("streaming-presentations", () -> {
             for (var options : List.of(PackagingOptions.hls(), PackagingOptions.dash())) {
@@ -290,7 +295,7 @@ final class ContainerWorkloads {
      *
      * @return the tracks and packets
      */
-    static Tracks read(byte[] file) {
+    static Tracks read(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var packets = new ArrayList<Packet>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -304,7 +309,7 @@ final class ContainerWorkloads {
      * Probes a file and reads every packet of it.
      *
      */
-    private static void readAll(byte[] file) {
+    private static void readAll(byte[] file) throws IOException, InterruptedException {
         Blackhole.consume(Media.probe(MediaSource.of(file)).hashCode());
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -319,11 +324,15 @@ final class ContainerWorkloads {
      * @param stream the tracks and packets
      * @return the file
      */
-    static byte[] write(ContainerFormat format, Tracks stream) {
+    static byte[] write(ContainerFormat format, Tracks stream) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(format, sink)) {
-            stream.tracks().forEach(muxer::addTrack);
-            stream.packets().forEach(muxer::writePacket);
+            for (var track : stream.tracks()) {
+                muxer.addTrack(track);
+            }
+            for (var packet : stream.packets()) {
+                muxer.writePacket(packet);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -334,7 +343,8 @@ final class ContainerWorkloads {
      *
      * @return the transcoded file
      */
-    private static byte[] transcode(byte[] file, TranscodeOptions options) {
+    private static byte[] transcode(byte[] file, TranscodeOptions options) throws IOException,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var in = MediaSource.of(file)) {
             Transcoder.transcode(in, sink, options);

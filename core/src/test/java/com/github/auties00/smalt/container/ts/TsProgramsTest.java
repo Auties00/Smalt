@@ -19,6 +19,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -88,7 +89,7 @@ class TsProgramsTest {
     class Services {
         @Test
         @DisplayName("reads the service name and provider of a broadcast capture as ffprobe does")
-        void readsCapture() {
+        void readsCapture() throws IOException, InterruptedException {
             var file = Conformance.vector("fate-mpegts-mpegts_sdt_data_stream.ts");
             var programs = ffprobePrograms(file);
             try (var demuxer = new TsDemuxer(MediaSource.of(Fixtures.read(file)))) {
@@ -103,7 +104,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("reads the default service ffmpeg writes")
-        void readsFfmpeg() {
+        void readsFfmpeg() throws IOException, InterruptedException {
             var file = TsTesting.av("ts", 1, List.of("-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac",
                     "-metadata", "service_name=Café 中", "-metadata", "service_provider=Smalt tests",
                     "-f", "mpegts"));
@@ -117,7 +118,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("writes the title and publisher as the service ffprobe and TSDuck read")
-        void writes() {
+        void writes() throws Exception {
             var source = MuxSupport.demux(Fixtures.read(av()));
             var tags = MediaTags.builder().set(StandardTag.TITLE, "Café $5 中文")
                     .set(StandardTag.PUBLISHER, "Smalt").build();
@@ -142,7 +143,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("writes no service description table without a title or publisher")
-        void noTable() {
+        void noTable() throws Exception {
             var source = MuxSupport.demux(Fixtures.read(av()));
             var output = MuxSupport.toMemory(source.tracks(), source.order(), TsMuxer::new);
             assertTrue(sdtSections(output).isEmpty());
@@ -153,7 +154,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("rejects a service that PID 0x11 or the descriptor length cannot hold")
-        void rejects() {
+        void rejects() throws IOException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(av()));
             var named = MediaTags.builder().set(StandardTag.TITLE, "Name").build();
             try (var muxer = new TsMuxer(MediaSink.memory(), TsMuxerOptions.builder().firstPid(0x11).build())) {
@@ -250,7 +251,7 @@ class TsProgramsTest {
     @DisplayName("multi-program streams")
     class MultiProgram {
         /** Muxes the video and audio of {@link #av()} as program 10 and a second tone as program 20. */
-        byte[] write(TsMuxerOptions options, boolean named) {
+        byte[] write(TsMuxerOptions options, boolean named) throws IOException, InterruptedException {
             var first = MuxSupport.demux(Fixtures.read(av()));
             var second = MuxSupport.demux(Fixtures.read(TsTesting.tone("ts", 44_100, 2, 2, List.of("-c:a", "mp2",
                     "-f", "mpegts"))));
@@ -272,7 +273,9 @@ class TsProgramsTest {
                             .set(StandardTag.PUBLISHER, "Smalt").build());
                     muxer.setProgramTags(20, MediaTags.builder().set(StandardTag.TITLE, "Radio").build());
                 }
-                packets.forEach(muxer::writePacket);
+                for (var element : packets) {
+                    muxer.writePacket(element);
+                }
                 muxer.finish();
             }
             return sink.toByteArray();
@@ -286,7 +289,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("writes two programs that ffprobe, TSDuck and the demuxer each read with their own streams")
-        void twoPrograms() {
+        void twoPrograms() throws IOException, InterruptedException {
             var output = write(TsMuxerOptions.defaults(), true);
             var file = TsTesting.save("programs.ts", output);
             var programs = ffprobePrograms(file);
@@ -325,7 +328,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("keeps each program's clock reference within the interval, at a variable and a constant rate")
-        void clocks() {
+        void clocks() throws IOException, InterruptedException {
             for (var options : List.of(TsMuxerOptions.defaults(), TsMuxerOptions.builder().muxRate(2_000_000).build(),
                     TsMuxerOptions.m2ts())) {
                 var output = write(options, false);
@@ -351,7 +354,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("ffmpeg copies the programs of a stream it reads and the demuxer reads ffmpeg's programs")
-        void ffmpegRoundTrip() {
+        void ffmpegRoundTrip() throws IOException, InterruptedException {
             var file = TsTesting.save("programs-source.ts", write(TsMuxerOptions.defaults(), true));
             var copied = Fixtures.ffmpeg("ts", List.of("-i", file.toString()), List.of("-map", "0", "-c", "copy",
                     "-program", "program_num=5:title=Copy:st=0:st=1", "-program", "program_num=6:st=2",
@@ -370,7 +373,7 @@ class TsProgramsTest {
 
         @Test
         @DisplayName("rejects program numbers and PID layouts a program association table cannot hold")
-        void rejects() {
+        void rejects() throws IOException, InterruptedException {
             var source = MuxSupport.demux(Fixtures.read(av()));
             var video = (VideoTrack) source.tracks().getFirst();
             try (var muxer = new TsMuxer(MediaSink.memory())) {

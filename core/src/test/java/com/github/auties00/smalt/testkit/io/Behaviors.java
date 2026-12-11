@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.function.ThrowingSupplier;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,10 +28,12 @@ public final class Behaviors {
      * @param <T> the type of the result
      * @param timeout the limit
      * @param name the name of the input, for the failure message
-     * @param body the computation; its unchecked exceptions propagate unchanged
+     * @param body the computation; its exceptions propagate unchanged
      * @return the result
+     * @throws Exception what the computation throws
      */
-    public static <T> T withTimeout(Duration timeout, String name, ThrowingSupplier<T> body) {
+    public static <T> T withTimeout(Duration timeout, String name, ThrowingSupplier<T> body) throws Exception {
+        // the assertion rethrows what the body throws, checked exceptions included
         return Assertions.assertTimeoutPreemptively(timeout, body, () -> name + ": no result within " + timeout
                 + " (the parser loops or is far too slow)");
     }
@@ -91,13 +94,13 @@ public final class Behaviors {
     }
 
     /**
-     * Returns whether a failure is a clean outcome of an injected fault: a {@link MediaException.Io}
+     * Returns whether a failure is a clean outcome of an injected fault: a {@link IOException}
      * whose causes include the fault.
      *
      * @param failure the failure
      * @return {@code true} for such a failure
      */
     public static boolean isCleanFault(Throwable failure) {
-        return failure instanceof MediaException.Io && causedByInjectedFault(failure);
+        return failure instanceof IOException && causedByInjectedFault(failure);
     }
 }

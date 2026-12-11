@@ -15,8 +15,10 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.audio.AudioPipeline;
 import com.github.auties00.smalt.track.AudioTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -40,11 +42,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class VoiceNotePipelineTest {
     static Stream<Arguments> inputs() {
-        Function<MediaSource, Demuxer> wav = WavDemuxer::new;
-        Function<MediaSource, Demuxer> aiff = AiffDemuxer::new;
-        Function<MediaSource, Demuxer> flac = FlacDemuxer::new;
-        Function<MediaSource, Demuxer> ogg = OggDemuxer::new;
-        Function<MediaSource, Demuxer> mpeg = MpegAudioDemuxer::new;
+        Throwing.Function<MediaSource, Demuxer> wav = WavDemuxer::new;
+        Throwing.Function<MediaSource, Demuxer> aiff = AiffDemuxer::new;
+        Throwing.Function<MediaSource, Demuxer> flac = FlacDemuxer::new;
+        Throwing.Function<MediaSource, Demuxer> ogg = OggDemuxer::new;
+        Throwing.Function<MediaSource, Demuxer> mpeg = MpegAudioDemuxer::new;
         Function<AudioTrack, AudioDecoder> pcm = PcmDecoder::new;
         Function<AudioTrack, AudioDecoder> flacDecoder = FlacDecoder::new;
         Function<AudioTrack, AudioDecoder> mp3 = Mp3Decoder::new;
@@ -61,8 +63,8 @@ class VoiceNotePipelineTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inputs")
     @DisplayName("prepares 16 kHz mono audio matching ffmpeg's conversion")
-    void voiceNote(String name, Path file, Function<MediaSource, Demuxer> demuxers,
-                   Function<AudioTrack, AudioDecoder> decoders) {
+    void voiceNote(String name, Path file, Throwing.Function<MediaSource, Demuxer> demuxers,
+                   Function<AudioTrack, AudioDecoder> decoders) throws Exception {
         AudioPipeline.Decoded decoded;
         try (var demuxer = demuxers.apply(MediaSource.of(Fixtures.read(file)))) {
             decoded = AudioPipeline.decode(demuxer, decoders);

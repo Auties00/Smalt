@@ -28,6 +28,7 @@ import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -61,6 +62,20 @@ import java.util.Set;
  * thread-safe.
  */
 final class Presentation implements AutoCloseable {
+    /**
+     * Writes what a stream still holds once the inputs end.
+     */
+    @FunctionalInterface
+    private interface Drain {
+        /**
+         * Writes it.
+         *
+         * @throws IOException if writing a file of the package fails
+         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         */
+        void run() throws IOException, InterruptedException;
+    }
+
     /**
      * The minimum buffer time declared in DASH manifests, in microseconds.
      */
@@ -392,7 +407,7 @@ final class Presentation implements AutoCloseable {
          *
          * @param packet the packet, carrying the track's identifier in its rendition
          */
-        void write(Packet packet);
+        void write(Packet packet) throws IOException, InterruptedException;
     }
 
     /**
@@ -423,7 +438,7 @@ final class Presentation implements AutoCloseable {
     /**
      * The actions that write what the subtitle converters hold back, run before the muxers finish.
      */
-    private final List<Runnable> drains = new ArrayList<>();
+    private final List<Drain> drains = new ArrayList<>();
 
     /**
      * The encryption, or {@code null} for clear segments.
@@ -518,9 +533,12 @@ final class Presentation implements AutoCloseable {
      * @param members the renditions, with their tracks
      * @param output the destination of the files
      * @param options the packaging options
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a muxer rejects a track
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    Presentation(List<Member> members, PackageOutput output, PackagingOptions options) {
+    Presentation(List<Member> members, PackageOutput output, PackagingOptions options) throws IOException,
+            InterruptedException {
         this.members = List.copyOf(members);
         this.output = output;
         this.options = options;
@@ -661,7 +679,7 @@ final class Presentation implements AutoCloseable {
     /**
      * Writes the key file of the encryption, when it names one.
      */
-    private void writeKeyFile() {
+    private void writeKeyFile() throws IOException, InterruptedException {
         if (keys == null || keys.settings.keyFileName().isEmpty()) {
             return;
         }
@@ -669,6 +687,7 @@ final class Presentation implements AutoCloseable {
         var sink = output.open(keyFile);
         try {
             sink.write(ByteBuffer.wrap(keys.settings.key()));
+            sink.finish();
         } finally {
             sink.close();
         }
@@ -680,8 +699,10 @@ final class Presentation implements AutoCloseable {
      *
      * @param member the rendition
      * @throws IllegalArgumentException if the rendition declares closed captions without video that carries them
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void plan(Member member) {
+    private void plan(Member member) throws IOException, InterruptedException {
         if (!member.rendition.closedCaptions().isEmpty()
                 && (member.video == null || !ClosedCaptions.carries(member.video.codec()))) {
             throw new IllegalArgumentException("rendition " + member.name + " declares closed captions without video "
@@ -757,7 +778,8 @@ final class Presentation implements AutoCloseable {
      * @param iFrames whether an I-frame playlist describes the stream
      * @return the output
      */
-    private Output tsOutput(Member member, String name, Role role, List<Track> tracks, boolean iFrames) {
+    private Output tsOutput(Member member, String name, Role role, List<Track> tracks, boolean iFrames)
+            throws IOException, InterruptedException {
         var stream = new SegmentedStream(name, member.name, tracks, ".ts", options.byteRanges(), output, files);
         var target = new Output(stream, role, member);
         outputs.add(target);
@@ -807,7 +829,7 @@ final class Presentation implements AutoCloseable {
      * @param name the stream name
      * @param track the audio track
      */
-    private void packedOutput(Member member, String name, AudioTrack track) {
+    private void packedOutput(Member member, String name, AudioTrack track) throws IOException, InterruptedException {
         var declared = TagCarry.withoutEmbeddedTags(withLanguage(track, member));
         var stream = new SegmentedStream(name, member.name, List.of(declared),
                 PackedAudioMuxer.extension(track.codec()), options.byteRanges(), output, files);
@@ -841,7 +863,8 @@ final class Presentation implements AutoCloseable {
      * @param iFrames whether an I-frame playlist describes the stream
      * @return the output
      */
-    private Output trackOutput(Member member, String name, Role role, Track track, boolean iFrames) {
+    private Output trackOutput(Member member, String name, Role role, Track track, boolean iFrames) throws IOException,
+            InterruptedException {
         if (options.segmentFormat() == PackagingOptions.SegmentFormat.WEBM) {
             return webmOutput(member, name, role, track);
         }
@@ -857,7 +880,8 @@ final class Presentation implements AutoCloseable {
      * @param track the track the output carries
      * @return the output
      */
-    private Output webmOutput(Member member, String name, Role role, Track track) {
+    private Output webmOutput(Member member, String name, Role role, Track track) throws IOException,
+            InterruptedException {
         var declared = role == Role.AUDIO ? TagCarry.withoutEmbeddedTags(withLanguage(track, member)) : track;
         var stream = new SegmentedStream(name, member.name, List.of(declared), ".webm", options.byteRanges(), output,
                 files);
@@ -890,7 +914,8 @@ final class Presentation implements AutoCloseable {
      * @param iFrames whether an I-frame playlist describes the stream
      * @return the output
      */
-    private Output cmafOutput(Member member, String name, Role role, Track track, boolean iFrames) {
+    private Output cmafOutput(Member member, String name, Role role, Track track, boolean iFrames) throws IOException,
+            InterruptedException {
         var declared = role == Role.AUDIO ? TagCarry.withoutEmbeddedTags(withLanguage(track, member)) : track;
         var stream = new SegmentedStream(name, member.name, List.of(declared), ".m4s", options.byteRanges(), output,
                 files);
@@ -959,7 +984,7 @@ final class Presentation implements AutoCloseable {
      *
      * @param member the subtitle rendition
      */
-    private void textOutput(Member member) {
+    private void textOutput(Member member) throws IOException, InterruptedException {
         var source = member.text;
         var passThrough = source.codec() == Codec.WEBVTT || source.codec() == Codec.TTML;
         Track declared = passThrough ? source : SubtitleEncoder.track(Codec.WEBVTT, source.id());
@@ -1006,7 +1031,7 @@ final class Presentation implements AutoCloseable {
      * @param track the track of the packet, whose time base times it
      * @param packet the packet of the track to write
      */
-    private void admit(Output target, Track track, Packet packet) {
+    private void admit(Output target, Track track, Packet packet) throws IOException, InterruptedException {
         if (cues.length == 0) {
             writeMedia(target, track, packet, false);
             return;
@@ -1038,7 +1063,7 @@ final class Presentation implements AutoCloseable {
      * @param track the track of the packet
      * @param packet the packet of the track to write
      */
-    private void pass(Output target, Track track, Packet packet) {
+    private void pass(Output target, Track track, Packet packet) throws IOException, InterruptedException {
         var time = micros(track, packet);
         var eligible = !(target.role == Role.VIDEO || target.role == Role.TRICK) || packet.keyframe();
         var placed = false;
@@ -1098,7 +1123,8 @@ final class Presentation implements AutoCloseable {
      * @param packet the packet of the track to write
      * @param boundary whether a period boundary starts a new segment at the packet
      */
-    private void writeMedia(Output target, Track track, Packet packet, boolean boundary) {
+    private void writeMedia(Output target, Track track, Packet packet, boolean boundary) throws IOException,
+            InterruptedException {
         if (!target.stream.isLowLatency()) {
             writeTo(target.muxer, packet);
             return;
@@ -1139,7 +1165,7 @@ final class Presentation implements AutoCloseable {
      *
      * @param target the output that wrote the part
      */
-    private void partDone(Output target) {
+    private void partDone(Output target) throws IOException, InterruptedException {
         if (ended || !options.hlsEnabled()) {
             return;
         }
@@ -1153,7 +1179,7 @@ final class Presentation implements AutoCloseable {
     /**
      * Writes the held packets that no longer wait, in order, stream by stream.
      */
-    private void release() {
+    private void release() throws IOException, InterruptedException {
         for (var candidate : outputs) {
             var track = candidate.stream.tracks.getFirst();
             while (!candidate.held.isEmpty() && !mustHold(candidate, track, candidate.held.peekFirst())) {
@@ -1166,7 +1192,7 @@ final class Presentation implements AutoCloseable {
      * Skips the period boundaries the cue reference never reached and writes every held packet, before the muxers
      * finish.
      */
-    private void endPeriods() {
+    private void endPeriods() throws IOException, InterruptedException {
         if (cues.length == 0) {
             return;
         }
@@ -1254,7 +1280,8 @@ final class Presentation implements AutoCloseable {
      * @param fragmentOptions the fragment options
      * @return the muxer
      */
-    private FragmentedMp4Muxer cmafMuxer(Output target, FragmentedMp4MuxerOptions fragmentOptions) {
+    private FragmentedMp4Muxer cmafMuxer(Output target, FragmentedMp4MuxerOptions fragmentOptions) throws IOException,
+            InterruptedException {
         var stream = target.stream;
         FragmentedMp4Muxer muxer;
         if (fragmentOptions.segmentIndex() == FragmentedMp4MuxerOptions.SegmentIndex.SINGLE) {
@@ -1319,9 +1346,11 @@ final class Presentation implements AutoCloseable {
      *
      * @param member the rendition index
      * @param packet the packet, carrying the track identifier of the rendition
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if a muxer rejects the packet
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void write(int member, Packet packet) {
+    void write(int member, Packet packet) throws IOException, InterruptedException {
         var routes = members.get(member).routesOf(packet.trackId());
         if (routes == null) {
             return;
@@ -1354,7 +1383,7 @@ final class Presentation implements AutoCloseable {
      *
      * @param clock the time up to which every cue has been written
      */
-    private void flushSubtitles(long clock) {
+    private void flushSubtitles(long clock) throws IOException, InterruptedException {
         if (reference == null) {
             return;
         }
@@ -1371,7 +1400,7 @@ final class Presentation implements AutoCloseable {
      *
      * @param target the output that wrote the segment
      */
-    private void segmentDone(Output target) {
+    private void segmentDone(Output target) throws IOException, InterruptedException {
         if (target == reference) {
             flushSubtitles(clock());
         }
@@ -1412,7 +1441,7 @@ final class Presentation implements AutoCloseable {
      *
      * @param target the output
      */
-    private void writePlaylists(Output target) {
+    private void writePlaylists(Output target) throws IOException, InterruptedException {
         if (target.role == Role.TEXT || target.role == Role.TRICK) {
             return;
         }
@@ -1426,9 +1455,11 @@ final class Presentation implements AutoCloseable {
      * Ends the presentation: finishes every muxer and writes the complete manifests.
      *
      * @return the description of what was written
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if a muxer rejects what was written
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    PackagingResult finish() {
+    PackagingResult finish() throws IOException, InterruptedException {
         released = true;
         endPeriods();
         for (var drain : drains) {
@@ -1452,6 +1483,9 @@ final class Presentation implements AutoCloseable {
                     candidate.subtitles.flush(reference.stream.segments, Long.MAX_VALUE);
                 }
             }
+        }
+        for (var candidate : outputs) {
+            candidate.stream.finish();
         }
         closeStreams();
         ended = true;
@@ -1508,14 +1542,16 @@ final class Presentation implements AutoCloseable {
     /**
      * Closes the single files of byte-range streams.
      */
-    private void closeStreams() {
+    private void closeStreams() throws IOException {
         for (var candidate : outputs) {
             candidate.stream.close();
         }
     }
 
     /**
-     * Releases the muxers and files of a presentation that did not finish; the manifests are not written.
+     * Releases the muxers and files of a presentation that did not finish; the manifests are not written. A file
+     * that cannot be released is left to the system: the presentation is abandoned, and the failure that ended it
+     * is the one its caller reports.
      */
     @Override
     public void close() {
@@ -1532,7 +1568,11 @@ final class Presentation implements AutoCloseable {
                 }
             }
         }
-        closeStreams();
+        try {
+            closeStreams();
+        } catch (IOException _) {
+            // see above
+        }
     }
 
     /**
@@ -1541,10 +1581,11 @@ final class Presentation implements AutoCloseable {
      * @param name the file name
      * @param text the content
      */
-    private void writeFile(String name, String text) {
+    private void writeFile(String name, String text) throws IOException, InterruptedException {
         var sink = output.open(name);
         try {
             sink.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
+            sink.finish();
         } finally {
             sink.close();
         }
@@ -1558,9 +1599,11 @@ final class Presentation implements AutoCloseable {
      *
      * @param muxer the muxer of a stream
      * @param packet the packet to write
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the muxer rejects the packet
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static void writeTo(Muxer muxer, Packet packet) {
+    private static void writeTo(Muxer muxer, Packet packet) throws IOException, InterruptedException {
         try {
             muxer.writePacket(packet);
         } catch (IllegalArgumentException exception) {
@@ -1587,7 +1630,7 @@ final class Presentation implements AutoCloseable {
      * @throws MediaException.Unsupported if the muxer rejects the track, for example an AAC configuration ADTS
      * cannot express
      */
-    private static void declare(Muxer muxer, Track track, String rendition) {
+    private static void declare(Muxer muxer, Track track, String rendition) throws IOException, InterruptedException {
         try {
             muxer.addTrack(track);
         } catch (IllegalArgumentException exception) {
@@ -1603,7 +1646,7 @@ final class Presentation implements AutoCloseable {
      * @param member the rendition
      * @param tracks the tracks the muxer writes, under their identifiers in the rendition
      */
-    private void setTags(Muxer muxer, Member member, List<Track> tracks) {
+    private void setTags(Muxer muxer, Member member, List<Track> tracks) throws IOException, InterruptedException {
         var ids = new HashMap<Integer, Integer>();
         for (var track : tracks) {
             ids.put(track.id(), track.id());

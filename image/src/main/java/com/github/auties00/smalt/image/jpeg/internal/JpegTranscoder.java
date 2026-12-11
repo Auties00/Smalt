@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -51,12 +52,14 @@ public final class JpegTranscoder {
      * @param options the transformation
      * @return the transformed file
      * @throws IllegalArgumentException if the crop, wipe or drop region does not fit the image
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the file or the dropped image is not a valid JPEG stream
      * @throws MediaException.Unsupported if the file or the dropped image uses a coding feature the
      * decoder does not support, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] transcode(byte[] data, JpegTransformOptions options) {
+    public static byte[] transcode(byte[] data, JpegTransformOptions options) throws IOException, InterruptedException {
         return transcode(data, options, false);
     }
 
@@ -71,12 +74,15 @@ public final class JpegTranscoder {
      * @throws IllegalArgumentException if the crop region neither fits nor extends the upright image,
      * the wipe region or the dropped image does not fit it, or a wipe or a drop is asked of an image
      * that is not upright
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the file or the dropped image is not a valid JPEG stream
      * @throws MediaException.Unsupported if the file or the dropped image uses a coding feature the
      * decoder does not support, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] autoOrient(byte[] data, JpegTransformOptions options) {
+    public static byte[] autoOrient(byte[] data, JpegTransformOptions options) throws IOException,
+            InterruptedException {
         return transcode(data, options, true);
     }
 
@@ -89,7 +95,8 @@ public final class JpegTranscoder {
      * @param autoOrient whether the transform is the EXIF orientation and the orientation is reset
      * @return the transformed file
      */
-    private static byte[] transcode(byte[] data, JpegTransformOptions options, boolean autoOrient) {
+    private static byte[] transcode(byte[] data, JpegTransformOptions options, boolean autoOrient) throws IOException,
+            InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
         if (autoOrient) {
@@ -113,7 +120,8 @@ public final class JpegTranscoder {
      * @param keepIndex whether a copied {@code APP2 MPF} segment is kept as it is
      * @return the transformed image
      */
-    private static byte[] image(byte[] data, JpegTransformOptions options, boolean keepIndex) {
+    private static byte[] image(byte[] data, JpegTransformOptions options, boolean keepIndex) throws IOException,
+            InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
         return write(data, reader, coefficients, options, plan(reader, coefficients, options), null, keepIndex);
@@ -137,7 +145,7 @@ public final class JpegTranscoder {
      * @return the transformed image, or {@code null} when a crop cannot be carried to it exactly
      */
     private static byte[] secondary(byte[] data, JpegTransformOptions options, LosslessTransform primary,
-                                    int primaryWidth, int primaryHeight) {
+                                    int primaryWidth, int primaryHeight) throws IOException, InterruptedException {
         if (options.crop().isEmpty()) {
             return image(data, options, true);
         }
@@ -196,9 +204,9 @@ public final class JpegTranscoder {
      * @param coefficients the coefficients of the image
      * @param options the transformation
      * @return the plan
+     * @throws IllegalArgumentException if the crop region does not fit the image
      * @throws MediaException.Unsupported if a grayscale conversion is asked of an image that cannot be converted
      * losslessly, or {@link JpegTransformOptions#perfect()} is set and the transform is not perfect for the image
-     * @throws IllegalArgumentException if the crop region does not fit the image
      */
     private static LosslessTransform plan(JpegReader reader, JpegCoefficients coefficients,
                                           JpegTransformOptions options) {
@@ -247,7 +255,7 @@ public final class JpegTranscoder {
      */
     private static byte[] write(byte[] data, JpegReader reader, JpegCoefficients coefficients,
                                 JpegTransformOptions options, LosslessTransform plan, JpegSecondaries secondaries,
-                                boolean keepIndex) {
+                                boolean keepIndex) throws IOException, InterruptedException {
         var frame = coefficients.frame();
         var colorSpace = reader.colorSpace();
         var frameComponents = frame.components;
@@ -438,7 +446,7 @@ public final class JpegTranscoder {
      * @return the edited segment
      */
     private static MarkerSegment editExif(MarkerSegment segment, JpegTransformOptions options, boolean resized,
-                                          int width, int height) {
+                                          int width, int height) throws IOException, InterruptedException {
         var data = segment.data();
         var tiff = Arrays.copyOfRange(data, JpegExif.PREFIX, data.length);
         var edited = tiff;

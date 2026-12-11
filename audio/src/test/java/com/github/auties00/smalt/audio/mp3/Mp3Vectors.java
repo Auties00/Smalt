@@ -50,12 +50,12 @@ final class Mp3Vectors {
     }
 
     /** Decodes a whole stream through the demuxer and decoder, untrimmed. */
-    static AudioPipeline.Decoded decode(byte[] data) {
+    static AudioPipeline.Decoded decode(byte[] data) throws Exception {
         return decode(data, Mp3DecoderOptions.defaults());
     }
 
     /** Decodes a whole stream through the demuxer and a decoder with options, untrimmed. */
-    static AudioPipeline.Decoded decode(byte[] data, Mp3DecoderOptions options) {
+    static AudioPipeline.Decoded decode(byte[] data, Mp3DecoderOptions options) throws Exception {
         try (var demuxer = new MpegAudioDemuxer(MediaSource.of(data))) {
             return AudioPipeline.decode(demuxer, track -> new Mp3Decoder(track, options));
         }

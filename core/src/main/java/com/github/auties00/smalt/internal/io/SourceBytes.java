@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -38,9 +39,11 @@ public final class SourceBytes {
      * @param length the number of bytes wanted
      * @return the number of bytes stored at {@code target[offset]}, from 0 to {@code length}
      * @throws IndexOutOfBoundsException if the range of {@code target} is out of bounds
-     * @throws MediaException.Io if reading fails
+     * @throws IOException if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static int readAvailable(MediaSource source, long position, byte[] target, int offset, int length) {
+    public static int readAvailable(MediaSource source, long position, byte[] target, int offset, int length)
+            throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, target.length);
         if (position < 0) {
             return 0;
@@ -68,11 +71,13 @@ public final class SourceBytes {
      * @param limits the bound on the input size
      * @param once whether this is the last read of the source
      * @return the bytes
+     * @throws IOException if reading fails
      * @throws MediaException.LimitExceeded if the input is larger than {@link MediaLimits#maxBytes()}
      * @throws MediaException.Malformed if the source ends before its declared size
-     * @throws MediaException.Io if reading fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] readAll(MediaSource source, MediaLimits limits, boolean once) {
+    public static byte[] readAll(MediaSource source, MediaLimits limits, boolean once) throws IOException,
+            InterruptedException {
         var size = source.size();
         if (size >= 0) {
             LimitChecks.checkAllocation(limits, size);

@@ -62,7 +62,8 @@ class PcmEncoderTest {
         return planes;
     }
 
-    private static List<Packet> encode(PcmEncoder encoder, float[][] planes, int frames, int... blocks) {
+    private static List<Packet> encode(PcmEncoder encoder, float[][] planes, int frames, int... blocks)
+            throws Exception {
         var packets = new ArrayList<Packet>();
         var layout = encoder.layout();
         var offset = 0;
@@ -83,7 +84,7 @@ class PcmEncoderTest {
     @ParameterizedTest
     @EnumSource(value = Codec.class, names = {"PCM_.*", "^(?!PCM_ALAW|PCM_MULAW).*"}, mode = EnumSource.Mode.MATCH_ALL)
     @DisplayName("round-trips samples on the format's grid exactly through PcmDecoder")
-    void roundTrip(Codec codec) {
+    void roundTrip(Codec codec) throws Exception {
         var layout = ChannelLayout.STEREO;
         var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, 44_100, layout).toBuilder().framesPerPacket(300).build());
         var planes = gridSamples(codec, 2, 1000, codec.ordinal());
@@ -133,7 +134,7 @@ class PcmEncoderTest {
                 .build();
     }
 
-    private static float decodeOne(PcmDecoder decoder, byte code) {
+    private static float decodeOne(PcmDecoder decoder, byte code) throws Exception {
         var value = new float[1];
         Codecs.decode(decoder, new Packet(0, new byte[]{code}, 0, 0, 1, true), buffer -> value[0] = buffer.plane(0)[0]);
         return value[0];
@@ -145,7 +146,7 @@ class PcmEncoderTest {
         @ParameterizedTest
         @EnumSource(value = Codec.class, names = {"PCM_U8", "PCM_S16LE", "PCM_S24BE", "PCM_S32LE", "PCM_F32LE", "PCM_F64BE"})
         @DisplayName("clips out-of-range samples and encodes NaN as zero")
-        void clip(Codec codec) {
+        void clip(Codec codec) throws Exception {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, 8000, ChannelLayout.MONO));
             var packets = encode(encoder, new float[][]{{1.5f, -7f, Float.NaN, Float.POSITIVE_INFINITY}}, 4, 4);
             var decoder = new PcmDecoder(AudioTrack.builder()
@@ -191,7 +192,7 @@ class PcmEncoderTest {
 
     @Test
     @DisplayName("quantizes floats to 16 bits like ffmpeg, within one code")
-    void matchesFfmpeg() {
+    void matchesFfmpeg() throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var random = new Random(7);
         var samples = new float[48_000];

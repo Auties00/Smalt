@@ -9,6 +9,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -99,7 +100,7 @@ final class WebVttSegments {
      * @param reference the segments of the reference stream
      * @param clock the media time up to which every cue has been added, or {@link Long#MAX_VALUE} once all have
      */
-    void flush(List<SegmentedStream.Written> reference, long clock) {
+    void flush(List<SegmentedStream.Written> reference, long clock) throws IOException, InterruptedException {
         while (stream.segments.size() < reference.size()) {
             var index = stream.segments.size();
             var segment = reference.get(index);
@@ -120,7 +121,7 @@ final class WebVttSegments {
      * @param end the end of the segment, in microseconds
      * @param last whether this is the last segment, which also holds the cues that start after it
      */
-    private void write(int sequence, long start, long end, boolean last) {
+    private void write(int sequence, long start, long end, boolean last) throws IOException, InterruptedException {
         var text = new StringBuilder(header);
         for (var cue : cues) {
             if (!last && cue.startMicros() >= end) {
@@ -134,6 +135,7 @@ final class WebVttSegments {
         MediaSink sink = stream.openSegment(sequence, start, end - start, true);
         try {
             sink.write(ByteBuffer.wrap(text.toString().getBytes(StandardCharsets.UTF_8)));
+            sink.finish();
         } finally {
             sink.close();
         }

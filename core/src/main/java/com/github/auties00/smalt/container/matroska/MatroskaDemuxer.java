@@ -38,6 +38,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -554,14 +555,15 @@ public final class MatroskaDemuxer implements Demuxer {
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MatroskaDemuxer(MediaSource source) throws MediaException {
+    public MatroskaDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
     }
 
@@ -570,14 +572,16 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @param source the input, not closed by this demuxer
      * @param options the demuxing options
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public MatroskaDemuxer(MediaSource source, DemuxerOptions options) throws MediaException {
+    public MatroskaDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         this(source, options, null);
     }
 
@@ -591,10 +595,11 @@ public final class MatroskaDemuxer implements Demuxer {
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if opening or reading a file fails
+     * @throws IOException if opening or reading a file fails
      * @see #open(Path, DemuxerOptions)
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MatroskaDemuxer open(Path file) throws MediaException {
+    public static MatroskaDemuxer open(Path file) throws IOException, MediaException, InterruptedException {
         return open(file, DemuxerOptions.defaults());
     }
 
@@ -607,14 +612,16 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param file the Matroska file, whose directory holds the linked segments
      * @param options the demuxing options
      * @return the demuxer, which the caller closes
+     * @throws IOException if opening or reading a file fails
      * @throws MediaException.Malformed if the file is not a Matroska file or its headers are corrupt
      * @throws MediaException.Unsupported if the {@code DocType} is neither {@code matroska} nor {@code webm}, or a
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws MediaException.Io if opening or reading a file fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static MatroskaDemuxer open(Path file, DemuxerOptions options) throws MediaException {
+    public static MatroskaDemuxer open(Path file, DemuxerOptions options) throws IOException, MediaException,
+            InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
         var directory = file.toAbsolutePath().getParent();
@@ -629,7 +636,8 @@ public final class MatroskaDemuxer implements Demuxer {
         }
     }
 
-    private MatroskaDemuxer(MediaSource source, DemuxerOptions options, MediaSource ownedSource) {
+    private MatroskaDemuxer(MediaSource source, DemuxerOptions options, MediaSource ownedSource) throws IOException,
+            InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(options.limits(), "limits");
         var keys = options.decryptionKeys();
@@ -843,7 +851,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param trackId the track
      * @return the frame's payload, or {@code null} when none is found within {@value #MAX_PEEKED_FRAMES} frames
      */
-    private byte[] peekFirstFrame(int trackId) {
+    private byte[] peekFirstFrame(int trackId) throws IOException, InterruptedException {
         var index = 0;
         while (true) {
             for (; index < queue.size(); index++) {
@@ -986,7 +994,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the {@code DocType}
      */
-    private MatroskaDocType readEbmlHeader() {
+    private MatroskaDocType readEbmlHeader() throws IOException, InterruptedException {
         if (reader.atEnd()) {
             throw new MediaException.Malformed("empty input is not a Matroska file");
         }
@@ -1036,7 +1044,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the segment data size, or {@link EbmlCursor#UNKNOWN_SIZE}
      */
-    private long enterSegment() {
+    private long enterSegment() throws IOException, InterruptedException {
         for (var skipped = 1; ; skipped++) {
             LimitChecks.checkEntries(limits, skipped, "elements before the Matroska Segment");
             if (reader.atEnd()) {
@@ -1060,7 +1068,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param header the collected header
      * @return the absolute offset of the first cluster, or {@code -1} when the segment has none
      */
-    private long readSegmentHeader(SegmentHeader header) {
+    private long readSegmentHeader(SegmentHeader header) throws IOException, InterruptedException {
         for (var count = 1; ; count++) {
             LimitChecks.checkEntries(limits, count, "elements before the first Matroska Cluster");
             var position = reader.position();
@@ -1112,7 +1120,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param position the absolute offset of the element
      * @param expected the expected element identifier
      */
-    private void readSeekTarget(SegmentHeader header, long position, int expected) {
+    private void readSeekTarget(SegmentHeader header, long position, int expected) throws IOException,
+            InterruptedException {
         if (position < 0 || (sourceSize >= 0 && position >= sourceSize)) {
             return;
         }
@@ -1138,7 +1147,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param id the element identifier
      * @param size the element data size
      */
-    private void readHeaderElement(SegmentHeader header, int id, long size) {
+    private void readHeaderElement(SegmentHeader header, int id, long size) throws IOException, InterruptedException {
         var bound = Math.min(limits.maxBytes(), MAX_HEADER_ELEMENT);
         var body = new EbmlCursor(reader.bytes(size, bound));
         switch (id) {
@@ -1426,7 +1435,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the identifier, or {@code -1} when the bytes are not a valid identifier
      */
-    private long readId() {
+    private long readId() throws IOException, InterruptedException {
         return readId(reader);
     }
 
@@ -1436,7 +1445,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param reader the reader, positioned at the element ID
      * @return the identifier with its marker bits, or {@code -1} when it is longer than four bytes
      */
-    private static long readId(SourceReader reader) {
+    private static long readId(SourceReader reader) throws IOException, InterruptedException {
         var first = reader.u8();
         var length = Integer.numberOfLeadingZeros(first) - 23;
         if (first == 0 || length > 4) {
@@ -1455,7 +1464,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the size, {@link EbmlCursor#UNKNOWN_SIZE} for an unknown size, or {@code -2} when the bytes are not a
      * valid size
      */
-    private long readSize() {
+    private long readSize() throws IOException, InterruptedException {
         return readSize(reader);
     }
 
@@ -1466,7 +1475,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the size, {@link EbmlCursor#UNKNOWN_SIZE} for the reserved all-ones value, or {@code -2} for an invalid
      * zero lead byte
      */
-    private static long readSize(SourceReader reader) {
+    private static long readSize(SourceReader reader) throws IOException, InterruptedException {
         var first = reader.u8();
         if (first == 0) {
             return -2;
@@ -1773,14 +1782,15 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * <p>On a virtual timeline the packets are those of its parts, in their order.
      *
+     * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
      * @throws MediaException.LimitExceeded if the parts of a virtual timeline read more than four times the size of
      * its segments, and more than {@link MediaLimits#maxBytes()}, since the demuxer was created or last sought, as an
      * edition of many short chapters can make them
-     * @throws MediaException.Io {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws MediaException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
         if (timeline == null) {
             return rawRead();
         }
@@ -1798,7 +1808,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the segment
      */
-    Packet rawRead() {
+    Packet rawRead() throws IOException, InterruptedException {
         try {
             if (filter != null) {
                 while (true) {
@@ -1831,7 +1841,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the frame, or {@code null} at the end of the segment
      */
-    private Packet nextPacket() {
+    private Packet nextPacket() throws IOException, InterruptedException {
         while (true) {
             if (queueIndex < queue.size()) {
                 var packet = queue.get(queueIndex++);
@@ -1876,9 +1886,11 @@ public final class MatroskaDemuxer implements Demuxer {
      * {@code micros}; the frames of the part's segment before the part are returned flagged
      * {@link PacketFlag#DISCARD}, as when the part is reached by reading, and a time before the timeline restarts
      * it, the packets then being those a read from the start returns.
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
         if (timeline == null) {
             rawSeek(micros);
             return;
@@ -1921,7 +1933,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @param micros the time in microseconds
      */
-    void rawSeek(long micros) {
+    void rawSeek(long micros) throws IOException, InterruptedException {
         rawSeek(micros, track -> 0);
     }
 
@@ -1935,7 +1947,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param micros the time in microseconds
      * @param leadMicros the lead of each track in microseconds, as {@link SeekFilter} takes it
      */
-    void rawSeek(long micros, java.util.function.ToLongFunction<Track> leadMicros) {
+    void rawSeek(long micros, java.util.function.ToLongFunction<Track> leadMicros) throws IOException,
+            InterruptedException {
         try {
             var target = SeekTimes.floor(micros, segmentBase);
             var position = firstCluster < 0 ? -1 : locateCluster(target);
@@ -1966,7 +1979,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param target the target in segment ticks
      * @return the absolute offset of the cluster
      */
-    private long locateCluster(long target) {
+    private long locateCluster(long target) throws IOException, InterruptedException {
         loadCues();
         if (cueTimes != null) {
             var low = 0;
@@ -2033,7 +2046,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param position the absolute offset
      * @return {@code true} when the four bytes there are the cluster identifier
      */
-    private boolean isClusterAt(long position) {
+    private boolean isClusterAt(long position) throws IOException, InterruptedException {
         if (position < 0 || (sourceSize >= 0 && position + 4 > sourceSize)) {
             return false;
         }
@@ -2061,7 +2074,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * Reads the {@code Cues} once, keeping the cue points of {@link #referenceTrack} (of every
      * track when it has none) in time order.
      */
-    private void loadCues() {
+    private void loadCues() throws IOException, InterruptedException {
         if (cuesLoaded) {
             return;
         }
@@ -2160,7 +2173,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the absolute offset of the cluster holding the last key frame of {@link #referenceTrack} at or before the
      * target, of the last cluster starting at or before it when there is no reference track, or of the first cluster
      */
-    private long scanClusters(long target) {
+    private long scanClusters(long target) throws IOException, InterruptedException {
         if (clusterIndex == null) {
             clusterIndex = new SeekIndex();
         }
@@ -2211,7 +2224,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param position the absolute offset where the scan resumes
      * @return the offset after the indexed cluster, or {@code -1} at the end of the segment
      */
-    private long scanCluster(long position) {
+    private long scanCluster(long position) throws IOException, InterruptedException {
         var cursor = scanner();
         var limit = sourceSize >= 0 ? Math.min(sourceSize, segmentEnd) : segmentEnd;
         for (var skipped = 0; skipped < MAX_SCANNED_ELEMENTS; skipped++) {
@@ -2291,7 +2304,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the timestamp relative to the cluster, or {@link Integer#MIN_VALUE} when the block is not a key frame of
      * the reference track
      */
-    private int keyFrameOffset(SourceReader cursor, long id, long body, long size) {
+    private int keyFrameOffset(SourceReader cursor, long id, long body, long size) throws IOException,
+            InterruptedException {
         if (id == EbmlIds.SIMPLE_BLOCK) {
             return blockKeyOffset(cursor, body, size, true);
         }
@@ -2332,7 +2346,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param simple whether the block is a {@code SimpleBlock}, whose flags mark key frames
      * @return the relative timestamp, or {@link Integer#MIN_VALUE}
      */
-    private int blockKeyOffset(SourceReader cursor, long start, long size, boolean simple) {
+    private int blockKeyOffset(SourceReader cursor, long start, long size, boolean simple) throws IOException,
+            InterruptedException {
         if (size < 4) {
             return Integer.MIN_VALUE;
         }
@@ -2387,7 +2402,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return {@code false} at the end of the segment
      */
-    private boolean step() {
+    private boolean step() throws IOException, InterruptedException {
         var position = reader.position();
         if (inCluster && clusterEnd >= 0 && position >= clusterEnd) {
             inCluster = false;
@@ -2651,7 +2666,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param dataStart the absolute offset of the block data
      * @param size the block size
      */
-    private void readSimpleBlock(long dataStart, long size) {
+    private void readSimpleBlock(long dataStart, long size) throws IOException, InterruptedException {
         LimitChecks.checkAllocation(limits, size);
         var first = size >= 4 ? reader.u8() : 0;
         var length = Integer.numberOfLeadingZeros(first) - 23;
@@ -2826,7 +2841,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param damaged the offset where the damaged element started
      * @return {@code true} when a cluster was found, {@code false} at the end of the input
      */
-    private boolean resync(long damaged) {
+    private boolean resync(long damaged) throws IOException, InterruptedException {
         inCluster = false;
         var found = scan(damaged + 1, false);
         if (found < 0) {
@@ -2844,7 +2859,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param anyTopLevel whether any top-level identifier matches, rather than only {@code Cluster}
      * @return the absolute offset of the identifier, or {@code -1} when the segment has none
      */
-    private long scan(long from, boolean anyTopLevel) {
+    private long scan(long from, boolean anyTopLevel) throws IOException, InterruptedException {
         var buffer = new byte[64 * 1024];
         var position = from;
         var limit = sourceSize >= 0 ? Math.min(sourceSize, segmentEnd) : segmentEnd;

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,7 @@ class TiffYuv440Test {
 
     @Test
     @DisplayName("a 4:4:0 picture codes as its 4:2:2 conversion")
-    void converted() {
+    void converted() throws IOException, InterruptedException {
         var width = 23;
         var height = 17;
         var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV440, false, ColorInfo.JPEG);
@@ -52,7 +53,7 @@ class TiffYuv440Test {
         assertArrayEquals(pixels(reference), pixels(direct));
     }
 
-    private static byte[] pixels(byte[] tiff) {
+    private static byte[] pixels(byte[] tiff) throws IOException, InterruptedException {
         var decoded = ImageOps.toRgba(TiffDecoder.decode(MediaSource.of(tiff)).picture());
         return Arrays.copyOf(((RgbaPicture) decoded).pixels(), decoded.width() * decoded.height() * 4);
     }

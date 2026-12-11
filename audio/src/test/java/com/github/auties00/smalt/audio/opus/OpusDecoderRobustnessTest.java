@@ -130,7 +130,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("conceals an empty packet for the previous packet's duration, as libopus does")
-    void emptyPacketRunsPlc() {
+    void emptyPacketRunsPlc() throws Exception {
         var packets = OpusVectors.readBit(OpusVectors.directory().resolve("testvector02.bit"));
         try (var decoder = new OpusDecoder(track(OpusHead.family0(1, 0, 48000).toBytes()))) {
             var lengths = new ArrayList<Integer>();

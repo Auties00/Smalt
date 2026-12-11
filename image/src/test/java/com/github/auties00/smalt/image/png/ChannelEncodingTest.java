@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +49,7 @@ class ChannelEncodingTest {
 
     @Test
     @DisplayName("PNG codes deep channel pictures at 16 bits and 8-bit ones at 8 bits")
-    void deepFormats() {
+    void deepFormats() throws IOException, InterruptedException {
         for (var picture : pictures()) {
             var deep = picture.bitDepth() > 8;
             Picture rgba = deep ? ImageOps.toRgba16(picture) : ImageOps.toRgba(picture);

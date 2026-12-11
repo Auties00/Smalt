@@ -142,7 +142,7 @@ class HrdTest {
     }
 
     static Stream encode(int width, int height, H264EncoderOptions options, List<YuvPicture> pictures,
-                         boolean captions) {
+                         boolean captions) throws Exception {
         var packets = new ArrayList<Packet>();
         byte[] avcC;
         var ticks = Math.round(options.timeBase().invert().toDouble() / options.frameRate().toDouble());
@@ -202,7 +202,7 @@ class HrdTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("the stream conforms to the decoder it signals")
-    void conforms(Case test) {
+    void conforms(Case test) throws Exception {
         var stream = encode(test.width(), test.height(), test.options(), clip(test.width(), test.height()),
                 test.captions());
         var report = stream.verify();
@@ -238,7 +238,7 @@ class HrdTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("ffmpeg parses the same HRD parameters and timing and decodes every picture without error")
-    void ffmpeg(Case test) {
+    void ffmpeg(Case test) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         var stream = encode(test.width(), test.height(), test.options(), clip(test.width(), test.height()),
                 test.captions());
@@ -265,7 +265,7 @@ class HrdTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     @DisplayName("Smalt's decoder decodes every picture")
-    void smaltDecodes(Case test) {
+    void smaltDecodes(Case test) throws Exception {
         var stream = encode(test.width(), test.height(), test.options(), clip(test.width(), test.height()),
                 test.captions());
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(test.options().timeBase())
@@ -320,7 +320,7 @@ class HrdTest {
 
     @Test
     @DisplayName("a constant bitrate stream keeps its conformance through a constant rate transport stream")
-    void transportStream() {
+    void transportStream() throws Exception {
         var options = cbr(400_000).packetFormat(H264PacketFormat.LENGTH_PREFIXED).build();
         var stream = encode(WIDTH, HEIGHT, options, clip(WIDTH, HEIGHT), false);
         var direct = stream.verify();
@@ -370,7 +370,7 @@ class HrdTest {
 
     @Test
     @DisplayName("a two-pass encode signals a variable bitrate decoder it conforms to")
-    void twoPass() {
+    void twoPass() throws Exception {
         var options = cbr(300_000).rateControl(H264RateControl.AVERAGE_BITRATE).timeBase(new Rational(1, FPS)).build();
         var pictures = clip(WIDTH, HEIGHT);
         var pass = new H264FirstPass(WIDTH, HEIGHT, options);
@@ -448,7 +448,7 @@ class HrdTest {
 
         @Test
         @DisplayName("rejects the encoder's stream when the filler data is removed")
-        void rejectsEncoderWithoutFiller() {
+        void rejectsEncoderWithoutFiller() throws Exception {
             var stream = encode(WIDTH, HEIGHT, cbr(300_000).build(), clip(WIDTH, HEIGHT), false);
             var nals = new ArrayList<>(stream.nals());
             var display = new ArrayList<>(stream.display());
@@ -515,7 +515,7 @@ class HrdTest {
 
         @Test
         @DisplayName("without the option the stream signals no decoder and carries no filler")
-        void off() {
+        void off() throws Exception {
             var stream = encode(WIDTH, HEIGHT, cbr(300_000).hrd(false).build(), clip(WIDTH, HEIGHT), false);
             assertTrue(stream.nals().stream().noneMatch(nal -> nal.type() == 12));
             var violation = assertThrows(HrdVerifier.Violation.class, stream::verify);

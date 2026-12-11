@@ -7,6 +7,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.video.VideoReader;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -49,14 +50,16 @@ class VideoSeekTest {
     @ParameterizedTest(name = "{0} in {1}")
     @MethodSource("cases")
     @DisplayName("returns after a seek the frame and the frames a linear read returns from the target on")
-    void seek(Codec codec, OutputContainer container) {
+    void seek(Codec codec, OutputContainer container) throws Exception {
         // H.264 and HEVC in file mode: length-prefixed packets with their configuration record, which MP4 needs
         var stream = Streams.video(codec, 96, 64, FRAMES, builder -> builder
                 .realtime(codec != Codec.H264 && codec != Codec.HEVC).keyframeInterval(6));
         var sink = MediaSink.memory();
         try (var muxer = Containers.openMuxer(container, sink)) {
             muxer.addTrack(stream.track());
-            stream.packets().forEach(muxer::writePacket);
+            for (var element : stream.packets()) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         var file = sink.toByteArray();

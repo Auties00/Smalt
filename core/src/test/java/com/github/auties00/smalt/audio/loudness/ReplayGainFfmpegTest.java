@@ -63,7 +63,7 @@ class ReplayGainFfmpegTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"wav", "mka"})
     @DisplayName("writes gains that match ffmpeg's loudness and that ffprobe reads back")
-    void album(String extension, @TempDir Path directory) throws IOException {
+    void album(String extension, @TempDir Path directory) throws Exception {
         Oracle.assume(Oracle.Tool.FFMPEG);
         Oracle.assume(Oracle.Tool.FFPROBE);
         var files = new java.util.ArrayList<Path>();

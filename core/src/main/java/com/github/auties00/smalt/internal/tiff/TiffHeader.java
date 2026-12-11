@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.tiff;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import java.io.IOException;
 
 /**
  * Holds the header of a TIFF structure: its byte order, whether it is a BigTIFF, and where its
@@ -36,9 +37,11 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
      * @param position the absolute position of the byte order mark
      * @return the header, or {@code null} when the bytes are not a TIFF header (a missing or
      * truncated byte order mark, version or offset)
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the header is a BigTIFF whose offsets are not 8 bytes
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static TiffHeader read(TiffInput input, long position) {
+    public static TiffHeader read(TiffInput input, long position) throws IOException, InterruptedException {
         var header = new byte[BIG_SIZE];
         var available = input.readAvailable(position, header, 0, BIG_SIZE);
         return available < SIZE ? null : parse(header, 0, available);

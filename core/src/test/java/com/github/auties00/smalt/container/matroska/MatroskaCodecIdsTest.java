@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,7 +47,7 @@ class MatroskaCodecIdsTest {
     private record Read(List<Track> tracks, Map<Integer, List<Packet>> packets) {
     }
 
-    private static Read read(byte[] file) {
+    private static Read read(byte[] file) throws IOException, InterruptedException {
         try (var demuxer = new MatroskaDemuxer(MediaSource.of(file))) {
             return new Read(demuxer.tracks(), EncryptedFixtures.packets(demuxer));
         }
@@ -69,7 +70,7 @@ class MatroskaCodecIdsTest {
             "smalt-mkvcodec-rv20-lpcj.mkv, RV20, rv20",
     })
     @DisplayName("identifies the codec of FFmpeg's and mkvmerge's files, with the packets ffmpeg reads, and remuxes it")
-    void hosted(String vector, Codec codec, String ffmpegName) {
+    void hosted(String vector, Codec codec, String ffmpegName) throws Exception {
         var original = bytes(vector);
         var read = read(original);
         var track = read.tracks().getFirst();
@@ -81,7 +82,9 @@ class MatroskaCodecIdsTest {
             assertEquals(16, ((AudioTrack) track).bitsPerSample(), "the BitDepth of a TTA track");
         }
         var packets = new ArrayList<Packet>();
-        read.packets().values().forEach(packets::addAll);
+        for (var element : read.packets().values()) {
+            packets.addAll(element);
+        }
         packets.sort(java.util.Comparator.comparingLong(packet -> read.tracks().stream()
                 .filter(candidate -> candidate.id() == packet.trackId()).findFirst().orElseThrow().timeBase()
                 .toMicros(packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts())));
@@ -97,7 +100,7 @@ class MatroskaCodecIdsTest {
 
     @Test
     @DisplayName("identifies mkvmerge's A_REAL/LPCJ as RealAudio 1.0, and its USF subtitles")
-    void mkvmerge() {
+    void mkvmerge() throws Exception {
         var real = read(bytes("smalt-mkvcodec-rv20-lpcj.mkv"));
         assertEquals(Codec.RA_144, real.tracks().get(1).codec());
         assertTrue(real.tracks().get(1).codecConfig().isPresent(), "the real_audio_v4_props_t of the CodecPrivate");
@@ -133,7 +136,7 @@ class MatroskaCodecIdsTest {
 
     @Test
     @DisplayName("identifies the other registry codecs as ffprobe names them")
-    void registry() {
+    void registry() throws IOException, InterruptedException {
         var ids = List.of("V_REAL/RV30", "V_REAL/RV40", "A_REAL/28_8", "A_REAL/COOK", "A_REAL/SIPR", "A_REAL/ATRC",
                 "A_REAL/RALF", "S_HDMV/TEXTST", "S_KATE", "S_IMAGE/BMP");
         var codecs = List.of(Codec.RV30, Codec.RV40, Codec.RA_288, Codec.COOK, Codec.SIPR, Codec.ATRAC3, Codec.RALF,

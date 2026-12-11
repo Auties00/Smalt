@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.image.RegionAsserts;
@@ -145,7 +146,7 @@ class JpegRegionTest {
         return files.entrySet().stream().flatMap(entry -> optionSets.stream().map(options -> DynamicTest.dynamicTest(
                 entry.getKey() + " " + options, () -> {
                     var data = entry.getValue();
-                    Function<ImageDecoderOptions, DecodedImage> decoder = o -> JpegDecoder.decode(MediaSource.of(data),
+                    Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> JpegDecoder.decode(MediaSource.of(data),
                             o);
                     DecodedImage whole;
                     try {
@@ -197,7 +198,7 @@ class JpegRegionTest {
     Stream<DynamicTest> dispatched() {
         return encoded().entrySet().stream().limit(3).map(entry -> DynamicTest.dynamicTest(entry.getKey(), () -> {
             var data = entry.getValue();
-            Function<ImageDecoderOptions, DecodedImage> decoder = o -> Images.decode(MediaSource.of(data), o);
+            Throwing.Function<ImageDecoderOptions, DecodedImage> decoder = o -> Images.decode(MediaSource.of(data), o);
             RegionAsserts.assertRegions(entry.getKey(), decoder, ImageDecoderOptions.defaults(),
                     RegionAsserts.regions(203, 147, 4, 7));
         }));
@@ -238,7 +239,7 @@ class JpegRegionTest {
 
     @Test
     @DisplayName("a region of an image larger than the limits decodes under limits that bound the region")
-    void regionBoundsTheLimits() {
+    void regionBoundsTheLimits() throws IOException, InterruptedException {
         var data = JpegEncoder.encode(picture(1000, 800, 3), JpegEncoderOptions.ofQuality(80));
         var options = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(300 * 300).build())
                 .build();

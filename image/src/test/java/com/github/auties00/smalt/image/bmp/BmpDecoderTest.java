@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.image.RasterTesting;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BmpDecoderTest {
     private static final ImageDecoderOptions OPTIONS = ImageDecoderOptions.defaults();
 
-    private static RgbaPicture decode(byte[] data) {
+    private static RgbaPicture decode(byte[] data) throws IOException, InterruptedException {
         return (RgbaPicture) BmpDecoder.decode(MediaSource.of(data), OPTIONS).picture();
     }
 
@@ -111,7 +112,7 @@ class BmpDecoderTest {
         @ParameterizedTest(name = "header {0}, {1} bits")
         @MethodSource("com.github.auties00.smalt.image.bmp.BmpDecoderTest#headersAndDepths")
         @DisplayName("decodes every header version and palette or 24-bit depth at odd sizes, both row orders")
-        void headers(int header, int depth) {
+        void headers(int header, int depth) throws IOException, InterruptedException {
             for (var size : new int[][]{{1, 1}, {7, 3}, {33, 17}}) {
                 for (var topDown : new boolean[]{false, true}) {
                     if (topDown && header == 12) {
@@ -157,7 +158,7 @@ class BmpDecoderTest {
         @ParameterizedTest(name = "{0} bits, compression {1}, masks {2}")
         @MethodSource("bitFields")
         @DisplayName("decodes 16- and 32-bit bit-field layouts with browser channel scaling")
-        void masks(int depth, int compression, int[] masks, boolean alpha) {
+        void masks(int depth, int compression, int[] masks, boolean alpha) throws IOException, InterruptedException {
             for (var header : new int[]{40, 56, 124}) {
                 if (compression == 6 && header != 40) {
                     continue;
@@ -178,7 +179,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("uses 32-bit BI_RGB alpha only when some pixel has non-zero alpha")
-        void alphaRule() {
+        void alphaRule() throws IOException, InterruptedException {
             var zero = new int[]{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC};
             var picture = decode(BmpFiles.of(2, 2, 32).pixels(BmpFiles.rows(2, 2, 32, zero, false)).bytes());
             assertFalse(picture.hasAlpha());
@@ -194,7 +195,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("tolerates short palettes, out-of-range indices, a zero offset and a palette overlapping the data")
-        void paletteTolerance() {
+        void paletteTolerance() throws IOException, InterruptedException {
             var colors = palette(3, 5);
             var indices = new int[]{0, 1, 2, 3, 200, 1};
             var data = BmpFiles.of(3, 2, 8).palette(colors, 3).pixels(BmpFiles.rows(3, 2, 8, indices, false)).bytes();
@@ -210,7 +211,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("renders truncated pixel data partially and rejects missing data")
-        void truncation() {
+        void truncation() throws IOException, InterruptedException {
             var values = values(8, 8, 1 << 24, 3);
             var full = BmpFiles.of(8, 8, 24).pixels(BmpFiles.rows(8, 8, 24, values, false)).bytes();
             var cut = Arrays.copyOf(full, full.length - 24 * 3 - 5);
@@ -231,7 +232,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("reads the ICC profile of a V5 header")
-        void profile() {
+        void profile() throws IOException, InterruptedException {
             var profile = new byte[500];
             new Random(1).nextBytes(profile);
             var data = BmpFiles.of(2, 2, 24).header(124).pixels(new byte[16]).profile(profile).bytes();
@@ -253,7 +254,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("decodes RLE8 encoded runs, absolute runs, deltas, end of line and end of bitmap")
-        void rle8() {
+        void rle8() throws IOException, InterruptedException {
             var stream = new byte[]{
                     3, 1, 0, 3, 2, 3, 4, 0, 1, 5, 0, 0,
                     0, 2, 2, 1, 2, 6,
@@ -277,7 +278,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("decodes RLE4 nibble runs and odd absolute runs")
-        void rle4() {
+        void rle4() throws IOException, InterruptedException {
             var stream = new byte[]{5, 0x12, 0, 3, 0x34, 0x50, 0, 0, 2, (byte) 0xF0, 0, 1};
             var data = BmpFiles.of(8, 2, 4).compression(2).palette(COLORS, 16).pixels(stream).bytes();
             var picture = decode(data);
@@ -292,7 +293,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("marks a fully covered RLE image opaque and stops at truncated data")
-        void coverage() {
+        void coverage() throws IOException, InterruptedException {
             var full = BmpFiles.of(2, 1, 8).compression(1).palette(COLORS, 16).pixels(new byte[]{2, 3, 0, 1}).bytes();
             assertFalse(decode(full).hasAlpha());
             var truncated = BmpFiles.of(4, 1, 8).compression(1).palette(COLORS, 16).pixels(new byte[]{0, 4, 1, 2}).bytes();
@@ -352,7 +353,7 @@ class BmpDecoderTest {
 
         @Test
         @DisplayName("checks the size against the limits before allocating")
-        void limits() {
+        void limits() throws IOException, InterruptedException {
             var huge = BmpFiles.of(100_000, 100_000, 24).pixels(new byte[16]).bytes();
             assertThrows(MediaException.LimitExceeded.class, () -> decode(huge));
             var small = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(8).maxPixels(64)
@@ -370,7 +371,7 @@ class BmpDecoderTest {
         @ValueSource(strings = {"bgr24", "bgra", "pal8", "rgb8", "bgr8", "rgb4_byte", "bgr4_byte", "gray", "monob",
                 "rgb555le", "rgb565le", "rgb444le"})
         @DisplayName("decodes every pixel format ffmpeg writes, at an odd size")
-        void formats(String format) {
+        void formats(String format) throws IOException, InterruptedException {
             var file = Fixtures.ffmpeg("bmp", List.of("-f", "lavfi", "-i", "testsrc2=size=100x60:rate=1"),
                     List.of("-frames:v", "1", "-vf", "format=rgba,crop=97:59:1:1,format=" + format));
             var data = Fixtures.read(file);
@@ -420,7 +421,7 @@ class BmpDecoderTest {
 
     @Test
     @DisplayName("Images.openAnimation presents a BMP as one seekable frame shown for zero microseconds")
-    void stillAnimationSeeks() {
+    void stillAnimationSeeks() throws IOException, InterruptedException {
         var data = Fixtures.read(Fixtures.testImage("bmp", 16, 8, List.of("-pix_fmt", "bgr24")));
         try (var reader = com.github.auties00.smalt.image.Images.openAnimation(MediaSource.of(data))) {
             assertTrue(reader.isSeekable());

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
@@ -133,7 +134,7 @@ class H264SvcStreamsTest {
      * The frames a decode produced: the running MD5 of their samples, their count and the layer each
      * names.
      */
-    static final class Output implements Consumer<VideoFrame> {
+    static final class Output implements Throwing.Consumer<VideoFrame> {
         private final MessageDigest digest = newDigest();
 
         final List<Optional<VideoLayer>> layers = new ArrayList<>();
@@ -174,7 +175,7 @@ class H264SvcStreamsTest {
     }
 
     /** Decodes a stream NAL unit by NAL unit. */
-    static Output decode(byte[] stream, H264DecoderOptions options) {
+    static Output decode(byte[] stream, H264DecoderOptions options) throws Exception {
         var output = new Output();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
             for (var nal : H264TestStreams.splitAnnexB(stream)) {
@@ -237,7 +238,7 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("layers")
     @DisplayName("decodes every layer bit-exactly as the JSVM decoder decodes its sub-bitstream")
-    void layer(Vector stream, Layer layer) {
+    void layer(Vector stream, Layer layer) throws Exception {
         var output = decode(stream.bytes(), target(layer));
         assertLayer(stream, layer, output);
         for (var i = 0; i < output.layers.size(); i++) {
@@ -254,7 +255,7 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes the highest layer of every access unit")
-    void highestLayer(Vector stream) {
+    void highestLayer(Vector stream) throws Exception {
         var output = decode(stream.bytes(), H264DecoderOptions.builder().highestLayer().build());
         assertLayer(stream, stream.top(), output);
     }
@@ -262,7 +263,7 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes the base layer alone by default")
-    void baseLayerByDefault(Vector stream) {
+    void baseLayerByDefault(Vector stream) throws Exception {
         var output = decode(stream.bytes(), H264DecoderOptions.defaults());
         assertLayer(stream, stream.base(), output);
     }
@@ -270,14 +271,14 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes the highest layer below a target the stream does not code")
-    void targetAboveLayers(Vector stream) {
+    void targetAboveLayers(Vector stream) throws Exception {
         var output = decode(stream.bytes(), H264DecoderOptions.builder().targetLayer(7, 15).build());
         assertLayer(stream, stream.top(), output);
     }
 
     @Test
     @DisplayName("decodes the highest layer below a target between two layers")
-    void targetBetweenLayers() {
+    void targetBetweenLayers() throws Exception {
         var stream = vector("svc-spatial");
         var output = decode(stream.bytes(), H264DecoderOptions.builder().targetLayer(1, 3).build());
         var expected = stream.layers.stream().filter(layer -> layer.dqId == 16).findFirst().orElseThrow();
@@ -287,7 +288,7 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes bit-exactly with four frame threads")
-    void threaded(Vector stream) {
+    void threaded(Vector stream) throws Exception {
         var output = decode(stream.bytes(), H264DecoderOptions.builder().highestLayer().threads(4).build());
         assertLayer(stream, stream.top(), output);
     }
@@ -295,7 +296,7 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes bit-exactly in low-delay mode, one access unit per packet")
-    void lowDelay(Vector stream) {
+    void lowDelay(Vector stream) throws Exception {
         var output = new Output();
         var options = H264DecoderOptions.builder().realtime(true).highestLayer().build();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
@@ -310,7 +311,7 @@ class H264SvcStreamsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("all")
     @DisplayName("decodes the same frames whether the stream arrives whole or NAL unit by NAL unit")
-    void wholeStream(Vector stream) {
+    void wholeStream(Vector stream) throws Exception {
         var output = new Output();
         try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().highestLayer()
                 .build())) {
@@ -326,7 +327,7 @@ class H264SvcStreamsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SvcStreamsTest#all")
         @DisplayName("decodes the base layer intact when every enhancement slice is lost")
-        void lostEnhancement(Vector stream) {
+        void lostEnhancement(Vector stream) throws Exception {
             var nals = new ArrayList<byte[]>();
             for (var nal : H264TestStreams.nalUnits(stream.bytes())) {
                 if ((nal[0] & 0x1F) != 20) {
@@ -340,7 +341,7 @@ class H264SvcStreamsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SvcStreamsTest#all")
         @DisplayName("keeps one frame per access unit when the enhancement of one access unit is lost")
-        void lostAccessUnitEnhancement(Vector stream) {
+        void lostAccessUnitEnhancement(Vector stream) throws Exception {
             var units = accessUnits(H264TestStreams.nalUnits(stream.bytes()));
             var pictures = 0;
             var nals = new ArrayList<byte[]>();
@@ -378,7 +379,7 @@ class H264SvcStreamsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SvcStreamsTest#all")
         @DisplayName("flags every frame that differs from the intact decoding after a lost access unit")
-        void lossesAreFlagged(Vector stream) {
+        void lossesAreFlagged(Vector stream) throws Exception {
             var units = accessUnits(H264TestStreams.nalUnits(stream.bytes()));
             var intact = decodeFlagged(units, -1);
             assertTrue(intact.damaged.isEmpty(), "an intact stream decodes without damage: " + intact.damaged);
@@ -409,7 +410,7 @@ class H264SvcStreamsTest {
          * Decodes the access units of a stream at the highest layer, one per packet with its index as timestamp,
          * losing the slices of one of them and reporting the loss.
          */
-        private static Flagged decodeFlagged(List<List<byte[]>> units, int lost) {
+        private static Flagged decodeFlagged(List<List<byte[]>> units, int lost) throws Exception {
             var frames = new java.util.HashMap<Long, String>();
             var damaged = new java.util.HashSet<Long>();
             var keyframeNeeded = false;
@@ -459,7 +460,7 @@ class H264SvcStreamsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SvcStreamsTest#all")
         @DisplayName("survives every truncation of a scalable stream")
-        void truncation(Vector stream) {
+        void truncation(Vector stream) throws Exception {
             var data = stream.bytes();
             var options = H264DecoderOptions.builder().highestLayer().build();
             for (var length = 0; length < data.length; length += 13) {
@@ -479,7 +480,7 @@ class H264SvcStreamsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SvcStreamsTest#all")
         @DisplayName("reports corrupt scalable slices as media failures and keeps decoding")
-        void corruption(Vector stream) {
+        void corruption(Vector stream) throws Exception {
             var data = stream.bytes();
             var random = new SplittableRandom(stream.name.hashCode());
             var options = H264DecoderOptions.builder().highestLayer().build();
@@ -522,7 +523,7 @@ class H264SvcStreamsTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.h264.H264SvcStreamsTest#all")
         @DisplayName("keeps a subset of the frames of the full decode, in order")
-        void subset(Vector stream) {
+        void subset(Vector stream) throws Exception {
             var full = decode(stream.bytes(), H264DecoderOptions.builder().highestLayer().build());
             for (var temporalId = 0; temporalId < stream.top().temporalId; temporalId++) {
                 var thinned = decode(stream.bytes(), H264DecoderOptions.builder().highestLayer()

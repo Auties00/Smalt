@@ -8,6 +8,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -178,7 +179,7 @@ class Mp4SampleDescriptionTest {
     }
 
     /** Writes packets through an Mp4Muxer and returns the file. */
-    static byte[] mux(ContainerProbe.Demuxed demuxed, boolean fastStart) {
+    static byte[] mux(ContainerProbe.Demuxed demuxed, boolean fastStart) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new Mp4Muxer(sink, Mp4MuxerOptions.builder().fastStart(fastStart).build())) {
             muxer.addTrack(demuxed.tracks().getFirst());
@@ -192,7 +193,7 @@ class Mp4SampleDescriptionTest {
 
     @Test
     @DisplayName("writes a sample description per configuration and reads them back")
-    void muxerRoundTrip() {
+    void muxerRoundTrip() throws IOException, InterruptedException {
         var demuxed = Mp4EdgeCaseTest.demux(twoDescriptions(null, avc1(31)));
         for (var fastStart : new boolean[]{true, false}) {
             var output = mux(demuxed, fastStart);
@@ -210,7 +211,7 @@ class Mp4SampleDescriptionTest {
 
     @Test
     @DisplayName("gives a new Opus description the channel count of its own configuration")
-    void opusChannels() {
+    void opusChannels() throws IOException, InterruptedException {
         var mono = com.github.auties00.smalt.internal.codec.AudioConfigs.opusHead(1, 312, 48000, false);
         var stereo = com.github.auties00.smalt.internal.codec.AudioConfigs.opusHead(2, 312, 48000, false);
         var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(Codec.OPUS)
@@ -259,7 +260,7 @@ class Mp4SampleDescriptionTest {
 
     @Test
     @DisplayName("rejects a configuration change on a codec whose sample description has none")
-    void muxerRejects() {
+    void muxerRejects() throws IOException {
         var mp3 = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(Codec.MP3)
                 .timeBase(Rational.timeBaseOf(44100)).sampleRate(44100).build();
         try (var muxer = new Mp4Muxer(MediaSink.memory())) {
@@ -273,7 +274,7 @@ class Mp4SampleDescriptionTest {
 
     @Test
     @DisplayName("remuxes descriptions and a multi-segment edit list as they are")
-    void remux() {
+    void remux() throws IOException, InterruptedException {
         var edits = Mp4EditListTest.elst(400, 500, 1, 200, -1, 1, 300, 350, 0, 250, 1050, 1);
         var input = twoDescriptions(edits, avc1(31));
         var expected = Mp4EdgeCaseTest.demux(input);
@@ -293,7 +294,7 @@ class Mp4SampleDescriptionTest {
         assertEquals(12, sampleCount(output));
     }
 
-    static long sampleCount(byte[] file) {
+    static long sampleCount(byte[] file) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source)) {
             return demuxer.sampleCount(demuxer.tracks().getFirst().id());
         }

@@ -55,7 +55,7 @@ class VorbisDecoderTest {
     }
 
     /** Decodes every packet, returning the samples per packet (-1 when nothing was emitted). */
-    private static List<float[][]> decodeAll(VorbisDecoder decoder, List<byte[]> packets) {
+    private static List<float[][]> decodeAll(VorbisDecoder decoder, List<byte[]> packets) throws Exception {
         var result = new ArrayList<float[][]>();
         for (var data : packets) {
             var holder = new float[1][][];
@@ -106,7 +106,7 @@ class VorbisDecoderTest {
     class Sequencing {
         @Test
         @DisplayName("primes on the first packet and then returns previous/4 + current/4 samples")
-        void sampleCounts() {
+        void sampleCounts() throws Exception {
             var stream = VorbisStreamBuilder.minimal(2);
             var decoder = new VorbisDecoder(stream.track());
             var random = new Random(3);
@@ -125,7 +125,7 @@ class VorbisDecoderTest {
 
         @Test
         @DisplayName("ignores empty and header-type packets without disturbing the lapping")
-        void ignored() {
+        void ignored() throws Exception {
             var stream = VorbisStreamBuilder.minimal(2);
             var random = new Random(5);
             var packets = new ArrayList<byte[]>();
@@ -146,7 +146,7 @@ class VorbisDecoderTest {
 
         @Test
         @DisplayName("rejects a packet with an undeclared mode and stays usable, as if it were absent")
-        void recovery() {
+        void recovery() throws Exception {
             var stream = VorbisStreamBuilder.minimal(1);
             stream.modes.add(new VorbisStreamBuilder.ModeSpec(false, 0));
             var random = new Random(9);
@@ -183,7 +183,7 @@ class VorbisDecoderTest {
 
         @Test
         @DisplayName("flush emits nothing and makes the next packet prime again")
-        void flush() {
+        void flush() throws Exception {
             var stream = VorbisStreamBuilder.minimal(2);
             var random = new Random(11);
             var packets = new ArrayList<byte[]>();
@@ -200,7 +200,7 @@ class VorbisDecoderTest {
 
         @Test
         @DisplayName("decodes packets truncated at every byte without failing")
-        void truncatedPayload() {
+        void truncatedPayload() throws Exception {
             var stream = VorbisStreamBuilder.minimal(2);
             var random = new Random(13);
             var full = audioPacket(random, 1, 1, true, 3, 200);
@@ -230,7 +230,7 @@ class VorbisDecoderTest {
 
     @Test
     @DisplayName("accepts the configuration exactly as WebM stores it in CodecPrivate")
-    void webmCodecPrivate() throws IOException {
+    void webmCodecPrivate() throws Exception {
         var ogg = Fixtures.ffmpeg("ogg", VorbisDifferentialTest.music(2, 44100, 1), List.of("-c:a", "libvorbis", "-q:a", "3"));
         var webm = Files.readAllBytes(Fixtures.ffmpeg("webm", List.of("-i", ogg.toString()), List.of("-c:a", "copy")));
         var link = OggVorbis.read(Files.readAllBytes(ogg)).getFirst();
@@ -281,7 +281,7 @@ class VorbisDecoderTest {
         @ParameterizedTest(name = "{0} channels")
         @ValueSource(ints = {3, 4, 5, 6, 7, 8})
         @DisplayName("maps the Vorbis channel order to WAVE order so each plane carries its own tone")
-        void tones(int channels) throws IOException {
+        void tones(int channels) throws Exception {
             var expressions = new ArrayList<String>();
             for (var c = 0; c < channels; c++) {
                 expressions.add("0.5*sin(2*PI*" + (400 + 300 * c) + "*t)");

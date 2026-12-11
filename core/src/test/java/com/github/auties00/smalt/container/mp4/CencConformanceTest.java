@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.track.Packet;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CencConformanceTest {
     private static final DecryptionKeys KEYS = DecryptionKeys.of(KEY_ID, KEY);
 
-    private static Map<Integer, List<Packet>> demux(Path file, DecryptionKeys keys) {
+    private static Map<Integer, List<Packet>> demux(Path file, DecryptionKeys keys) throws IOException,
+            InterruptedException {
         try (var source = MediaSource.of(file);
              var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().decryptionKeys(keys).build())) {
             return EncryptedFixtures.packets(demuxer);
@@ -74,7 +76,7 @@ class CencConformanceTest {
                 "bear-320x240-v_frag-vp9-cenc.mp4, bear-320x240-v_frag-vp9.mp4",
         })
         @DisplayName("decrypts to the packets of the clear file")
-        void decrypts(String encrypted, String clear) {
+        void decrypts(String encrypted, String clear) throws IOException, InterruptedException {
             var expected = only(demux(Conformance.vector("chromium-" + clear), DecryptionKeys.none()));
             var actual = only(demux(Conformance.vector("chromium-" + encrypted), KEYS));
             EncryptedFixtures.assertSameData(encrypted, expected, actual);
@@ -86,7 +88,7 @@ class CencConformanceTest {
                 "bear-640x360-a_frag-cenc-key_rotation.mp4, bear-640x360-a_frag.mp4",
         })
         @DisplayName("takes the key ID of each fragment from its seig sample group")
-        void keyRotation(String encrypted, String clear) {
+        void keyRotation(String encrypted, String clear) throws IOException, InterruptedException {
             var expected = only(demux(Conformance.vector("chromium-" + clear), DecryptionKeys.none()));
             var file = Conformance.vector("chromium-" + encrypted);
             EncryptedFixtures.assertSameData(encrypted, expected, only(demux(file, EncryptedFixtures.rotatedKeys())));
@@ -104,7 +106,7 @@ class CencConformanceTest {
                 "bear-640x360-v_frag-cens.mp4", "bear-640x360-v_frag-cbcs.mp4", "bear-640x360-a_frag-cbcs.mp4",
                 "bear-flac-cenc.mp4", "bear-opus-cenc.mp4", "bear-av1-cenc.mp4"})
         @DisplayName("decrypts as ffmpeg does")
-        void ffmpeg(String encrypted) {
+        void ffmpeg(String encrypted) throws IOException, InterruptedException {
             var file = Conformance.vector("chromium-" + encrypted);
             var reference = EncryptedFixtures.ffmpegPacketHashes(file, KEY, List.of());
             var actual = only(demux(file, KEYS));
@@ -113,7 +115,7 @@ class CencConformanceTest {
 
         @Test
         @DisplayName("rejects a protected file without keys, and a key it does not know")
-        void keys() {
+        void keys() throws IOException, InterruptedException {
             var file = Conformance.vector("chromium-bear-640x360-v_frag-cenc.mp4");
             assertThrows(MediaException.MissingKey.class, () -> demux(file, DecryptionKeys.none()));
             var other = DecryptionKeys.of(new byte[16], KEY);
@@ -125,7 +127,7 @@ class CencConformanceTest {
 
         @Test
         @DisplayName("decrypts with a wrong key to other bytes, never to the clear packets")
-        void wrongKey() {
+        void wrongKey() throws IOException, InterruptedException {
             var file = Conformance.vector("chromium-bear-640x360-v_frag-cenc.mp4");
             var expected = only(demux(Conformance.vector("chromium-bear-640x360-v_frag.mp4"), DecryptionKeys.none()));
             var wrong = KEY.clone();
@@ -176,7 +178,7 @@ class CencConformanceTest {
                 "moov at the end, -movflags +use_metadata_tags",
         })
         @DisplayName("decrypts the cenc samples ffmpeg encrypts, with senc, saiz and saio in the sample table")
-        void decrypts(String name, String movflags) {
+        void decrypts(String name, String movflags) throws IOException, InterruptedException {
             var clear = Fixtures.testVideo("mp4", 192, 108, 2, List.of("-c:v", "libx264", "-g", "15", "-c:a", "aac"));
             var options = new ArrayList<>(List.of("-c", "copy", "-encryption_scheme", "cenc-aes-ctr",
                     "-encryption_key", HexFormat.of().formatHex(KEY), "-encryption_kid", HexFormat.of().formatHex(KEY_ID)));
@@ -221,7 +223,7 @@ class CencConformanceTest {
         @ValueSource(strings = {"fate-mov-mov-3elist-encrypted.mov", "fate-mov-mov-frag-encrypted.mp4",
                 "fate-mov-mov-tenc-only-encrypted.mp4"})
         @DisplayName("decrypt an edited, a fragmented and a tenc-only file as ffmpeg does")
-        void decrypts(String name) {
+        void decrypts(String name) throws IOException, InterruptedException {
             var file = Conformance.vector(name);
             var reference = EncryptedFixtures.ffmpegPacketHashes(file, FATE_KEY, List.of());
             Map<Integer, List<Packet>> packets;

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HeifFileTest {
     private static final byte[] AV1C = {(byte) 0x81, 0x00, 0x0C, 0x00};
 
-    private static HeifFile parse(byte[] data) {
+    private static HeifFile parse(byte[] data) throws IOException, InterruptedException {
         return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT);
     }
 
@@ -64,7 +65,7 @@ class HeifFileTest {
     class Items {
         @Test
         @DisplayName("reads brands, items, properties, references and metadata")
-        void structure() {
+        void structure() throws IOException, InterruptedException {
             var data = simple();
             var file = parse(data);
             assertEquals("avif", file.majorBrand());
@@ -94,7 +95,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("reads idat items, multi-extent items and items built from other items")
-        void constructionMethods() {
+        void constructionMethods() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var source = builder.idatItem("av01", "0123456789".getBytes(StandardCharsets.US_ASCII));
             var split = builder.item("av01", "abcdef".getBytes(StandardCharsets.US_ASCII));
@@ -112,7 +113,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("reads 32-bit identifiers and 15-bit property indexes")
-        void wideFields() {
+        void wideFields() throws IOException, InterruptedException {
             var builder = new HeifBuilder().ilocVersion(2).wideIndex();
             var image = builder.item("av01", new byte[]{9}, essential(HeifBuilder.av1C(AV1C)), plain(HeifBuilder.ispe(1, 1)));
             builder.primary(image);
@@ -123,7 +124,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("rejects an item constructed from itself")
-        void cyclicConstruction() {
+        void cyclicConstruction() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var a = builder.item("av01", new byte[0]);
             var b = builder.item("av01", new byte[0]);
@@ -139,7 +140,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("rejects extents outside the file or the idat box, and items above the byte limit")
-        void extentsOutside() {
+        void extentsOutside() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var outside = builder.item("av01", new byte[4]);
             builder.extents(outside, 0, new HeifBuilder.Extent(1 << 20, 4, 1));
@@ -157,7 +158,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("reports the first unsupported essential property and ignores non-essential ones")
-        void unsupportedEssential() {
+        void unsupportedEssential() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var image = builder.item("av01", new byte[1], essential(HeifBuilder.av1C(AV1C)),
                     plain(box("fred", new byte[3])), essential(box("wxyz", new byte[2])));
@@ -243,7 +244,8 @@ class HeifFileTest {
                 }
 
                 @Override
-                public int read(long position, byte[] buffer, int offset, int length) {
+                public int read(long position, byte[] buffer, int offset, int length) throws IOException,
+                        InterruptedException {
                     return known.read(position, buffer, offset, length);
                 }
 
@@ -263,7 +265,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("rejects a moov box that runs past the end of the file without reserving its declared size")
-        void moovPastEnd() throws ReflectiveOperationException {
+        void moovPastEnd() throws IOException, ReflectiveOperationException, InterruptedException {
             var out = new ByteArrayOutputStream();
             out.writeBytes(box("ftyp", "avis\0\0\0\0avis".getBytes(StandardCharsets.ISO_8859_1)));
             var moov = box("moov", new byte[32]);
@@ -474,7 +476,7 @@ class HeifFileTest {
             return out.toByteArray();
         }
 
-        private static HeifMovie movie(byte[]... tracks) {
+        private static HeifMovie movie(byte[]... tracks) throws IOException, InterruptedException {
             var data = new HeifBuilder().brands("avis", "avis", "msf1")
                     .topLevel(box("moov", concat(tracks))).build();
             var source = MediaSource.of(data);
@@ -484,7 +486,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("reads track identifiers, handlers, references and sample counts")
-        void tracks() {
+        void tracks() throws IOException, InterruptedException {
             var movie = movie(trak(1, "pict", 100, null), trak(2, "auxv", 100, null, 1));
             assertEquals(2, movie.tracks().size());
             var color = movie.tracks().getFirst();
@@ -506,14 +508,15 @@ class HeifFileTest {
                 "partial repetition, 1, 100, 250, 3",
                 "indefinite, 1, 100, 4294967295, 0",
         })
-        void loops(String name, int flags, long segment, long duration, int plays) {
+        void loops(String name, int flags, long segment, long duration, int plays) throws IOException,
+                InterruptedException {
             var edits = flags < 0 ? null : elst(flags, segment);
             assertEquals(plays, movie(trak(1, "pict", duration, edits)).tracks().getFirst().loopCount(), name);
         }
 
         @Test
         @DisplayName("rejects sample counts above the frame limit")
-        void frameLimit() {
+        void frameLimit() throws IOException, InterruptedException {
             var data = new HeifBuilder().brands("avis", "avis").topLevel(box("moov", trak(1, "pict", 1, null))).build();
             var source = MediaSource.of(data);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -540,7 +543,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("lists the groups and the alternatives preferred to an item")
-        void alternatives() {
+        void alternatives() throws IOException, InterruptedException {
             var file = parse(grouped(HeifBuilder.entityGroup("ster", 7, 1, 3),
                     HeifBuilder.entityGroup("altr", 8, 2, 3, 1)));
             assertEquals(2, file.entityGroups().size());
@@ -555,7 +558,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("counts an entity two alternatives groups list in the first of them only")
-        void overlappingAlternatives() {
+        void overlappingAlternatives() throws IOException, InterruptedException {
             var overlapping = lenient(grouped(HeifBuilder.entityGroup("altr", 8, 3, 2),
                     HeifBuilder.entityGroup("altr", 9, 2, 1)));
             assertEquals(List.of(), overlapping.preferredAlternatives(1));
@@ -567,7 +570,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("skips the group-specific fields after the entity identifiers")
-        void groupFields() {
+        void groupFields() throws IOException, InterruptedException {
             var group = HeifBuilder.entityGroup("altr", 1, 2, 1);
             var extended = Arrays.copyOf(group, group.length + 4);
             extended[3] += 4;
@@ -592,7 +595,7 @@ class HeifFileTest {
             assertThrows(MediaException.Malformed.class, () -> parse(builder.build()));
         }
 
-        private static HeifFile lenient(byte[] data) {
+        private static HeifFile lenient(byte[] data) throws IOException, InterruptedException {
             return HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT, false);
         }
 
@@ -602,7 +605,7 @@ class HeifFileTest {
 
         @Test
         @DisplayName("a lenient parse keeps the groups before a truncated one and accepts repeated identifiers")
-        void lenient() {
+        void lenient() throws IOException, InterruptedException {
             var altr = HeifBuilder.entityGroup("altr", 1, 2, 1);
             var truncated = HeifBuilder.entityGroup("ster", 9, 3, 1);
             truncated = Arrays.copyOf(truncated, truncated.length - 4);

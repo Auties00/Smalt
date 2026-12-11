@@ -45,6 +45,7 @@ import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.RawVideoFormat;
 
+import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -836,9 +837,11 @@ public final class MatroskaMuxer implements Muxer {
      * size than the track's, or an ALAC configuration holds no {@code ALACSpecificConfig} or
      * describes another frame length, sample size, channel count or sampling rate than the track's
      * @throws IllegalStateException if the muxer is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
-    public void updateCodecConfig(int trackId, byte[] config) {
+    public void updateCodecConfig(int trackId, byte[] config) throws IOException, InterruptedException {
         Objects.requireNonNull(config, "config");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -931,12 +934,15 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @throws IllegalArgumentException if the track was not declared, a timestamp cannot be represented in
      * microseconds, or a new H.264, HEVC or VVC configuration cannot be parsed
+     * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the packet changes the codec configuration of a track
      * that is not H.264, HEVC, VVC, VP8, VP9 or AV1
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void writePacket(Packet packet)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                   InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1038,8 +1044,10 @@ public final class MatroskaMuxer implements Muxer {
      * cluster the header is written, so that every byte before the next block is on the sink.
      *
      * @throws IllegalStateException if the muxer is finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public void startCluster() {
+    public void startCluster() throws IOException, InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
         }
@@ -1056,10 +1064,13 @@ public final class MatroskaMuxer implements Muxer {
      * <p>A muxer without packets writes the header and the track list.
      *
      * @throws IllegalStateException if the muxer is already finished
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -1128,7 +1139,7 @@ public final class MatroskaMuxer implements Muxer {
      * Writes the {@code Tracks} element at the end of the output, with every track, and turns the one the header
      * holds into a {@code Void} element of the same size.
      */
-    private void relocateTracks() {
+    private void relocateTracks() throws IOException, InterruptedException {
         var first = segmentStart + tracksPosition;
         tracksPosition = output.position() - segmentStart;
         buildTracks().writeTo(output);
@@ -1187,7 +1198,7 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) {
+    private void drain(boolean all) throws IOException, InterruptedException {
         while (true) {
             TrackState oldest = null;
             var waiting = false;
@@ -1231,7 +1242,7 @@ public final class MatroskaMuxer implements Muxer {
     /**
      * Writes the EBML header and the segment up to the first cluster.
      */
-    private void writeHeader() {
+    private void writeHeader() throws IOException, InterruptedException {
         started = true;
         var minimum = Long.MAX_VALUE;
         for (var state : tracks) {
@@ -1418,7 +1429,7 @@ public final class MatroskaMuxer implements Muxer {
      * @param state the packet's track
      * @param packet the packet to write, on the track's time base
      */
-    private void writeBlock(TrackState state, Packet packet) {
+    private void writeBlock(TrackState state, Packet packet) throws IOException, InterruptedException {
         var raw = state.rawTicks(packet);
         var previousTicks = state.lastTicks;
         var ticks = raw == Long.MIN_VALUE ? state.lastTicks : Math.max(0, saturatingAdd(raw, shiftTicks));
@@ -1539,7 +1550,7 @@ public final class MatroskaMuxer implements Muxer {
      * @param packet the subtitle or data packet to write
      * @param ticks the block timestamp in segment ticks
      */
-    private void writeTextBlock(TrackState state, Packet packet, long ticks) {
+    private void writeTextBlock(TrackState state, Packet packet, long ticks) throws IOException, InterruptedException {
         var relative = ticks - clusterTicks;
         var data = state.track.codec() == Codec.WEBVTT ? WebVttSamples.webmBlock(packet) : packet.data();
         if (state.encoder != null) {
@@ -1595,7 +1606,7 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param ticks the cluster timestamp in segment ticks
      */
-    private void openCluster(long ticks) {
+    private void openCluster(long ticks) throws IOException, InterruptedException {
         closeCluster();
         clusterOpen = true;
         clusterTicks = ticks;
@@ -1623,7 +1634,7 @@ public final class MatroskaMuxer implements Muxer {
     /**
      * Writes the open cluster with its size, when the output is not live.
      */
-    private void closeCluster() {
+    private void closeCluster() throws IOException, InterruptedException {
         if (!clusterOpen) {
             return;
         }

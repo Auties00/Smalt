@@ -96,7 +96,7 @@ class TiffChannelsTest {
         };
     }
 
-    static DecodedImage decode(byte[] file, ImageDecoderOptions options) {
+    static DecodedImage decode(byte[] file, ImageDecoderOptions options) throws IOException, InterruptedException {
         return TiffDecoder.decode(MediaSource.of(file), options);
     }
 
@@ -148,7 +148,7 @@ class TiffChannelsTest {
         @ParameterizedTest(name = "{1}")
         @MethodSource("com.github.auties00.smalt.image.tiff.TiffChannelsTest#encoderOptions")
         @DisplayName("keep every layout and sample type exactly")
-        void layouts(TiffEncoderOptions options, String name) {
+        void layouts(TiffEncoderOptions options, String name) throws IOException, InterruptedException {
             var random = new SplittableRandom(name.hashCode());
             var layouts = new ArrayList<>(List.of(PixelLayout.CMYK, PixelLayout.CMYKA, INKS, RGB_EXTRAS,
                     PixelLayout.GRAY, PixelLayout.RGB, PixelLayout.GRAY_ALPHA));
@@ -174,7 +174,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("write extra channels without a TIFF meaning as unspecified samples, keeping their values")
-        void unspecifiedExtras() {
+        void unspecifiedExtras() throws IOException, InterruptedException {
             var random = new SplittableRandom(4);
             var depth = PixelLayout.RGB.withChannel(Channel.of(ChannelType.DEPTH))
                     .withChannel(Channel.ofSpot("Gold"));
@@ -212,7 +212,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("convert the samples first with an explicit depth")
-        void depths() {
+        void depths() throws IOException, InterruptedException {
             var picture = random(new SplittableRandom(2), 32, 9, 9, PixelLayout.CMYK);
             var eight = decode(TiffEncoder.encode(picture, TiffEncoderOptions.builder()
                     .depth(TiffEncoderOptions.Depth.EIGHT).build()), KEEP_WIDE).picture();
@@ -226,7 +226,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("keep a multi-page file of mixed channel pictures")
-        void pages() {
+        void pages() throws IOException, InterruptedException {
             var random = new SplittableRandom(3);
             var pictures = List.of(random(random, 8, 5, 5, PixelLayout.CMYK), random(random, 32, 6, 3, PixelLayout.RGB),
                     random(random, 16, 2, 7, INKS));
@@ -245,7 +245,7 @@ class TiffChannelsTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {1, 2, 4, 8, 12, 16, 32})
         @DisplayName("decode CMYK samples scaled as the class documents, contiguous and planar")
-        void cmyk(int bits) {
+        void cmyk(int bits) throws IOException, InterruptedException {
             var max = (1L << bits) - 1;
             var values = TiffFiles.pattern(13, 7, 4, max, 40 + bits);
             for (var planar : new boolean[]{false, true}) {
@@ -271,7 +271,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("decode associated-alpha CMYK by dividing the inks first, as the channel conversion does")
-        void premultipliedCmyk() {
+        void premultipliedCmyk() throws IOException, InterruptedException {
             var values = TiffFiles.pattern(11, 6, 5, 255, 50);
             for (var i = 0; i < 11 * 6; i++) {
                 for (var c = 0; c < 4; c++) {
@@ -288,7 +288,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("decode ink sets with names, counting inks from the extra samples when NumberOfInks is absent")
-        void inks() {
+        void inks() throws IOException, InterruptedException {
             var values = TiffFiles.pattern(9, 5, 3, 65535, 60);
             var names = "Red\0Lime\0".getBytes();
             var file = TiffFiles.of(9, 5, 3, 16).photometric(5).tag(332, 2).extra(0).undefined(333, names)
@@ -319,7 +319,7 @@ class TiffChannelsTest {
         @ParameterizedTest(name = "{0}-bit")
         @ValueSource(ints = {16, 32, 64})
         @DisplayName("decode floating-point gray and RGB samples unscaled, and convert them like the default decode")
-        void floats(int bits) {
+        void floats(int bits) throws IOException, InterruptedException {
             for (var samples : new int[]{1, 3, 4}) {
                 var random = new SplittableRandom(bits * 10 + samples);
                 var reals = new double[13 * 5 * samples];
@@ -356,7 +356,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("invert white-is-zero gray, integer and floating point")
-        void whiteIsZero() {
+        void whiteIsZero() throws IOException, InterruptedException {
             var values = TiffFiles.pattern(7, 3, 2, 255, 70);
             var file = TiffFiles.of(7, 3, 2, 8).photometric(0).extra(0)
                     .data(TiffFiles.pack(values, 7, 3, 2, 8, true)).bytes();
@@ -375,7 +375,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("keep extra samples of gray and RGB pages, and decode other pages as usual")
-        void extraSamples() {
+        void extraSamples() throws IOException, InterruptedException {
             var values = TiffFiles.pattern(8, 4, 5, 65535, 80);
             var file = TiffFiles.of(8, 4, 5, 16).extra(2, 0).data(TiffFiles.pack(values, 8, 4, 5, 16, true)).bytes();
             var picture = (ChannelPicture) decode(file, KEEP_WIDE).picture();
@@ -395,7 +395,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("report the embedded profile when it describes the color channels")
-        void profiles() throws IOException {
+        void profiles() throws IOException, InterruptedException {
             var cmykProfile = Files.readAllBytes(Conformance.vector("skia-icc-misc-US_Web_Coated_SWOP_CMYK.icc"));
             var values = TiffFiles.pattern(6, 6, 4, 255, 90);
             var file = TiffFiles.of(6, 6, 4, 8).photometric(5).undefined(34675, cmykProfile)
@@ -417,7 +417,7 @@ class TiffChannelsTest {
         @ValueSource(strings = {"-c none", "-c lzw", "-c zip -p separate", "-c packbits -t -w 16 -l 16", "-c lzw -B",
                 "-c zip:p9 -t -w 32 -l 16"})
         @DisplayName("tiffcp rewrites the encoder's channel pages into files that decode to the same samples")
-        void tiffcp(String arguments) {
+        void tiffcp(String arguments) throws IOException, InterruptedException {
             LibTiff.assume("tiffcp");
             var random = new SplittableRandom(arguments.hashCode());
             var layouts = new ArrayList<>(List.of(PixelLayout.CMYK, PixelLayout.CMYKA, INKS, RGB_EXTRAS));
@@ -443,7 +443,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("libtiff reads the encoder's CMYK pages to the same naive RGBA, within its truncation")
-        void tiff2rgba() {
+        void tiff2rgba() throws IOException, InterruptedException {
             LibTiff.assume("tiff2rgba");
             var picture = (Channel8Picture) random(new SplittableRandom(5), 8, 24, 16, PixelLayout.CMYK);
             var file = TiffEncoder.encode(picture);
@@ -459,7 +459,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("ffmpeg reads the encoder's floating-point RGB and gray pages to the same floats")
-        void ffmpeg() {
+        void ffmpeg() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var random = new SplittableRandom(6);
             // ffmpeg reads floating-point TIFF only as RGB and RGBA
@@ -485,7 +485,7 @@ class TiffChannelsTest {
 
     @Test
     @DisplayName("mutated and truncated channel pages decode or raise MediaException, quickly")
-    void robustness() {
+    void robustness() throws IOException, InterruptedException {
         var random = new SplittableRandom(7);
         var seeds = List.of(
                 TiffEncoder.encode(random(random, 8, 23, 17, PixelLayout.CMYKA), TiffEncoderOptions.defaults()),
@@ -520,7 +520,7 @@ class TiffChannelsTest {
 
     @Test
     @DisplayName("16-bit separated pages of the libtiff test images convert to exactly the default output")
-    void flowerSeparated() {
+    void flowerSeparated() throws IOException, InterruptedException {
         var pics = LibTiff.pics();
         for (var name : List.of("flower-separated-contig-16.tif", "flower-separated-planar-16.tif",
                 "flower-separated-contig-08.tif", "flower-separated-planar-08.tif")) {

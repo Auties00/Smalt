@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.edit;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.IoFunction;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -13,7 +14,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
-import java.util.function.Function;
 
 /**
  * Applies an {@link EditPlan} to a file, in place when the plan allows it and otherwise by
@@ -44,9 +44,11 @@ public final class FileEdits {
      * @param allowInPlace whether the original may be modified in place
      * @param planner builds the plan from the opened original
      * @return how the file was changed
-     * @throws MediaException.Io if reading or writing the file fails
+     * @throws IOException if reading or writing the file fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static Outcome apply(Path file, boolean allowInPlace, Function<MediaSource, EditPlan> planner) {
+    public static Outcome apply(Path file, boolean allowInPlace, IoFunction<MediaSource, EditPlan> planner)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(planner, "planner");
         EditPlan plan;
@@ -94,9 +96,9 @@ public final class FileEdits {
      *
      * @param file the original, overwritten
      * @param plan the in-place plan
-     * @throws MediaException.Io if writing fails
+     * @throws IOException if writing fails
      */
-    private static void writeInPlace(Path file, EditPlan plan) {
+    private static void writeInPlace(Path file, EditPlan plan) throws IOException {
         try (var channel = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
             var position = 0L;
             for (var piece : plan.pieces()) {
@@ -113,8 +115,6 @@ public final class FileEdits {
                 channel.truncate(plan.length());
             }
             channel.force(true);
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot edit " + file + " in place", exception);
         }
     }
 
@@ -124,24 +124,19 @@ public final class FileEdits {
      * @param file the original
      * @param source the opened original, closed before the move
      * @param plan the edits to apply
-     * @throws MediaException.Io if writing or moving fails
+     * @throws IOException if writing or moving fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private static void rewrite(Path file, MediaSource source, EditPlan plan) {
+    private static void rewrite(Path file, MediaSource source, EditPlan plan) throws IOException, InterruptedException {
         var directory = file.toAbsolutePath().getParent();
-        Path temporary;
-        try {
-            temporary = Files.createTempFile(directory, ".smalt-edit-", ".tmp");
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot create a temporary file next to " + file, exception);
-        }
+        var temporary = Files.createTempFile(directory, ".smalt-edit-", ".tmp");
         var moved = false;
         try {
             try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
                  var sink = MediaSink.of(channel)) {
                 plan.writeTo(source, sink);
+                sink.finish();
                 channel.force(true);
-            } catch (IOException exception) {
-                throw new MediaException.Io("cannot write " + temporary, exception);
             }
             source.close();
             try {
@@ -150,8 +145,6 @@ public final class FileEdits {
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             }
             moved = true;
-        } catch (IOException exception) {
-            throw new MediaException.Io("cannot replace " + file, exception);
         } finally {
             if (!moved) {
                 try {
@@ -169,9 +162,11 @@ public final class FileEdits {
      * @param original the original bytes
      * @param plan the edits to apply
      * @return the output bytes
+     * @throws IOException if reading the source fails
      * @throws MediaException.CapacityExceeded if the output does not fit an array
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    public static byte[] apply(byte[] original, EditPlan plan) {
+    public static byte[] apply(byte[] original, EditPlan plan) throws IOException, InterruptedException {
         if (plan.length() > Integer.MAX_VALUE - 16) {
             throw new MediaException.CapacityExceeded("edited file of " + plan.length()
                     + " bytes does not fit an array");

@@ -25,6 +25,7 @@ import com.github.auties00.smalt.metadata.TagWriteOptions;
 import com.github.auties00.smalt.metadata.TrackTags;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.PresentationSamples;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPresentations;
@@ -137,7 +138,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the demuxer, probe and tag targets")
-    void containers() throws IOException {
+    void containers() throws IOException, InterruptedException {
         var av = args(video(64, 48, 3), tone(8000, 0.3));
         var mp4 = ffmpeg("mp4", av, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "16k",
                 "-ac", "1", "-metadata", "title=seed", "-metadata", "artist=smalt");
@@ -299,7 +300,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the SAMPLE-AES transport stream seeds: the committed clip encrypted, and cut in a slice")
-    void sampleAes() throws IOException {
+    void sampleAes() throws IOException, InterruptedException {
         var key = java.util.HexFormat.of().parseHex("8899aabbccddeeff0011223344556677");
         var iv = java.util.HexFormat.of().parseHex("f0e1d2c3b4a5968778695a4b3c2d1e0f");
         var clip = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "container", "ts",
@@ -361,7 +362,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the transport stream seeds of AV1, PCM, SCTE 35, MPEG-4 Part 2, LATM and program map changes")
-    void transportStreams() throws IOException {
+    void transportStreams() throws IOException, InterruptedException {
         copy(DemuxerFuzzTest.class, "mpegTs", "valid-lpcm.m2ts", ffmpeg("m2ts", tone(48000, 0.02), "-c:a", "pcm_bluray",
                 "-ac", "2", "-f", "mpegts", "-mpegts_m2ts_mode", "1"));
         copy(DemuxerFuzzTest.class, "mpegTs", "valid-s302m.ts", ffmpeg("ts", tone(48000, 0.02), "-c:a", "s302m",
@@ -438,7 +439,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of chapter editions, attachments, timecodes, spherical video and descriptive chunks")
-    void descriptive() throws IOException {
+    void descriptive() throws Exception {
         var editions = List.of(new ChapterEdition(List.of(new Chapter(0, 50_000, Optional.of("Intro"),
                         List.of(new Chapter.Title("Intro", "eng"), new Chapter.Title("Introduction", "fr-CA")),
                         List.of(Chapter.of(10_000, 20_000, "inner"))), Chapter.of(50_000, 100_000, "Rest")), false, false,
@@ -485,7 +486,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the tag seeds that carry XMP packets, QuickTime keyed metadata and 3GPP locations")
-    void xmpAndPhoneMetadata() throws IOException {
+    void xmpAndPhoneMetadata() throws IOException, InterruptedException {
         var samples = Path.of("src", "test", "resources", "samples", "mp4");
         copy(TagFuzzTest.class, "tags", "valid-phone-keyed.mov", samples.resolve("phone-keyed.mov"));
         copy(TagFuzzTest.class, "tags", "valid-location-xmp.mp4", samples.resolve("location-xmp.mp4"));
@@ -502,7 +503,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the tag seed of the structured ID3v2 frames, derived from the MP3 seed")
-    void structuredId3() throws IOException {
+    void structuredId3() throws IOException, InterruptedException {
         var seeds = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "fuzz",
                 "TagFuzzTestInputs", "tags");
         var data = Files.readAllBytes(seeds.resolve("valid-mp3-id3.mp3"));
@@ -523,7 +524,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the Ogg VP8, Skeleton and chained, and CAF FLAC, AMR, GSM, MACE and iLBC seeds")
-    void flvOggCafFormats() throws IOException {
+    void flvOggCafFormats() throws IOException, InterruptedException {
         // Ogg: a VP8 link and an Opus link, each opened by a Skeleton stream
         var vp8 = Containers.openDemuxer(MediaSource.of(ffmpeg("ogg", video(32, 32, 4), "-c:v", "libvpx",
                 "-deadline", "realtime", "-b:v", "50k", "-auto-alt-ref", "0")));
@@ -577,7 +578,8 @@ class FuzzSeedWriter {
     }
 
     /** Writes the first track of a demuxer into a CAF file. */
-    private static byte[] cafOf(com.github.auties00.smalt.container.Demuxer demuxer) {
+    private static byte[] cafOf(com.github.auties00.smalt.container.Demuxer demuxer) throws IOException,
+            InterruptedException {
         var sink = MediaSink.memory();
         try (var muxer = new CafMuxer(sink)) {
             muxer.addTrack(demuxer.tracks().getFirst());
@@ -603,7 +605,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the DVB TTML seed: a TTML document of three cues cut into the segments of ETSI EN 303 560")
-    void dvbTtml() {
+    void dvbTtml() throws IOException, InterruptedException {
         var document = ("<tt xmlns=\"http://www.w3.org/ns/ttml\" xml:lang=\"en\"><body><div>"
                 + "<p begin=\"0.5s\" end=\"2s\">one</p><p begin=\"3s\" end=\"4.5s\">two</p>"
                 + "<p begin=\"6s\" end=\"7s\">three</p></div></body></tt>").getBytes(StandardCharsets.UTF_8);
@@ -638,7 +640,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the Matroska seeds of content encodings, a virtual track, WebM encryption and an Ogg Kate stream")
-    void contentEncodings() {
+    void contentEncodings() throws Exception {
         var pcm = com.github.auties00.smalt.track.AudioTrack.builder().codec(Codec.PCM_S16LE)
                 .timeBase(Rational.timeBaseOf(8000)).sampleRate(8000)
                 .layout(com.github.auties00.smalt.audio.ChannelLayout.MONO).bitsPerSample(16);
@@ -661,7 +663,9 @@ class FuzzSeedWriter {
             muxer.addTrack(pcm.id(2).build());
             muxer.addVirtualTrack(pcm.id(3).build(), java.util.EnumSet.noneOf(TrackDisposition.class),
                     com.github.auties00.smalt.container.matroska.MatroskaTrackOperation.joinBlocks(1, 2));
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         write(DemuxerFuzzTest.class, "matroska", "valid-content-encodings-virtual.mkv", sink.toByteArray());
@@ -719,7 +723,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the Matroska seed of JPEG XS: V_QUICKTIME with the jxsm sample description of the first codestream")
-    void jpegXs() {
+    void jpegXs() throws Exception {
         var codestream = com.github.auties00.smalt.testkit.Fixtures.read(Path.of("..", "mpeg", "src", "test", "resources", "com", "github", "auties00",
                 "smalt", "mpeg", "fuzz", "MpegFuzzTestInputs", "jpegXs", "valid-rgb-lossless.jxc"));
         var track = VideoTrack.builder().id(1).codec(Codec.JPEG_XS).width(37).height(19)
@@ -731,24 +735,31 @@ class FuzzSeedWriter {
                 List.of(track), packets, MediaTags.empty()));
     }
 
-    private static byte[] muxed(java.util.function.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory,
+    private static byte[] muxed(Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory,
                                 List<com.github.auties00.smalt.track.Track> tracks,
-                                List<com.github.auties00.smalt.track.Packet> packets, MediaTags tags) {
+                                List<com.github.auties00.smalt.track.Packet> packets, MediaTags tags)
+            throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = factory.apply(sink)) {
-            tracks.forEach(muxer::addTrack);
+            for (var element : tracks) {
+                muxer.addTrack(element);
+            }
             muxer.setTags(tags);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
     }
 
-    private static byte[] withMuxedTags(Path file, java.util.function.Function<MediaSink,
-            com.github.auties00.smalt.container.Muxer> factory, MediaTags tags) {
+    private static byte[] withMuxedTags(Path file, Throwing.Function<MediaSink,
+            com.github.auties00.smalt.container.Muxer> factory, MediaTags tags) throws Exception {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file)); var muxer = factory.apply(sink)) {
-            demuxer.tracks().forEach(muxer::addTrack);
+            for (var element : demuxer.tracks()) {
+                muxer.addTrack(element);
+            }
             muxer.setTags(tags);
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 muxer.writePacket(packet);
@@ -883,7 +894,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the subtitle cue and markup targets")
-    void cues() {
+    void cues() throws IOException, InterruptedException {
         write(SubtitleFuzzTest.class, "cues", "valid-subrip.bin", cues(0, null, "<i>Hello</i>\nworld", "two"));
         write(SubtitleFuzzTest.class, "cues", "valid-webvtt.bin", cues(1, null,
                 "<v Ann>Hello <c.loud>there</c></v>", "<b>two</b>"));
@@ -915,7 +926,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the bitmap subtitle, caption and closed caption targets and demuxers")
-    void bitmapsAndCaptions() {
+    void bitmapsAndCaptions() throws Exception {
         write(SubtitleFuzzTest.class, "readBitmaps", "valid-imsc-image.ttml", imscImageFile());
         write(SubtitleFuzzTest.class, "readBitmaps", "valid-imsc-image.mp4", mux(List.<com.github.auties00.smalt.track.Track>of(
                 com.github.auties00.smalt.track.DataTrack.builder().id(1).codec(Codec.TTML)
@@ -1013,7 +1024,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes ambisonic seeds: SA3D and chan in MP4 and QuickTime, CAF labels, the B-format WAVE "
             + "sub-format, BW64 ADM and Opus mapping family 2")
-    void ambisonic() throws IOException {
+    void ambisonic() throws Exception {
         var foa = ffmpeg("wav", tone(8000, 0.05), "-c:a", "pcm_s16le", "-ac", "6");
         try (var demuxer = Containers.openDemuxer(MediaSource.of(foa))) {
             var packets = new java.util.ArrayList<com.github.auties00.smalt.track.Packet>();
@@ -1059,7 +1070,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the MP4 demuxer's event message boxes")
-    void eventMessages() throws IOException {
+    void eventMessages() throws IOException, InterruptedException {
         // version 1 boxes before the moof of Smalt's fragments, each opened by a styp and a sidx
         var h264 = ffmpeg("mp4", video(64, 48, 6), "-c:v", "libx264", "-preset", "ultrafast", "-g", "2");
         var options = com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions.cmaf().toBuilder()
@@ -1069,7 +1080,9 @@ class FuzzSeedWriter {
         try (var source = MediaSource.of(h264);
              var demuxer = new com.github.auties00.smalt.container.mp4.Mp4Demuxer(source);
              var muxer = new com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer(sink, options)) {
-            demuxer.tracks().forEach(muxer::addTrack);
+            for (var element : demuxer.tracks()) {
+                muxer.addTrack(element);
+            }
             muxer.addEventMessage(com.github.auties00.smalt.container.EventMessage.of("urn:scte:scte35:2013:bin", "",
                     90_000, 9_000, 90_000, 1, new byte[]{(byte) 0xFC, 0x30, 0x11}));
             muxer.addEventMessage(com.github.auties00.smalt.container.EventMessage.of("https://aomedia.org/emsg/ID3",
@@ -1091,7 +1104,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of VC-1, uncompressed video and BCP 47 language tags in MP4 and Matroska")
-    void codecMatrix() throws IOException {
+    void codecMatrix() throws Exception {
         var timeBase = Rational.timeBaseOf(90_000);
         // an advanced profile sequence header (64x48, progressive) and entry point
         var vc1 = VideoTrack.builder().id(1).codec(Codec.VC1).timeBase(timeBase).width(64).height(48)
@@ -1136,7 +1149,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seed of data tracks in MP4")
-    void dataTracks() throws IOException {
+    void dataTracks() throws Exception {
         var tracks = new ArrayList<com.github.auties00.smalt.track.Track>();
         var packets = new ArrayList<com.github.auties00.smalt.track.Packet>();
         // a GoPro metadata track and ID3 timed metadata, which becomes a urim entry
@@ -1157,11 +1170,16 @@ class FuzzSeedWriter {
     /** Muxes packets into memory. */
     private static byte[] mux(List<com.github.auties00.smalt.track.Track> tracks,
                               List<com.github.auties00.smalt.track.Packet> packets,
-                              java.util.function.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory) {
+                              Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory)
+            throws Exception {
         var sink = MediaSink.memory();
         try (var muxer = factory.apply(sink)) {
-            tracks.forEach(muxer::addTrack);
-            packets.forEach(muxer::writePacket);
+            for (var element : tracks) {
+                muxer.addTrack(element);
+            }
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.finish();
         }
         return sink.toByteArray();
@@ -1169,7 +1187,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the ICC and PCM targets")
-    void profilesAndPcm() throws IOException {
+    void profilesAndPcm() throws IOException, InterruptedException {
         write(ColorFuzzTest.class, "icc", "valid-srgb.icc", ColorProfile.srgb().toByteArray());
         write(ColorFuzzTest.class, "icc", "valid-display-p3.icc", ColorProfile.displayP3().toByteArray());
         write(ColorFuzzTest.class, "icc", "valid-rec2020.icc", ColorProfile.rec2020().toByteArray());
@@ -1290,13 +1308,13 @@ class FuzzSeedWriter {
     }
 
     /** Adds an ID3v2.4 tag without padding and an ID3v1 tag, both titled "Seed", to a raw stream. */
-    private static byte[] withTags(byte[] stream) {
+    private static byte[] withTags(byte[] stream) throws IOException, InterruptedException {
         return TagEditor.write(stream, MediaTags.builder().set(StandardTag.TITLE, "Seed").build(),
                 TagWriteOptions.builder().padding(0).id3v1Mode(TagWriteOptions.Id3v1Mode.ALWAYS).build());
     }
 
     /** Remuxes a transport stream with a component name for every track and the hearing-impaired audio type. */
-    private static byte[] namedTracks(byte[] ts) {
+    private static byte[] namedTracks(byte[] ts) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(ts)); var muxer = new TsMuxer(sink)) {
             var tags = MediaTags.builder();
@@ -1317,7 +1335,7 @@ class FuzzSeedWriter {
      * Remuxes a transport stream of video and audio as two programs, the video with synchronous KLV metadata in the
      * first and the audio in the second, each named in the service description table.
      */
-    static byte[] klvPrograms(byte[] ts) {
+    static byte[] klvPrograms(byte[] ts) throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(ts)); var muxer = new TsMuxer(sink)) {
             var klv = com.github.auties00.smalt.track.DataTrack.builder().id(99).timeBase(Rational.timeBaseOf(90_000))
@@ -1440,7 +1458,7 @@ class FuzzSeedWriter {
     }
 
     /** Returns an MP4 file holding a plain text track ({@code sbtt}, {@code text/plain}) of overlapping cues. */
-    private static byte[] plainTextFile() {
+    private static byte[] plainTextFile() throws IOException, InterruptedException {
         var track = com.github.auties00.smalt.subtitle.SubtitleEncoder.plainTextTrack("sbtt", 1);
         var encoder = new com.github.auties00.smalt.subtitle.SubtitleEncoder(track);
         var sink = MediaSink.memory();
@@ -1510,7 +1528,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("HLS and DASH presentations packaged by Smalt from the behavior samples, the first half second")
-    void presentations() {
+    void presentations() throws IOException, InterruptedException {
         for (var name : PresentationSamples.names()) {
             var sample = PresentationSamples.of(name, 500_000);
             write(DemuxerFuzzTest.class, name.startsWith("dash") ? "dash" : "hls", "valid-" + name,
@@ -1521,7 +1539,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("HLS presentations with the tags of the revised specification, and live HLS presentations: every "
             + "version of their media playlists, one segment or part more each")
-    void hlsTags() {
+    void hlsTags() throws IOException, InterruptedException {
         var cmaf = PresentationSamples.of("hls-cmaf", Long.MAX_VALUE);
         var files = new java.util.LinkedHashMap<>(cmaf.others());
         var master = new String(cmaf.manifestBytes(), StandardCharsets.UTF_8).replace("#EXT-X-INDEPENDENT-SEGMENTS",
@@ -1568,7 +1586,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("a live DASH presentation: the template layout's manifest made dynamic, then its static version")
-    void dashLive() {
+    void dashLive() throws IOException, InterruptedException {
         var template = PresentationSamples.of("dash-template", 500_000);
         var text = new String(template.manifestBytes(), StandardCharsets.UTF_8);
         var dynamic = text.replace("type=\"static\"", "type=\"dynamic\" availabilityStartTime=\"2026-01-01T00:00:00Z\" "
@@ -1656,7 +1674,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("Dolby Vision behavior samples and the first RPU of each, unescaped, for the RPU target")
-    void dolbyVision() throws IOException {
+    void dolbyVision() throws IOException, InterruptedException {
         var samples = Path.of("src", "test", "resources", "samples");
         copy(DemuxerFuzzTest.class, "mp4", "valid-dolby-vision-p84.mp4", samples.resolve("mp4/dolby-vision-p84.mp4"));
         copy(DemuxerFuzzTest.class, "mp4", "valid-dolby-vision-p5.mp4", samples.resolve("mp4/dolby-vision-p5.mp4"));
@@ -1752,7 +1770,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes the seeds of AVI subtitles, IDIT and XMP, the WAV formats passed through, RIFX, BW64 and the "
             + "cart, acid, DISP and dbmd chunks")
-    void riffFamily() throws IOException {
+    void riffFamily() throws Exception {
         var wav = Files.readAllBytes(ffmpeg("wav", tone(8000, 0.05), "-c:a", "pcm_s16le"));
         var opaque = wav.clone();
         ByteBuffer.wrap(opaque).order(java.nio.ByteOrder.LITTLE_ENDIAN).putShort(
@@ -1810,7 +1828,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes the seeds of Matroska tag targets, chapter skip types, URLs and images, CAF regions and XMP"
             + " qualifiers")
-    void chapterLinks() throws IOException {
+    void chapterLinks() throws Exception {
         var audio = Containers.openDemuxer(MediaSource.of(ffmpeg("mka", tone(8000, 0.2), "-c:a", "flac")));
         var tracks = new ArrayList<Track>();
         var packets = new ArrayList<Packet>();

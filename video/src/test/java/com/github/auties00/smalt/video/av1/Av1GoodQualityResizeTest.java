@@ -90,11 +90,17 @@ class Av1GoodQualityResizeTest {
                 .pictureFormat(ChromaFormat.YUV420, depth).timeBase(TIME_BASE).timingInfo(timing).build();
     }
 
-    static Run run(int depth, Av1TimingInfo timing) {
-        return RUNS.computeIfAbsent(depth + "/" + timing, _ -> encode(options(depth, timing), depth));
+    static Run run(int depth, Av1TimingInfo timing) throws Exception {
+        var key = depth + "/" + timing;
+        var run = RUNS.get(key);
+        if (run == null) {
+            run = encode(options(depth, timing), depth);
+            RUNS.put(key, run);
+        }
+        return run;
     }
 
-    static Run encode(Av1EncoderOptions options, int depth) {
+    static Run encode(Av1EncoderOptions options, int depth) throws Exception {
         var total = SEGMENTS.size() * SEGMENT;
         var master = Vp9TestVideo.synthesize(MASTER_WIDTH, MASTER_HEIGHT, total);
         var packets = new ArrayList<Packet>();
@@ -175,7 +181,7 @@ class Av1GoodQualityResizeTest {
         return out;
     }
 
-    static List<Picture> decode(Run run) {
+    static List<Picture> decode(Run run) throws Exception {
         var first = SEGMENTS.getFirst();
         var track = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(TIME_BASE)
                 .codecConfig(run.configs().getFirst()).width(first.width()).height(first.height()).build();
@@ -199,7 +205,7 @@ class Av1GoodQualityResizeTest {
         @ParameterizedTest(name = "{0} bits")
         @ValueSource(ints = {8, 10})
         @DisplayName("shows every frame at its size in display order, close to the scaled input")
-        void decodes(int depth) {
+        void decodes(int depth) throws Exception {
             var run = run(depth, Av1TimingInfo.NONE);
             assertEquals(run.frames(), run.packets().size(), "packets");
             for (var i = 0; i < run.packets().size(); i++) {
@@ -223,7 +229,7 @@ class Av1GoodQualityResizeTest {
 
         @Test
         @DisplayName("keeps its sequence header until a size exceeds it, then carries a larger one")
-        void sequenceHeaders() {
+        void sequenceHeaders() throws Exception {
             var run = run(8, Av1TimingInfo.NONE);
             var first = Av1EncoderTimingTest.sequence(run.configs().getFirst());
             assertEquals(160, first.maxWidth);
@@ -241,7 +247,7 @@ class Av1GoodQualityResizeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"NONE", "DECODER_MODEL"})
         @DisplayName("signals every size within the sequence's, predicting only from references it may scale")
-        void conformance(String timingName) {
+        void conformance(String timingName) throws Exception {
             var timing = Av1TimingInfo.valueOf(timingName);
             var run = run(8, timing);
             var scaledInter = 0;
@@ -335,7 +341,7 @@ class Av1GoodQualityResizeTest {
 
         @Test
         @DisplayName("decodes the same with and without decoder model timing")
-        void timingNeutral() {
+        void timingNeutral() throws Exception {
             var plain = decode(run(8, Av1TimingInfo.NONE));
             var timed = decode(run(8, Av1TimingInfo.DECODER_MODEL));
             assertEquals(plain.size(), timed.size());
@@ -352,7 +358,7 @@ class Av1GoodQualityResizeTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"libdav1d/8", "libaom-av1/8", "libdav1d/10", "libaom-av1/10"})
         @DisplayName("decode every frame at its size exactly as the module's decoder")
-        void exact(String decoderAndDepth) throws IOException {
+        void exact(String decoderAndDepth) throws Exception {
             Skip.unless(Oracle.find(Oracle.Tool.FFMPEG).isPresent(), "oracle:ffmpeg", "ffmpeg not available");
             var decoder = decoderAndDepth.substring(0, decoderAndDepth.indexOf('/'));
             var depth = Integer.parseInt(decoderAndDepth.substring(decoderAndDepth.indexOf('/') + 1));
@@ -452,7 +458,7 @@ class Av1GoodQualityResizeTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.video.av1.Av1GoodQualityResizeTest#variants")
         @DisplayName("resizes into streams the module's decoder, dav1d and libaom decode alike at every size")
-        void resizes(Variant variant) throws IOException {
+        void resizes(Variant variant) throws Exception {
             var segments = variant.segments();
             var master = Vp9TestVideo.synthesize(MASTER_WIDTH, MASTER_HEIGHT, segments.size() * FRAMES);
             var first = segments.getFirst();
@@ -542,7 +548,7 @@ class Av1GoodQualityResizeTest {
     class Change {
         @Test
         @DisplayName("may happen before any picture, twice in a row and back to the current size")
-        void sequences() {
+        void sequences() throws Exception {
             var master = Vp9TestVideo.synthesize(MASTER_WIDTH, MASTER_HEIGHT, 12);
             var packets = new ArrayList<Packet>();
             var sizes = new ArrayList<int[]>();
@@ -583,7 +589,7 @@ class Av1GoodQualityResizeTest {
 
         @Test
         @DisplayName("starts the new sequence header of a larger size even when the size goes back before a picture")
-        void growthUndone() {
+        void growthUndone() throws Exception {
             var master = Vp9TestVideo.synthesize(MASTER_WIDTH, MASTER_HEIGHT, 10);
             var packets = new ArrayList<Packet>();
             try (var encoder = new Av1Encoder(96, 64, options(8, Av1TimingInfo.NONE))) {

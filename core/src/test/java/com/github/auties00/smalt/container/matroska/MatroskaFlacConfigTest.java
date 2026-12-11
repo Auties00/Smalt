@@ -12,6 +12,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,7 +43,7 @@ class MatroskaFlacConfigTest {
     record Source(AudioTrack track, List<Packet> packets, byte[] finalConfig, byte[] initialConfig) {
     }
 
-    static Source source() {
+    static Source source() throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg("flac", List.of("-f", "lavfi", "-i",
                 "aevalsrc=exprs=0.5*sin(2*PI*440*t)|0.3*sin(2*PI*660*t):s=44100:d=1.7"), List.of("-c:a", "flac",
                 "-sample_fmt", "s16"));
@@ -57,13 +58,16 @@ class MatroskaFlacConfigTest {
         return new Source(track.toBuilder().codecConfig(initial).build(), demuxed.packetsOf(track), finalConfig, initial);
     }
 
-    static void mux(Source source, MediaSink sink, MatroskaMuxerOptions options, byte[] update, boolean early) {
+    static void mux(Source source, MediaSink sink, MatroskaMuxerOptions options, byte[] update, boolean early)
+            throws IOException, InterruptedException {
         try (var muxer = new MatroskaMuxer(sink, options)) {
             muxer.addTrack(source.track());
             if (early) {
                 muxer.updateCodecConfig(source.track().id(), update);
             }
-            source.packets().forEach(muxer::writePacket);
+            for (var element : source.packets()) {
+                muxer.writePacket(element);
+            }
             if (!early && update != null) {
                 muxer.updateCodecConfig(source.track().id(), update);
             }
@@ -71,7 +75,8 @@ class MatroskaFlacConfigTest {
         }
     }
 
-    static byte[] toMemory(Source source, MatroskaMuxerOptions options, byte[] update, boolean early) {
+    static byte[] toMemory(Source source, MatroskaMuxerOptions options, byte[] update, boolean early)
+            throws IOException, InterruptedException {
         var sink = MediaSink.memory();
         mux(source, sink, options, update, early);
         return sink.toByteArray();
@@ -140,7 +145,7 @@ class MatroskaFlacConfigTest {
 
     @Test
     @DisplayName("rewrites a longer final configuration while it fits the reserved Void, growing the size field past one Void byte")
-    void longer() {
+    void longer() throws IOException, InterruptedException {
         var source = source();
         var initialLength = AudioConfigs.flacContainerConfig(source.initialConfig()).length;
         var area = 2 + sizeLength(initialLength) + initialLength + 64;
@@ -285,7 +290,7 @@ class MatroskaFlacConfigTest {
 
     @Test
     @DisplayName("ignores other codecs and rejects a configuration of another stream, an undeclared track and a late call")
-    void rejections() {
+    void rejections() throws Exception {
         var source = source();
         var otherRate = source.finalConfig().clone();
         otherRate[18] ^= 0x10;
@@ -304,7 +309,9 @@ class MatroskaFlacConfigTest {
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
             muxer.addTrack(pcm);
-            packets.forEach(muxer::writePacket);
+            for (var element : packets) {
+                muxer.writePacket(element);
+            }
             muxer.updateCodecConfig(1, new byte[]{1, 2, 3});
             muxer.finish();
         }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 
 import javax.sound.sampled.AudioFormat;
@@ -18,9 +19,14 @@ import java.util.Objects;
  */
 final class DecodingInputStream extends InputStream {
     /**
-     * The reader.
+     * Opens the reader on the first read, or {@code null} once it is open.
      */
-    private final AudioReader reader;
+    private Opener opener;
+
+    /**
+     * The reader, or {@code null} before the first read of a stream made with an opener.
+     */
+    private AudioReader reader;
 
     /**
      * The format of the bytes.
@@ -70,6 +76,36 @@ final class DecodingInputStream extends InputStream {
         this.owner = owner;
     }
 
+    /**
+     * Constructs a stream whose reader is opened by its first read, so that reading the source, which may fail,
+     * happens in a method that can report the failure.
+     *
+     * @param opener opens the reader; the reader is closed with this stream
+     * @param format the PCM format of the bytes, with the reader's channel count
+     * @param owner closed with this stream, after the reader, or {@code null}
+     */
+    DecodingInputStream(Opener opener, AudioFormat format, Closeable owner) {
+        this.opener = Objects.requireNonNull(opener, "opener");
+        this.format = Objects.requireNonNull(format, "format");
+        this.owner = owner;
+    }
+
+    /**
+     * Opens the reader of a stream.
+     */
+    @FunctionalInterface
+    interface Opener {
+        /**
+         * Opens the reader.
+         *
+         * @return the reader
+         * @throws IOException if reading the source fails
+         * @throws MediaException if the source cannot be decoded
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         */
+        AudioReader open() throws IOException, MediaException, InterruptedException;
+    }
+
     @Override
     public int read() throws IOException {
         if (!fill()) {
@@ -106,7 +142,9 @@ final class DecodingInputStream extends InputStream {
         }
         closed = true;
         try {
-            reader.close();
+            if (reader != null) {
+                reader.close();
+            }
         } finally {
             if (owner != null) {
                 owner.close();
@@ -121,29 +159,37 @@ final class DecodingInputStream extends InputStream {
      * @throws IOException if the stream is closed or decoding fails
      */
     private boolean fill() throws IOException {
-        if (closed) {
-            throw new IOException("the stream is closed");
-        }
-        while (position == limit) {
-            if (ended) {
-                return false;
+        try {
+            if (closed) {
+                throw new IOException("the stream is closed");
             }
-            try {
-                var decoded = reader.read();
-                if (decoded == null) {
-                    ended = true;
+            while (position == limit) {
+                if (ended) {
                     return false;
                 }
-                var size = decoded.frames() * SampledAudio.frameSize(format);
-                if (block.length < size) {
-                    block = new byte[size];
+                try {
+                    if (reader == null) {
+                        reader = opener.open();
+                        opener = null;
+                    }
+                    var decoded = reader.read();
+                    if (decoded == null) {
+                        ended = true;
+                        return false;
+                    }
+                    var size = decoded.frames() * SampledAudio.frameSize(format);
+                    if (block.length < size) {
+                        block = new byte[size];
+                    }
+                    limit = SampledAudio.write(decoded, format, block, 0);
+                    position = 0;
+                } catch (MediaException exception) {
+                    throw new IOException("cannot decode the audio: " + exception.getMessage(), exception);
                 }
-                limit = SampledAudio.write(decoded, format, block, 0);
-                position = 0;
-            } catch (MediaException exception) {
-                throw new IOException("cannot decode the audio: " + exception.getMessage(), exception);
             }
+            return true;
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         }
-        return true;
     }
 }

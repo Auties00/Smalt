@@ -107,7 +107,7 @@ class ConfigChangeDecodeTest {
         }
     }
 
-    private static List<String> frames(byte[] data) {
+    private static List<String> frames(byte[] data) throws Exception {
         var result = new ArrayList<String>();
         try (var source = MediaSource.of(data); var reader = VideoReader.open(source)) {
             for (var frame = reader.read(); frame != null; frame = reader.read()) {
@@ -117,7 +117,7 @@ class ConfigChangeDecodeTest {
         return result;
     }
 
-    private static float[][] samples(byte[] data) {
+    private static float[][] samples(byte[] data) throws IOException, InterruptedException {
         var planes = new ArrayList<float[]>();
         var length = 0;
         var channels = 0;
@@ -139,7 +139,7 @@ class ConfigChangeDecodeTest {
         return planes.toArray(new float[0][]);
     }
 
-    private static List<String> expectedFrames(String extension) {
+    private static List<String> expectedFrames(String extension) throws Exception {
         var expected = new ArrayList<>(frames(read(first(extension))));
         expected.addAll(frames(read(second(extension))));
         return expected;
@@ -147,7 +147,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes an MP4 track with two avc1 sample descriptions as its two halves")
-    void twoDescriptions() {
+    void twoDescriptions() throws Exception {
         var packets = new ArrayList<Packet>();
         VideoTrack track;
         long offset;
@@ -216,7 +216,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes two concatenated transport streams of different sizes and channel counts")
-    void concatenatedTransportStreams() {
+    void concatenatedTransportStreams() throws Exception {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         save("concatenated.ts", concatenated);
         try (var source = MediaSource.of(concatenated); var demuxer = new TsDemuxer(source)) {
@@ -255,7 +255,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes two concatenated LATM transport streams of different channel counts")
-    void concatenatedLatm() {
+    void concatenatedLatm() throws IOException, InterruptedException {
         var firstHalf = latm("2", List.of());
         var secondHalf = latm("1", List.of("-output_ts_offset", "2"));
         byte[] secondConfig;
@@ -286,7 +286,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes the audio of the concatenation after a seek into its second half")
-    void audioSeekAcrossChange() {
+    void audioSeekAcrossChange() throws IOException, InterruptedException {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         var firstLength = samples(read(first("ts")))[0].length;
         var full = samples(concatenated);
@@ -318,7 +318,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("copies the concatenation into an MP4 with two sample descriptions per track")
-    void copyIntoMp4() {
+    void copyIntoMp4() throws Exception {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         var sink = MediaSink.memory();
         try (var source = MediaSource.of(concatenated)) {
@@ -339,7 +339,7 @@ class ConfigChangeDecodeTest {
     @ParameterizedTest
     @EnumSource(value = ContainerFormat.class, names = {"MP4", "MATROSKA", "MPEG_TS"})
     @DisplayName("copies the video of the concatenation into a container that stores the change, and decodes it again")
-    void copyVideo(ContainerFormat format) {
+    void copyVideo(ContainerFormat format) throws Exception {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         var sink = MediaSink.memory();
         var changes = 0;
@@ -364,7 +364,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("decodes two concatenated HEVC transport streams of different sizes")
-    void concatenatedHevc() {
+    void concatenatedHevc() throws Exception {
         var options = List.of("-c:v", "libx265", "-x265-params", "keyint=5:min-keyint=5:bframes=2:log-level=error",
                 "-pix_fmt", "yuv420p", "-an");
         var firstHalf = read(Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=1"),
@@ -391,7 +391,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("seeks into the second half of a concatenation")
-    void seekAcrossChange() {
+    void seekAcrossChange() throws Exception {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         var expected = expectedFrames("ts");
         try (var source = MediaSource.of(concatenated); var reader = VideoReader.open(source)) {
@@ -409,7 +409,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("converts the second half of a concatenation at another sampling rate to the first's")
-    void rateChange() {
+    void rateChange() throws IOException, InterruptedException {
         var other = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=1.5"),
                 List.of("-c:a", "aac", "-ac", "2", "-output_ts_offset", "2"));
         var audioOnly = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5"),
@@ -425,7 +425,7 @@ class ConfigChangeDecodeTest {
 
     @Test
     @DisplayName("re-encodes a concatenation whose picture size changes")
-    void reencode() {
+    void reencode() throws Exception {
         var concatenated = Mp4Fixture.concat(read(first("ts")), read(second("ts")));
         var sink = MediaSink.memory();
         try (var source = MediaSource.of(concatenated)) {

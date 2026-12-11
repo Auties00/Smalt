@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.JpegEncoder;
 import com.github.auties00.smalt.image.jpeg.JpegEncoderOptions;
 import com.github.auties00.smalt.io.MediaSource;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -65,14 +66,14 @@ class TiffLosslessJpegTest {
         return chunks;
     }
 
-    private static Picture decode(byte[] tiff) {
+    private static Picture decode(byte[] tiff) throws IOException, InterruptedException {
         return TiffDecoder.decode(MediaSource.of(tiff), ImageDecoderOptions.builder().highBitDepth(true).build())
                 .picture();
     }
 
     @Test
     @DisplayName("12-bit lossless JPEG strips are unpacked most significant bit first")
-    void losslessTwelveBit() {
+    void losslessTwelveBit() throws IOException, InterruptedException {
         var options = JpegEncoderOptions.builder().lossless(true).precision(12).chromaFormat(ChromaFormat.MONOCHROME)
                 .build();
         var chunks = strips(29, 19, 10, (w, h, x0, y0) -> gray16(w, h, x0, y0, 12),

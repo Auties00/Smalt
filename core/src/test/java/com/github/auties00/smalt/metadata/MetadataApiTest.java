@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class MetadataApiTest {
     @Test
     @DisplayName("TagEditor.read(Path, TagReadOptions) reads as the source overload does")
-    void readPath(@TempDir Path directory) throws IOException {
+    void readPath(@TempDir Path directory) throws Exception {
         var pcm = PcmPackets.tone(Codec.PCM_S16LE, 8000, ChannelLayout.MONO, 800);
         var wav = MuxSupport.toMemory(List.of(pcm.track()), pcm.packets(), WavMuxer::new);
         var tags = MediaTags.builder().set(StandardTag.TITLE, "A tone").set(StandardTag.ARTIST, "Smalt").build();

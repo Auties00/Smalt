@@ -47,7 +47,7 @@ class H264InterlacedTest {
     }
 
     /** Decodes NAL units one per packet, flushes, and returns every frame in output order. */
-    private static List<Output> decode(List<byte[]> nals, boolean lossAtEnd, int threads) {
+    private static List<Output> decode(List<byte[]> nals, boolean lossAtEnd, int threads) throws Exception {
         var frames = new ArrayList<Output>();
         TolerantDecoding.Sink sink = (frame, damaged) -> {
             var picture = (YuvPicture) frame.picture();
@@ -112,7 +112,7 @@ class H264InterlacedTest {
         @ParameterizedTest(name = "{0} threads")
         @ValueSource(ints = {1, 4})
         @DisplayName("is output with its decoded field and a mid-gray field, undamaged")
-        void graySecondField(int threads) throws IOException {
+        void graySecondField(int threads) throws Exception {
             var nals = conformanceNals("CVFI1_SVA_C");
             var full = decode(nals, false, threads);
             var cut = decode(withoutLastPicture(nals), false, threads);
@@ -130,7 +130,7 @@ class H264InterlacedTest {
 
         @Test
         @DisplayName("is damaged when a loss is reported after its field")
-        void damagedAfterLoss() throws IOException {
+        void damagedAfterLoss() throws Exception {
             var nals = conformanceNals("CVFI1_SVA_C");
             var cut = decode(withoutLastPicture(nals), true, 1);
             assertTrue(cut.getLast().damaged(), "the lost data may have held the second field");
@@ -149,7 +149,7 @@ class H264InterlacedTest {
      * dropped ones and reporting each drop as a loss when asked.
      */
     private static List<Timed> decodeUnits(List<List<byte[]>> units, boolean[] dropped, boolean reportLoss,
-                                           H264DecoderOptions options) {
+                                           H264DecoderOptions options) throws Exception {
         var frames = new ArrayList<Timed>();
         TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(new Timed(frame.pts(), frame.duration(),
                 H264TestStreams.serialize((YuvPicture) frame.picture()), damaged));
@@ -299,7 +299,7 @@ class H264InterlacedTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"CVFI1_SVA_C", "CAPAMA3_Sand_F", "CVPA1_TOSHIBA_B"})
         @DisplayName("a woven frame carries the timestamp of the packet holding its first field and the durations of both fields' packets")
-        void firstFieldTimestamp(String name) throws IOException {
+        void firstFieldTimestamp(String name) throws Exception {
             var units = conformanceUnits(name);
             var fields = fieldFlags(units);
             var expected = new java.util.TreeMap<Long, Long>();
@@ -342,7 +342,7 @@ class H264InterlacedTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"CVFI1_SVA_C", "CAPAMA3_Sand_F", "Sharp_MP_PAFF_1r2"})
         @DisplayName("low-delay mode outputs the frames of the default mode, in the same order")
-        void lowDelay(String name) throws IOException {
+        void lowDelay(String name) throws Exception {
             var units = conformanceUnits(name);
             var none = new boolean[units.size()];
             var reference = decodeUnits(units, none, false, H264DecoderOptions.builder().build());
@@ -364,7 +364,7 @@ class H264InterlacedTest {
                 "cavlc_mot_picaff0_full_B", "CAMA3_Sand_E", "cabac_mot_mbaff0_full", "CVMP_MOT_FLD_L30_B", "CAPA1_TOSHIBA_B",
                 "MR9_BT_B", "HPCAFL_BRCM_C", "CVSEFDFT3_Sony_E"})
         @DisplayName("frames reported intact are exact, and one and four threads give the same frames")
-        void droppedFields(String name) throws IOException {
+        void droppedFields(String name) throws Exception {
             assertDroppedPictures(name);
         }
     }
@@ -375,7 +375,7 @@ class H264InterlacedTest {
      * damage flags, that every frame reported intact after reported losses equals the frame of
      * the clean stream with its timestamp, and that the decoder never fails internally.
      */
-    static void assertDroppedPictures(String name) throws IOException {
+    static void assertDroppedPictures(String name) throws Exception {
         var vector = H264ConformanceTest.vectors().stream()
                 .filter(entry -> entry.name().equals(name)).findFirst().orElseThrow();
         var units = conformanceUnits(vector.name());
@@ -390,7 +390,7 @@ class H264InterlacedTest {
     }
 
     private static void lossTrials(List<List<byte[]>> units, java.util.Map<Long, byte[]> reference,
-                                   java.util.Random random, int[] shown) {
+                                   java.util.Random random, int[] shown) throws Exception {
         for (var trial = 0; trial < 4; trial++) {
             var dropped = new boolean[units.size()];
             for (var i = 2; i < units.size(); i++) {
@@ -439,7 +439,7 @@ class H264InterlacedTest {
         @ParameterizedTest(name = "{0} threads")
         @ValueSource(ints = {1, 4})
         @DisplayName("a lost reference picture damages every later picture until the next IDR")
-        void lostReference(int threads) {
+        void lostReference(int threads) throws Exception {
             var units = mbaffStream();
             assertEquals(60, units.size());
             var damage = new TreeMap<Integer, Boolean>();

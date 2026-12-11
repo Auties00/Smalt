@@ -84,6 +84,7 @@ import com.github.auties00.smalt.video.vp8.Vp8Encoder;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderSpeed;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -798,7 +799,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload jxlDecode() {
+    private static TrainingWorkload jxlDecode() throws IOException, InterruptedException {
         var images = new ArrayList<byte[]>();
         var frames = SyntheticImages.alphaFrames(256, 2);
         for (var frame : frames) {
@@ -969,7 +970,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload regionDecode() {
+    private static TrainingWorkload regionDecode() throws IOException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), true);
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), false);
         var files = List.of(
@@ -1017,7 +1018,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload bmp() {
+    private static TrainingWorkload bmp() throws IOException, InterruptedException {
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(320, 180, 1).getFirst(), false);
         var alpha = SyntheticImages.rgba(SyntheticVideo.natural(320, 180, 1).getFirst(), true);
         var wide = SyntheticImages.bmp64(alpha);
@@ -1057,7 +1058,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload metadata() {
+    private static TrainingWorkload metadata() throws IOException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(320, 240, 1).getFirst(), false);
         var exif = ExifData.EMPTY.withOrientation(Orientation.ROTATE_90)
                 .with(ExifData.Directory.GPS, 0x0001, new ExifValue.Ascii("N"))

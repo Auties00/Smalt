@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -27,6 +28,7 @@ import com.github.auties00.smalt.video.RawVideoFormat;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoReader;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -68,7 +70,7 @@ final class TranscodeFixtures {
     /**
      * Encodes planes as a PCM track.
      */
-    static Stream pcm(int id, Codec codec, int rate, float[][] planes) {
+    static Stream pcm(int id, Codec codec, int rate, float[][] planes) throws Exception {
         var layout = ChannelLayout.defaultFor(planes.length);
         var encoder = new PcmEncoder(PcmEncoderOptions.of(codec, rate, layout).toBuilder().framesPerPacket(1024).build());
         var packets = new ArrayList<Packet>();
@@ -113,7 +115,8 @@ final class TranscodeFixtures {
     /**
      * Encodes pictures as an uncompressed I420 track, one frame per tick of the rate.
      */
-    static Stream raw(int id, int width, int height, Rational rate, int frames, IntFunction<YuvPicture> pictures) {
+    static Stream raw(int id, int width, int height, Rational rate, int frames, IntFunction<YuvPicture> pictures)
+            throws Exception {
         var encoder = new RawVideoEncoder(RawVideoFormat.of(RawPixelFormat.YUV420P), width, height, rate,
                 ColorInfo.BT709_LIMITED);
         var packets = new ArrayList<Packet>();
@@ -138,7 +141,7 @@ final class TranscodeFixtures {
     /**
      * Muxes streams, their packets interleaved by time.
      */
-    static byte[] mux(Function<MediaSink, Muxer> factory, Stream... streams) {
+    static byte[] mux(Throwing.Function<MediaSink, Muxer> factory, Stream... streams) throws Exception {
         var sink = MediaSink.memory();
         record Timed(long micros, int order, Packet packet) {
         }
@@ -165,21 +168,21 @@ final class TranscodeFixtures {
     /**
      * Returns a Matroska file of streams.
      */
-    static byte[] mkv(Stream... streams) {
+    static byte[] mkv(Stream... streams) throws Exception {
         return mux(MatroskaMuxer::new, streams);
     }
 
     /**
      * Returns a WAV file of 32-bit float samples.
      */
-    static byte[] wav(int rate, float[][] planes) {
+    static byte[] wav(int rate, float[][] planes) throws Exception {
         return mux(WavMuxer::new, pcm(0, Codec.PCM_F32LE, rate, planes));
     }
 
     /**
      * Returns a Matroska file of an uncompressed stream.
      */
-    static byte[] rawMatroska(Stream video) {
+    static byte[] rawMatroska(Stream video) throws Exception {
         return mux(MatroskaMuxer::new, video);
     }
 
@@ -193,7 +196,7 @@ final class TranscodeFixtures {
     /**
      * Transcodes a file in memory.
      */
-    static byte[] transcode(byte[] input, TranscodeOptions options) {
+    static byte[] transcode(byte[] input, TranscodeOptions options) throws Exception {
         var output = MediaSink.memory();
         Transcoder.transcode(MediaSource.of(input), output, options);
         return output.toByteArray();
@@ -202,14 +205,14 @@ final class TranscodeFixtures {
     /**
      * Decodes every sample of the first audio track.
      */
-    static float[][] audio(byte[] file) {
+    static float[][] audio(byte[] file) throws IOException, InterruptedException {
         return PcmTranscodeTest.samples(file);
     }
 
     /**
      * Returns the sampling rate of the first audio track.
      */
-    static int sampleRate(byte[] file) {
+    static int sampleRate(byte[] file) throws IOException, InterruptedException {
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             return reader.sampleRate();
         }
@@ -218,7 +221,7 @@ final class TranscodeFixtures {
     /**
      * Decodes every frame of the first video track.
      */
-    static List<Frame> video(byte[] file) {
+    static List<Frame> video(byte[] file) throws Exception {
         var frames = new ArrayList<Frame>();
         try (var reader = VideoReader.open(MediaSource.of(file))) {
             var timeBase = reader.track().timeBase();
@@ -233,7 +236,7 @@ final class TranscodeFixtures {
     /**
      * Returns the packets of every track of a file, by track in demuxer order.
      */
-    static List<Stream> demux(byte[] file) {
+    static List<Stream> demux(byte[] file) throws IOException, InterruptedException {
         var streams = new ArrayList<Stream>();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
             var byId = new java.util.LinkedHashMap<Integer, List<Packet>>();

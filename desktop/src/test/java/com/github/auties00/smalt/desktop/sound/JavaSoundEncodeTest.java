@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.track.Codec;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -99,7 +100,7 @@ class JavaSoundEncodeTest {
         return planes;
     }
 
-    static float[][] decode(Path file, Kind kind) {
+    static float[][] decode(Path file, Kind kind) throws IOException, InterruptedException {
         try (var source = MediaSource.of(file); var reader = AudioReader.open(source)) {
             assertEquals(kind.container, reader.format(), "container");
             assertEquals(kind.codec, reader.track().codec(), "codec");

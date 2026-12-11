@@ -94,7 +94,7 @@ class Ac3DecoderMetadataTest {
                 .build();
     }
 
-    private static Ac3Metadata decodedMetadata(byte[] stream) {
+    private static Ac3Metadata decodedMetadata(byte[] stream) throws Exception {
         var units = Ac3TestSupport.units(stream);
         var codec = ((stream[5] & 0xFF) >> 3) > 10 ? com.github.auties00.smalt.track.Codec.EAC3
                 : com.github.auties00.smalt.track.Codec.AC3;
@@ -107,12 +107,12 @@ class Ac3DecoderMetadataTest {
         }
     }
 
-    private static byte[] encodeAc3(ChannelLayout layout, Ac3Metadata metadata) {
+    private static byte[] encodeAc3(ChannelLayout layout, Ac3Metadata metadata) throws Exception {
         var options = Ac3EncoderOptions.of(48000, layout).toBuilder().metadata(metadata).build();
         return Ac3EncoderTest.concatenate(Ac3EncoderTest.encode(options, Ac3EncoderTest.signal(layout, 48000, 0.5)));
     }
 
-    private static byte[] encodeEac3(ChannelLayout layout, Ac3Metadata metadata) {
+    private static byte[] encodeEac3(ChannelLayout layout, Ac3Metadata metadata) throws Exception {
         var options = Eac3EncoderOptions.of(48000, layout).toBuilder().metadata(metadata).build();
         return Ac3EncoderTest.concatenate(Eac3EncoderTest.encode(options, Ac3EncoderTest.signal(layout, 48000, 0.5)));
     }
@@ -130,7 +130,7 @@ class Ac3DecoderMetadataTest {
     class Export {
         @Test
         @DisplayName("report the metadata an AC-3 encoder wrote with the alternate syntax of Annex D")
-        void ac3() {
+        void ac3() throws Exception {
             // AC-3 has no LFE mix level, program scale factors or source rate flag
             var expected = full().toBuilder().noLfeMixLevel().noProgramScale().noExternalProgramScale()
                     .doubleRateSource(false).build();
@@ -156,14 +156,14 @@ class Ac3DecoderMetadataTest {
 
         @Test
         @DisplayName("report the defaults for a stream written with the default metadata")
-        void defaults() {
+        void defaults() throws Exception {
             assertEquals(Ac3Metadata.defaults(), decodedMetadata(encodeAc3(SURROUND_5_1, Ac3Metadata.defaults())));
             assertEquals(Ac3Metadata.defaults(), decodedMetadata(encodeEac3(SURROUND_5_1, Ac3Metadata.defaults())));
         }
 
         @Test
         @DisplayName("report the mixing and informational metadata an E-AC-3 encoder wrote")
-        void eac3() {
+        void eac3() throws Exception {
             // E-AC-3 has no cmixlev and surmixlev: the 5.1 frames carry the Lt/Rt and Lo/Ro levels instead
             var expected = full().toBuilder().centerMixLevel(Ac3MixLevel.MINUS_4_5_DB)
                     .surroundMixLevel(Ac3MixLevel.MINUS_6_DB).build();
@@ -174,7 +174,7 @@ class Ac3DecoderMetadataTest {
 
         @Test
         @DisplayName("report the service types of every bsmod, karaoke and voice over by channel count")
-        void serviceTypes() {
+        void serviceTypes() throws Exception {
             for (var type : Ac3ServiceType.values()) {
                 var layout = type == Ac3ServiceType.VOICE_OVER ? ChannelLayout.MONO : ChannelLayout.STEREO;
                 var metadata = Ac3Metadata.builder().serviceType(type).build();
@@ -193,7 +193,7 @@ class Ac3DecoderMetadataTest {
                 "ac3-millers_crossing_4.0.ac3", "eac3-serenity_english_5.1_1536_small.eac3", "smalt-ac3", "smalt-eac3",
                 "smalt-ac3-ltrt", "smalt-eac3-ltrt"})
         @DisplayName("match ffmpeg's downmix side data")
-        void ffmpegDownmixInfo(String name) {
+        void ffmpegDownmixInfo(String name) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var ltrt = full().toBuilder().preferredDownmix(Ac3PreferredDownmix.LT_RT)
                     .loroCenterMixLevel(Ac3MixLevel.MINUS_4_5_DB).loroSurroundMixLevel(Ac3MixLevel.MINUS_6_DB)
@@ -246,7 +246,7 @@ class Ac3DecoderMetadataTest {
     @Nested
     @DisplayName("program scale factors")
     class ProgramScale {
-        private static float[] decode(byte[] stream, boolean scale) {
+        private static float[] decode(byte[] stream, boolean scale) throws Exception {
             return Ac3TestSupport.decode(stream, Ac3DecoderOptions.fullRange().toBuilder().programScale(scale).build())
                     .interleaved();
         }
@@ -254,7 +254,7 @@ class Ac3DecoderMetadataTest {
         @ParameterizedTest
         @ValueSource(ints = {-50, -6, 0, 5, 12})
         @DisplayName("scale every channel by pgmscl when asked to, and by nothing by default")
-        void scaled(int decibels) {
+        void scaled(int decibels) throws Exception {
             var stream = encodeEac3(SURROUND_5_1, Ac3Metadata.builder().programScale(decibels).build());
             var plain = decode(stream, false);
             var scaled = decode(stream, true);
@@ -274,7 +274,7 @@ class Ac3DecoderMetadataTest {
 
         @Test
         @DisplayName("mute the program for pgmscl 0")
-        void muted() {
+        void muted() throws Exception {
             var stream = encodeEac3(SURROUND_5_1, Ac3Metadata.builder().programScale(-51).build());
             for (var sample : decode(stream, true)) {
                 assertEquals(0, sample, 0);
@@ -283,7 +283,7 @@ class Ac3DecoderMetadataTest {
 
         @Test
         @DisplayName("leave AC-3 programs and E-AC-3 programs without pgmscl unscaled")
-        void unscaled() {
+        void unscaled() throws Exception {
             for (var stream : List.of(encodeAc3(SURROUND_5_1, Ac3Metadata.defaults()),
                     encodeEac3(SURROUND_5_1, Ac3Metadata.builder().externalProgramScale(-20).build()))) {
                 var plain = decode(stream, false);
@@ -298,12 +298,13 @@ class Ac3DecoderMetadataTest {
     @Nested
     @DisplayName("karaoke reproduction")
     class Karaoke {
-        private static byte[] karaoke(ChannelLayout layout, Ac3MixLevel center, Ac3MixLevel surround) {
+        private static byte[] karaoke(ChannelLayout layout, Ac3MixLevel center, Ac3MixLevel surround) throws Exception {
             return encodeAc3(layout, Ac3Metadata.builder().serviceType(Ac3ServiceType.KARAOKE).centerMixLevel(center)
                     .surroundMixLevel(surround).build());
         }
 
-        private static Ac3TestSupport.Decoded decode(byte[] stream, Ac3Karaoke karaoke, Ac3Downmix downmix) {
+        private static Ac3TestSupport.Decoded decode(byte[] stream, Ac3Karaoke karaoke, Ac3Downmix downmix)
+                throws Exception {
             return Ac3TestSupport.decode(stream, Ac3DecoderOptions.fullRange().toBuilder().karaoke(karaoke)
                     .downmix(downmix).build());
         }
@@ -347,7 +348,7 @@ class Ac3DecoderMetadataTest {
         @ParameterizedTest
         @EnumSource(value = Ac3Karaoke.class, names = "OFF", mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("mix the music, guide melody and vocals with the coefficients of tables C.2.2 and C.2.3")
-        void coefficients(Ac3Karaoke karaoke) {
+        void coefficients(Ac3Karaoke karaoke) throws Exception {
             var clev = Ac3MixLevel.MINUS_6_DB;
             var slev = Ac3MixLevel.MINUS_3_DB;
             for (var layout : List.of(SURROUND_5_0, SURROUND_5_1, QUAD, THREE_ONE, TWO_ONE, THREE_ZERO,
@@ -430,7 +431,7 @@ class Ac3DecoderMetadataTest {
         @ParameterizedTest
         @ValueSource(strings = {"5.0", "quad", "3.1", "2.1"})
         @DisplayName("reproduce a karaoke-aware 2/0 output that is ffmpeg's Lo/Ro downmix")
-        void awareIsLoRo(String name) {
+        void awareIsLoRo(String name) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var layout = switch (name) {
                 case "5.0" -> SURROUND_5_0;
@@ -457,7 +458,7 @@ class Ac3DecoderMetadataTest {
 
         @Test
         @DisplayName("decode programs that are not karaoke as the plain decoder does")
-        void plainPrograms() {
+        void plainPrograms() throws Exception {
             var stream = encodeAc3(SURROUND_5_1, Ac3Metadata.defaults());
             var plain = decode(stream, Ac3Karaoke.OFF, Ac3Downmix.NONE).interleaved();
             var karaoke = decode(stream, Ac3Karaoke.BOTH_VOCALS, Ac3Downmix.NONE);

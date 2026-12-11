@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.internal.JpegReader;
 import com.github.auties00.smalt.io.MediaSource;
 
+import com.github.auties00.smalt.testkit.Throwing;
 import java.nio.file.Files;
 import java.util.function.Supplier;
 
@@ -43,7 +44,8 @@ public final class JpegCpuTimer {
                 JpegEncoderOptions.ofQuality(92)));
     }
 
-    private static void time(String name, String filter, int iterations, Supplier<Object> operation) {
+    private static void time(String name, String filter, int iterations, Throwing.Supplier<Object> operation)
+            throws Exception {
         if (!name.contains(filter)) {
             return;
         }

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -139,9 +140,12 @@ final class PackedAudioSource implements MediaSource {
      * @param keys the {@code SAMPLE-AES} key of each segment, {@code null} for a clear one, or {@code null} when no
      * segment is encrypted with {@code SAMPLE-AES}
      * @param limits the limits of a segment read whole
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if an ID3 tag is truncated
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    PackedAudioSource(SegmentSource joined, List<String> uris, List<SampleAesKey> keys, MediaLimits limits) {
+    PackedAudioSource(SegmentSource joined, List<String> uris, List<SampleAesKey> keys, MediaLimits limits)
+            throws IOException, InterruptedException {
         this.joined = Objects.requireNonNull(joined, "joined");
         this.limits = Objects.requireNonNull(limits, "limits");
         var count = uris.size();
@@ -180,7 +184,7 @@ final class PackedAudioSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) {
+    public int read(long position, byte[] buffer, int offset, int length) throws IOException, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("position " + position);
@@ -218,9 +222,11 @@ final class PackedAudioSource implements MediaSource {
      * @param start the offset of the segment in {@link #joined}
      * @param end the offset past its end
      * @return the size of the tag, its header and footer included, or zero when the segment opens with none
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag runs past the segment
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private long tagSize(long start, long end) {
+    private long tagSize(long start, long end) throws IOException, InterruptedException {
         if (end - start < 10) {
             return 0;
         }
@@ -260,7 +266,7 @@ final class PackedAudioSource implements MediaSource {
      * @param tag the size of the tag
      * @return the frames, or {@code null} for a version other than 3 and 4
      */
-    private Tag tag(long start, long tag) {
+    private Tag tag(long start, long tag) throws IOException, InterruptedException {
         var header = new byte[10];
         joined.readFully(start, header, 0, 10);
         if (header[3] < 3 || header[3] > 4) {
@@ -279,7 +285,7 @@ final class PackedAudioSource implements MediaSource {
      * @param tag the size of its ID3 tag
      * @return the 90 kHz timestamp, or {@code null} when the tag has no such frame
      */
-    private Long timestamp(long start, long tag) {
+    private Long timestamp(long start, long tag) throws IOException, InterruptedException {
         var frames = tag(start, tag);
         var data = frames == null ? null : frames.privateFrame(TIMESTAMP_OWNER);
         if (data == null || data.length != 8) {
@@ -340,11 +346,13 @@ final class PackedAudioSource implements MediaSource {
      *
      * @param index the index of the segment
      * @return the payload
+     * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the segment is MP3 or another codec {@code SAMPLE-AES} does not define
      * @throws MediaException.Malformed if the audio setup information names a codec other than the frames', or the
      * first syncframe a key decrypts fails its CRC check
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
-    private byte[] decrypt(int index) {
+    private byte[] decrypt(int index) throws IOException, InterruptedException {
         if (decryptedSegment == index) {
             return decrypted;
         }
@@ -377,7 +385,7 @@ final class PackedAudioSource implements MediaSource {
      * @param data its payload
      * @return the framing
      */
-    private Framing framing(int index, byte[] data) {
+    private Framing framing(int index, byte[] data) throws IOException, InterruptedException {
         Framing found = null;
         if (data.length >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xF6) == 0xF0) {
             found = Framing.ADTS;

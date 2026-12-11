@@ -13,9 +13,11 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.metadata.TagReadOptions;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.track.Packet;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -26,7 +28,7 @@ import java.util.List;
  */
 class RemuxFuzzTest {
     @FuzzTest
-    void mp4(byte[] data) {
+    void mp4(byte[] data) throws Exception {
         var run = Fuzz.start("remux");
         var options = RemuxOptions.builder()
                 .limits(Fuzz.LIMITS)
@@ -35,7 +37,7 @@ class RemuxFuzzTest {
                 .noTags()
                 .build();
         var sink = MediaSink.memory();
-        run.value("remux", () -> Mp4Remuxer.remux(MediaSource.of(data), sink, options)).ifPresent(result -> {
+        Throwing.ifPresent(run.value("remux", () -> Mp4Remuxer.remux(MediaSource.of(data), sink, options)), result -> {
             var output = sink.toByteArray();
             if (output.length != result.outputSize()) {
                 throw new AssertionError("wrote " + output.length + " bytes, reported " + result.outputSize());
@@ -71,7 +73,8 @@ class RemuxFuzzTest {
     }
 
     /** {@return the number of packets a demuxer presents for the given tracks of an input} */
-    private static long presented(byte[] data, MediaLimits limits, List<Integer> trackIds) {
+    private static long presented(byte[] data, MediaLimits limits, List<Integer> trackIds) throws IOException,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(data), DemuxerOptions.builder()
                 .limits(limits)
                 .build())) {
@@ -89,14 +92,14 @@ class RemuxFuzzTest {
     }
 
     @FuzzTest
-    void tags(byte[] data) {
+    void tags(byte[] data) throws Exception {
         var run = Fuzz.start("remux tags");
         var options = RemuxOptions.builder()
                 .limits(Fuzz.LIMITS)
                 .allAudioTracks()
                 .build();
         var sink = MediaSink.memory();
-        run.value("remux", () -> Mp4Remuxer.remux(MediaSource.of(data), sink, options)).ifPresent(result -> {
+        Throwing.ifPresent(run.value("remux", () -> Mp4Remuxer.remux(MediaSource.of(data), sink, options)), result -> {
             var output = sink.toByteArray();
             MediaTags tags;
             try {

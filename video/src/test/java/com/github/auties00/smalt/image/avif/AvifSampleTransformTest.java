@@ -58,7 +58,7 @@ class AvifSampleTransformTest {
     }
 
     /** Encodes one half of the split samples losslessly; {@code msb} selects the most significant bits. */
-    private static AvifStructureTest.Coded half(boolean msb, boolean color) {
+    private static AvifStructureTest.Coded half(boolean msb, boolean color) throws IOException, InterruptedException {
         var luma = msb ? "2*X+Y" : "mod(7*X+13*Y,256)";
         var cb = msb ? "X+3*Y" : "mod(5*X+11*Y+40,256)";
         var cr = msb ? "200-X-Y" : "mod(3*X*Y,256)";
@@ -81,7 +81,7 @@ class AvifSampleTransformTest {
      * primary item.
      */
     private static byte[] split(boolean color, byte[] payload, boolean altr, boolean primaryTransform,
-                                HeifBuilder.Property... satoProperties) {
+                                HeifBuilder.Property... satoProperties) throws IOException, InterruptedException {
         var builder = new HeifBuilder();
         var msb = still(builder, half(true, color));
         var lsb = still(builder, half(false, color));
@@ -108,7 +108,7 @@ class AvifSampleTransformTest {
     class Lossless {
         @Test
         @DisplayName("reconstruct every 16-bit luma sample of a monochrome image shown through its alternatives group")
-        void monochrome() {
+        void monochrome() throws IOException, InterruptedException {
             var data = split(false, EIGHT_EIGHT, true, false);
             var picture = assertInstanceOf(Yuv16Picture.class, AvifDecoder.decode(MediaSource.of(data), WIDE).picture());
             assertEquals(16, picture.bitDepth());
@@ -129,7 +129,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("reconstruct the luma and chroma planes of a 4:4:4 image whose primary item is the transform")
-        void color() {
+        void color() throws IOException, InterruptedException {
             var picture = assertInstanceOf(Yuv16Picture.class,
                     AvifDecoder.decode(MediaSource.of(split(true, EIGHT_EIGHT, false, true)), WIDE).picture());
             assertEquals(ChromaFormat.YUV444, picture.chromaFormat());
@@ -147,7 +147,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("clamp the luma to the limited range when the transform's nclx property says so")
-        void limited() {
+        void limited() throws IOException, InterruptedException {
             var data = split(false, HeifBuilder.sato(2, 0, 256, 1, 130, 0, 60000, 136), false, true,
                     plain(HeifBuilder.nclx(1, 13, 6, false)));
             var picture = assertInstanceOf(Yuv16Picture.class, AvifDecoder.decode(MediaSource.of(data), WIDE).picture());
@@ -161,7 +161,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("decode to the depth of the pixi property, here 10 bits")
-        void tenBits() {
+        void tenBits() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             var msb = still(builder, half(true, false));
             var sato = builder.idatItem("sato", HeifBuilder.sato(2, 1, 0, 4, 130), plain(HeifBuilder.ispe(64, 48)),
@@ -177,7 +177,7 @@ class AvifSampleTransformTest {
     @Nested
     @DisplayName("alternatives")
     class Alternatives {
-        private YuvPicture primaryAlone() {
+        private YuvPicture primaryAlone() throws IOException, InterruptedException {
             var builder = new HeifBuilder();
             builder.primary(still(builder, half(true, false)));
             return assertInstanceOf(YuvPicture.class, AvifDecoder.decode(MediaSource.of(builder.build()), WIDE)
@@ -186,7 +186,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("show the primary item when the transform has a reserved token or an unknown version")
-        void unsupported() {
+        void unsupported() throws IOException, InterruptedException {
             var expected = primaryAlone();
             var reserved = HeifBuilder.sato(2, 0, 256, 1, 130, 2, 200);
             // a future nullary operator: the operator after it would underflow the stack without it
@@ -205,7 +205,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("show the primary item when no alternatives group prefers the transform, or it is a thumbnail")
-        void notPreferred() {
+        void notPreferred() throws IOException, InterruptedException {
             var expected = primaryAlone();
             var ungrouped = split(false, EIGHT_EIGHT, false, false);
             assertArrayEquals(expected.y(), assertInstanceOf(YuvPicture.class,
@@ -228,7 +228,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("reject a malformed transform the group prefers")
-        void malformed() {
+        void malformed() throws IOException, InterruptedException {
             var leftover = HeifBuilder.sato(2, 1, 2);
             assertThrows(MediaException.Malformed.class,
                     () -> AvifDecoder.decode(MediaSource.of(split(false, leftover, true, false))));
@@ -253,7 +253,8 @@ class AvifSampleTransformTest {
         private static final String REFERENCE = "avif-libavif-weld_16bit.png";
 
         /** Re-wraps one coded item of the file as the primary item of a file of its own. */
-        private static AvifReference.Planes alone(MediaSource source, HeifFile file, HeifItem item) {
+        private static AvifReference.Planes alone(MediaSource source, HeifFile file, HeifItem item) throws IOException,
+                InterruptedException {
             var builder = new HeifBuilder();
             var properties = new ArrayList<HeifBuilder.Property>();
             var extent = item.property(HeifProperty.SpatialExtent.class);
@@ -266,7 +267,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("decode to 16 bits as 16 * base + hidden - 128 of its two inputs decoded on their own")
-        void handComposition() throws IOException {
+        void handComposition() throws IOException, InterruptedException {
             var data = Files.readAllBytes(Conformance.vector(VECTOR));
             var source = MediaSource.of(data);
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
@@ -296,7 +297,7 @@ class AvifSampleTransformTest {
 
         @Test
         @DisplayName("decode closer to the 16-bit PNG it was encoded from than its 12-bit base image alone")
-        void againstSource() throws IOException {
+        void againstSource() throws IOException, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var data = Files.readAllBytes(Conformance.vector(VECTOR));
             var source = MediaSource.of(data);

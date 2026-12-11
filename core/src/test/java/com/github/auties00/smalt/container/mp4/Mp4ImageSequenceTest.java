@@ -4,6 +4,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
+import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 class Mp4ImageSequenceTest {
     @Test
     @DisplayName("presents the pict and auxv tracks as AV1 video tracks with every sample")
-    void tracks() {
+    void tracks() throws IOException, InterruptedException {
         var file = Fixtures.ffmpeg("avif", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10,format=yuva420p"),
                 List.of("-frames:v", "3", "-filter_complex", "[0]split[c][a];[a]alphaextract[al]", "-map", "[c]",
                         "-map", "[al]", "-c:v", "libaom-av1", "-cpu-used", "8"));

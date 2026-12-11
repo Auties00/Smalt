@@ -68,7 +68,7 @@ class TranscodeTargetsTest {
     /**
      * Encodes frames of the panning pattern and returns the display indices of the key frames.
      */
-    private static TreeSet<Integer> keyframes(Codec codec, VideoEncoderOptions options, int frames) {
+    private static TreeSet<Integer> keyframes(Codec codec, VideoEncoderOptions options, int frames) throws Exception {
         var packets = new ArrayList<Packet>();
         Rational timeBase;
         try (var encoder = VideoEncoders.create(codec, options)) {
@@ -106,7 +106,7 @@ class TranscodeTargetsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Codec.class, names = {"H264", "VP8", "VP9", "AV1"})
         @DisplayName("places a key frame every interval frames, and none after the first without periodic key frames")
-        void interval(Codec codec) {
+        void interval(Codec codec) throws Exception {
             var base = VideoEncoderOptions.of(96, 64, RATE, 300_000);
             assertEquals(multiples(7, 29), keyframes(codec, base.toBuilder().keyframeInterval(7).build(), 29));
             assertEquals(multiples(12, 40), keyframes(codec, base.toBuilder().keyframeInterval(12).build(), 40));
@@ -117,7 +117,7 @@ class TranscodeTargetsTest {
 
         @Test
         @DisplayName("keeps each codec's own distance when the interval is automatic")
-        void automatic() {
+        void automatic() throws Exception {
             var base = VideoEncoderOptions.of(96, 64, RATE, 300_000);
             // H.264 files get an IDR picture every two seconds, VP8 and VP9 every 128 frames
             assertEquals(multiples(60, 140), keyframes(Codec.H264, base, 140));
@@ -130,7 +130,7 @@ class TranscodeTargetsTest {
         @ParameterizedTest(name = "{0}")
         @CsvSource({"H264, MATROSKA", "VP9, WEBM", "VP8, WEBM", "AV1, MP4"})
         @DisplayName("gives a transcoded stream the requested key frames, as ffprobe reads them")
-        void transcoded(Codec codec, OutputContainer container, @TempDir Path directory) throws IOException {
+        void transcoded(Codec codec, OutputContainer container, @TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FFPROBE);
             var source = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=2"),
                     List.of("-c:v", "libx264", "-g", "250", "-pix_fmt", "yuv420p"));
@@ -199,7 +199,7 @@ class TranscodeTargetsTest {
         return result;
     }
 
-    static Path transcode(Path input, Path output, TranscodeOptions options) {
+    static Path transcode(Path input, Path output, TranscodeOptions options) throws Exception {
         try (var in = MediaSource.of(input); var out = MediaSink.of(output)) {
             Transcoder.transcode(in, out, options);
         }
@@ -211,7 +211,7 @@ class TranscodeTargetsTest {
     class Audio {
         @Test
         @DisplayName("writes Ogg FLAC that ffmpeg decodes to the source samples, and copies FLAC into it")
-        void oggFlac(@TempDir Path directory) throws IOException {
+        void oggFlac(@TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var wav = Fixtures.tone("wav", 440, 44_100, 2, 1, List.of("-c:a", "pcm_s16le"));
             var output = transcode(wav, directory.resolve("out.oga"), TranscodeOptions.of(OutputContainer.OGG_FLAC));
@@ -243,7 +243,7 @@ class TranscodeTargetsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = OutputContainer.class, names = {"M4A", "MP4", "MOV", "MATROSKA"})
         @DisplayName("encodes ALAC that ffmpeg decodes to the source samples, at the source's sample size")
-        void encoded(OutputContainer container, @TempDir Path directory) throws IOException {
+        void encoded(OutputContainer container, @TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var options = TranscodeOptions.of(container).toBuilder().audio(AudioTranscodeOptions.encode(Codec.ALAC))
                     .build();
@@ -278,7 +278,7 @@ class TranscodeTargetsTest {
 
         @Test
         @DisplayName("copies an ALAC stream unless ALAC is asked for, and then re-encodes it to the same samples")
-        void copied(@TempDir Path directory) throws IOException {
+        void copied(@TempDir Path directory) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var alac = Fixtures.tone("m4a", 440, 44_100, 2, 0.5, List.of("-c:a", "alac"));
             var copy = Transcoder.transcode(MediaSource.of(Files.readAllBytes(alac)), MediaSink.of(directory.resolve(
