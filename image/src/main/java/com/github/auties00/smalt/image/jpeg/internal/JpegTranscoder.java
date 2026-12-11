@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -478,14 +479,14 @@ public final class JpegTranscoder {
                     byte[] transformed;
                     try {
                         transformed = image(thumbnail.get(), thumbnailOptions, false);
-                    } catch (MediaException | IllegalArgumentException exception) {
+                    } catch (MediaException | IllegalArgumentException | EOFException exception) {
                         transformed = null;
                     }
                     var updated = transformed != null ? exif.withThumbnail(transformed) : exif.withoutThumbnail();
                     edited = ExifWriter.rewrite(edited, updated);
                 }
             }
-        } catch (MediaException | IllegalArgumentException exception) {
+        } catch (MediaException | IllegalArgumentException | EOFException exception) {
             edited = tiff;
         }
         if (resized) {

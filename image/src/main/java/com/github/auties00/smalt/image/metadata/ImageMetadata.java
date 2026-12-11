@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.codec.XmpLocations;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -282,7 +283,7 @@ public final class ImageMetadata {
         }
         try {
             return Optional.of(ExifReader.parse(exif));
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return Optional.empty();
         }
     }

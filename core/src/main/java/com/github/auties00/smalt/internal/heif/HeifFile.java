@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -178,8 +179,8 @@ public final class HeifFile {
      * @throws MediaException.Malformed if the file is not a valid HEIF file
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #parse(MediaSource, MediaLimits, boolean)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #parse(MediaSource, MediaLimits, boolean)
      */
     public static HeifFile parse(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         return parse(source, limits, true);
@@ -1262,7 +1263,8 @@ public final class HeifFile {
                 }
                 try {
                     return decodeContent(readItem(source, description, limits), description.contentEncoding(), limits);
-                } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+                } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
+                         | EOFException exception) {
                     return null;
                 }
             }

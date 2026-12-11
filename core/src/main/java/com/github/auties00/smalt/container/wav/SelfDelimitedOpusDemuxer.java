@@ -17,6 +17,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -392,7 +393,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
                 at += storedLength;
                 count++;
             }
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             // the packets before the damage stay readable; read() reports it when it gets there
         }
         index = walkIndex;

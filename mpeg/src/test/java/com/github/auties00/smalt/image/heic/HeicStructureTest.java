@@ -669,7 +669,7 @@ class HeicStructureTest {
                     }
                 }
                 outcomes[0]++;
-            } catch (MediaException expected) {
+            } catch (MediaException | java.io.EOFException expected) {
                 outcomes[1]++;
             }
         }

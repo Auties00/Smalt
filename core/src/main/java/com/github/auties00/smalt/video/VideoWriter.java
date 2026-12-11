@@ -184,8 +184,8 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if no encoder is available for a default codec of the
      * profile
      * @throws IOException if writing the sink fails
-     * @see #open(MediaSink, OutputContainer, VideoWriterOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #open(MediaSink, OutputContainer, VideoWriterOptions)
      */
     public static VideoWriter open(MediaSink output, OutputContainer container) throws IOException,
             MediaException.Unsupported, InterruptedException {

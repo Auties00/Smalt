@@ -38,6 +38,7 @@ import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -596,8 +597,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if opening or reading a file fails
-     * @see #open(Path, DemuxerOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #open(Path, DemuxerOptions)
      */
     public static MatroskaDemuxer open(Path file) throws IOException, MediaException, InterruptedException {
         return open(file, DemuxerOptions.defaults());
@@ -2159,7 +2160,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 cueTimes[index] = times[order[index]];
                 cuePositions[index] = positions[order[index]];
             }
-        } catch (MediaException.Malformed | MediaException.LimitExceeded ignored) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException ignored) {
             cueTimes = null;
             // a damaged Cues element falls back to scanning the clusters
         }

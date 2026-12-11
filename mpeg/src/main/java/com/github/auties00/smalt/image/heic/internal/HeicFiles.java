@@ -37,6 +37,7 @@ import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -109,7 +110,7 @@ public final class HeicFiles {
             InterruptedException {
         try {
             return SequenceReader.colorTrack(HeifMovie.parse(source, file, limits)) != null;
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return false;
         }
     }
@@ -170,7 +171,7 @@ public final class HeicFiles {
         if (shown != primary) {
             try {
                 return StillDecoder.decode(source, file, shown, limits, highBitDepth, region);
-            } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+            } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
                 // the primary item is the alternative every reader can show
             }
         }
@@ -372,7 +373,7 @@ public final class HeicFiles {
             throws IOException, InterruptedException {
         try {
             return geometry(source, file, item, limits);
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return null;
         }
     }
@@ -578,7 +579,7 @@ public final class HeicFiles {
                                 result.picture().height());
                     }
                     break;
-                } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+                } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
                     result = null;
                 }
             }
@@ -592,7 +593,7 @@ public final class HeicFiles {
             if (region != null && planned != primary) {
                 try {
                     result = StillDecoder.decode(source, file, planned, limits, options.highBitDepth(), decoded);
-                } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+                } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
                     // the primary item is the alternative every reader can show, and the region is planned again on it
                     full = layered(primary) ? null : plannedGeometry(source, file, primary, limits);
                     decoded = null;
@@ -663,7 +664,7 @@ public final class HeicFiles {
             HeifGeometry geometry;
             try {
                 geometry = geometry(source, file, candidate, options.limits());
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 continue;
             }
             var width = geometry.width();
@@ -744,7 +745,7 @@ public final class HeicFiles {
                     if (tiff != null) {
                         return tiff;
                     }
-                } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+                } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
                     return null;
                 }
             }
@@ -907,7 +908,7 @@ public final class HeicFiles {
             try {
                 StillDecoder.requireDecodable(item);
                 geometry = geometry(source, file, item, limits);
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 continue;
             }
             result.add(new Listed(item, new AuxiliaryImage(result.size(), auxiliary.type(), auxiliary.identifier(),

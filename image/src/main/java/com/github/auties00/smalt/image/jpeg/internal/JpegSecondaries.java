@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.IoFunction;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -137,7 +138,7 @@ final class JpegSecondaries {
                     throw exception;
                 }
                 return null;
-            } catch (MediaException | IllegalArgumentException exception) {
+            } catch (MediaException | IllegalArgumentException | EOFException exception) {
                 return null;
             }
         }

@@ -887,11 +887,13 @@ final class ImageWorkloads {
                 for (var result : results) {
                     Blackhole.consume(result.get().length);
                 }
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(exception);
             } catch (ExecutionException exception) {
-                throw new IllegalStateException(exception.getCause());
+                // the encoder's own failure, not the executor's wrapper
+                switch (exception.getCause()) {
+                    case Exception cause -> throw cause;
+                    case Error error -> throw error;
+                    default -> throw exception;
+                }
             }
         });
     }

@@ -155,7 +155,8 @@ public final class RasterTesting {
     /**
      * Runs a decoder over deterministic mutations of valid inputs: byte flips, truncations and
      * corruption of 32-bit and 16-bit length-like fields. Every decode must either succeed or
-     * throw a {@link MediaException}; anything else fails the test.
+     * throw a {@link MediaException} or, for a read past the end of the variant, an
+     * {@link java.io.EOFException}; anything else fails the test.
      */
     public static MutationStats mutate(List<byte[]> seeds, int variantsPerSeed, long seed, Throwing.Consumer<MediaSource> decoder) {
         return mutate(seeds, variantsPerSeed, seed, java.util.function.UnaryOperator.identity(), decoder);
@@ -178,7 +179,7 @@ public final class RasterTesting {
                 try {
                     decoder.accept(MediaSource.of(mutated));
                     decoded++;
-                } catch (MediaException expected) {
+                } catch (MediaException | java.io.EOFException expected) {
                     rejected++;
                 } catch (Throwable unexpected) {
                     throw new AssertionError("variant " + v + " of a " + original.length + "-byte seed raised "

@@ -303,8 +303,8 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws IOException if reading the source fails
-     * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
      */
     public static byte[] recompressJpeg(MediaSource jpeg) throws IOException, MediaException, InterruptedException {
         return recompressJpeg(jpeg, JxlEncoderOptions.defaults());

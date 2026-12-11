@@ -47,6 +47,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -149,8 +150,8 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -290,8 +291,8 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -369,8 +370,8 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the extension uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decodeHdr(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decodeHdr(MediaSource, ImageDecoderOptions)
      */
     public static Optional<DecodedImage> decodeHdr(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -497,8 +498,8 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
      * @throws IOException if reading the source fails
-     * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws IOException, MediaException,
             InterruptedException {
@@ -558,7 +559,7 @@ public final class JpegDecoder {
             ImageInfo info;
             try {
                 info = JpegProbe.probe(MediaSource.of(data, image.offset(), image.length()));
-            } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+            } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
                 continue;
             }
             result.add(new Listed(image, UltraHdr.describe(result.size(), secondary, info.width(), info.height())));

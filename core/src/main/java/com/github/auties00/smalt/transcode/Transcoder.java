@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CancellationException;
 
 /**
  * Converts media files: the entry point of the transcode API, covering what the common ffmpeg
@@ -99,7 +98,6 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws NullPointerException         if an argument is {@code null}
-     * @throws CancellationException        if the calling thread is interrupted
      * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
      *                                      for a codec or a stream the container cannot carry
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied
@@ -107,8 +105,8 @@ public final class Transcoder {
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws IOException            if reading the input or writing the output fails
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      * @see TranscodeJob#run()
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TranscodeResult transcode(MediaSource input, MediaSink output, TranscodeOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -132,8 +130,7 @@ public final class Transcoder {
      *                                      missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult transcode(Path input, Path output) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(output, "output");
@@ -161,8 +158,7 @@ public final class Transcoder {
      *                                      missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(input, "input");
@@ -218,8 +214,7 @@ public final class Transcoder {
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult transcode(List<TranscodeInput> inputs, MediaSink output, TranscodeOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -242,8 +237,7 @@ public final class Transcoder {
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static List<TranscodeResult> transcode(MediaSource input, List<TranscodeOutput> outputs)
             throws IOException, MediaException, InterruptedException {
@@ -265,8 +259,7 @@ public final class Transcoder {
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static List<TranscodeResult> transcode(List<TranscodeInput> inputs, List<TranscodeOutput> outputs)
             throws IOException, MediaException, InterruptedException {
@@ -302,8 +295,7 @@ public final class Transcoder {
      *                                      in codec or codec configuration, or a needed codec is missing
      * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.LimitExceeded if a file exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult concat(List<MediaSource> inputs, MediaSink output, TranscodeOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -327,8 +319,7 @@ public final class Transcoder {
      *                                      in codec or codec configuration, or a needed codec is missing
      * @throws MediaException.Malformed     if a file is corrupt
      * @throws MediaException.LimitExceeded if a file exceeds the limits
-     * @throws CancellationException        if the calling thread is interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult concatFiles(List<Path> inputs, Path output, TranscodeOptions options)
             throws IOException, MediaException, InterruptedException {

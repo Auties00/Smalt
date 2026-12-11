@@ -115,8 +115,8 @@ public final class PngDecoder {
      * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws IOException if reading the source fails
-     * @see #readAncillaryChunks(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #readAncillaryChunks(MediaSource, ImageDecoderOptions)
      */
     public static PngAncillaryChunks readAncillaryChunks(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -167,8 +167,8 @@ public final class PngDecoder {
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws IOException if reading the source fails
-     * @see #decode(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
@@ -260,8 +260,8 @@ public final class PngDecoder {
      * @throws MediaException.LimitExceeded if the canvas or declared frame count exceeds the
      * limits of {@code options}
      * @throws IOException if reading the source fails
-     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source) throws IOException, MediaException,
             InterruptedException {

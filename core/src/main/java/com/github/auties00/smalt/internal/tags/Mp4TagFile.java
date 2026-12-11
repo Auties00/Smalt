@@ -26,6 +26,7 @@ import com.github.auties00.smalt.track.TrackKind;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -490,7 +491,7 @@ final class Mp4TagFile implements TagFile {
         try {
             xmp = XmpPacket.parse(TagIo.read(source, start, box[0] + box[1] - start, limits), limits);
             return true;
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return false;
         }
     }
@@ -1316,7 +1317,7 @@ final class Mp4TagFile implements TagFile {
         }
         try (var demuxer = Containers.openDemuxer(source)) {
             return demuxer.chapters();
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return List.of();
         }
     }
@@ -1330,7 +1331,7 @@ final class Mp4TagFile implements TagFile {
     private long demuxedDuration() throws IOException, InterruptedException {
         try (var demuxer = Containers.openDemuxer(source)) {
             return demuxer.durationMicros();
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             return -1;
         }
     }
@@ -2582,7 +2583,7 @@ final class Mp4TagFile implements TagFile {
             try (var demuxer = Containers.openDemuxer(source)) {
                 var video = TimecodeTags.firstVideo(demuxer.tracks());
                 rate = video == null ? null : video.frameRate().orElse(null);
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 // a file the demuxer cannot read counts at no video rate
             }
             try {

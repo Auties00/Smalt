@@ -16,6 +16,7 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import javax.sound.sampled.spi.AudioFileReader;
 import java.io.BufferedInputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -334,7 +335,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
                 var leading = MediaSource.of(header);
                 var container = Containers.detect(leading).filter(SmaltAudioFileReader::handles);
                 handled = container.isPresent() && !JdkSampledFiles.readsNatively(leading, container.get());
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 handled = false;
             }
             if (!handled) {

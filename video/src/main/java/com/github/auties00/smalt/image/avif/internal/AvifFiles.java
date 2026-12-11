@@ -32,6 +32,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -422,7 +423,7 @@ public final class AvifFiles {
         if (hinted || region != null) {
             try {
                 full = geometry(source, file, shown, limits);
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 full = null;
             }
         }
@@ -442,7 +443,7 @@ public final class AvifFiles {
                                     result.picture().height());
                         }
                         break;
-                    } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+                    } catch (MediaException.Malformed | MediaException.Unsupported | EOFException exception) {
                         result = null;
                     }
                 }
@@ -546,7 +547,7 @@ public final class AvifFiles {
             try {
                 Reconstruction.requireDecodable(source, file, candidate, limits);
                 geometry = geometry(source, file, candidate, limits);
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 continue;
             }
             var width = geometry.width();
@@ -611,7 +612,7 @@ public final class AvifFiles {
                     if (tiff != null) {
                         return tiff;
                     }
-                } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+                } catch (MediaException.Malformed | MediaException.LimitExceeded | EOFException exception) {
                     return null;
                 }
             }
@@ -733,7 +734,7 @@ public final class AvifFiles {
             try {
                 Reconstruction.requireDecodable(source, file, auxiliary.item(), limits);
                 size = Reconstruction.declaredSize(source, file, auxiliary.item(), limits);
-            } catch (MediaException exception) {
+            } catch (MediaException | EOFException exception) {
                 continue;
             }
             if (size[0] <= 0 || size[1] <= 0) {
@@ -798,7 +799,7 @@ public final class AvifFiles {
             InterruptedException {
         try {
             return SequenceReader.colorTrack(HeifMovie.parse(source, file, limits)) != null;
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return false;
         }
     }

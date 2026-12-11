@@ -14,6 +14,7 @@ import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
@@ -305,7 +306,8 @@ public interface HeifImageCodec {
                 case "hvc1", "hev1", "avc1", "avc3" -> ImageFormat.HEIC;
                 default -> null;
             };
-        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
+                 | EOFException exception) {
             return null;
         }
     }
@@ -343,7 +345,8 @@ public interface HeifImageCodec {
             try {
                 codec.requireDecodable(source, file, candidate, limits);
                 return candidate;
-            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
+                     | EOFException exception) {
                 // a reader ignores an alpha image it cannot reconstruct
             }
         }

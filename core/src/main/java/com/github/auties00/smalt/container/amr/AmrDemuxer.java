@@ -26,6 +26,7 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -435,7 +436,7 @@ public final class AmrDemuxer implements Demuxer {
         var data = new byte[length];
         try {
             scan.readFully(data, 0, length);
-        } catch (MediaException.Malformed truncated) {
+        } catch (MediaException.Malformed | EOFException truncated) {
             return -1;
         }
         kept.add(new Packet(0, data, timestamp, timestamp, frameSamples, true));
@@ -628,7 +629,7 @@ public final class AmrDemuxer implements Demuxer {
             var data = new byte[length];
             try {
                 reader.readFully(data, 0, length);
-            } catch (MediaException.Malformed truncated) {
+            } catch (MediaException.Malformed | EOFException truncated) {
                 finished = true;
                 return null;
             }

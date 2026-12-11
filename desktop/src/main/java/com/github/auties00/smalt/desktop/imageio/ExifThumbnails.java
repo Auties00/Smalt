@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
@@ -373,7 +374,7 @@ final class ExifThumbnails {
                     }
                     var info = Images.probe(source);
                     return Optional.of(new ImageThumbnail.Jpeg(jpeg, info.width(), info.height()));
-                } catch (MediaException exception) {
+                } catch (MediaException | EOFException exception) {
                     return Optional.empty();
                 }
             }

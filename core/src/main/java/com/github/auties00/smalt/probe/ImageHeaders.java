@@ -25,6 +25,7 @@ import com.github.auties00.smalt.internal.tiff.TiffTypes;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -735,7 +736,7 @@ final class ImageHeaders {
         try {
             HeifSampleTransform.parse(file.readItem(source, item, limits), item.references("dimg").length);
             return true;
-        } catch (MediaException.Unsupported | MediaException.Malformed exception) {
+        } catch (MediaException.Unsupported | MediaException.Malformed | EOFException exception) {
             return false;
         }
     }

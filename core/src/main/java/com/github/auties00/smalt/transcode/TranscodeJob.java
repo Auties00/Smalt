@@ -17,8 +17,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * complete; a job with several outputs runs through {@link #runAll()}, which returns when every output is
  * complete. {@link #cancel()}, from any thread, makes a running or later {@link #run()} stop at
  * the next packet or frame with a {@link CancellationException}; interrupting the running thread
- * does the same. A canceled or failed run leaves the output incomplete: the sink is never closed
- * by the job, and what it holds is undefined, so the caller discards it.
+ * stops it at the same point with {@link InterruptedException}. A canceled or failed run leaves the
+ * output incomplete: the sink is never closed by the job, and what it holds is undefined, so the
+ * caller discards it.
  *
  * <p>A job runs at most once. Its methods are thread-safe.
  */
@@ -102,8 +103,8 @@ public final class TranscodeJob {
      *                                      missing (the exception names the artifact to add)
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.LimitExceeded if the input exceeds the limits
-     * @throws CancellationException        if the job was canceled or the thread interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws CancellationException        if the job was canceled
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public TranscodeResult run() throws IOException, MediaException, InterruptedException {
         if (outputs.size() > 1) {
@@ -126,8 +127,8 @@ public final class TranscodeJob {
      *                                      missing (the exception names the artifact to add)
      * @throws MediaException.Malformed     if an input is corrupt
      * @throws MediaException.LimitExceeded if an input exceeds the limits
-     * @throws CancellationException        if the job was canceled or the thread interrupted
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws CancellationException        if the job was canceled
+     * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public List<TranscodeResult> runAll() throws IOException, MediaException, InterruptedException {
         if (!ran.compareAndSet(false, true)) {

@@ -22,6 +22,7 @@ import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
 import com.github.auties00.smalt.io.MediaSource;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -1295,7 +1296,7 @@ final class PngReader {
                     skipChunk();
                 }
             }
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             // metadata after the image data is not needed to show the image
         }
     }
@@ -1343,7 +1344,7 @@ final class PngReader {
                     skipChunk();
                 }
             }
-        } catch (MediaException exception) {
+        } catch (MediaException | EOFException exception) {
             // the chunks after the image data are read as far as they are intact
         }
     }

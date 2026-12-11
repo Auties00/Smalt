@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tiff.Ifd;
 import com.github.auties00.smalt.internal.tiff.TiffTypes;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -392,7 +393,7 @@ final class TiffRewriter {
         try {
             var bytes = page.value(index, file.limits);
             return PhotoshopResources.parse(bytes, 0, bytes.length);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return List.of();
         }
     }
@@ -411,7 +412,7 @@ final class TiffRewriter {
         Ifd ifd;
         try {
             ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return;
         }
         free(ifd);
@@ -711,7 +712,7 @@ final class TiffRewriter {
                 Ifd page;
                 try {
                     page = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
-                } catch (MediaException.Malformed exception) {
+                } catch (MediaException.Malformed | EOFException exception) {
                     continue;
                 }
                 references(page, rebuilt::contains, work);
@@ -734,7 +735,7 @@ final class TiffRewriter {
             Ifd ifd;
             try {
                 ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
-            } catch (MediaException.Malformed exception) {
+            } catch (MediaException.Malformed | EOFException exception) {
                 continue;
             }
             reference(offset, file.endOf(ifd));
@@ -882,7 +883,7 @@ final class TiffRewriter {
         }
         try {
             return ifd.integers(index, file.limits);
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             return new long[0];
         }
     }

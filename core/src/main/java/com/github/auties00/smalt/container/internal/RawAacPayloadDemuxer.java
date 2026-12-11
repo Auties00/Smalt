@@ -19,6 +19,7 @@ import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -347,7 +348,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
                 position += length;
                 count++;
             }
-        } catch (MediaException.Malformed exception) {
+        } catch (MediaException.Malformed | EOFException exception) {
             position = end;
         }
         index = walkIndex;

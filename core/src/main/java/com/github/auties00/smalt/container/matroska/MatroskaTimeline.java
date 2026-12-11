@@ -19,6 +19,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -548,7 +549,8 @@ final class MatroskaTimeline implements AutoCloseable {
             }
             try {
                 return new Segment(new MatroskaDemuxer(source, linkedOptions), source, main.rawTracks());
-            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded
+                     | EOFException exception) {
                 source.close();
                 return null;
             } catch (IOException | InterruptedException | RuntimeException | Error exception) {

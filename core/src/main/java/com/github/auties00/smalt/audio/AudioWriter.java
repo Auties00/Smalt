@@ -155,8 +155,8 @@ public final class AudioWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if no encoder is available for a default codec of the
      * profile
      * @throws IOException if writing the sink fails
-     * @see #open(MediaSink, OutputContainer, AudioWriterOptions)
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @see #open(MediaSink, OutputContainer, AudioWriterOptions)
      */
     public static AudioWriter open(MediaSink output, OutputContainer container) throws IOException,
             MediaException.Unsupported, InterruptedException {

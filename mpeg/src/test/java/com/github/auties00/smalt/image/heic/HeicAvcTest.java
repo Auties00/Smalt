@@ -366,7 +366,7 @@ class HeicAvcTest {
                     }
                     try {
                         HeicDecoder.decode(MediaSource.of(mutated), options);
-                    } catch (MediaException expected) {
+                    } catch (MediaException | java.io.EOFException expected) {
                         // any MediaException is a valid outcome
                     }
                 }
