@@ -1496,12 +1496,14 @@ final class Vp9TileDecoder {
             var x1 = ((x016 + (w - 1) * xs) >> 4) + 1;
             var xPad = 0;
             var yPad = 0;
-            if (subX != 0 || xs != 16) {
+            // a reference scaled in one direction only is still filtered in both, the other with the identity kernel
+            var resampled = xs != 16 || ys != 16;
+            if (subX != 0 || resampled) {
                 x0 -= 3;
                 x1 += 4;
                 xPad = 1;
             }
-            if (subY != 0 || ys != 16) {
+            if (subY != 0 || resampled) {
                 y0 -= 3;
                 y1 += 4;
                 yPad = 1;

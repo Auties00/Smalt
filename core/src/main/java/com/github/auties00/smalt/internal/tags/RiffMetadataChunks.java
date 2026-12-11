@@ -398,7 +398,8 @@ public final class RiffMetadataChunks {
             var uid = ascii(data, at + 2, 12);
             var trackRef = ascii(data, at + 14, 14);
             var packRef = ascii(data, at + 28, 11);
-            if (track == 0 && uid.isEmpty()) {
+            // an unused entry, or one whose references the space-separated line could not hold apart
+            if (track == 0 || !isToken(uid) || !isToken(trackRef) || !packRef.isEmpty() && !isToken(packRef)) {
                 continue;
             }
             if (!lines.isEmpty()) {
@@ -410,12 +411,23 @@ public final class RiffMetadataChunks {
     }
 
     /**
+     * {@return whether a field is one word: not empty and without blanks or control characters}
+     *
+     * @param field the field
+     */
+    private static boolean isToken(String field) {
+        return !field.isEmpty() && field.chars().allMatch(c -> c > 0x20 && c != 0x7F && !Character.isWhitespace(c)
+                && !Character.isISOControl(c));
+    }
+
+    /**
      * Encodes the {@code chna} chunk payload of its tag.
      *
-     * @param text the tag value, one line per audio identifier
+     * @param text the tag value, one line per audio identifier: the track index, the {@code audioTrackUID}, the track
+     * reference and, unless the entry has none, the pack reference
      * @param little whether the integers are little-endian
      * @return the payload
-     * @throws IllegalArgumentException if a line does not hold a track index and three references
+     * @throws IllegalArgumentException if a line does not hold a track index and two or three references
      */
     public static byte[] encodeChna(String text, boolean little) {
         var lines = text.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
@@ -423,8 +435,9 @@ public final class RiffMetadataChunks {
         var tracks = new HashSet<Integer>();
         for (var index = 0; index < lines.size(); index++) {
             var fields = lines.get(index).split("\\s+");
-            if (fields.length != 4) {
-                throw new IllegalArgumentException("chna line \"" + lines.get(index) + "\" does not hold four fields");
+            if (fields.length != 4 && fields.length != 3) {
+                throw new IllegalArgumentException("chna line \"" + lines.get(index)
+                        + "\" does not hold three or four fields");
             }
             int track;
             try {
@@ -440,7 +453,7 @@ public final class RiffMetadataChunks {
             ByteArrays.put16(data, at, track, little);
             putAscii(data, at + 2, 12, fields[1]);
             putAscii(data, at + 14, 14, fields[2]);
-            putAscii(data, at + 28, 11, fields[3]);
+            putAscii(data, at + 28, 11, fields.length == 4 ? fields[3] : "");
         }
         ByteArrays.put16(data, 0, tracks.size(), little);
         ByteArrays.put16(data, 2, lines.size(), little);
@@ -557,11 +570,18 @@ public final class RiffMetadataChunks {
         if (level != 0) {
             add(out, CART_LEVEL, Integer.toString(level));
         }
-        for (var timer = 0; timer < CART_TIMERS; timer++) {
+        var timers = out.stream().filter(entry -> entry.key().equals(CART_TIMER)).count();
+        for (var timer = 0; timer < CART_TIMERS && timers < CART_TIMERS; timer++) {
             var at = CART_LEVEL_OFFSET + 4 + 8 * timer;
-            if (data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 0 && data[at + 3] == 0) {
+            // a timer without a FourCC of printable characters is unused or damaged
+            var used = data[at] > 0x20;
+            for (var index = 0; index < 4; index++) {
+                used &= data[at + index] >= 0x20 && data[at + index] < 0x7F;
+            }
+            if (!used) {
                 continue;
             }
+            timers++;
             var usage = new String(data, at, 4, StandardCharsets.ISO_8859_1);
             add(out, CART_TIMER, usage + " " + ByteArrays.u32(data, at + 4, little));
         }
@@ -642,7 +662,9 @@ public final class RiffMetadataChunks {
         add(out, ACID[2], Long.toString(ByteArrays.u32(data, 12, little)));
         add(out, ACID[3], ByteArrays.u16(data, 18, little) + "/" + ByteArrays.u16(data, 16, little));
         var tempo = Float.intBitsToFloat((int) ByteArrays.u32(data, 20, little));
-        add(out, ACID[4], new BigDecimal(Float.toString(tempo)).stripTrailingZeros().toPlainString());
+        if (Float.isFinite(tempo)) {
+            add(out, ACID[4], new BigDecimal(Float.toString(tempo)).stripTrailingZeros().toPlainString());
+        }
     }
 
     /**
@@ -814,7 +836,7 @@ public final class RiffMetadataChunks {
     }
 
     /**
-     * Writes text into a fixed field in UTF-8.
+     * Writes text into a fixed field in UTF-8, or in ISO 8859-1 when only that form fits.
      *
      * @param data the chunk payload
      * @param offset the index of the field
@@ -825,6 +847,9 @@ public final class RiffMetadataChunks {
      */
     private static void putText(byte[] data, int offset, int length, String text, String key) {
         var bytes = text.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > length && StandardCharsets.ISO_8859_1.newEncoder().canEncode(text)) {
+            bytes = text.getBytes(StandardCharsets.ISO_8859_1);
+        }
         if (bytes.length > length) {
             throw new IllegalArgumentException(key + " \"" + text + "\" is longer than its " + length + " bytes");
         }
@@ -1012,7 +1037,7 @@ public final class RiffMetadataChunks {
         var end = (int) (short) ByteArrays.u16be(data, offset + 4);
         var from = markers.positions().get(begin);
         var to = markers.positions().get(end);
-        if (mode == 0 || from == null || to == null) {
+        if (mode != 1 && mode != 2 || from == null || to == null) {
             return;
         }
         loopMarkers.add(begin);

@@ -1283,9 +1283,8 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture trim(Picture picture, int tolerance) throws MediaException.CapacityExceeded {
-        return trimBounds(picture, tolerance)
-                .map(bounds -> crop(picture, bounds.x(), bounds.y(), bounds.width(), bounds.height()))
-                .orElse(picture);
+        var bounds = trimBounds(picture, tolerance).orElse(null);
+        return bounds == null ? picture : crop(picture, bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
 
     /**
@@ -1301,9 +1300,8 @@ public final class ImageOps {
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
      */
     public static Picture trim(Picture picture, int argbBorder, int tolerance) throws MediaException.CapacityExceeded {
-        return trimBounds(picture, argbBorder, tolerance)
-                .map(bounds -> crop(picture, bounds.x(), bounds.y(), bounds.width(), bounds.height()))
-                .orElse(picture);
+        var bounds = trimBounds(picture, argbBorder, tolerance).orElse(null);
+        return bounds == null ? picture : crop(picture, bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
 
     /**

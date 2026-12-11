@@ -150,7 +150,8 @@ class DesktopFuzzTest {
     @FuzzTest
     void exifThumbnail(byte[] data) throws Exception {
         var run = Fuzz.start("exifThumbnail");
-        if (data.length < 8 || !(data[0] == 'I' && data[1] == 'I' || data[0] == 'M' && data[1] == 'M')) {
+        if (data.length < 8 || !(data[0] == 'I' && data[1] == 'I' && data[2] == 42 && data[3] == 0
+                || data[0] == 'M' && data[1] == 'M' && data[2] == 0 && data[3] == 42)) {
             run.skip("not a TIFF structure");
             return;
         }

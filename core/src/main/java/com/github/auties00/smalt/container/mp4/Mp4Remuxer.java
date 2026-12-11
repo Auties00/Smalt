@@ -154,30 +154,24 @@ public final class Mp4Remuxer {
                     }
                 }
                 TagCarry.apply(muxer, tags, options.tagMode(), options.tags().orElse(null));
-                long packets;
-                try {
-                    if (demuxer instanceof Mp4Demuxer indexed && !options.keepsEncryption()
-                            && plannable(copies, format, options.brand())
-                            && copies.stream().noneMatch(copy -> indexed.convertsSamples(copy.input.id()))) {
-                        muxer.streamAfter(plan(indexed, copies, muxerOptions, tags, options));
-                    } else if (format != ContainerFormat.MP4 && input.size() > MdatSpool.MEMORY_LIMIT && LocalSource.isLocal(input)) {
-                        var header = planByReading(input, format, options, muxerOptions, tags);
-                        if (header != null) {
-                            muxer.streamAfter(header);
-                        }
+                if (demuxer instanceof Mp4Demuxer indexed && !options.keepsEncryption()
+                        && plannable(copies, format, options.brand())
+                        && copies.stream().noneMatch(copy -> indexed.convertsSamples(copy.input.id()))) {
+                    muxer.streamAfter(plan(indexed, copies, muxerOptions, tags, options));
+                } else if (format != ContainerFormat.MP4 && input.size() > MdatSpool.MEMORY_LIMIT && LocalSource.isLocal(input)) {
+                    var header = planByReading(input, format, options, muxerOptions, tags);
+                    if (header != null) {
+                        muxer.streamAfter(header);
                     }
-                    packets = copyPackets(demuxer, muxer, copies, options, format);
-                    if (options.keepsEncryption() && demuxer instanceof Mp4Demuxer indexed) {
-                        for (var system : indexed.protectionSystems()) {
-                            muxer.addProtectionSystem(system);
-                        }
-                    }
-                    muxer.finish();
-                } catch (MediaException exception) {
-                    throw exception;
-                } catch (IllegalArgumentException | IllegalStateException | ArithmeticException exception) {
-                    throw new MediaException.Malformed("cannot remux the input: " + exception.getMessage(), exception);
                 }
+                var packets = copyPackets(demuxer, muxer, copies, options, format);
+                if (options.keepsEncryption() && demuxer instanceof Mp4Demuxer indexed) {
+                    for (var system : indexed.protectionSystems()) {
+                        muxer.addProtectionSystem(system);
+                    }
+                }
+                require(muxer.descriptionProblem());
+                muxer.finish();
                 var tracks = new ArrayList<Track>();
                 var sources = new ArrayList<Integer>();
                 for (var copy : copies) {
@@ -603,16 +597,20 @@ public final class Mp4Remuxer {
             }
             var copy = find(copies, sample.trackId);
             if (copy != null) {
+                require(planner.changeProblem(copy.output.id(), sample.newTrack, sample.newConfig));
                 if (sample.newTrack != null) {
                     planner.changeTrack(copy.output.id(), sample.newTrack);
                 } else if (sample.newConfig != null) {
                     planner.changeCodecConfig(copy.output.id(), sample.newConfig);
                 }
                 var dts = repairDts(copy, sample.dts);
-                planner.planSample(copy.output.id(), sample.size, repairPts(copy, sample.pts, dts), dts, sample.duration,
+                var pts = repairPts(copy, sample.pts, dts);
+                require(planner.sampleProblem(copy.output.id(), sample.size, pts, dts, sample.duration));
+                planner.planSample(copy.output.id(), sample.size, pts, dts, sample.duration,
                         sample.keyframe, read ? TtmlEntries.subsamples(sample.data, sample.dataOffset, sample.size) : null);
             }
         }
+        require(planner.descriptionProblem());
         var header = planner.finishPlan();
         demuxer.rewind();
         for (var copy : copies) {
@@ -652,6 +650,7 @@ public final class Mp4Remuxer {
             }
             TagCarry.apply(planner, tags, options.tagMode(), options.tags().orElse(null));
             transfer(demuxer, copies, null, packet -> {
+                checkPacket(planner, packet);
                 var newTrack = packet.sideData().newTrack().orElse(null);
                 if (newTrack != null) {
                     planner.changeTrack(packet.trackId(), newTrack);
@@ -664,6 +663,7 @@ public final class Mp4Remuxer {
                 planner.planSample(packet.trackId(), packet.size(), packet.pts(), packet.dts(), packet.duration(),
                         packet.keyframe());
             });
+            require(planner.descriptionProblem());
             return planner.finishPlan();
         }
     }
@@ -733,7 +733,36 @@ public final class Mp4Remuxer {
             return copySamples(indexed, muxer, copies);
         }
         return transfer(demuxer, copies, trackId -> adoptLate(demuxer, muxer, copies, trackId, options, format),
-                muxer::writePacket);
+                packet -> {
+                    checkPacket(muxer, packet);
+                    muxer.writePacket(packet);
+                });
+    }
+
+    /**
+     * Checks that a muxer takes a packet of the input, whose timestamps, size and new descriptions the input
+     * declares.
+     *
+     * @param muxer the muxer
+     * @param packet the packet, with its output track identifier
+     * @throws MediaException.Malformed if it does not
+     */
+    private static void checkPacket(Mp4Muxer muxer, Packet packet) {
+        require(muxer.changeProblem(packet.trackId(), packet.sideData().newTrack().orElse(null),
+                packet.sideData().newCodecConfig().orElse(null)));
+        require(muxer.packetProblem(packet));
+    }
+
+    /**
+     * Checks that the input raises no problem.
+     *
+     * @param problem the problem a check of the muxer found, or {@code null} for none
+     * @throws MediaException.Malformed if there is one
+     */
+    private static void require(String problem) {
+        if (problem != null) {
+            throw new MediaException.Malformed("cannot remux the input: " + problem);
+        }
     }
 
     /**
@@ -797,6 +826,7 @@ public final class Mp4Remuxer {
             if (copy == null) {
                 continue;
             }
+            require(muxer.changeProblem(copy.output.id(), sample.newTrack, sample.newConfig));
             if (sample.newTrack != null) {
                 muxer.changeTrack(copy.output.id(), sample.newTrack);
             } else if (sample.newConfig != null) {
@@ -804,6 +834,7 @@ public final class Mp4Remuxer {
             }
             var dts = repairDts(copy, sample.dts);
             var pts = repairPts(copy, sample.pts, dts);
+            require(muxer.sampleProblem(copy.output.id(), sample.size, pts, dts, sample.duration));
             muxer.writeSample(copy.output.id(), sample.data, sample.dataOffset, sample.size, pts, dts, sample.duration,
                     sample.keyframe);
             count++;
@@ -822,9 +853,12 @@ public final class Mp4Remuxer {
          * @param trackId the input track identifier
          * @return the plan, or {@code null} when the track is not copied
          * @throws IOException if writing the output fails
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */
-        Copy plan(int trackId) throws IOException, InterruptedException;
+        Copy plan(int trackId)
+                throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException;
     }
 
     /**
@@ -837,9 +871,14 @@ public final class Mp4Remuxer {
          *
          * @param packet the packet, with its output track identifier
          * @throws IOException if writing the output fails
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.CapacityExceeded if the output cannot represent the result
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */
-        void accept(Packet packet) throws IOException, InterruptedException;
+        void accept(Packet packet)
+                throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                       MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**

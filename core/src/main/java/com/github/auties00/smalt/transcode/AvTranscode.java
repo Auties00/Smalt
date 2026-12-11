@@ -363,13 +363,13 @@ final class AvTranscode {
                         files.add(Containers.openDemuxer(source, demuxerOptions(shared)));
                     }
                     opened.add(new ConcatDemuxer(files));
-                } catch (IOException | InterruptedException | RuntimeException exception) {
+                } catch (Throwable exception) {
                     closeAll(files, exception);
                     throw exception;
                 }
             }
             return opened.size() == 1 ? opened.getFirst() : new MergedDemuxer(opened);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             closeAll(opened, exception);
             throw exception;
         }
@@ -381,7 +381,7 @@ final class AvTranscode {
      * @param demuxers the demuxers opened so far
      * @param failure the failure being reported
      */
-    private static void closeAll(List<Demuxer> demuxers, Exception failure) {
+    private static void closeAll(List<Demuxer> demuxers, Throwable failure) {
         for (var demuxer : demuxers) {
             try {
                 demuxer.close();
@@ -514,11 +514,12 @@ final class AvTranscode {
             primary = failure;
             throw failure;
         } finally {
-            var closing = new ArrayList<AutoCloseable>(muxers);
+            var closing = new ArrayList<Runnable>();
+            muxers.forEach(muxer -> closing.add(muxer::close));
             for (var output : outputs) {
-                closing.addAll(output.stages);
+                output.stages.forEach(stage -> closing.add(stage::close));
             }
-            closing.addAll(fanOuts);
+            fanOuts.forEach(fanOut -> closing.add(fanOut::close));
             closeQuietly(closing, primary);
         }
     }
@@ -527,19 +528,19 @@ final class AvTranscode {
      * Closes resources, attaching their failures to the failure that ended the job, or throwing the first when the
      * job succeeded.
      *
-     * @param resources the resources, closed in order
+     * @param resources what closes each resource, run in order
      * @param primary the failure that ended the job, or {@code null}
      */
-    private static void closeQuietly(List<AutoCloseable> resources, Throwable primary) {
+    private static void closeQuietly(List<Runnable> resources, Throwable primary) {
         RuntimeException failure = null;
         for (var resource : resources) {
             try {
-                resource.close();
-            } catch (Exception exception) {
+                resource.run();
+            } catch (RuntimeException exception) {
                 if (primary != null) {
                     primary.addSuppressed(exception);
                 } else if (failure == null) {
-                    failure = exception instanceof RuntimeException runtime ? runtime : new IllegalStateException(exception);
+                    failure = exception;
                 } else {
                     failure.addSuppressed(exception);
                 }

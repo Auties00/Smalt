@@ -43,6 +43,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -989,9 +990,9 @@ public final class StillDecoder {
                 indices.add(index);
             }
         }
-        decodeTiles(tiles, indices, (index, tileDecoders, frame) -> {
+        var planar = decodeTiles(tiles, indices, (index, tileDecoders, frame) -> {
             if (frame instanceof ChannelTile) {
-                throw new ChannelTiles();
+                return false;
             }
             if (frame.width() != tileWidth || frame.height() != tileHeight) {
                 throw new MediaException.Malformed("heic: a grid tile decodes to " + frame.width() + "x"
@@ -1008,7 +1009,7 @@ public final class StillDecoder {
                 state.color = Colors.of(frame, tiles.getFirst());
             }
             if (!window.holds(index, grid.columns())) {
-                return;
+                return true;
             }
             var w = Math.min(tileWidth, width - x);
             var h = Math.min(tileHeight, height - y);
@@ -1032,7 +1033,11 @@ public final class StillDecoder {
                             y, w, h, limited);
                 }
             }
+            return true;
         });
+        if (!planar) {
+            throw new ChannelTiles();
+        }
         var canvas = state.canvas;
         if (alpha != null) {
             attachAlpha(canvas, alpha, depth, window, width, height);
@@ -1117,19 +1122,22 @@ public final class StillDecoder {
 
     /**
      * Receives one decoded tile.
-     *
-     * @param <X> the checked exception, other than those of the source, the sink may throw
      */
     @FunctionalInterface
-    private interface TileSink<X extends Exception> {
+    private interface TileSink {
         /**
          * Copies a decoded tile into the canvas.
          *
          * @param index the tile index in row-major order
          * @param decoders the decoders of the calling thread, free for further items
          * @param frame the decoded tile, valid until the next call on {@code decoders}
+         * @return {@code false} to end the decoding of the remaining tiles
+         * @throws IOException if reading the source fails
+         * @throws MediaException if the tile is corrupt, unsupported or exceeds the limits
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        void accept(int index, Decoders decoders, CodedFrame frame) throws IOException, X, InterruptedException;
+        boolean accept(int index, Decoders decoders, CodedFrame frame)
+                throws IOException, MediaException, InterruptedException;
     }
 
     /**
@@ -1138,22 +1146,26 @@ public final class StillDecoder {
      * @param tiles the coded tile items in row-major order
      * @param indices the indices of the tiles to decode
      * @param sink receives every decoded tile
-     * @param <X> the checked exception, other than those of the source, the sink may throw
+     * @return {@code false} if the sink ended the decoding before every tile was decoded
      */
-    private <X extends Exception> void decodeTiles(List<HeifItem> tiles, List<Integer> indices, TileSink<X> sink)
-            throws IOException, X, InterruptedException {
+    private boolean decodeTiles(List<HeifItem> tiles, List<Integer> indices, TileSink sink)
+            throws IOException, MediaException, InterruptedException {
         var count = indices.size();
         var workers = Math.min(count, ParallelBands.enabled() ? 1 + ParallelBands.available() : 1);
         var next = new AtomicInteger();
-        ParallelBands.<X>runIo(workers, worker -> {
+        var ended = new AtomicBoolean();
+        ParallelBands.<MediaException>runIo(workers, worker -> {
             var tileDecoders = new Decoders(1);
-            for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
+            for (var k = next.getAndIncrement(); k < count && !ended.get(); k = next.getAndIncrement()) {
                 var index = (int) indices.get(k);
                 var frame = decodeCoded(tileDecoders, tiles.get(index));
-                sink.accept(index, tileDecoders, frame);
+                if (!sink.accept(index, tileDecoders, frame)) {
+                    ended.set(true);
+                }
                 ParallelBands.checkpoint();
             }
         });
+        return !ended.get();
     }
 
     /**

@@ -12,7 +12,6 @@ import com.github.auties00.smalt.metadata.XmpPacket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
-import java.util.Objects;
 import java.util.OptionalDouble;
 
 /**
@@ -178,7 +177,7 @@ public final class AppleGainMaps {
             }
             var at = note[1] <= 4 ? note[2] : (int) tiff.u32(note[2]);
             var length = note[1];
-            if (length < MAKER_NOTE.length + 6 || at < 0 || at + length > exif.length) {
+            if (length < MAKER_NOTE.length + 6 || at < 0 || length > exif.length - at) {
                 return OptionalDouble.empty();
             }
             for (var i = 0; i < MAKER_NOTE.length; i++) {
@@ -193,13 +192,13 @@ public final class AppleGainMaps {
                 return OptionalDouble.empty();
             }
             return OptionalDouble.of(headroom(tag33, tag48));
-        } catch (IndexOutOfBoundsException exception) {
+        } catch (Unreadable _) {
             return OptionalDouble.empty();
         }
     }
 
     /**
-     * Reads the directories of a TIFF structure, bounds-checked through {@link IndexOutOfBoundsException}.
+     * Reads the directories of a TIFF structure; every read checks its bounds and throws {@link Unreadable} past them.
      */
     private static final class Tiff {
         /**
@@ -217,38 +216,52 @@ public final class AppleGainMaps {
          *
          * @param data the bytes
          * @param order the index of the byte order mark ({@code II} or {@code MM})
-         * @throws IndexOutOfBoundsException if the mark is neither
+         * @throws Unreadable if the mark is neither or lies outside the bytes
          */
-        Tiff(byte[] data, int order) {
+        Tiff(byte[] data, int order) throws Unreadable {
             this.data = data;
+            check(order, 2);
             if (data[order] == 'I' && data[order + 1] == 'I') {
                 little = true;
             } else if (data[order] == 'M' && data[order + 1] == 'M') {
                 little = false;
             } else {
-                throw new IndexOutOfBoundsException("no TIFF byte order");
+                throw new Unreadable();
+            }
+        }
+
+        /**
+         * Checks that a value lies within the structure.
+         *
+         * @param at the index of the value
+         * @param size the size of the value in bytes
+         * @throws Unreadable if it does not
+         */
+        private void check(long at, int size) throws Unreadable {
+            if (at < 0 || at > data.length - size) {
+                throw new Unreadable();
             }
         }
 
         /**
          * {@return the unsigned 16-bit value at an index}
          */
-        int u16(int at) {
-            Objects.checkFromIndexSize(at, 2, data.length);
+        int u16(int at) throws Unreadable {
+            check(at, 2);
             return little ? (data[at] & 0xFF) | (data[at + 1] & 0xFF) << 8 : (data[at] & 0xFF) << 8 | data[at + 1] & 0xFF;
         }
 
         /**
          * {@return the unsigned 32-bit value at an index, as an int index}
          */
-        int u32(long at) {
-            Objects.checkFromIndexSize(at, 4, data.length);
+        int u32(long at) throws Unreadable {
+            check(at, 4);
             var i = (int) at;
             long value = little
                     ? (data[i] & 0xFF) | (data[i + 1] & 0xFF) << 8 | (data[i + 2] & 0xFF) << 16 | (long) (data[i + 3] & 0xFF) << 24
                     : (long) (data[i] & 0xFF) << 24 | (data[i + 1] & 0xFF) << 16 | (data[i + 2] & 0xFF) << 8 | data[i + 3] & 0xFF;
             if (value > Integer.MAX_VALUE) {
-                throw new IndexOutOfBoundsException("offset " + value);
+                throw new Unreadable();
             }
             return (int) value;
         }
@@ -260,7 +273,7 @@ public final class AppleGainMaps {
          * @param tag the tag number
          * @return the type, the count and the index of the value field, or {@code null} when absent
          */
-        int[] entry(long ifd, int tag) {
+        int[] entry(long ifd, int tag) throws Unreadable {
             var count = u16((int) ifd);
             for (var i = 0; i < count; i++) {
                 var at = (int) ifd + 2 + 12 * i;
@@ -278,7 +291,7 @@ public final class AppleGainMaps {
          * @param tag the tag number
          * @return the value, or NaN when absent or of another type
          */
-        double real(int ifd, int tag) {
+        double real(int ifd, int tag) throws Unreadable {
             var entry = entry(ifd, tag);
             if (entry == null || entry[1] < 1) {
                 return Double.NaN;
@@ -306,11 +319,23 @@ public final class AppleGainMaps {
         /**
          * {@return the raw unsigned 32-bit value at an index}
          */
-        long u32Raw(int at) {
-            Objects.checkFromIndexSize(at, 4, data.length);
+        long u32Raw(int at) throws Unreadable {
+            check(at, 4);
             return little
                     ? (data[at] & 0xFFL) | (data[at + 1] & 0xFFL) << 8 | (data[at + 2] & 0xFFL) << 16 | (data[at + 3] & 0xFFL) << 24
                     : (data[at] & 0xFFL) << 24 | (data[at + 1] & 0xFFL) << 16 | (data[at + 2] & 0xFFL) << 8 | data[at + 3] & 0xFFL;
+        }
+    }
+
+    /**
+     * Signals that a TIFF structure points outside its bytes, caught in {@link #makerHeadroom}.
+     */
+    private static final class Unreadable extends Exception {
+        /**
+         * Constructs the signal, without a stack trace.
+         */
+        private Unreadable() {
+            super(null, null, false, false);
         }
     }
 }

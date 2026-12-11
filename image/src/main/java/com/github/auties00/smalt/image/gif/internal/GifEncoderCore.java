@@ -674,8 +674,12 @@ public final class GifEncoderCore {
             out.write16(plays == 0 ? 0 : plays - 1);
             out.write(0);
         }
-        options.colorProfile().ifPresent(profile -> GifIccExtension.write(out, profile.toByteArray()));
-        options.xmp().ifPresent(xmp -> GifXmpExtension.write(out, xmp));
+        if (options.colorProfile().isPresent()) {
+            GifIccExtension.write(out, options.colorProfile().get().toByteArray());
+        }
+        if (options.xmp().isPresent()) {
+            GifXmpExtension.write(out, options.xmp().get());
+        }
     }
 
     /**

@@ -215,7 +215,7 @@ public final class Av1Context {
     /**
      * The failure of each entry of the tile list being decoded, or {@code null}.
      */
-    private final RuntimeException[] entryFailure = new RuntimeException[512];
+    private final MediaException[] entryFailure = new MediaException[512];
 
     /**
      * The decoding state of one band of the camera tiles of a tile list: its frame state, the
@@ -380,7 +380,7 @@ public final class Av1Context {
      * The failure of the current temporal unit, or else of a frame retired while later frames were submitted, raised
      * once the frames due are returned; {@code null} when none.
      */
-    private RuntimeException deferred;
+    private MediaException deferred;
 
     /**
      * The scheduler of the frames decoded in two passes.
@@ -1629,11 +1629,10 @@ public final class Av1Context {
                 var failure = entryFailure[tile];
                 if (failure != null) {
                     entryFailure[tile] = null;
-                    throw failure instanceof MediaException media ? media
-                            : new MediaException.Malformed("av1: corrupt camera tile data", failure);
+                    throw failure;
                 }
             }
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             output.release();
             throw exception;
         } finally {
@@ -2047,7 +2046,7 @@ public final class Av1Context {
             setupSegmap(f, hdr);
             FrameDecoder.init(f, limits);
             takeTileGroups(f);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             for (var i = 0; i < retained; i++) {
                 f.refp[i].release();
                 f.refp[i] = null;
@@ -2387,7 +2386,7 @@ public final class Av1Context {
             out.itutT35 = picture.itutT35;
             out.timecode = picture.timecode;
             grain.apply(picture, out);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             out.release();
             throw exception;
         } finally {

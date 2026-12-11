@@ -132,6 +132,19 @@ public final class TiffTypes {
     }
 
     /**
+     * Returns whether a field type holds numbers.
+     *
+     * @param type the type code
+     * @return {@code true} for the integer, rational and floating-point types
+     */
+    public static boolean isNumeric(int type) {
+        return switch (type) {
+            case RATIONAL, SRATIONAL, FLOAT, DOUBLE -> true;
+            default -> isInteger(type);
+        };
+    }
+
+    /**
      * Decodes one integer value; signed types are sign-extended, and a 64-bit value keeps its
      * bits.
      *

@@ -702,7 +702,7 @@ public final class TsMuxer implements Muxer {
         this.tags = tags;
         try {
             checkTables();
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             this.tags = previous;
             throw exception;
         }
@@ -735,7 +735,7 @@ public final class TsMuxer implements Muxer {
         program.tags = tags;
         try {
             checkTables();
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             program.tags = previous;
             throw exception;
         }

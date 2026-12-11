@@ -375,7 +375,7 @@ final class PictureDecoder implements IntConsumer {
                         throw new MediaException.Malformed(ended ? "slice segment ends before its last substream"
                                 : "slice segment continues past its last substream");
                     }
-                } catch (RuntimeException exception) {
+                } catch (Throwable exception) {
                     tracker.fail();
                     throw exception;
                 } finally {

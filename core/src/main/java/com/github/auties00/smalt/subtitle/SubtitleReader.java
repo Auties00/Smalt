@@ -188,7 +188,7 @@ public final class SubtitleReader implements AutoCloseable {
             var markup = SimpleText.isPlainText(selected) ? SubtitleMarkup.SUBRIP : Subtitles.markupOf(selected.codec());
             return new SubtitleReader(demuxer, selected, null, options.markup().orElse(markup),
                     selected.codec().isCaption() ? service(options, selected) : null, options.limits());
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             demuxer.close();
             throw exception;
         }

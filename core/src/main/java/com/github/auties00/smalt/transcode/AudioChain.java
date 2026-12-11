@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.process.Biquad;
 import com.github.auties00.smalt.audio.process.BiquadFilter;
 import com.github.auties00.smalt.audio.process.TimeStretcher;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.IOException;
 import java.util.List;
 
@@ -25,8 +26,9 @@ final class AudioChain {
          *
          * @param planes the samples, one plane per channel, from index zero, valid during the call
          * @param frames the number of frames
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          */
-        void accept(float[][] planes, int frames) throws IOException, InterruptedException;
+        void accept(float[][] planes, int frames) throws IOException, MediaException, InterruptedException;
     }
 
     private final int channels;

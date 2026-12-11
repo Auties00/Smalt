@@ -227,7 +227,7 @@ final class MdatSpool implements AutoCloseable {
                 : Files.createTempFile(directory, "smalt-mp4-", ".mdat");
         try {
             file = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE);
-        } catch (IOException | RuntimeException exception) {
+        } catch (Throwable exception) {
             Files.deleteIfExists(path);
             throw exception;
         }

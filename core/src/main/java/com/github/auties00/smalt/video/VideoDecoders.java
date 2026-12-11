@@ -118,7 +118,7 @@ public final class VideoDecoders {
         try {
             return new AlphaVideoDecoder(decoder, provider.createDecoder(track.toBuilder().alpha(false).color(null).build(),
                     options));
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             decoder.close();
             throw exception;
         }

@@ -326,7 +326,8 @@ public final class FlacDecoder implements AudioDecoder {
         if (track.codec() != Codec.FLAC) {
             throw new IllegalArgumentException("not a FLAC track: " + track.codec());
         }
-        this.streamInfo = track.codecConfig().map(FlacDecoder::parseConfig).orElse(null);
+        var config = track.codecConfig().orElse(null);
+        this.streamInfo = config == null ? null : parseConfig(config);
         if (streamInfo != null) {
             LimitChecks.checkChannels(limits, streamInfo.channels());
         }

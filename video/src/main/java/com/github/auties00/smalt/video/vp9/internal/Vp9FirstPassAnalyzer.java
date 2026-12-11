@@ -719,7 +719,7 @@ final class Vp9FirstPassAnalyzer {
             for (var r = nextRow.getAndIncrement(); r < mbRows; r = nextRow.getAndIncrement()) {
                 row(picture, lastPlane, lastSourcePlane, goldenPlane, r, sc, true);
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             progress.abort();
             throw exception;
         }

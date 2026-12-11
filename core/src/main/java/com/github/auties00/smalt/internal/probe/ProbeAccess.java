@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.probe;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.MediaInfo;
 import com.github.auties00.smalt.probe.ProbeOptions;
@@ -28,9 +29,11 @@ public final class ProbeAccess {
          * @param options the probe options
          * @return the description
          * @throws IOException if reading the source fails
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, InterruptedException;
+        MediaInfo probe(MediaSource source, ProbeOptions options)
+                throws IOException, MediaException, InterruptedException;
     }
 
     /**

@@ -367,12 +367,12 @@ final class GifAnimationReader implements AnimationReader {
         /**
          * The failure that stopped reading this image, or {@code null}.
          */
-        private RuntimeException readFailure;
+        private MediaException readFailure;
 
         /**
          * The failure that stopped decompressing this image, or {@code null}.
          */
-        private RuntimeException decodeFailure;
+        private MediaException decodeFailure;
 
         /**
          * Constructs an empty slot.

@@ -176,7 +176,7 @@ public final class SequenceReader implements AnimationReader {
             LimitChecks.checkPicture(limits, width, height);
             this.samples = new HeifSequence(demuxer, colorTrack.id(), alphaTrack == null ? -1 : alphaTrack.id(), limits,
                     "avif");
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             demuxer.close();
             throw exception;
         }

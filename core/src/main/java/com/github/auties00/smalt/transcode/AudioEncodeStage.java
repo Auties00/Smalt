@@ -268,7 +268,7 @@ final class AudioEncodeStage implements Stage {
                         decodingOptions);
             }
             probe = null;
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             if (probe != null) {
                 probe.close();
             }
@@ -293,7 +293,7 @@ final class AudioEncodeStage implements Stage {
         AudioChain built;
         try {
             built = changes ? createChain(limits) : null;
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }

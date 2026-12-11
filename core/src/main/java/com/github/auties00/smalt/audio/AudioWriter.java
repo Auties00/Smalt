@@ -193,7 +193,7 @@ public final class AudioWriter implements AutoCloseable {
         try {
             muxer = Containers.openMuxer(container, output);
             return new AudioWriter(muxer, encoder, options);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             encoder.close();
             if (muxer != null) {
                 muxer.close();
@@ -230,7 +230,7 @@ public final class AudioWriter implements AutoCloseable {
         var encoder = openEncoder(codec, options);
         try {
             return new AudioWriter(muxer, encoder, options);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             encoder.close();
             throw exception;
         }
@@ -330,7 +330,7 @@ public final class AudioWriter implements AutoCloseable {
                 encodeFloats(input.planes(), input.frames());
             }
             framesWritten += input.frames();
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
@@ -372,7 +372,7 @@ public final class AudioWriter implements AutoCloseable {
                 encodeFloats(target, frames);
             }
             framesWritten += frames;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
@@ -412,7 +412,7 @@ public final class AudioWriter implements AutoCloseable {
                 encodeFloats(target, frames);
             }
             framesWritten += frames;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
@@ -585,7 +585,7 @@ public final class AudioWriter implements AutoCloseable {
             }
             muxer.finish();
             finished = true;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             failed = true;
             throw exception;
         }

@@ -197,7 +197,7 @@ public final class VideoReader implements AutoCloseable {
                     .orElseThrow(() -> new MediaException.Unsupported.Feature("no video",
                             "the input has no video track"));
             return new VideoReader(demuxer, track, VideoDecoders.create(track, options), options);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             demuxer.close();
             throw exception;
         }

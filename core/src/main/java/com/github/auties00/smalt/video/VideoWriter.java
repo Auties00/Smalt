@@ -230,7 +230,7 @@ public final class VideoWriter implements AutoCloseable {
         var muxer = Containers.openMuxer(container, output);
         try {
             return new VideoWriter(muxer, codec, options);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             muxer.close();
             throw exception;
         }
@@ -317,7 +317,7 @@ public final class VideoWriter implements AutoCloseable {
             timeBase = trackTimeBase;
             track = declared;
             encoder = created;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             created.close();
             throw exception;
         }
@@ -534,7 +534,7 @@ public final class VideoWriter implements AutoCloseable {
                 encoder.encode(new VideoFrame(picture, frame * step, step, false));
             }
             writePackets();
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
@@ -642,7 +642,7 @@ public final class VideoWriter implements AutoCloseable {
             }
             muxer.finish();
             finished = true;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             failed = true;
             throw exception;
         }

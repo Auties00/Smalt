@@ -3580,7 +3580,8 @@ final class Mp4TagFile implements TagFile {
      * @return the box, or an empty array without a packet
      */
     static byte[] xmpBox(MediaTags tags) {
-        return tags.xmp().map(packet -> Mp4Boxes.box("uuid", concat(XMP_UUID, packet.toBytes()))).orElse(new byte[0]);
+        var packet = tags.xmp().orElse(null);
+        return packet == null ? new byte[0] : Mp4Boxes.box("uuid", concat(XMP_UUID, packet.toBytes()));
     }
 
     /**

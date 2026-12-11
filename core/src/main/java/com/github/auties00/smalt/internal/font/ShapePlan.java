@@ -2,6 +2,7 @@
  * License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -76,8 +77,10 @@ final class ShapePlan {
          *
          * @param plan the plan being applied
          * @param buffer the glyphs
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
-        void run(ShapePlan plan, ShapeBuffer buffer);
+        void run(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed, MediaException.LimitExceeded;
     }
 
     /**

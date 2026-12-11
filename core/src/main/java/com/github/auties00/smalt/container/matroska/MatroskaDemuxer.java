@@ -631,7 +631,7 @@ public final class MatroskaDemuxer implements Demuxer {
         var source = MediaSource.of(file);
         try {
             return new MatroskaDemuxer(source, resolved, source);
-        } catch (IOException | InterruptedException | RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             source.close();
             throw exception;
         }

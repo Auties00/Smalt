@@ -51,7 +51,8 @@ public final class EncodeMetadata {
         if (explicit.isPresent()) {
             return explicit.get();
         }
-        return options.exif().map(exif -> TiffExif.orientation(exif, 0)).orElse(Orientation.NORMAL);
+        var exif = options.exif().orElse(null);
+        return exif == null ? Orientation.NORMAL : TiffExif.orientation(exif, 0);
     }
 
     /**

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.internal.RawVideoTags;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -14,7 +15,6 @@ import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.RawVideoFormat;
 
-import java.util.function.Consumer;
 
 /**
  * Writes the movie and track header boxes that {@link Mp4Muxer} and {@link FragmentedMp4Muxer}
@@ -221,8 +221,11 @@ final class MovieHeaderWriter {
      * @param track the track the box describes
      * @param duration the media duration, in media timescale units
      * @param sampleTable writes the {@code stbl} box into the writer it receives
+     * @param <X> the checked exception {@code sampleTable} may throw
+     * @throws X if {@code sampleTable} throws it
      */
-    static void writeMedia(BoxWriter writer, MuxTrack track, long duration, Consumer<BoxWriter> sampleTable) {
+    static <X extends Exception> void writeMedia(BoxWriter writer, MuxTrack track, long duration,
+                                                 CheckedConsumer<BoxWriter, X> sampleTable) throws X {
         var audio = track.kind() == TrackKind.AUDIO;
         var text = track.kind() == TrackKind.DATA;
         writer.begin(BoxTypes.MDIA);

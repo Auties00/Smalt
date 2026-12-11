@@ -215,8 +215,12 @@ public final class SequenceReader implements AnimationReader {
          *
          * @param frame the decoded picture, not read once this method returns
          * @return the copy, or {@code null} for a picture that is not shown
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
-        T copy(CodedFrame frame);
+        T copy(CodedFrame frame)
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded;
     }
 
     /**
@@ -558,7 +562,7 @@ public final class SequenceReader implements AnimationReader {
             } else {
                 this.alpha = null;
             }
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             if (alphaDecoder != null) {
                 alphaDecoder.close();
             }

@@ -216,7 +216,7 @@ public final class DashDemuxer implements Demuxer {
             this.live = new LiveState(text, context, manifest, options, dashOptions, inner);
             try {
                 live.start(streams, descriptors, streamOffsets);
-            } catch (IOException | InterruptedException | RuntimeException exception) {
+            } catch (Throwable exception) {
                 closeAll(streams);
                 throw exception;
             }
@@ -234,7 +234,7 @@ public final class DashDemuxer implements Demuxer {
                         streamOffsets.add(representation.offsetMicros());
                     }
                 }
-            } catch (IOException | InterruptedException | RuntimeException exception) {
+            } catch (Throwable exception) {
                 closeAll(streams);
                 throw exception;
             }
@@ -459,7 +459,7 @@ public final class DashDemuxer implements Demuxer {
      * @param demuxer the demuxer that reads them
      * @param resources the sources it reads, closed after it
      */
-    record Opened(Demuxer demuxer, List<AutoCloseable> resources) {
+    record Opened(Demuxer demuxer, List<MediaSource> resources) {
     }
 
     /**
@@ -488,7 +488,7 @@ public final class DashDemuxer implements Demuxer {
                 demuxer = Containers.openDemuxer(source, inner);
             }
             return new Opened(demuxer, List.of(source));
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             source.close();
             throw exception;
         }
@@ -533,7 +533,7 @@ public final class DashDemuxer implements Demuxer {
         for (var resource : opened.resources()) {
             try {
                 resource.close();
-            } catch (Exception ignored) {
+            } catch (RuntimeException ignored) {
                 // the failure being reported matters more
             }
         }

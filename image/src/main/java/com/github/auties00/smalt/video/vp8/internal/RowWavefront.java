@@ -236,7 +236,7 @@ final class RowWavefront {
             for (var row = nextRow.getAndIncrement(); row < endRow; row = nextRow.getAndIncrement()) {
                 body.run(participant, row);
             }
-        } catch (Aborted | RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             abort();
             throw exception;
         }

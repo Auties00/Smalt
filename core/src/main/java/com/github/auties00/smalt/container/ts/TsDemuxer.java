@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.SeekFilter;
+import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
@@ -30,7 +31,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
  * Reads MPEG-2 transport streams (ISO/IEC 13818-1): broadcast captures, {@code .ts} files, HLS
@@ -744,7 +744,7 @@ public final class TsDemuxer implements Demuxer {
         /**
          * Creates the parser of a track that joins the scan.
          */
-        private final Function<Psi.StreamEntry, ElementaryParser> provider;
+        private final CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider;
 
         /**
          * The program whose map is followed.
@@ -786,7 +786,7 @@ public final class TsDemuxer implements Demuxer {
          * @param versions receives every new mapping met, or {@code null}
          */
         Mapper(Tables tables, int programNumber, MapVersion version,
-               Function<Psi.StreamEntry, ElementaryParser> provider, VersionListener versions) {
+               CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider, VersionListener versions) {
             this.scanner = tables.scanner;
             this.tables = tables;
             this.provider = provider;
@@ -1802,7 +1802,7 @@ public final class TsDemuxer implements Demuxer {
     private TsScanner newScanner(long position, long end, long reference, boolean search) {
         var created = new TsScanner(source, geometry, position, end, limits, new TsClock(origin, reference));
         var tables = new Tables(created);
-        Function<Psi.StreamEntry, ElementaryParser> provider = entry -> {
+        CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider = entry -> {
             var parser = parsers.get(entry.trackId());
             if (parser == null) {
                 return null;

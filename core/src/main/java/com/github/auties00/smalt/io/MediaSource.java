@@ -363,7 +363,7 @@ public interface MediaSource extends AutoCloseable {
         var channel = FileChannel.open(path, StandardOpenOption.READ);
         try {
             return new ChannelMediaSource(channel, true);
-        } catch (IOException | RuntimeException exception) {
+        } catch (Throwable exception) {
             try {
                 channel.close();
             } catch (IOException closeFailure) {

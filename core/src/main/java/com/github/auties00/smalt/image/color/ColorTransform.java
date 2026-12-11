@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.color;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,7 +10,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.StringJoiner;
-import java.util.function.Supplier;
 
 /**
  * Converts pixel values from one {@link ColorProfile} to another, or through a chain of profiles.
@@ -484,9 +484,12 @@ public final class ColorTransform {
      *
      * @param key the arguments the transform was created from
      * @param factory creates the transform
+     * @param <X> the checked exception {@code factory} may throw
      * @return the transform
+     * @throws X if {@code factory} throws it
      */
-    private static ColorTransform cached(List<Object> key, Supplier<ColorTransform> factory) {
+    private static <X extends Exception> ColorTransform cached(List<Object> key, CheckedSupplier<ColorTransform, X> factory)
+            throws X {
         synchronized (CACHE) {
             var cached = CACHE.get(key);
             if (cached != null) {

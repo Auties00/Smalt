@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Objects;
@@ -924,9 +925,12 @@ public final class ImageAdjustments {
      *
      * @param picture the picture to convert and adjust
      * @param adjustment the adjustment of the packed picture
+     * @param <X> the checked exception {@code adjustment} may throw
      * @return the adjusted picture
+     * @throws X if {@code adjustment} throws it
      */
-    private static Picture run(Picture picture, java.util.function.UnaryOperator<Picture> adjustment) {
+    private static <X extends Exception> Picture run(Picture picture, CheckedFunction<Picture, Picture, X> adjustment)
+            throws X {
         Objects.requireNonNull(picture, "picture");
         return adjustment.apply(Canvas.toPacked(picture));
     }

@@ -172,7 +172,7 @@ final class SpillFile implements AutoCloseable {
                         + " access-control lists, so a spill file could not be protected");
             }
             return new SpillFile(channel, path, slotSize);
-        } catch (IOException | RuntimeException exception) {
+        } catch (Throwable exception) {
             if (channel != null) {
                 try {
                     channel.close();

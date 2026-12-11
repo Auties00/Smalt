@@ -154,11 +154,14 @@ public final class ColorProfile {
      * @param description the profile description
      */
     private ColorProfile(HdrSpec hdr, String description) {
-        var form = HDR_FORMS.computeIfAbsent(List.of(hdr.color().primaries(), hdr.transfer()), _ -> {
+        var key = List.<Object>of(hdr.color().primaries(), hdr.transfer());
+        var form = HDR_FORMS.get(key);
+        if (form == null) {
             var written = IccWriter.hdr(description, hdr.red(), hdr.green(), hdr.blue(), hdr.white(),
                     hdr.color().primaries().code(), hdr.transfer());
-            return new HdrForm(written, new IccReader(written));
-        });
+            form = new HdrForm(written, new IccReader(written));
+            HDR_FORMS.putIfAbsent(key, form);
+        }
         this.bytes = form.bytes();
         this.icc = form.icc();
         this.hdr = hdr;

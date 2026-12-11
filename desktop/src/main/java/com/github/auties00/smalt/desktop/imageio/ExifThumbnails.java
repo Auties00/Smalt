@@ -168,7 +168,7 @@ final class ExifThumbnails {
         }
         try {
             return new ExifThumbnails(exif, bigEndian).thumbnail();
-        } catch (IndexOutOfBoundsException | ArithmeticException exception) {
+        } catch (Outside _) {
             return Optional.empty();
         }
     }
@@ -202,16 +202,18 @@ final class ExifThumbnails {
             throw new IllegalArgumentException("the EXIF block does not start with a TIFF byte-order mark");
         }
         var reader = new ExifThumbnails(base, bigEndian);
-        if (reader.u16(2) != 42) {
-            throw new IllegalArgumentException("the EXIF block is not a TIFF structure");
-        }
-        var ifd0 = reader.u32(4);
-        if (ifd0 < 8 || ifd0 + 2 > base.length) {
-            throw new IllegalArgumentException("the first directory of the EXIF block lies outside it");
-        }
-        var count = reader.u16((int) ifd0);
-        var link = ifd0 + 2 + 12L * count;
-        if (link + 4 > base.length) {
+        long link;
+        try {
+            if (reader.u16(2) != 42) {
+                throw new IllegalArgumentException("the EXIF block is not a TIFF structure");
+            }
+            var ifd0 = reader.u32(4);
+            if (ifd0 < 8) {
+                throw new Outside();
+            }
+            link = ifd0 + 2 + 12L * reader.u16(ifd0);
+            reader.check(link, 4);
+        } catch (Outside _) {
             throw new IllegalArgumentException("the first directory of the EXIF block lies outside it");
         }
         // TIFF aligns directories and values on word boundaries
@@ -312,23 +314,23 @@ final class ExifThumbnails {
      * Locates the thumbnail directory and reads its thumbnail.
      *
      * @return the thumbnail, or empty
+     * @throws Outside if a directory or a value lies outside the block
      */
-    private Optional<ImageThumbnail> thumbnail() throws IOException {
+    private Optional<ImageThumbnail> thumbnail() throws IOException, Outside {
         try {
             if (u16(2) != 42) {
                 return Optional.empty();
             }
             var ifd0 = u32(4);
-            var count0 = u16(Math.toIntExact(ifd0));
+            var count0 = u16(ifd0);
             if (count0 > MAX_ENTRIES) {
                 return Optional.empty();
             }
-            var ifd1 = u32(Math.toIntExact(ifd0 + 2 + 12L * count0));
+            var ifd1 = u32(ifd0 + 2 + 12L * count0);
             if (ifd1 == 0 || ifd1 == ifd0) {
                 return Optional.empty();
             }
-            var directory = Math.toIntExact(ifd1);
-            var count = u16(directory);
+            var count = u16(ifd1);
             if (count > MAX_ENTRIES) {
                 return Optional.empty();
             }
@@ -338,7 +340,7 @@ final class ExifThumbnails {
             long[] stripCounts = null;
             var bitsAllEight = true;
             for (var i = 0; i < count; i++) {
-                var entry = directory + 2 + 12 * i;
+                var entry = ifd1 + 2 + 12L * i;
                 var tag = u16(entry);
                 var type = u16(entry + 2);
                 var length = u32(entry + 4);
@@ -384,7 +386,11 @@ final class ExifThumbnails {
                     && (values[SAMPLES_PER_PIXEL] == 3 || values[SAMPLES_PER_PIXEL] == -1)
                     && (values[PLANAR_CONFIGURATION] == 1 || values[PLANAR_CONFIGURATION] == -1)
                     && stripOffsets != null && stripCounts != null && stripOffsets.length == stripCounts.length) {
-                var size = Math.multiplyExact(Math.multiplyExact(width, height), 3);
+                // strips lie in the block and do not overlap, so the samples fit in it
+                if (width > tiff.length || height > tiff.length / 3 / width) {
+                    return Optional.empty();
+                }
+                var size = width * height * 3;
                 var samples = new ByteArrayOutputStream();
                 for (var strip = 0; strip < stripOffsets.length && samples.size() < size; strip++) {
                     var data = slice(stripOffsets[strip], stripCounts[strip]);
@@ -412,9 +418,9 @@ final class ExifThumbnails {
      * @param type the field type
      * @param count the number of values to read
      * @return the values, empty for another type
-     * @throws IndexOutOfBoundsException if the values lie outside the block
+     * @throws Outside if the values lie outside the block
      */
-    private long[] values(int entry, int type, long count) {
+    private long[] values(long entry, int type, long count) throws Outside {
         var size = switch (type) {
             case 3 -> 2;
             case 4 -> 4;
@@ -424,11 +430,11 @@ final class ExifThumbnails {
             return new long[0];
         }
         var total = size * count;
-        var at = total <= 4 ? entry + 8 : Math.toIntExact(u32(entry + 8));
-        Objects.checkFromIndexSize(at, total, tiff.length);
+        var at = total <= 4 ? entry + 8 : u32(entry + 8);
+        check(at, total);
         var result = new long[(int) count];
         for (var i = 0; i < count; i++) {
-            result[i] = size == 2 ? u16(at + 2 * i) : u32(at + 4 * i);
+            result[i] = size == 2 ? u16(at + 2L * i) : u32(at + 4L * i);
         }
         return result;
     }
@@ -452,10 +458,13 @@ final class ExifThumbnails {
      *
      * @param offset the offset of the first byte
      * @return the value
+     * @throws Outside if the value lies outside the block
      */
-    private int u16(int offset) {
-        var first = tiff[offset] & 0xFF;
-        var second = tiff[offset + 1] & 0xFF;
+    private int u16(long offset) throws Outside {
+        check(offset, 2);
+        var at = (int) offset;
+        var first = tiff[at] & 0xFF;
+        var second = tiff[at + 1] & 0xFF;
         return bigEndian ? first << 8 | second : second << 8 | first;
     }
 
@@ -464,10 +473,36 @@ final class ExifThumbnails {
      *
      * @param offset the offset of the first byte
      * @return the value
+     * @throws Outside if the value lies outside the block
      */
-    private long u32(int offset) {
+    private long u32(long offset) throws Outside {
         var first = u16(offset);
         var second = u16(offset + 2);
         return bigEndian ? (long) first << 16 | second : (long) second << 16 | first;
+    }
+
+    /**
+     * Checks that a range lies within the block.
+     *
+     * @param offset the offset of the first byte
+     * @param length the number of bytes
+     * @throws Outside if it does not
+     */
+    private void check(long offset, long length) throws Outside {
+        if (offset < 0 || length < 0 || offset > tiff.length - length) {
+            throw new Outside();
+        }
+    }
+
+    /**
+     * Signals that a structure of the block points outside it.
+     */
+    private static final class Outside extends Exception {
+        /**
+         * Constructs the signal, without a stack trace.
+         */
+        private Outside() {
+            super(null, null, false, false);
+        }
     }
 }

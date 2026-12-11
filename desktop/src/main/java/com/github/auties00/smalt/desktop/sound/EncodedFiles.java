@@ -306,7 +306,7 @@ final class EncodedFiles {
                 var muxer = new WavMuxer(sink, WavMuxerOptions.rf64());
                 try {
                     return new PcmEncoder(AudioWriter.open(muxer, options), input);
-                } catch (IOException | InterruptedException | RuntimeException exception) {
+                } catch (Throwable exception) {
                     muxer.close();
                     throw exception;
                 }

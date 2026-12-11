@@ -221,7 +221,10 @@ final class JxlFile implements ImageFile {
         var boxes = boxes();
         var hasExif = boxes.stream().anyMatch(box -> box.kind().equals("Exif"));
         var hasXmp = boxes.stream().anyMatch(box -> box.kind().equals("xml "));
-        var hasStore = boxes.stream().anyMatch(this::isC2pa);
+        var hasStore = false;
+        for (var box : boxes) {
+            hasStore |= isC2pa(box);
+        }
         var c2paPending = c2paBox;
         var exifPending = exifBox;
         var xmpPending = xmpBox;

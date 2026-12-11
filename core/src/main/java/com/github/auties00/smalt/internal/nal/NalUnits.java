@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.nal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 
 import java.util.Arrays;
@@ -40,8 +41,12 @@ public final class NalUnits {
          * @param data the array holding the unit
          * @param offset the index of the first byte of the unit, its NAL unit header
          * @param length the unit size in bytes, zero for an empty length-prefixed unit
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
-        void unit(byte[] data, int offset, int length);
+        void unit(byte[] data, int offset, int length)
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded;
     }
 
     /**

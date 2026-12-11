@@ -847,11 +847,8 @@ public final class HeicFiles {
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
-            try {
-                return foreign.decodeAuxiliaryImage(source, index, options);
-            } catch (IndexOutOfBoundsException exception) {
-                return null;
-            }
+            return index >= 0 && index < foreign.auxiliaryImages(source, limits).size()
+                    ? foreign.decodeAuxiliaryImage(source, index, options) : null;
         }
         var listed = listed(source, file, limits);
         if (index < 0 || index >= listed.size()) {

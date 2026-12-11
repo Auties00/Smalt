@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.subtitle.CueSegmenter;
 import com.github.auties00.smalt.internal.subtitle.SimpleText;
 import com.github.auties00.smalt.internal.subtitle.TimedText;
@@ -49,9 +50,13 @@ final class TextSamples {
          * @param time the sample time in track time-base units
          * @param duration the sample duration in track time-base units, positive
          * @param subsamples the sizes of the sample's sub-samples, or {@code null} when it has none
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.CapacityExceeded if the output cannot represent the result
          */
         void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
-                throws IOException, InterruptedException;
+                throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                       MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**
@@ -109,6 +114,30 @@ final class TextSamples {
     static boolean handles(Track track) {
         var codec = track.codec();
         return codec == Codec.MOV_TEXT || codec == Codec.WEBVTT || codec == Codec.TTML || SimpleText.isPlainText(track);
+    }
+
+    /**
+     * {@return why {@link #offer} would reject a packet, or {@code null} when it accepts it}
+     *
+     * @param packet the packet, in start order
+     */
+    String problem(Packet packet) {
+        var start = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+        if (start == Packet.NO_TIMESTAMP) {
+            start = codec == Codec.TTML ? position : segmenter.position();
+        }
+        if (packet.duration() > 0 && start > Long.MAX_VALUE - packet.duration()) {
+            return "a packet of track " + trackId + " ends past the range of timestamps";
+        }
+        if (codec != Codec.TTML) {
+            return null;
+        }
+        if (start < 0) {
+            return "a TTML packet of track " + trackId + " starts at " + start + ", before the start of the track";
+        }
+        var reached = open == null ? position : Math.max(position, startOf(open));
+        return start >= reached ? null : "TTML packets of track " + trackId + " overlap: a packet starts at " + start
+                + " and the track already reaches " + reached;
     }
 
     /**

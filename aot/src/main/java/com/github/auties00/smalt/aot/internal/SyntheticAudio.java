@@ -2,7 +2,8 @@ package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 
-import java.util.function.Consumer;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 
 /**
  * Synthesizes the speech and music the audio training workloads code, deterministically.
@@ -133,7 +134,8 @@ final class SyntheticAudio {
      * @param block the buffer, refilled for every block
      * @param consumer receives each filled block
      */
-    static void feed(float[][] planes, AudioBuffer block, Consumer<AudioBuffer> consumer) {
+    static void feed(float[][] planes, AudioBuffer block, CheckedConsumer<AudioBuffer, MediaException> consumer)
+            throws MediaException {
         var total = planes[0].length;
         for (var position = 0; position < total; position += block.capacity()) {
             var count = Math.min(block.capacity(), total - position);

@@ -162,8 +162,10 @@ public final class FrameDecoder {
      * @param single whether the frame has a single section
      * @param count the number of indices
      * @param task the work for one index
+     * @throws MediaException if a section is corrupt or exceeds the limits
      */
-    private static void run(boolean single, int count, ParallelBands.Band<RuntimeException> task) {
+    private static void run(boolean single, int count, ParallelBands.Band<MediaException> task)
+            throws MediaException {
         if (single || count <= 1) {
             for (var i = 0; i < count; i++) {
                 task.run(i);

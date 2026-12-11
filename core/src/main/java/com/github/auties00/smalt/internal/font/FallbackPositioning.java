@@ -2,7 +2,6 @@
  * MIT" License. Modified for Smalt. */
 package com.github.auties00.smalt.internal.font;
 
-import java.util.function.IntToDoubleFunction;
 
 /**
  * Positions what a font without the layout tables for it leaves unpositioned, as HarfBuzz's (MIT License)
@@ -82,7 +81,7 @@ final class FallbackPositioning {
      * class slot
      * @param advances the advance of each glyph, in design units
      */
-    static void spaces(TrueTypeFont font, ShapeBuffer buffer, IntToDoubleFunction advances) {
+    static void spaces(TrueTypeFont font, ShapeBuffer buffer, GlyphAdvances advances) {
         var em = font.unitsPerEm();
         for (var index = 0; index < buffer.length; index++) {
             if (buffer.generalCategories[index] != Character.SPACE_SEPARATOR || buffer.isLigated(index)) {
@@ -97,7 +96,7 @@ final class FallbackPositioning {
                     for (var digit = '0'; digit <= '9'; digit++) {
                         var glyph = font.glyph(digit);
                         if (glyph != 0) {
-                            buffer.xAdvances[index] = advances.applyAsDouble(glyph);
+                            buffer.xAdvances[index] = advances.advance(glyph);
                             break;
                         }
                     }
@@ -108,7 +107,7 @@ final class FallbackPositioning {
                         glyph = font.glyph(',');
                     }
                     if (glyph != 0) {
-                        buffer.xAdvances[index] = advances.applyAsDouble(glyph);
+                        buffer.xAdvances[index] = advances.advance(glyph);
                     }
                 }
                 case SPACE_NARROW -> buffer.xAdvances[index] = (long) buffer.xAdvances[index] / 2;
@@ -218,7 +217,7 @@ final class FallbackPositioning {
      * @param advances the advance of each glyph, in design units
      * @param adjustOffsets whether zeroed marks keep their place by an offset
      */
-    static void positionMarks(ShapePlan plan, ShapeBuffer buffer, IntToDoubleFunction advances,
+    static void positionMarks(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances,
                               boolean adjustOffsets) {
         var start = 0;
         for (var index = 1; index < buffer.length; index++) {
@@ -231,7 +230,7 @@ final class FallbackPositioning {
         positionCluster(plan, buffer, advances, start, buffer.length, adjustOffsets);
     }
 
-    private static void positionCluster(ShapePlan plan, ShapeBuffer buffer, IntToDoubleFunction advances, int start,
+    private static void positionCluster(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances, int start,
                                         int end, boolean adjustOffsets) {
         if (end - start < 2) {
             return;
@@ -283,7 +282,7 @@ final class FallbackPositioning {
         return new Extents(values[0], values[1], values[2], values[3]);
     }
 
-    private static void positionAroundBase(ShapePlan plan, ShapeBuffer buffer, IntToDoubleFunction advances, int base,
+    private static void positionAroundBase(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances, int base,
                                            int end, boolean adjustOffsets) {
         var font = plan.layout.font();
         var baseExtents = extents(font, buffer.glyphs[base]);
@@ -303,7 +302,7 @@ final class FallbackPositioning {
         baseExtents.yBearing += (long) buffer.yOffsets[base];
         // the horizontal advance is the width the marks are centered on, also for glyphs without ink
         baseExtents.xBearing = 0;
-        baseExtents.width = (long) advances.applyAsDouble(buffer.glyphs[base]);
+        baseExtents.width = (long) advances.advance(buffer.glyphs[base]);
         var ligatureId = buffer.ligatureId(base);
         var components = buffer.componentCount(base);
         long xOffset = 0;

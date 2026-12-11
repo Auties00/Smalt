@@ -812,7 +812,7 @@ public final class JpegXt {
                     }
                 }
                 var sum = x + y + z;
-                if (!(sum > 0)) {
+                if (!(sum > 0 && sum < Double.POSITIVE_INFINITY && x >= 0 && y >= 0)) {
                     return linearRgb();
                 }
                 primaries[column] = new Chromaticity(x / sum, y / sum);

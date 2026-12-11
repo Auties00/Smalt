@@ -73,7 +73,7 @@ final class AvcItemDecoder extends ItemDecoder {
         engine.beginPacket(pts, duration);
         try {
             forEachNal(data, engine::decodeNal);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             engine.abandonPacket();
             throw exception;
         }

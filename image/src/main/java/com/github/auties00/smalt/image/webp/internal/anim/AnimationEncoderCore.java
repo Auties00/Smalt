@@ -3,6 +3,7 @@
 package com.github.auties00.smalt.image.webp.internal.anim;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.webp.internal.alpha.AlphaEncoder;
 import com.github.auties00.smalt.image.webp.internal.color.YuvConverter;
 import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lDecoder;
@@ -869,7 +870,7 @@ public final class AnimationEncoderCore {
          * The encode producing the bitstream ({@code byte[]} for lossy, the encoded image for
          * lossless), or {@code null} when reused from {@link #same}.
          */
-        ParallelBands.Pending<Object, RuntimeException> bitstream;
+        ParallelBands.Pending<Object, MediaException> bitstream;
 
         /**
          * The encode producing the alpha payload, or {@code null} without transparency.
