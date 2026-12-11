@@ -22,7 +22,6 @@ import com.github.auties00.smalt.image.jxl.internal.render.FrameImage;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -635,8 +634,7 @@ public final class JxlDecoder {
     }
 
     /**
-     * Runs the body of an entry point as one operation of the shared threads, under the decoder
-     * failure policy of {@link Guards#malformed}.
+     * Runs the body of an entry point as one operation of the shared threads.
      *
      * @param body the work to run
      * @param <T> the result type
@@ -644,7 +642,7 @@ public final class JxlDecoder {
      */
     private static <T> T run(IoSupplier<T> body) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
-            return Guards.reading("JPEG XL file", body);
+            return body.get();
         }
     }
 }

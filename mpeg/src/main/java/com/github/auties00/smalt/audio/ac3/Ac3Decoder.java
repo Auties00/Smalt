@@ -18,7 +18,6 @@ import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -477,9 +476,9 @@ public final class Ac3Decoder implements AudioDecoder {
                 output.open();
             }
             return block;
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             discard();
-            throw Guards.translate("AC-3 packet", exception);
+            throw exception;
         }
     }
 

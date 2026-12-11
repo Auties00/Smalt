@@ -221,104 +221,98 @@ public final class CafDemuxer implements Demuxer {
     private CafDemuxer(MediaSource source, MediaLimits limits) throws IOException, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        try {
-            var header = parse(new SourceReader(source, 4096), limits);
-            this.metadata = Collections.unmodifiableMap(header.info);
-            this.dataStart = header.dataStart;
-            var description = header.description;
-            var codec = codec(description);
-            var channels = description.channels;
-            var rate = description.rate;
-            this.rate = rate;
-            var priming = header.priming;
-            var config = config(codec, description, header.cookie, priming);
-            if (codec == Codec.OPUS) {
-                // the OpusHead pre-skip holds the priming frames up to its 16-bit range; the rest is skipped as for
-                // the other codecs
-                var preSkip = header.cookie != null && CafCookies.isOpusHead(header.cookie)
-                        ? AudioConfigs.opusPreSkip(header.cookie) : Math.min(priming, 0xFFFF);
-                priming = Math.max(0, priming - preSkip);
-            }
-            var size = source.size();
-            var dataEnd = header.dataSize < 0 ? size : size < 0 ? header.dataStart + header.dataSize
-                    : Math.min(size, header.dataStart + header.dataSize);
-            long totalFrames;
-            if (description.bytesPerPacket > 0) {
-                if (description.framesPerPacket <= 0) {
-                    throw new MediaException.Malformed("CAF packets of constant size without a frame count");
-                }
-                this.packetBytes = (int) Math.min(description.bytesPerPacket, Integer.MAX_VALUE);
-                this.packetFrames = (int) Math.min(description.framesPerPacket, Integer.MAX_VALUE);
-                if (codec.isPcm() && packetBytes != codec.pcmBitsPerSample().orElseThrow() / 8 * channels) {
-                    throw new MediaException.Malformed("CAF linear PCM packets of " + packetBytes + " bytes for "
-                            + channels + " channels");
-                }
-                var unit = switch (codec) {
-                    case ADPCM_IMA_QT -> packetBytes == 34L * channels && packetFrames == 64;
-                    case GSM -> packetBytes == 33 && packetFrames == 160 && channels == 1;
-                    case GSM_MS -> packetBytes == 65 && packetFrames == 320 && channels == 1;
-                    case MACE3 -> packetBytes == 2L * channels && packetFrames == 6;
-                    case MACE6 -> packetBytes == channels && packetFrames == 6;
-                    case ILBC -> (packetBytes == 38 && packetFrames == 160 || packetBytes == 50 && packetFrames == 240)
-                            && channels == 1;
-                    default -> true;
-                };
-                if (!unit) {
-                    throw new MediaException.Malformed("CAF " + codec.displayName() + " packets of " + packetBytes
-                            + " bytes and " + packetFrames + " frames for " + channels + " channels");
-                }
-                var targetFrames = Integer.highestOneBit(Math.max(1, rate / 10));
-                this.groupPackets = codec == Codec.ILBC ? 1
-                        : Math.max(1, Math.min(targetFrames / packetFrames, (1 << 20) / packetBytes));
-                LimitChecks.checkAllocation(limits, (long) groupPackets * packetBytes);
-                this.packetCount = dataEnd < 0 ? Long.MAX_VALUE : Math.max(0, dataEnd - dataStart) / packetBytes;
-                this.offsets = null;
-                this.frames = null;
-                totalFrames = packetCount == Long.MAX_VALUE ? -1 : packetCount * packetFrames;
-            } else {
-                if (header.table == null) {
-                    if (header.tableAfterData) {
-                        throw new MediaException.Unsupported.Feature("caf packet table after data",
-                                "a CAF stream whose packet table follows its data cannot be read front to back");
-                    }
-                    throw new MediaException.Malformed("CAF packets of variable size without a packet table");
-                }
-                this.packetBytes = 0;
-                this.packetFrames = (int) Math.min(description.framesPerPacket, Integer.MAX_VALUE);
-                this.groupPackets = 1;
-                var count = header.packets;
-                this.offsets = new long[(int) count + 1];
-                this.frames = new long[(int) count + 1];
-                readTable(header.table, count, description.framesPerPacket, dataEnd < 0 ? -1 : dataEnd - dataStart, limits);
-                this.packetCount = count;
-                totalFrames = frames[(int) count];
-            }
-            if (header.validFrames >= 0 && totalFrames >= 0) {
-                totalFrames = Math.min(totalFrames, header.validFrames + priming);
-            }
-            var duration = totalFrames < 0 ? -1 : Math.max(0, totalFrames - priming);
-            this.data = new ReadAheadCache(source, READ_BLOCK, 0, dataEnd < 0 ? Long.MAX_VALUE : dataEnd);
-            var layout = header.chan == null ? null : CafChannelLayouts.read(header.chan, channels);
-            var declared = AudioTrack.builder().codec(codec).timeBase(Rational.timeBaseOf(rate))
-                    .duration(duration)
-                    .codecConfig(config)
-                    .sampleRate(rate)
-                    .layout(layout != null ? layout : ChannelLayout.defaultFor(channels))
-                    .bitsPerSample(bitsPerSample(codec, config))
-                    .skipSamples(priming)
-                    .build();
-            var layered = codec == Codec.AAC && header.formats != null ? layered(declared, header.formats, limits)
-                    : null;
-            this.track = layered != null ? layered : codec == Codec.AAC && AacExtensions.mayRefine(declared)
-                    ? AacExtensions.refine(declared, firstPacket()) : declared;
-            this.tracks = List.of(track);
-            this.chapters = CafMarkers.chapters(header.markers, header.regions, header.strings, rate,
-                    durationMicros());
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid CAF file", exception);
+        var header = parse(new SourceReader(source, 4096), limits);
+        this.metadata = Collections.unmodifiableMap(header.info);
+        this.dataStart = header.dataStart;
+        var description = header.description;
+        var codec = codec(description);
+        var channels = description.channels;
+        var rate = description.rate;
+        this.rate = rate;
+        var priming = header.priming;
+        var config = config(codec, description, header.cookie, priming);
+        if (codec == Codec.OPUS) {
+            // the OpusHead pre-skip holds the priming frames up to its 16-bit range; the rest is skipped as for
+            // the other codecs
+            var preSkip = header.cookie != null && CafCookies.isOpusHead(header.cookie)
+                    ? AudioConfigs.opusPreSkip(header.cookie) : Math.min(priming, 0xFFFF);
+            priming = Math.max(0, priming - preSkip);
         }
+        var size = source.size();
+        var dataEnd = header.dataSize < 0 ? size : size < 0 ? header.dataStart + header.dataSize
+                : Math.min(size, header.dataStart + header.dataSize);
+        long totalFrames;
+        if (description.bytesPerPacket > 0) {
+            if (description.framesPerPacket <= 0) {
+                throw new MediaException.Malformed("CAF packets of constant size without a frame count");
+            }
+            this.packetBytes = (int) Math.min(description.bytesPerPacket, Integer.MAX_VALUE);
+            this.packetFrames = (int) Math.min(description.framesPerPacket, Integer.MAX_VALUE);
+            if (codec.isPcm() && packetBytes != codec.pcmBitsPerSample().orElseThrow() / 8 * channels) {
+                throw new MediaException.Malformed("CAF linear PCM packets of " + packetBytes + " bytes for "
+                        + channels + " channels");
+            }
+            var unit = switch (codec) {
+                case ADPCM_IMA_QT -> packetBytes == 34L * channels && packetFrames == 64;
+                case GSM -> packetBytes == 33 && packetFrames == 160 && channels == 1;
+                case GSM_MS -> packetBytes == 65 && packetFrames == 320 && channels == 1;
+                case MACE3 -> packetBytes == 2L * channels && packetFrames == 6;
+                case MACE6 -> packetBytes == channels && packetFrames == 6;
+                case ILBC -> (packetBytes == 38 && packetFrames == 160 || packetBytes == 50 && packetFrames == 240)
+                        && channels == 1;
+                default -> true;
+            };
+            if (!unit) {
+                throw new MediaException.Malformed("CAF " + codec.displayName() + " packets of " + packetBytes
+                        + " bytes and " + packetFrames + " frames for " + channels + " channels");
+            }
+            var targetFrames = Integer.highestOneBit(Math.max(1, rate / 10));
+            this.groupPackets = codec == Codec.ILBC ? 1
+                    : Math.max(1, Math.min(targetFrames / packetFrames, (1 << 20) / packetBytes));
+            LimitChecks.checkAllocation(limits, (long) groupPackets * packetBytes);
+            this.packetCount = dataEnd < 0 ? Long.MAX_VALUE : Math.max(0, dataEnd - dataStart) / packetBytes;
+            this.offsets = null;
+            this.frames = null;
+            totalFrames = packetCount == Long.MAX_VALUE ? -1 : packetCount * packetFrames;
+        } else {
+            if (header.table == null) {
+                if (header.tableAfterData) {
+                    throw new MediaException.Unsupported.Feature("caf packet table after data",
+                            "a CAF stream whose packet table follows its data cannot be read front to back");
+                }
+                throw new MediaException.Malformed("CAF packets of variable size without a packet table");
+            }
+            this.packetBytes = 0;
+            this.packetFrames = (int) Math.min(description.framesPerPacket, Integer.MAX_VALUE);
+            this.groupPackets = 1;
+            var count = header.packets;
+            this.offsets = new long[(int) count + 1];
+            this.frames = new long[(int) count + 1];
+            readTable(header.table, count, description.framesPerPacket, dataEnd < 0 ? -1 : dataEnd - dataStart, limits);
+            this.packetCount = count;
+            totalFrames = frames[(int) count];
+        }
+        if (header.validFrames >= 0 && totalFrames >= 0) {
+            totalFrames = Math.min(totalFrames, header.validFrames + priming);
+        }
+        var duration = totalFrames < 0 ? -1 : Math.max(0, totalFrames - priming);
+        this.data = new ReadAheadCache(source, READ_BLOCK, 0, dataEnd < 0 ? Long.MAX_VALUE : dataEnd);
+        var layout = header.chan == null ? null : CafChannelLayouts.read(header.chan, channels);
+        var declared = AudioTrack.builder().codec(codec).timeBase(Rational.timeBaseOf(rate))
+                .duration(duration)
+                .codecConfig(config)
+                .sampleRate(rate)
+                .layout(layout != null ? layout : ChannelLayout.defaultFor(channels))
+                .bitsPerSample(bitsPerSample(codec, config))
+                .skipSamples(priming)
+                .build();
+        var layered = codec == Codec.AAC && header.formats != null ? layered(declared, header.formats, limits)
+                : null;
+        this.track = layered != null ? layered : codec == Codec.AAC && AacExtensions.mayRefine(declared)
+                ? AacExtensions.refine(declared, firstPacket()) : declared;
+        this.tracks = List.of(track);
+        this.chapters = CafMarkers.chapters(header.markers, header.regions, header.strings, rate,
+                durationMicros());
     }
 
     /**
@@ -926,44 +920,38 @@ public final class CafDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            if (packetIndex >= packetCount) {
-                return null;
-            }
-            if (frames == null) {
-                var count = (int) Math.min(groupPackets, packetCount - packetIndex);
-                var bytes = new byte[count * packetBytes];
-                var done = data.readUpTo(dataStart + packetIndex * packetBytes, bytes, 0, bytes.length);
-                if (done < bytes.length) {
-                    count = done / packetBytes;
-                    if (count == 0) {
-                        packetIndex = packetCount;
-                        return null;
-                    }
-                    bytes = Arrays.copyOf(bytes, count * packetBytes);
-                }
-                var start = packetIndex * packetFrames;
-                var packet = new Packet(track.id(), bytes, start, start, (long) count * packetFrames, true);
-                packetIndex += count;
-                ForwardOnlySource.release(source, dataStart + packetIndex * packetBytes);
-                return packet;
-            }
-            var index = (int) packetIndex;
-            var size = (int) (offsets[index + 1] - offsets[index]);
-            var bytes = new byte[size];
-            if (data.readUpTo(dataStart + offsets[index], bytes, 0, size) < size) {
-                packetIndex = packetCount;
-                return null;
-            }
-            var start = frames[index];
-            var packet = new Packet(track.id(), bytes, start, start, frames[index + 1] - start, true);
-            packetIndex++;
-            ForwardOnlySource.release(source, dataStart + offsets[index + 1]);
-            return packet;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid CAF data", exception);
+        if (packetIndex >= packetCount) {
+            return null;
         }
+        if (frames == null) {
+            var count = (int) Math.min(groupPackets, packetCount - packetIndex);
+            var bytes = new byte[count * packetBytes];
+            var done = data.readUpTo(dataStart + packetIndex * packetBytes, bytes, 0, bytes.length);
+            if (done < bytes.length) {
+                count = done / packetBytes;
+                if (count == 0) {
+                    packetIndex = packetCount;
+                    return null;
+                }
+                bytes = Arrays.copyOf(bytes, count * packetBytes);
+            }
+            var start = packetIndex * packetFrames;
+            var packet = new Packet(track.id(), bytes, start, start, (long) count * packetFrames, true);
+            packetIndex += count;
+            ForwardOnlySource.release(source, dataStart + packetIndex * packetBytes);
+            return packet;
+        }
+        var index = (int) packetIndex;
+        var size = (int) (offsets[index + 1] - offsets[index]);
+        var bytes = new byte[size];
+        if (data.readUpTo(dataStart + offsets[index], bytes, 0, size) < size) {
+            packetIndex = packetCount;
+            return null;
+        }
+        var start = frames[index];
+        var packet = new Packet(track.id(), bytes, start, start, frames[index + 1] - start, true);
+        packetIndex++;
+        ForwardOnlySource.release(source, dataStart + offsets[index + 1]);
+        return packet;
     }
 }

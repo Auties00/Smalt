@@ -85,13 +85,7 @@ public final class TagFiles {
             }
             opener = (input, bounds) -> new ProvidedTagFile(provider, input, bounds);
         }
-        try {
-            return opener.open(source, limits);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt " + name + " metadata", exception);
-        }
+        return opener.open(source, limits);
     }
 
     /**

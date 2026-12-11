@@ -8,7 +8,6 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.font.OpenTypeLayout;
 import com.github.auties00.smalt.internal.font.Rasterizer;
 import com.github.auties00.smalt.internal.font.Shaper;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.subtitle.AssEvents;
 import com.github.auties00.smalt.internal.subtitle.Markup;
@@ -240,55 +239,53 @@ public final class SubtitleRenderer {
             throws MediaException {
         Objects.requireNonNull(cues, "cues");
         checkSize(width, height);
-        return Guards.malformed("subtitle cues", () -> {
-            if (ass != null) {
-                var events = new ArrayList<AssEvent>();
-                var keys = new HashSet<Object>();
-                for (var index = 0; index < cues.size(); index++) {
-                    var cue = cues.get(index);
-                    var event = assEvent(cue, readOrder(cue));
-                    events.add(event);
-                    keys.add(event.key());
-                }
-                ass.retain(keys);
-                return ass.render(events, Math.floorDiv(timeMicros, 1000), width, height);
+        if (ass != null) {
+            var events = new ArrayList<AssEvent>();
+            var keys = new HashSet<Object>();
+            for (var index = 0; index < cues.size(); index++) {
+                var cue = cues.get(index);
+                var event = assEvent(cue, readOrder(cue));
+                events.add(event);
+                keys.add(event.key());
             }
-            var shown = new ArrayList<SubtitleCue>();
-            for (var cue : cues) {
-                if (cue.startMicros() <= timeMicros && timeMicros < cue.endMicros()) {
-                    shown.add(cue);
-                }
+            ass.retain(keys);
+            return ass.render(events, Math.floorDiv(timeMicros, 1000), width, height);
+        }
+        var shown = new ArrayList<SubtitleCue>();
+        for (var cue : cues) {
+            if (cue.startMicros() <= timeMicros && timeMicros < cue.endMicros()) {
+                shown.add(cue);
             }
-            shown.sort(Comparator.comparingLong(SubtitleCue::startMicros));
-            var stacked = new int[3];
-            var result = new ArrayList<SubtitleBitmap>();
-            var regions = new LinkedHashMap<WebVttRegion, List<Drawn>>();
-            for (var cue : shown) {
-                var drawn = drawStyled(cue, markup, style, width, height, webVtt, timeMicros, limits);
-                if (drawn == null) {
-                    continue;
-                }
-                if (drawn.region != null) {
-                    regions.computeIfAbsent(drawn.region, ignored -> new ArrayList<>()).add(drawn);
-                    continue;
-                }
-                var bitmap = drawn.bitmap;
-                var offset = stacked[drawn.row];
-                var y = switch (drawn.row) {
-                    case 0 -> bitmap.y() - offset;
-                    case 2 -> bitmap.y() + offset;
-                    default -> bitmap.y();
-                };
-                if (drawn.row != 1) {
-                    stacked[drawn.row] += drawn.extent;
-                }
-                result.add(new SubtitleBitmap(bitmap.picture(), bitmap.x(), y));
+        }
+        shown.sort(Comparator.comparingLong(SubtitleCue::startMicros));
+        var stacked = new int[3];
+        var result = new ArrayList<SubtitleBitmap>();
+        var regions = new LinkedHashMap<WebVttRegion, List<Drawn>>();
+        for (var cue : shown) {
+            var drawn = drawStyled(cue, markup, style, width, height, webVtt, timeMicros, limits);
+            if (drawn == null) {
+                continue;
             }
-            for (var entry : regions.entrySet()) {
-                stackRegion(entry.getKey(), entry.getValue(), height, result);
+            if (drawn.region != null) {
+                regions.computeIfAbsent(drawn.region, ignored -> new ArrayList<>()).add(drawn);
+                continue;
             }
-            return result;
-        });
+            var bitmap = drawn.bitmap;
+            var offset = stacked[drawn.row];
+            var y = switch (drawn.row) {
+                case 0 -> bitmap.y() - offset;
+                case 2 -> bitmap.y() + offset;
+                default -> bitmap.y();
+            };
+            if (drawn.row != 1) {
+                stacked[drawn.row] += drawn.extent;
+            }
+            result.add(new SubtitleBitmap(bitmap.picture(), bitmap.x(), y));
+        }
+        for (var entry : regions.entrySet()) {
+            stackRegion(entry.getKey(), entry.getValue(), height, result);
+        }
+        return result;
     }
 
     /**
@@ -345,19 +342,17 @@ public final class SubtitleRenderer {
         Objects.requireNonNull(markup, "markup");
         Objects.requireNonNull(style, "style");
         checkSize(width, height);
-        return Guards.malformed("subtitle cue", () -> {
-            if (markup == SubtitleMarkup.ASS) {
-                var renderer = new AssRenderer(defaultScript(style, width, height), fontSet(style),
-                        MediaLimits.DEFAULT);
-                var event = assEvent(cue, 0);
-                var drawn = renderer.render(List.of(new AssEvent(event.key(), 0, Long.MAX_VALUE / 2, event.layer(),
-                        0, event.style(), event.marginL(), event.marginR(), event.marginV(), event.effect(),
-                        event.text())), 0, width, height);
-                return drawn.isEmpty() ? Optional.<SubtitleBitmap>empty() : Optional.of(merge(drawn));
-            }
-            var drawn = drawStyled(cue, markup, style, width, height, WebVttText.Layout.EMPTY, -1, MediaLimits.DEFAULT);
-            return drawn == null ? Optional.<SubtitleBitmap>empty() : Optional.of(drawn.bitmap);
-        });
+        if (markup == SubtitleMarkup.ASS) {
+            var renderer = new AssRenderer(defaultScript(style, width, height), fontSet(style),
+                    MediaLimits.DEFAULT);
+            var event = assEvent(cue, 0);
+            var drawn = renderer.render(List.of(new AssEvent(event.key(), 0, Long.MAX_VALUE / 2, event.layer(),
+                    0, event.style(), event.marginL(), event.marginR(), event.marginV(), event.effect(),
+                    event.text())), 0, width, height);
+            return drawn.isEmpty() ? Optional.<SubtitleBitmap>empty() : Optional.of(merge(drawn));
+        }
+        var drawn = drawStyled(cue, markup, style, width, height, WebVttText.Layout.EMPTY, -1, MediaLimits.DEFAULT);
+        return drawn == null ? Optional.<SubtitleBitmap>empty() : Optional.of(drawn.bitmap);
     }
 
     private static void checkSize(int width, int height) {

@@ -746,7 +746,7 @@ final class OggParser {
                         partialValid = false;
                     }
                 }
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 // leaves the packet buffer as segment-by-segment appending would have left it
                 if (runStart >= 0) {
                     append(body, runStart, position - runStart);

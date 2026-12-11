@@ -129,38 +129,32 @@ public final class H264StreamInfo {
      */
     public static H264StreamInfo probe(byte[] codecConfigOrAnnexB) throws MediaException {
         Objects.requireNonNull(codecConfigOrAnnexB, "codecConfigOrAnnexB");
-        try {
-            var data = codecConfigOrAnnexB;
-            if (NalUnits.looksLikeAnnexB(data)) {
-                var found = new H264Sps[1];
-                NalUnits.forEachAnnexB(data, (unit, offset, length) -> {
-                    if (found[0] == null && (unit[offset] & 0x1F) == H264Nal.SPS) {
-                        found[0] = parseSps(unit, offset, length);
-                    }
-                });
-                if (found[0] == null) {
-                    throw new MediaException.Malformed("no sequence parameter set in the byte stream");
+        var data = codecConfigOrAnnexB;
+        if (NalUnits.looksLikeAnnexB(data)) {
+            var found = new H264Sps[1];
+            NalUnits.forEachAnnexB(data, (unit, offset, length) -> {
+                if (found[0] == null && (unit[offset] & 0x1F) == H264Nal.SPS) {
+                    found[0] = parseSps(unit, offset, length);
                 }
-                return new H264StreamInfo(found[0], 0);
+            });
+            if (found[0] == null) {
+                throw new MediaException.Malformed("no sequence parameter set in the byte stream");
             }
-            if (NalRecords.looksLikeAvc(data)) {
-                var config = NalRecords.parseAvcStrict(data);
-                for (var set : config.parameterSets()) {
-                    if ((set[0] & 0x1F) == H264Nal.SPS) {
-                        return new H264StreamInfo(parseSps(set, 0, set.length), config.lengthSize());
-                    }
-                }
-                throw new MediaException.Malformed("no sequence parameter set in the configuration record");
-            }
-            if (data.length > 1 && (data[0] & 0x1F) == H264Nal.SPS) {
-                return new H264StreamInfo(parseSps(data, 0, data.length), 0);
-            }
-            throw new MediaException.Malformed("not an H.264 configuration or byte stream");
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt H.264 configuration", exception);
+            return new H264StreamInfo(found[0], 0);
         }
+        if (NalRecords.looksLikeAvc(data)) {
+            var config = NalRecords.parseAvcStrict(data);
+            for (var set : config.parameterSets()) {
+                if ((set[0] & 0x1F) == H264Nal.SPS) {
+                    return new H264StreamInfo(parseSps(set, 0, set.length), config.lengthSize());
+                }
+            }
+            throw new MediaException.Malformed("no sequence parameter set in the configuration record");
+        }
+        if (data.length > 1 && (data[0] & 0x1F) == H264Nal.SPS) {
+            return new H264StreamInfo(parseSps(data, 0, data.length), 0);
+        }
+        throw new MediaException.Malformed("not an H.264 configuration or byte stream");
     }
 
     /**

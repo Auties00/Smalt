@@ -338,63 +338,57 @@ public final class AdtsDemuxer implements Demuxer {
         this.cache = new ReadAheadCache(source, 2 * WINDOW_SIZE, MAX_FRAME_LENGTH);
         this.backing = ArrayBacked.of(source);
         this.kept = new ArrayDeque<>(4);
-        try {
-            var tags = new LinkedHashMap<String, String>();
-            var size = source.size();
-            var annotations = new Annotations();
-            var leading = Id3v2.read(source, 0, size < 0 ? Long.MAX_VALUE : size, tags, annotations);
-            var start = leading.end();
-            if (size >= 0 && ForwardOnlySource.isCheapToReach(source, size)) {
-                var tail = new TrailingTags.Tail(source, start);
-                tail.load(size);
-                var trailing = TrailingTags.regions(tail, start, size);
-                this.audioEnd = trailing.isEmpty() ? size : trailing.getFirst().offset();
-                var located = TrailingTags.seekRegions(tail, leading.seekTarget(), start, audioEnd);
-                TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
-            } else {
-                this.audioEnd = size < 0 ? -1 : size;
-            }
-            this.pictures = annotations.pictures();
-            var first = synchronize(start, 0);
-            if (first < 0) {
-                throw new MediaException.Malformed("no ADTS frame found");
-            }
-            this.reference = readWord(first);
-            this.firstFrame = first;
-            var header = Header.of(reference);
-            this.position = first;
-            this.metadata = Collections.unmodifiableMap(tags);
-            var sampleRate = AacRates.rate(header.frequencyIndex);
-            var config = audioSpecificConfig(header, first, 0, false);
-            LimitChecks.checkChannels(limits, Math.max(1, header.channelConfiguration == 7 ? 8 : header.channelConfiguration));
-            long samples = -1;
-            long micros;
-            var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
-            this.pending = new ArrayDeque<>(expectedKept(first, header.frameLength, budget));
-            if (audioEnd >= 0 && audioEnd - first <= MAX_SCANNED_BYTES && ForwardOnlySource.isCheapToReach(source, audioEnd)) {
-                samples = countSamples(first, budget);
-                micros = Rational.timeBaseOf(sampleRate).toMicros(samples);
-            } else {
-                micros = estimateMicros(first, sampleRate, budget);
-            }
-            this.durationMicros = micros;
-            this.chapters = annotations.chapters(micros);
-            var described = AudioTrack.builder().id(TRACK_ID).codec(Codec.AAC).timeBase(Rational.timeBaseOf(sampleRate))
-                    .duration(samples)
-                    .codecConfig(config)
-                    .sampleRate(sampleRate)
-                    .layout(layout(header.channelConfiguration).orElse(null))
-                    .build();
-            if (header.profile == 1 && sampleRate <= AacExtensions.MAX_IMPLICIT_CORE_RATE) {
-                described = detectExtensions(described, header, first);
-            }
-            this.track = described;
-            this.tracks = List.of(track);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid ADTS stream", exception);
+        var tags = new LinkedHashMap<String, String>();
+        var size = source.size();
+        var annotations = new Annotations();
+        var leading = Id3v2.read(source, 0, size < 0 ? Long.MAX_VALUE : size, tags, annotations);
+        var start = leading.end();
+        if (size >= 0 && ForwardOnlySource.isCheapToReach(source, size)) {
+            var tail = new TrailingTags.Tail(source, start);
+            tail.load(size);
+            var trailing = TrailingTags.regions(tail, start, size);
+            this.audioEnd = trailing.isEmpty() ? size : trailing.getFirst().offset();
+            var located = TrailingTags.seekRegions(tail, leading.seekTarget(), start, audioEnd);
+            TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
+        } else {
+            this.audioEnd = size < 0 ? -1 : size;
         }
+        this.pictures = annotations.pictures();
+        var first = synchronize(start, 0);
+        if (first < 0) {
+            throw new MediaException.Malformed("no ADTS frame found");
+        }
+        this.reference = readWord(first);
+        this.firstFrame = first;
+        var header = Header.of(reference);
+        this.position = first;
+        this.metadata = Collections.unmodifiableMap(tags);
+        var sampleRate = AacRates.rate(header.frequencyIndex);
+        var config = audioSpecificConfig(header, first, 0, false);
+        LimitChecks.checkChannels(limits, Math.max(1, header.channelConfiguration == 7 ? 8 : header.channelConfiguration));
+        long samples = -1;
+        long micros;
+        var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
+        this.pending = new ArrayDeque<>(expectedKept(first, header.frameLength, budget));
+        if (audioEnd >= 0 && audioEnd - first <= MAX_SCANNED_BYTES && ForwardOnlySource.isCheapToReach(source, audioEnd)) {
+            samples = countSamples(first, budget);
+            micros = Rational.timeBaseOf(sampleRate).toMicros(samples);
+        } else {
+            micros = estimateMicros(first, sampleRate, budget);
+        }
+        this.durationMicros = micros;
+        this.chapters = annotations.chapters(micros);
+        var described = AudioTrack.builder().id(TRACK_ID).codec(Codec.AAC).timeBase(Rational.timeBaseOf(sampleRate))
+                .duration(samples)
+                .codecConfig(config)
+                .sampleRate(sampleRate)
+                .layout(layout(header.channelConfiguration).orElse(null))
+                .build();
+        if (header.profile == 1 && sampleRate <= AacExtensions.MAX_IMPLICIT_CORE_RATE) {
+            described = detectExtensions(described, header, first);
+        }
+        this.track = described;
+        this.tracks = List.of(track);
     }
 
     /**
@@ -924,7 +918,7 @@ public final class AdtsDemuxer implements Demuxer {
         boolean complete;
         try {
             complete = split(start, word, kept);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             complete = false;
         }
         if (!complete) {
@@ -1042,68 +1036,62 @@ public final class AdtsDemuxer implements Demuxer {
         if (audioEnd < 0) {
             throw new UnsupportedOperationException("an ADTS stream of unknown size cannot seek");
         }
-        try {
-            // the time base counts samples of the core rate, which an HE-AAC refinement does not change
-            var rate = track.timeBase().denominator();
-            var target = micros <= 0 ? 0 : micros > Long.MAX_VALUE / rate ? Long.MAX_VALUE / 4 : micros * rate / 1_000_000;
-            long offset;
-            long time;
-            if (audioEnd - firstFrame <= MAX_SCANNED_BYTES) {
-                if (index == null) {
-                    buildIndex();
-                }
-                if (target >= indexSamples || index.size() == 0) {
-                    pending.clear();
-                    position = indexEnd;
-                    timestamp = indexSamples;
-                    finished = true;
-                    return;
-                }
-                var entry = Math.max(0, index.floor(target));
-                offset = index.offset(entry);
-                time = index.timestamp(entry);
-            } else {
-                var average = averageFrameBytes();
-                var frames = target / 1024;
-                offset = Math.min(audioEnd, firstFrame + Math.round(frames * average));
-                var found = offset <= firstFrame ? firstFrame : synchronize(offset, reference);
-                if (found < 0) {
-                    pending.clear();
-                    position = audioEnd;
-                    finished = true;
-                    return;
-                }
-                offset = found;
-                time = Math.round((offset - firstFrame) / average) * 1024;
+        // the time base counts samples of the core rate, which an HE-AAC refinement does not change
+        var rate = track.timeBase().denominator();
+        var target = micros <= 0 ? 0 : micros > Long.MAX_VALUE / rate ? Long.MAX_VALUE / 4 : micros * rate / 1_000_000;
+        long offset;
+        long time;
+        if (audioEnd - firstFrame <= MAX_SCANNED_BYTES) {
+            if (index == null) {
+                buildIndex();
             }
-            while (frameAt(offset)) {
-                var start = locatedStart;
-                var word = locatedWord;
-                var samples = 1024L * blocks(word);
-                if (time + samples > target || (audioEnd >= 0 && start + frameLength(word) + 7 > audioEnd)) {
-                    offset = start;
-                    break;
-                }
-                offset = start + frameLength(word);
-                time += samples;
-            }
-            pending.clear();
-            position = offset;
-            timestamp = time;
-            finished = false;
-            while (pending.isEmpty() && readFrame()) {
-                while (!pending.isEmpty() && pending.peek().pts() + pending.peek().duration() <= target
-                        && pending.size() > 1) {
-                    pending.poll();
-                }
-            }
-            if (pending.isEmpty()) {
+            if (target >= indexSamples || index.size() == 0) {
+                pending.clear();
+                position = indexEnd;
+                timestamp = indexSamples;
                 finished = true;
+                return;
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid ADTS frame", exception);
+            var entry = Math.max(0, index.floor(target));
+            offset = index.offset(entry);
+            time = index.timestamp(entry);
+        } else {
+            var average = averageFrameBytes();
+            var frames = target / 1024;
+            offset = Math.min(audioEnd, firstFrame + Math.round(frames * average));
+            var found = offset <= firstFrame ? firstFrame : synchronize(offset, reference);
+            if (found < 0) {
+                pending.clear();
+                position = audioEnd;
+                finished = true;
+                return;
+            }
+            offset = found;
+            time = Math.round((offset - firstFrame) / average) * 1024;
+        }
+        while (frameAt(offset)) {
+            var start = locatedStart;
+            var word = locatedWord;
+            var samples = 1024L * blocks(word);
+            if (time + samples > target || (audioEnd >= 0 && start + frameLength(word) + 7 > audioEnd)) {
+                offset = start;
+                break;
+            }
+            offset = start + frameLength(word);
+            time += samples;
+        }
+        pending.clear();
+        position = offset;
+        timestamp = time;
+        finished = false;
+        while (pending.isEmpty() && readFrame()) {
+            while (!pending.isEmpty() && pending.peek().pts() + pending.peek().duration() <= target
+                    && pending.size() > 1) {
+                pending.poll();
+            }
+        }
+        if (pending.isEmpty()) {
+            finished = true;
         }
     }
 
@@ -1150,19 +1138,13 @@ public final class AdtsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            while (pending.isEmpty()) {
-                if (finished || !readFrame()) {
-                    finished = true;
-                    return null;
-                }
+        while (pending.isEmpty()) {
+            if (finished || !readFrame()) {
+                finished = true;
+                return null;
             }
-            return pending.poll();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid ADTS frame", exception);
         }
+        return pending.poll();
     }
 
     /**

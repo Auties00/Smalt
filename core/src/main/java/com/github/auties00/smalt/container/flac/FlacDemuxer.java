@@ -302,98 +302,92 @@ public final class FlacDemuxer implements Demuxer {
         this.data = backing != null ? backing.array() : new byte[READ_CHUNK];
         this.capacity = READ_CHUNK;
         var tags = new LinkedHashMap<String, String>();
-        try {
-            var size = source.size();
-            this.audioEnd = size < 0 ? Long.MAX_VALUE : size;
-            var position = Id3v2.skip(source, 0, audioEnd, tags, annotations);
-            TrailingTags.Tail tail = null;
-            List<TrailingTags.Region> trailing = List.of();
-            if (size >= 0 && ForwardOnlySource.isCheapToReach(source, size)) {
-                tail = new TrailingTags.Tail(source, position);
-                tail.load(audioEnd);
-                trailing = TrailingTags.regions(tail, position, audioEnd);
-                audioEnd = trailing.isEmpty() ? audioEnd : trailing.getFirst().offset();
-            }
-            bufferStart = position;
-            rebase();
-            byte[] config = null;
-            FlacStreamInfo info = null;
-            if (ensure(position, 4) >= 4 && at(position) == 'f' && at(position + 1) == 'L' && at(position + 2) == 'a'
-                    && at(position + 3) == 'C') {
-                var blocks = new ByteArrayOutputStream();
-                blocks.writeBytes(new byte[]{'f', 'L', 'a', 'C'});
-                position = readMetadata(position + 4, blocks, tags);
-                info = streamInfoOf(blocks.toByteArray());
-                config = finishConfig(blocks.toByteArray());
-                discardBefore(position);
-                if (ensure(position, 1) > 0) {
-                    if (!parseAt(position, current)) {
-                        throw new MediaException.Malformed("no FLAC frame header follows the metadata blocks");
-                    }
-                    hasFrame = true;
+        var size = source.size();
+        this.audioEnd = size < 0 ? Long.MAX_VALUE : size;
+        var position = Id3v2.skip(source, 0, audioEnd, tags, annotations);
+        TrailingTags.Tail tail = null;
+        List<TrailingTags.Region> trailing = List.of();
+        if (size >= 0 && ForwardOnlySource.isCheapToReach(source, size)) {
+            tail = new TrailingTags.Tail(source, position);
+            tail.load(audioEnd);
+            trailing = TrailingTags.regions(tail, position, audioEnd);
+            audioEnd = trailing.isEmpty() ? audioEnd : trailing.getFirst().offset();
+        }
+        bufferStart = position;
+        rebase();
+        byte[] config = null;
+        FlacStreamInfo info = null;
+        if (ensure(position, 4) >= 4 && at(position) == 'f' && at(position + 1) == 'L' && at(position + 2) == 'a'
+                && at(position + 3) == 'C') {
+            var blocks = new ByteArrayOutputStream();
+            blocks.writeBytes(new byte[]{'f', 'L', 'a', 'C'});
+            position = readMetadata(position + 4, blocks, tags);
+            info = streamInfoOf(blocks.toByteArray());
+            config = finishConfig(blocks.toByteArray());
+            discardBefore(position);
+            if (ensure(position, 1) > 0) {
+                if (!parseAt(position, current)) {
+                    throw new MediaException.Malformed("no FLAC frame header follows the metadata blocks");
                 }
-            } else {
-                position = findFirstFrame(position);
                 hasFrame = true;
             }
-            this.streamInfo = info;
-            this.frameStart = position;
-            if (hasFrame) {
-                firstFrame = position;
-                nominalBlockSize = info != null && info.minBlockSize() == info.maxBlockSize() ? info.maxBlockSize()
-                        : current.blockSize();
-            }
-            int rate;
-            int channels;
-            int bitsPerSample;
-            if (info != null) {
-                rate = info.sampleRate();
-                channels = info.channels();
-                bitsPerSample = info.bitsPerSample();
-                if (hasFrame) {
-                    checkFirstFrame(info);
-                }
-            } else {
-                rate = current.sampleRate();
-                channels = current.channels();
-                bitsPerSample = current.bitsPerSample();
-                if (rate == 0 || bitsPerSample == 0) {
-                    throw new MediaException.Malformed("FLAC frame defers to an absent STREAMINFO");
-                }
-            }
-            LimitChecks.checkChannels(limits, channels);
-            if (hasFrame) {
-                nextPts = current.variableBlocking() ? current.number() : current.number() * current.blockSize();
-            }
-            var duration = info != null && info.totalSamples() > 0 ? info.totalSamples() : -1;
-            var timeBase = Rational.timeBaseOf(rate);
-            this.durationMicros = duration >= 0 ? timeBase.toMicros(duration) : -1;
-            this.tracks = List.of(AudioTrack.builder().codec(Codec.FLAC).timeBase(timeBase).duration(duration)
-                    .codecConfig(config)
-                    .sampleRate(rate)
-                    .layout(ChannelLayout.defaultFor(channels))
-                    .bitsPerSample(bitsPerSample)
-                    .build());
-            if (tail != null) {
-                TrailingTags.readMetadata(tail, List.of(), trailing, tags, annotations, Id3v2.Merge.FILL);
-            }
-            this.metadata = Collections.unmodifiableMap(tags);
-            if (!annotations.hasChapters() && cuesheet != null) {
-                try {
-                    for (var chapter : FlacCuesheet.decode(cuesheet, 0, cuesheet.length, rate)) {
-                        annotations.addChapter(chapter.startMicros(), chapter.endMicros(), null);
-                    }
-                } catch (MediaException.Malformed ignored) {
-                    // a damaged cue sheet leaves the stream playable
-                }
-            }
-            this.chapters = annotations.chapters(durationMicros);
-            this.pictures = annotations.pictures();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt FLAC stream", exception);
+        } else {
+            position = findFirstFrame(position);
+            hasFrame = true;
         }
+        this.streamInfo = info;
+        this.frameStart = position;
+        if (hasFrame) {
+            firstFrame = position;
+            nominalBlockSize = info != null && info.minBlockSize() == info.maxBlockSize() ? info.maxBlockSize()
+                    : current.blockSize();
+        }
+        int rate;
+        int channels;
+        int bitsPerSample;
+        if (info != null) {
+            rate = info.sampleRate();
+            channels = info.channels();
+            bitsPerSample = info.bitsPerSample();
+            if (hasFrame) {
+                checkFirstFrame(info);
+            }
+        } else {
+            rate = current.sampleRate();
+            channels = current.channels();
+            bitsPerSample = current.bitsPerSample();
+            if (rate == 0 || bitsPerSample == 0) {
+                throw new MediaException.Malformed("FLAC frame defers to an absent STREAMINFO");
+            }
+        }
+        LimitChecks.checkChannels(limits, channels);
+        if (hasFrame) {
+            nextPts = current.variableBlocking() ? current.number() : current.number() * current.blockSize();
+        }
+        var duration = info != null && info.totalSamples() > 0 ? info.totalSamples() : -1;
+        var timeBase = Rational.timeBaseOf(rate);
+        this.durationMicros = duration >= 0 ? timeBase.toMicros(duration) : -1;
+        this.tracks = List.of(AudioTrack.builder().codec(Codec.FLAC).timeBase(timeBase).duration(duration)
+                .codecConfig(config)
+                .sampleRate(rate)
+                .layout(ChannelLayout.defaultFor(channels))
+                .bitsPerSample(bitsPerSample)
+                .build());
+        if (tail != null) {
+            TrailingTags.readMetadata(tail, List.of(), trailing, tags, annotations, Id3v2.Merge.FILL);
+        }
+        this.metadata = Collections.unmodifiableMap(tags);
+        if (!annotations.hasChapters() && cuesheet != null) {
+            try {
+                for (var chapter : FlacCuesheet.decode(cuesheet, 0, cuesheet.length, rate)) {
+                    annotations.addChapter(chapter.startMicros(), chapter.endMicros(), null);
+                }
+            } catch (MediaException.Malformed ignored) {
+                // a damaged cue sheet leaves the stream playable
+            }
+        }
+        this.chapters = annotations.chapters(durationMicros);
+        this.pictures = annotations.pictures();
     }
 
     @Override
@@ -418,13 +412,7 @@ public final class FlacDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            return nextFrame();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt FLAC stream", exception);
-        }
+        return nextFrame();
     }
 
     /**
@@ -611,9 +599,6 @@ public final class FlacDemuxer implements Demuxer {
             nextPts = savedPts;
             samplesRead = savedRead;
             hasFrame = savedHasFrame;
-            if (exception instanceof RuntimeException runtime && !(runtime instanceof MediaException)) {
-                throw new MediaException.Malformed("corrupt FLAC stream", runtime);
-            }
             throw exception;
         }
     }

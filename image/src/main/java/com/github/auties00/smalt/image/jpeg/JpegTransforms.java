@@ -7,7 +7,6 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.jpeg.internal.JpegTranscoder;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -110,8 +109,8 @@ public final class JpegTransforms {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.readingExceptArguments(WHAT, () -> JpegTranscoder.transcode(
-                    SourceBytes.readAll(source, options.limits(), true), options));
+            return JpegTranscoder.transcode(
+                    SourceBytes.readAll(source, options.limits(), true), options);
         }
     }
 
@@ -365,8 +364,8 @@ public final class JpegTransforms {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
-            return Guards.readingExceptArguments(WHAT, () -> JpegTranscoder.autoOrient(
-                    SourceBytes.readAll(source, options.limits(), true), options));
+            return JpegTranscoder.autoOrient(
+                    SourceBytes.readAll(source, options.limits(), true), options);
         }
     }
 }

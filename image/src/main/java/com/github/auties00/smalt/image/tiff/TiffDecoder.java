@@ -10,7 +10,6 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.tiff.internal.TiffFile;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
@@ -300,6 +299,6 @@ public final class TiffDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return Guards.reading("TIFF file", () -> new TiffPages(TiffFile.open(source, options.limits()), options));
+        return new TiffPages(TiffFile.open(source, options.limits()), options);
     }
 }

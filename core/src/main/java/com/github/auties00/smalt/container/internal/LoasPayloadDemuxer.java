@@ -361,7 +361,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
             if (read != null) {
                 payloads = read;
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             payloads = NO_PAYLOADS;
         }
     }
@@ -486,42 +486,36 @@ public final class LoasPayloadDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, InterruptedException {
-        try {
-            while (true) {
-                while (payloadIndex < payloads.length) {
-                    var payload = payloads[payloadIndex++];
-                    var scaled = (long) config.frameSamples() * trackRate + remainder;
-                    remainder = scaled % config.coreRate();
-                    var samples = scaled / config.coreRate();
-                    var time = timestamp;
-                    timestamp += samples;
-                    if (time + samples <= skipBefore) {
-                        continue;
-                    }
-                    var sideData = PacketSideData.NONE;
-                    if (pending != null) {
-                        var announced = pending.codec() != Codec.AAC ? track.toBuilder()
-                                .codecConfig(pending.audioSpecificConfig())
-                                .sampleRate(pending.coreRate())
-                                .build() : AacExtensions.refine(track.toBuilder()
-                                .codecConfig(pending.audioSpecificConfig())
-                                .sampleRate(pending.coreRate())
-                                .layout(AudioConfigs.aacLayout(pending.channels()))
-                                .build(), payload);
-                        sideData = PacketSideData.builder().newCodecConfig(announced.codecConfig().orElseThrow()).build();
-                        reported = pending.audioSpecificConfig();
-                        pending = null;
-                    }
-                    return new Packet(track.id(), payload, time, time, samples, KEY, sideData);
+        while (true) {
+            while (payloadIndex < payloads.length) {
+                var payload = payloads[payloadIndex++];
+                var scaled = (long) config.frameSamples() * trackRate + remainder;
+                remainder = scaled % config.coreRate();
+                var samples = scaled / config.coreRate();
+                var time = timestamp;
+                timestamp += samples;
+                if (time + samples <= skipBefore) {
+                    continue;
                 }
-                if (position >= dataEnd || !nextFrame()) {
-                    return null;
+                var sideData = PacketSideData.NONE;
+                if (pending != null) {
+                    var announced = pending.codec() != Codec.AAC ? track.toBuilder()
+                            .codecConfig(pending.audioSpecificConfig())
+                            .sampleRate(pending.coreRate())
+                            .build() : AacExtensions.refine(track.toBuilder()
+                            .codecConfig(pending.audioSpecificConfig())
+                            .sampleRate(pending.coreRate())
+                            .layout(AudioConfigs.aacLayout(pending.channels()))
+                            .build(), payload);
+                    sideData = PacketSideData.builder().newCodecConfig(announced.codecConfig().orElseThrow()).build();
+                    reported = pending.audioSpecificConfig();
+                    pending = null;
                 }
+                return new Packet(track.id(), payload, time, time, samples, KEY, sideData);
             }
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid LOAS data", exception);
+            if (position >= dataEnd || !nextFrame()) {
+                return null;
+            }
         }
     }
 }

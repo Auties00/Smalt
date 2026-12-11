@@ -751,7 +751,7 @@ public final class Av1Context {
                 }
             }
             retainPendingTiles();
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             frameHdr = null;
             nTiles = 0;
             collected.nTileData = 0;
@@ -1619,7 +1619,7 @@ public final class Av1Context {
                         copyTile(camera.cur, hdr.colStartSb[entryCol[tile]] << sbLog2,
                                 hdr.rowStartSb[entryRow[tile]] << sbLog2, tileWidth, tileHeight, output,
                                 tileWidth * (tile % widthInTiles), tileHeight * (tile / widthInTiles));
-                    } catch (RuntimeException exception) {
+                    } catch (MediaException exception) {
                         entryFailure[tile] = exception;
                         return;
                     }

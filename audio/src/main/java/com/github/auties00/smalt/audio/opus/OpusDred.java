@@ -108,10 +108,10 @@ public final class OpusDred {
                 }
                 dred.process(decoder);
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             dred.clear();
             available = 0;
-            throw new MediaException.Malformed("corrupt Opus DRED extension", exception);
+            throw exception;
         }
         if (result < 0) {
             dred.clear();

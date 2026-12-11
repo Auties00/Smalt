@@ -3,6 +3,7 @@
  * Modified for Smalt. */
 package com.github.auties00.smalt.internal.cenc;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 
@@ -85,7 +86,7 @@ public final class SliceHeaders {
                     avcPps[pps.id] = pps;
                 }
             }
-        } catch (RuntimeException ignored) {
+        } catch (MediaException ignored) {
             // a damaged parameter set is not recorded; the slices naming it are left clear
         }
     }
@@ -163,7 +164,7 @@ public final class SliceHeaders {
                 }
                 payload = length - nalHeader;
             }
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return -1;
         }
     }

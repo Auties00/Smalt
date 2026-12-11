@@ -7,7 +7,6 @@ import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
 import com.github.auties00.smalt.internal.io.SourceReader;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
@@ -196,9 +195,9 @@ public final class WebpAnimationReader implements AnimationReader {
                 }
                 render(frame);
                 return true;
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 failed = true;
-                throw Guards.translate("WebP animation frame", exception);
+                throw exception;
             }
         }
     }

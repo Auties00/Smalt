@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -141,7 +142,7 @@ public final class VideoConfigs {
                 case MPEG1_VIDEO, MPEG2_VIDEO -> MpegVideoHeaders.describe(config);
                 default -> null;
             };
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -435,7 +436,7 @@ public final class VideoConfigs {
                 if (type == 33 && length > 2) {
                     try {
                         return hevcSps(Arrays.copyOfRange(config, position, position + length));
-                    } catch (RuntimeException exception) {
+                    } catch (MediaException exception) {
                         return null;
                     }
                 }

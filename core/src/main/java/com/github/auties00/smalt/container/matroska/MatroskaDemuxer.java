@@ -645,142 +645,136 @@ public final class MatroskaDemuxer implements Demuxer {
         this.ownedSource = ownedSource;
         this.reader = new SourceReader(source, READ_BUFFER);
         this.queue = new ArrayList<>();
-        try {
-            this.sourceSize = source.size();
-            this.docType = readEbmlHeader();
-            var segmentSize = enterSegment();
-            var segmentStart = reader.position();
-            this.segmentEnd = segmentSize == EbmlCursor.UNKNOWN_SIZE ? Long.MAX_VALUE : segmentStart + segmentSize;
-            this.segmentStart = segmentStart;
-            var header = new SegmentHeader();
-            var firstCluster = readSegmentHeader(header);
-            // a SeekHead may index a further SeekHead (written after the clusters) that indexes the rest
-            var visited = new HashSet<Long>();
-            for (var depth = 0; depth < MAX_SEEK_HEADS; depth++) {
-                var next = header.seeks.remove((long) EbmlIds.SEEK_HEAD);
-                if (next == null || !visited.add(next)
-                        || !ForwardOnlySource.isCheapToReach(source, segmentStart + next + READ_BUFFER)) {
-                    break;
-                }
-                readSeekTarget(header, segmentStart + next, EbmlIds.SEEK_HEAD);
+        this.sourceSize = source.size();
+        this.docType = readEbmlHeader();
+        var segmentSize = enterSegment();
+        var segmentStart = reader.position();
+        this.segmentEnd = segmentSize == EbmlCursor.UNKNOWN_SIZE ? Long.MAX_VALUE : segmentStart + segmentSize;
+        this.segmentStart = segmentStart;
+        var header = new SegmentHeader();
+        var firstCluster = readSegmentHeader(header);
+        // a SeekHead may index a further SeekHead (written after the clusters) that indexes the rest
+        var visited = new HashSet<Long>();
+        for (var depth = 0; depth < MAX_SEEK_HEADS; depth++) {
+            var next = header.seeks.remove((long) EbmlIds.SEEK_HEAD);
+            if (next == null || !visited.add(next)
+                    || !ForwardOnlySource.isCheapToReach(source, segmentStart + next + READ_BUFFER)) {
+                break;
             }
-            for (var id : new int[]{EbmlIds.INFO, EbmlIds.TRACKS, EbmlIds.TAGS, EbmlIds.CHAPTERS, EbmlIds.ATTACHMENTS}) {
-                var seek = header.seeks.get((long) id);
-                var seen = switch (id) {
-                    case EbmlIds.INFO -> header.infoParsed;
-                    case EbmlIds.TRACKS -> header.trackEntries != null;
-                    case EbmlIds.TAGS -> header.tagsParsed;
-                    case EbmlIds.CHAPTERS -> header.chaptersParsed;
-                    default -> header.attachmentsParsed;
-                };
-                if (seek != null && !seen && (id == EbmlIds.TRACKS
-                        || ForwardOnlySource.isCheapToReach(source, segmentStart + seek + READ_BUFFER))) {
-                    readSeekTarget(header, segmentStart + seek, id);
-                }
-            }
-            var cues = header.seeks.get((long) EbmlIds.CUES);
-            this.cuesPosition = header.cuesPosition >= 0 ? header.cuesPosition : cues != null ? segmentStart + cues : -1;
-            this.firstCluster = firstCluster;
-            this.scanPosition = firstCluster;
-            if (header.trackEntries == null) {
-                throw new MediaException.Malformed("Matroska segment has no Tracks");
-            }
-            var timestampScale = header.timestampScale;
-            this.segmentBase = new Rational(timestampScale, 1_000_000_000L).reduce();
-            this.byNumber = new HashMap<>();
-            this.trackTags = new HashMap<>();
-            this.trackBinaryTags = new HashMap<>();
-            this.operations = new HashMap<>();
-            var numbers = new HashMap<Long, Long>();
-            for (var entry : header.trackEntries) {
-                numbers.putIfAbsent(entry.uid, entry.number);
-            }
-            var publicTracks = new ArrayList<Track>();
-            var entries = new ArrayList<>(header.trackEntries);
-            entries.sort(Comparator.comparing(entry -> !entry.enabled));
-            for (var entry : entries) {
-                if (entry.encrypted()) {
-                    if (keys.equals(DecryptionKeys.none())) {
-                        throw new MediaException.MissingKey(entry.encryptionKeyId(), "track " + entry.number
-                                + " is encrypted and no decryption key was given");
-                    }
-                    entry.keys = keys;
-                }
-                var tagged = header.trackDurations.get(entry.uid);
-                if (tagged != null) {
-                    entry.taggedDuration = tagged;
-                }
-                publicTracks.add(entry.toTrack(segmentBase, header.duration, limits));
-                byNumber.put(entry.number, entry);
-                var tags = new LinkedHashMap<String, String>();
-                if (entry.name != null && !entry.name.isEmpty()) {
-                    tags.put("title", entry.name);
-                }
-                var targeted = header.trackTags.get(entry.uid);
-                if (targeted != null) {
-                    targeted.forEach(tags::putIfAbsent);
-                }
-                if (!tags.isEmpty()) {
-                    trackTags.put((int) entry.number, Collections.unmodifiableMap(tags));
-                }
-                var binary = header.trackBinaryTags.get(entry.uid);
-                if (binary != null) {
-                    trackBinaryTags.put((int) entry.number, Collections.unmodifiableMap(binary));
-                }
-                var operation = entry.operation(numbers);
-                if (operation != null) {
-                    operations.put((int) entry.number, operation);
-                }
-            }
-            this.metadata = Collections.unmodifiableMap(header.tags);
-            this.binaryMetadata = Collections.unmodifiableMap(header.binaryTags);
-            var storedDuration = header.duration > 0 ? Math.round(header.duration * timestampScale / 1000.0) : -1;
-            this.rawDurationNanos = header.duration > 0 ? Math.round(header.duration * timestampScale) : -1;
-            this.rawEditions = editions(header, storedDuration);
-            this.editionEntries = editionEntries(header);
-            this.segmentUuid = header.segmentUuid;
-            this.prevUuid = header.prevUuid;
-            this.nextUuid = header.nextUuid;
-            this.prevFilename = header.prevFilename;
-            this.nextFilename = header.nextFilename;
-            this.pictures = header.annotations.pictures();
-            this.attachments = List.copyOf(header.attachments);
-            this.timecode = timecode(header.tags, trackTags, publicTracks);
-            var reference = -1L;
-            for (var index = 0; index < publicTracks.size(); index++) {
-                if (publicTracks.get(index) instanceof VideoTrack) {
-                    reference = entries.get(index).number;
-                    break;
-                }
-            }
-            this.referenceTrack = reference;
-            reader.seek(firstCluster >= 0 ? firstCluster : Math.min(segmentEnd, Math.max(sourceSize, 0)));
-            this.finished = firstCluster < 0;
-            for (var index = 0; index < publicTracks.size(); index++) {
-                if (publicTracks.get(index) instanceof AudioTrack audio && AacExtensions.mayRefine(audio)) {
-                    publicTracks.set(index, AacExtensions.refine(audio, peekFirstFrame(audio.id())));
-                }
-            }
-            this.rawTracks = Collections.unmodifiableList(publicTracks);
-            var built = options.virtualTimeline() ? MatroskaTimeline.build(this, options) : null;
-            this.timeline = built;
-            if (built != null) {
-                var nanos = built.durationNanos();
-                this.durationMicros = nanos < 0 ? -1 : Math.round(nanos / 1000.0);
-                this.editions = built.editions();
-                this.tracks = withDuration(built.tracks(), nanos);
-            } else {
-                this.durationMicros = storedDuration;
-                this.editions = selectEdition(rawEditions, options);
-                this.tracks = rawTracks;
-            }
-            var defaultEdition = ChapterEdition.defaultIndex(editions);
-            this.chapters = defaultEdition < 0 ? List.of() : sortedChapters(editions.get(defaultEdition).chapters());
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Matroska file: " + exception, exception);
+            readSeekTarget(header, segmentStart + next, EbmlIds.SEEK_HEAD);
         }
+        for (var id : new int[]{EbmlIds.INFO, EbmlIds.TRACKS, EbmlIds.TAGS, EbmlIds.CHAPTERS, EbmlIds.ATTACHMENTS}) {
+            var seek = header.seeks.get((long) id);
+            var seen = switch (id) {
+                case EbmlIds.INFO -> header.infoParsed;
+                case EbmlIds.TRACKS -> header.trackEntries != null;
+                case EbmlIds.TAGS -> header.tagsParsed;
+                case EbmlIds.CHAPTERS -> header.chaptersParsed;
+                default -> header.attachmentsParsed;
+            };
+            if (seek != null && !seen && (id == EbmlIds.TRACKS
+                    || ForwardOnlySource.isCheapToReach(source, segmentStart + seek + READ_BUFFER))) {
+                readSeekTarget(header, segmentStart + seek, id);
+            }
+        }
+        var cues = header.seeks.get((long) EbmlIds.CUES);
+        this.cuesPosition = header.cuesPosition >= 0 ? header.cuesPosition : cues != null ? segmentStart + cues : -1;
+        this.firstCluster = firstCluster;
+        this.scanPosition = firstCluster;
+        if (header.trackEntries == null) {
+            throw new MediaException.Malformed("Matroska segment has no Tracks");
+        }
+        var timestampScale = header.timestampScale;
+        this.segmentBase = new Rational(timestampScale, 1_000_000_000L).reduce();
+        this.byNumber = new HashMap<>();
+        this.trackTags = new HashMap<>();
+        this.trackBinaryTags = new HashMap<>();
+        this.operations = new HashMap<>();
+        var numbers = new HashMap<Long, Long>();
+        for (var entry : header.trackEntries) {
+            numbers.putIfAbsent(entry.uid, entry.number);
+        }
+        var publicTracks = new ArrayList<Track>();
+        var entries = new ArrayList<>(header.trackEntries);
+        entries.sort(Comparator.comparing(entry -> !entry.enabled));
+        for (var entry : entries) {
+            if (entry.encrypted()) {
+                if (keys.equals(DecryptionKeys.none())) {
+                    throw new MediaException.MissingKey(entry.encryptionKeyId(), "track " + entry.number
+                            + " is encrypted and no decryption key was given");
+                }
+                entry.keys = keys;
+            }
+            var tagged = header.trackDurations.get(entry.uid);
+            if (tagged != null) {
+                entry.taggedDuration = tagged;
+            }
+            publicTracks.add(entry.toTrack(segmentBase, header.duration, limits));
+            byNumber.put(entry.number, entry);
+            var tags = new LinkedHashMap<String, String>();
+            if (entry.name != null && !entry.name.isEmpty()) {
+                tags.put("title", entry.name);
+            }
+            var targeted = header.trackTags.get(entry.uid);
+            if (targeted != null) {
+                targeted.forEach(tags::putIfAbsent);
+            }
+            if (!tags.isEmpty()) {
+                trackTags.put((int) entry.number, Collections.unmodifiableMap(tags));
+            }
+            var binary = header.trackBinaryTags.get(entry.uid);
+            if (binary != null) {
+                trackBinaryTags.put((int) entry.number, Collections.unmodifiableMap(binary));
+            }
+            var operation = entry.operation(numbers);
+            if (operation != null) {
+                operations.put((int) entry.number, operation);
+            }
+        }
+        this.metadata = Collections.unmodifiableMap(header.tags);
+        this.binaryMetadata = Collections.unmodifiableMap(header.binaryTags);
+        var storedDuration = header.duration > 0 ? Math.round(header.duration * timestampScale / 1000.0) : -1;
+        this.rawDurationNanos = header.duration > 0 ? Math.round(header.duration * timestampScale) : -1;
+        this.rawEditions = editions(header, storedDuration);
+        this.editionEntries = editionEntries(header);
+        this.segmentUuid = header.segmentUuid;
+        this.prevUuid = header.prevUuid;
+        this.nextUuid = header.nextUuid;
+        this.prevFilename = header.prevFilename;
+        this.nextFilename = header.nextFilename;
+        this.pictures = header.annotations.pictures();
+        this.attachments = List.copyOf(header.attachments);
+        this.timecode = timecode(header.tags, trackTags, publicTracks);
+        var reference = -1L;
+        for (var index = 0; index < publicTracks.size(); index++) {
+            if (publicTracks.get(index) instanceof VideoTrack) {
+                reference = entries.get(index).number;
+                break;
+            }
+        }
+        this.referenceTrack = reference;
+        reader.seek(firstCluster >= 0 ? firstCluster : Math.min(segmentEnd, Math.max(sourceSize, 0)));
+        this.finished = firstCluster < 0;
+        for (var index = 0; index < publicTracks.size(); index++) {
+            if (publicTracks.get(index) instanceof AudioTrack audio && AacExtensions.mayRefine(audio)) {
+                publicTracks.set(index, AacExtensions.refine(audio, peekFirstFrame(audio.id())));
+            }
+        }
+        this.rawTracks = Collections.unmodifiableList(publicTracks);
+        var built = options.virtualTimeline() ? MatroskaTimeline.build(this, options) : null;
+        this.timeline = built;
+        if (built != null) {
+            var nanos = built.durationNanos();
+            this.durationMicros = nanos < 0 ? -1 : Math.round(nanos / 1000.0);
+            this.editions = built.editions();
+            this.tracks = withDuration(built.tracks(), nanos);
+        } else {
+            this.durationMicros = storedDuration;
+            this.editions = selectEdition(rawEditions, options);
+            this.tracks = rawTracks;
+        }
+        var defaultEdition = ChapterEdition.defaultIndex(editions);
+        this.chapters = defaultEdition < 0 ? List.of() : sortedChapters(editions.get(defaultEdition).chapters());
     }
 
     /**
@@ -1795,13 +1789,7 @@ public final class MatroskaDemuxer implements Demuxer {
         if (timeline == null) {
             return rawRead();
         }
-        try {
-            return timeline.read();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Matroska file: " + exception, exception);
-        }
+        return timeline.read();
     }
 
     /**
@@ -1810,31 +1798,25 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return the packet, or {@code null} at the end of the segment
      */
     Packet rawRead() throws IOException, InterruptedException {
-        try {
-            if (filter != null) {
-                while (true) {
-                    var packet = filter.poll();
-                    if (packet != null) {
-                        return packet;
-                    }
-                    if (filter.isTransparent()) {
-                        filter = null;
-                        return nextPacket();
-                    }
-                    var next = nextPacket();
-                    if (next == null) {
-                        filter.finish();
-                    } else {
-                        filter.offer(next);
-                    }
+        if (filter != null) {
+            while (true) {
+                var packet = filter.poll();
+                if (packet != null) {
+                    return packet;
+                }
+                if (filter.isTransparent()) {
+                    filter = null;
+                    return nextPacket();
+                }
+                var next = nextPacket();
+                if (next == null) {
+                    filter.finish();
+                } else {
+                    filter.offer(next);
                 }
             }
-            return nextPacket();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Matroska file: " + exception, exception);
         }
+        return nextPacket();
     }
 
     /**
@@ -1896,13 +1878,7 @@ public final class MatroskaDemuxer implements Demuxer {
             rawSeek(micros);
             return;
         }
-        try {
-            timeline.seek(micros);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Matroska file: " + exception, exception);
-        }
+        timeline.seek(micros);
     }
 
     /**
@@ -1950,28 +1926,22 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     void rawSeek(long micros, java.util.function.ToLongFunction<Track> leadMicros) throws IOException,
             InterruptedException {
-        try {
-            var target = SeekTimes.floor(micros, segmentBase);
-            var position = firstCluster < 0 ? -1 : locateCluster(target);
-            var replacement = new SeekFilter(tracks, micros, leadMicros);
-            queue.clear();
-            queueIndex = 0;
-            inCluster = false;
-            clusterEnd = -1;
-            clusterTimestamp = 0;
-            if (position < 0) {
-                finished = true;
-                filter = null;
-                return;
-            }
-            reader.seek(position);
-            finished = false;
-            filter = replacement;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Matroska file: " + exception, exception);
+        var target = SeekTimes.floor(micros, segmentBase);
+        var position = firstCluster < 0 ? -1 : locateCluster(target);
+        var replacement = new SeekFilter(tracks, micros, leadMicros);
+        queue.clear();
+        queueIndex = 0;
+        inCluster = false;
+        clusterEnd = -1;
+        clusterTimestamp = 0;
+        if (position < 0) {
+            finished = true;
+            filter = null;
+            return;
         }
+        reader.seek(position);
+        finished = false;
+        filter = replacement;
     }
 
     /**

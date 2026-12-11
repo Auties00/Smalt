@@ -613,13 +613,7 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if it holds a 33-bit channel pair
      */
     private void decodePacket(Packet packet) {
-        try {
-            decodeFrame(packet.data());
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt ALAC packet", exception);
-        }
+        decodeFrame(packet.data());
     }
 
     /**

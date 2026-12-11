@@ -134,7 +134,7 @@ public final class ImageRegions {
      */
     public static void check(Region region, long width, long height) {
         if ((long) region.x() + region.width() > width || (long) region.y() + region.height() > height) {
-            throw new RegionOutsideImageException("region " + region.width() + "x" + region.height() + "+" + region.x()
+            throw new IllegalArgumentException("region " + region.width() + "x" + region.height() + "+" + region.x()
                     + "+" + region.y() + " is outside the " + width + "x" + height + " image");
         }
     }

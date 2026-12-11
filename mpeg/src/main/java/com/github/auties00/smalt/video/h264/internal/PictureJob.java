@@ -189,9 +189,6 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
         } catch (MediaException failure) {
             frame.damaged = true;
             error = failure;
-        } catch (RuntimeException | Error failure) {
-            frame.damaged = true;
-            error = new MediaException.Malformed("corrupt picture", failure);
         } finally {
             tasks.clear();
             frame.publishDone(structure);

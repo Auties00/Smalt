@@ -928,10 +928,6 @@ public final class ImageAdjustments {
      */
     private static Picture run(Picture picture, java.util.function.UnaryOperator<Picture> adjustment) {
         Objects.requireNonNull(picture, "picture");
-        try {
-            return adjustment.apply(Canvas.toPacked(picture));
-        } catch (RuntimeException exception) {
-            throw OpChecks.translate(exception);
-        }
+        return adjustment.apply(Canvas.toPacked(picture));
     }
 }

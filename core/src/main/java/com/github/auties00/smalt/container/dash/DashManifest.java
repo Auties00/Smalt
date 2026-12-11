@@ -1197,7 +1197,7 @@ final class DashManifest {
                     throw new NumberFormatException(range);
                 }
                 length = last - first + 1;
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 throw new MediaException.Malformed("a DASH byte range " + range);
             }
         }

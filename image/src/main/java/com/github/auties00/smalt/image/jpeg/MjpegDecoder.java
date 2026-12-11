@@ -13,7 +13,6 @@ import com.github.auties00.smalt.image.jpeg.internal.LosslessOutput;
 import com.github.auties00.smalt.image.jpeg.internal.MotionJpegFields;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Interlacing;
@@ -256,53 +255,51 @@ public final class MjpegDecoder implements VideoDecoder {
         Objects.checkFromIndexSize(offset, length, data.length);
         try (var _ = ParallelBands.operation(operation)) {
             var limits = options.limits();
-            return Guards.malformed("JPEG frame", () -> {
-                var bytes = data;
-                var start = offset;
-                var size = length;
-                if (MotionJpegFields.isFormatB(data, offset, length)) {
-                    bytes = MotionJpegFields.toInterchange(data, offset, length, limits);
-                    start = 0;
-                    size = bytes.length;
+            var bytes = data;
+            var start = offset;
+            var size = length;
+            if (MotionJpegFields.isFormatB(data, offset, length)) {
+                bytes = MotionJpegFields.toInterchange(data, offset, length, limits);
+                start = 0;
+                size = bytes.length;
+            }
+            var fields = MotionJpegFields.split(bytes, start, size, bounds);
+            var first = decodeField(bytes, bounds[0], bounds[1]);
+            var frameHeight = track == null ? 0 : track.height();
+            var second = fields == 2 && (frameHeight == 0 || frameHeight > first.height())
+                    ? decodeSecondField(bytes, bounds[2], bounds[3]) : null;
+            Picture top = null;
+            Picture bottom = null;
+            if (second != null) {
+                var earlier = first;
+                var later = second;
+                if (MotionJpegFields.polarity(bytes, bounds[0], bounds[1]) == 2
+                        && MotionJpegFields.polarity(bytes, bounds[2], bounds[3]) == 1) {
+                    earlier = second;
+                    later = first;
                 }
-                var fields = MotionJpegFields.split(bytes, start, size, bounds);
-                var first = decodeField(bytes, bounds[0], bounds[1]);
-                var frameHeight = track == null ? 0 : track.height();
-                var second = fields == 2 && (frameHeight == 0 || frameHeight > first.height())
-                        ? decodeSecondField(bytes, bounds[2], bounds[3]) : null;
-                Picture top = null;
-                Picture bottom = null;
-                if (second != null) {
-                    var earlier = first;
-                    var later = second;
-                    if (MotionJpegFields.polarity(bytes, bounds[0], bounds[1]) == 2
-                            && MotionJpegFields.polarity(bytes, bounds[2], bounds[3]) == 1) {
-                        earlier = second;
-                        later = first;
-                    }
-                    var bottomFirst = bottomFirst(bytes, bounds);
-                    top = bottomFirst ? later : earlier;
-                    bottom = bottomFirst ? earlier : later;
+                var bottomFirst = bottomFirst(bytes, bounds);
+                top = bottomFirst ? later : earlier;
+                bottom = bottomFirst ? earlier : later;
+            }
+            if (top == null || !MotionJpegFields.pairs(top, bottom)) {
+                var polarity = MotionJpegFields.polarity(bytes, bounds[0], bounds[1]);
+                var interlaced = polarity == 1 || polarity == 2
+                        || (track != null && track.interlacing().filter(Interlacing::isInterlaced).isPresent());
+                if (interlaced && frameHeight > first.height() && frameHeight <= 2 * first.height()
+                        && MotionJpegFields.pairs(first, first)) {
+                    return MotionJpegFields.weave(first, first, frameHeight, limits);
                 }
-                if (top == null || !MotionJpegFields.pairs(top, bottom)) {
-                    var polarity = MotionJpegFields.polarity(bytes, bounds[0], bounds[1]);
-                    var interlaced = polarity == 1 || polarity == 2
-                            || (track != null && track.interlacing().filter(Interlacing::isInterlaced).isPresent());
-                    if (interlaced && frameHeight > first.height() && frameHeight <= 2 * first.height()
-                            && MotionJpegFields.pairs(first, first)) {
-                        return MotionJpegFields.weave(first, first, frameHeight, limits);
-                    }
-                    return avidCrop(first, frameHeight, bytes);
-                }
-                var height = top.height() + bottom.height();
-                if (avid(bytes)) {
-                    return avidCrop(MotionJpegFields.weave(top, bottom, height, limits), frameHeight, bytes);
-                }
-                if (frameHeight > top.height() && frameHeight < height) {
-                    height = frameHeight;
-                }
-                return MotionJpegFields.weave(top, bottom, height, limits);
-            });
+                return avidCrop(first, frameHeight, bytes);
+            }
+            var height = top.height() + bottom.height();
+            if (avid(bytes)) {
+                return avidCrop(MotionJpegFields.weave(top, bottom, height, limits), frameHeight, bytes);
+            }
+            if (frameHeight > top.height() && frameHeight < height) {
+                height = frameHeight;
+            }
+            return MotionJpegFields.weave(top, bottom, height, limits);
         }
     }
 
@@ -379,7 +376,7 @@ public final class MjpegDecoder implements VideoDecoder {
      */
     private Picture decodeSecondField(byte[] data, int start, int end) {
         try {
-            return Guards.malformed("JPEG field", () -> decodeField(data, start, end));
+            return decodeField(data, start, end);
         } catch (MediaException.Malformed | MediaException.Unsupported ignored) {
             return null;
         }

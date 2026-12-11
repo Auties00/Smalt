@@ -165,73 +165,67 @@ public final class Ac3FramesDemuxer implements Demuxer {
     private Ac3FramesDemuxer(MediaSource input, MediaLimits limits) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
-        try {
-            var inputSize = input.size();
-            var tags = new LinkedHashMap<String, String>();
-            var annotations = new Annotations();
-            var id3 = Id3v2.read(input, 0, inputSize < 0 ? Long.MAX_VALUE : inputSize, tags, annotations);
-            var leading = id3.end();
-            var audioEnd = inputSize;
-            if (inputSize >= 0 && ForwardOnlySource.isCheapToReach(input, inputSize)) {
-                var tail = new TrailingTags.Tail(input, leading);
-                tail.load(inputSize);
-                var trailing = TrailingTags.regions(tail, leading, inputSize);
-                audioEnd = trailing.isEmpty() ? inputSize : trailing.getFirst().offset();
-                var located = TrailingTags.seekRegions(tail, id3.seekTarget(), leading, audioEnd);
-                TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
-            }
-            this.source = audioEnd < inputSize ? new SlicedSource(input, 0, audioEnd) : input;
-            this.metadata = Collections.unmodifiableMap(tags);
-            this.pictures = annotations.pictures();
-            this.reader = new SourceReader(source, 16 * 1024);
-            var first = findFrame(leading, MAX_LEADING);
-            if (first < 0) {
-                throw new MediaException.Malformed("no AC-3 sync frame found");
-            }
-            this.start = first;
-            reader.seek(first);
-            var unit = readUnit();
-            if (unit == null) {
-                throw new MediaException.Malformed("truncated AC-3 sync frame");
-            }
-            var stream = Ac3Configs.describe(unit, 0, unit.length);
-            if (stream == null || stream.sampleRate() <= 0) {
-                throw new MediaException.Malformed("invalid AC-3 sync frame");
-            }
-            LimitChecks.checkChannels(limits, stream.layout().channels());
-            this.unitSamples = stream.samples();
-            this.bitrate = Math.max(1, stream.bitrate());
-            var size = source.size();
-            if (size >= 0 && size - first <= MAX_WALK && ForwardOnlySource.isCheapToReach(source, size)) {
-                this.index = new SeekIndex();
-                this.units = walk();
-            } else {
-                this.index = null;
-                this.units = -1;
-            }
-            long duration;
-            if (units >= 0) {
-                duration = units * unitSamples;
-            } else if (size >= 0) {
-                duration = (size - first) * 8 * stream.sampleRate() / bitrate;
-            } else {
-                duration = -1;
-            }
-            this.track = AudioTrack.builder()
-                    .codec(stream.codec())
-                    .timeBase(Rational.timeBaseOf(stream.sampleRate()))
-                    .duration(duration)
-                    .sampleRate(stream.sampleRate())
-                    .layout(stream.layout())
-                    .build();
-            this.tracks = List.of(track);
-            this.chapters = annotations.chapters(track.duration() < 0 ? -1 : track.timeBase().toMicros(track.duration()));
-            reader.seek(first);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AC-3 stream", exception);
+        var inputSize = input.size();
+        var tags = new LinkedHashMap<String, String>();
+        var annotations = new Annotations();
+        var id3 = Id3v2.read(input, 0, inputSize < 0 ? Long.MAX_VALUE : inputSize, tags, annotations);
+        var leading = id3.end();
+        var audioEnd = inputSize;
+        if (inputSize >= 0 && ForwardOnlySource.isCheapToReach(input, inputSize)) {
+            var tail = new TrailingTags.Tail(input, leading);
+            tail.load(inputSize);
+            var trailing = TrailingTags.regions(tail, leading, inputSize);
+            audioEnd = trailing.isEmpty() ? inputSize : trailing.getFirst().offset();
+            var located = TrailingTags.seekRegions(tail, id3.seekTarget(), leading, audioEnd);
+            TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
         }
+        this.source = audioEnd < inputSize ? new SlicedSource(input, 0, audioEnd) : input;
+        this.metadata = Collections.unmodifiableMap(tags);
+        this.pictures = annotations.pictures();
+        this.reader = new SourceReader(source, 16 * 1024);
+        var first = findFrame(leading, MAX_LEADING);
+        if (first < 0) {
+            throw new MediaException.Malformed("no AC-3 sync frame found");
+        }
+        this.start = first;
+        reader.seek(first);
+        var unit = readUnit();
+        if (unit == null) {
+            throw new MediaException.Malformed("truncated AC-3 sync frame");
+        }
+        var stream = Ac3Configs.describe(unit, 0, unit.length);
+        if (stream == null || stream.sampleRate() <= 0) {
+            throw new MediaException.Malformed("invalid AC-3 sync frame");
+        }
+        LimitChecks.checkChannels(limits, stream.layout().channels());
+        this.unitSamples = stream.samples();
+        this.bitrate = Math.max(1, stream.bitrate());
+        var size = source.size();
+        if (size >= 0 && size - first <= MAX_WALK && ForwardOnlySource.isCheapToReach(source, size)) {
+            this.index = new SeekIndex();
+            this.units = walk();
+        } else {
+            this.index = null;
+            this.units = -1;
+        }
+        long duration;
+        if (units >= 0) {
+            duration = units * unitSamples;
+        } else if (size >= 0) {
+            duration = (size - first) * 8 * stream.sampleRate() / bitrate;
+        } else {
+            duration = -1;
+        }
+        this.track = AudioTrack.builder()
+                .codec(stream.codec())
+                .timeBase(Rational.timeBaseOf(stream.sampleRate()))
+                .duration(duration)
+                .sampleRate(stream.sampleRate())
+                .layout(stream.layout())
+                .build();
+        this.tracks = List.of(track);
+        this.chapters = annotations.chapters(track.duration() < 0 ? -1 : track.timeBase().toMicros(track.duration()));
+        reader.seek(first);
     }
 
     /**
@@ -468,9 +462,6 @@ public final class Ac3FramesDemuxer implements Demuxer {
             // a failed seek leaves the demuxer where it was
             reader.seek(position);
             timestamp = current;
-            if (exception instanceof RuntimeException runtime && !(runtime instanceof MediaException)) {
-                throw new MediaException.Malformed("invalid AC-3 stream", runtime);
-            }
             throw exception;
         }
     }
@@ -532,35 +523,29 @@ public final class Ac3FramesDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, InterruptedException {
-        try {
-            var header = new byte[6];
-            while (true) {
-                if (reader.remaining(6) < 6) {
-                    return null;
-                }
-                var length = peekFrame(header);
-                if (length > 0 && startsUnit(header)) {
-                    break;
-                }
-                var found = findFrame(reader.position() + 1, MAX_LEADING);
-                if (found < 0) {
-                    reader.seek(source.size() >= 0 ? source.size() : Long.MAX_VALUE / 4);
-                    return null;
-                }
-                reader.seek(found);
-            }
-            var unit = readUnit();
-            if (unit == null) {
+        var header = new byte[6];
+        while (true) {
+            if (reader.remaining(6) < 6) {
                 return null;
             }
-            var packet = new Packet(track.id(), unit, timestamp, timestamp, unitSamples, true);
-            timestamp += unitSamples;
-            ForwardOnlySource.release(source, reader.position());
-            return packet;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AC-3 stream", exception);
+            var length = peekFrame(header);
+            if (length > 0 && startsUnit(header)) {
+                break;
+            }
+            var found = findFrame(reader.position() + 1, MAX_LEADING);
+            if (found < 0) {
+                reader.seek(source.size() >= 0 ? source.size() : Long.MAX_VALUE / 4);
+                return null;
+            }
+            reader.seek(found);
         }
+        var unit = readUnit();
+        if (unit == null) {
+            return null;
+        }
+        var packet = new Packet(track.id(), unit, timestamp, timestamp, unitSamples, true);
+        timestamp += unitSamples;
+        ForwardOnlySource.release(source, reader.position());
+        return packet;
     }
 }

@@ -321,7 +321,7 @@ final class IccReader {
         }
         try {
             return Optional.ofNullable(readText(entry[0], entry[1]));
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return Optional.empty();
         }
     }

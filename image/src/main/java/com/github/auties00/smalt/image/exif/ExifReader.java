@@ -85,7 +85,7 @@ public final class ExifReader {
         }
         try {
             return TiffExif.orientation(tiff, 0);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return Orientation.NORMAL;
         }
     }
@@ -270,7 +270,7 @@ public final class ExifReader {
                 }
             }
             return appendDirectory(tiff, (int) ifd, entries, little, code);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return minimalBlock(code);
         }
     }

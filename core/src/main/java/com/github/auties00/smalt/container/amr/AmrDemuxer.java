@@ -248,86 +248,80 @@ public final class AmrDemuxer implements Demuxer {
     private AmrDemuxer(MediaSource input, MediaLimits limits) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "source");
         Objects.requireNonNull(limits, "limits");
-        try {
-            var inputSize = input.size();
-            var tags = new LinkedHashMap<String, String>();
-            var annotations = new Annotations();
-            var id3 = Id3v2.read(input, 0, inputSize < 0 ? Long.MAX_VALUE : inputSize, tags, annotations);
-            var leading = id3.end();
-            var audioEnd = inputSize;
-            this.tailScanned = inputSize >= 0 && ForwardOnlySource.isCheapToReach(input, inputSize);
-            if (tailScanned) {
-                var tail = new TrailingTags.Tail(input, leading);
-                tail.load(inputSize);
-                var trailing = TrailingTags.regions(tail, leading, inputSize);
-                audioEnd = trailing.isEmpty() ? inputSize : trailing.getFirst().offset();
-                var located = TrailingTags.seekRegions(tail, id3.seekTarget(), leading, audioEnd);
-                TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
-            }
-            this.source = leading == 0 && audioEnd == inputSize ? input
-                    : new SlicedSource(input, leading, audioEnd < 0 ? -1 : audioEnd - leading);
-            this.metadata = Collections.unmodifiableMap(tags);
-            this.pictures = annotations.pictures();
-            var magic = new byte[19];
-            var read = 0;
-            while (read < magic.length) {
-                var count = source.read(read, magic, read, magic.length - read);
-                if (count <= 0) {
-                    break;
-                }
-                read += count;
-            }
-            int headerSize;
-            var multichannel = true;
-            if (startsWith(magic, read, "#!AMR-WB_MC1.0\n")) {
-                wideband = true;
-                headerSize = 15 + 4;
-            } else if (startsWith(magic, read, "#!AMR_MC1.0\n")) {
-                wideband = false;
-                headerSize = 12 + 4;
-            } else if (startsWith(magic, read, "#!AMR-WB\n")) {
-                wideband = true;
-                headerSize = 9;
-                multichannel = false;
-            } else if (startsWith(magic, read, "#!AMR\n")) {
-                wideband = false;
-                headerSize = 6;
-                multichannel = false;
-            } else {
-                throw new MediaException.Malformed("not an AMR storage file");
-            }
-            if (multichannel) {
-                if (read < headerSize) {
-                    throw new MediaException.Malformed("truncated multichannel AMR header");
-                }
-                this.channels = magic[headerSize - 1] & 0x0F;
-                if (channels == 0) {
-                    throw new MediaException.Malformed("multichannel AMR file without channels");
-                }
-                LimitChecks.checkChannels(limits, channels);
-            } else {
-                this.channels = 1;
-            }
-            this.headerSize = headerSize;
-            var sampleRate = wideband ? 16000 : 8000;
-            this.frameSamples = wideband ? 320 : 160;
-            var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
-            this.kept = new ArrayDeque<>(expectedKept(magic, read, headerSize, budget));
-            this.reader = new SourceReader(source, 4096);
-            var frames = countFrames(headerSize, budget);
-            this.track = AudioTrack.builder().codec(wideband ? Codec.AMR_WB : Codec.AMR_NB)
-                    .timeBase(Rational.timeBaseOf(sampleRate))
-                    .duration(frames < 0 ? -1 : frames * frameSamples)
-                    .sampleRate(sampleRate)
-                    .layout(AmrConfigs.storageLayout(channels))
-                    .build();
-            this.tracks = List.of(track);
-            this.chapters = annotations.chapters(frames < 0 ? -1 : track.timeBase().toMicros(track.duration()));
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AMR file", exception);
+        var inputSize = input.size();
+        var tags = new LinkedHashMap<String, String>();
+        var annotations = new Annotations();
+        var id3 = Id3v2.read(input, 0, inputSize < 0 ? Long.MAX_VALUE : inputSize, tags, annotations);
+        var leading = id3.end();
+        var audioEnd = inputSize;
+        this.tailScanned = inputSize >= 0 && ForwardOnlySource.isCheapToReach(input, inputSize);
+        if (tailScanned) {
+            var tail = new TrailingTags.Tail(input, leading);
+            tail.load(inputSize);
+            var trailing = TrailingTags.regions(tail, leading, inputSize);
+            audioEnd = trailing.isEmpty() ? inputSize : trailing.getFirst().offset();
+            var located = TrailingTags.seekRegions(tail, id3.seekTarget(), leading, audioEnd);
+            TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
         }
+        this.source = leading == 0 && audioEnd == inputSize ? input
+                : new SlicedSource(input, leading, audioEnd < 0 ? -1 : audioEnd - leading);
+        this.metadata = Collections.unmodifiableMap(tags);
+        this.pictures = annotations.pictures();
+        var magic = new byte[19];
+        var read = 0;
+        while (read < magic.length) {
+            var count = source.read(read, magic, read, magic.length - read);
+            if (count <= 0) {
+                break;
+            }
+            read += count;
+        }
+        int headerSize;
+        var multichannel = true;
+        if (startsWith(magic, read, "#!AMR-WB_MC1.0\n")) {
+            wideband = true;
+            headerSize = 15 + 4;
+        } else if (startsWith(magic, read, "#!AMR_MC1.0\n")) {
+            wideband = false;
+            headerSize = 12 + 4;
+        } else if (startsWith(magic, read, "#!AMR-WB\n")) {
+            wideband = true;
+            headerSize = 9;
+            multichannel = false;
+        } else if (startsWith(magic, read, "#!AMR\n")) {
+            wideband = false;
+            headerSize = 6;
+            multichannel = false;
+        } else {
+            throw new MediaException.Malformed("not an AMR storage file");
+        }
+        if (multichannel) {
+            if (read < headerSize) {
+                throw new MediaException.Malformed("truncated multichannel AMR header");
+            }
+            this.channels = magic[headerSize - 1] & 0x0F;
+            if (channels == 0) {
+                throw new MediaException.Malformed("multichannel AMR file without channels");
+            }
+            LimitChecks.checkChannels(limits, channels);
+        } else {
+            this.channels = 1;
+        }
+        this.headerSize = headerSize;
+        var sampleRate = wideband ? 16000 : 8000;
+        this.frameSamples = wideband ? 320 : 160;
+        var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
+        this.kept = new ArrayDeque<>(expectedKept(magic, read, headerSize, budget));
+        this.reader = new SourceReader(source, 4096);
+        var frames = countFrames(headerSize, budget);
+        this.track = AudioTrack.builder().codec(wideband ? Codec.AMR_WB : Codec.AMR_NB)
+                .timeBase(Rational.timeBaseOf(sampleRate))
+                .duration(frames < 0 ? -1 : frames * frameSamples)
+                .sampleRate(sampleRate)
+                .layout(AmrConfigs.storageLayout(channels))
+                .build();
+        this.tracks = List.of(track);
+        this.chapters = annotations.chapters(frames < 0 ? -1 : track.timeBase().toMicros(track.duration()));
     }
 
     /**
@@ -562,85 +556,73 @@ public final class AmrDemuxer implements Demuxer {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AMR file of unknown size cannot seek");
         }
-        try {
-            if (index == null) {
-                var built = new SeekIndex();
-                var scan = new SourceReader(source, 16 * 1024);
-                scan.seek(headerSize);
-                var frames = 0L;
-                while (true) {
-                    var start = scan.position();
-                    var length = blockLength(scan);
-                    if (length < 0) {
-                        break;
-                    }
-                    if (frames % 16 == 0) {
-                        built.add(frames, start, 0, 0);
-                    }
-                    scan.seek(start + length);
-                    frames++;
+        if (index == null) {
+            var built = new SeekIndex();
+            var scan = new SourceReader(source, 16 * 1024);
+            scan.seek(headerSize);
+            var frames = 0L;
+            while (true) {
+                var start = scan.position();
+                var length = blockLength(scan);
+                if (length < 0) {
+                    break;
                 }
-                indexFrames = frames;
-                index = built;
+                if (frames % 16 == 0) {
+                    built.add(frames, start, 0, 0);
+                }
+                scan.seek(start + length);
+                frames++;
             }
-            var target = micros <= 0 ? 0 : micros / 20_000;
-            replaying = false;
-            kept.clear();
-            if (target >= indexFrames || index.size() == 0) {
-                finished = true;
-                return;
-            }
-            var entry = Math.max(0, index.floor(target));
-            var frame = index.timestamp(entry);
-            var position = index.offset(entry);
-            while (frame < target) {
-                reader.seek(position);
-                position += blockLength(reader);
-                frame++;
-            }
-            reader.seek(position);
-            timestamp = frame * frameSamples;
-            finished = false;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AMR file", exception);
+            indexFrames = frames;
+            index = built;
         }
+        var target = micros <= 0 ? 0 : micros / 20_000;
+        replaying = false;
+        kept.clear();
+        if (target >= indexFrames || index.size() == 0) {
+            finished = true;
+            return;
+        }
+        var entry = Math.max(0, index.floor(target));
+        var frame = index.timestamp(entry);
+        var position = index.offset(entry);
+        while (frame < target) {
+            reader.seek(position);
+            position += blockLength(reader);
+            frame++;
+        }
+        reader.seek(position);
+        timestamp = frame * frameSamples;
+        finished = false;
     }
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        try {
-            if (replaying) {
-                var packet = kept.poll();
-                if (packet != null || finished) {
-                    return packet;
-                }
-                replaying = false;
+        if (replaying) {
+            var packet = kept.poll();
+            if (packet != null || finished) {
+                return packet;
             }
-            if (finished) {
-                return null;
-            }
-            var length = blockLength(reader);
-            if (length < 0) {
-                finished = true;
-                return null;
-            }
-            var data = new byte[length];
-            try {
-                reader.readFully(data, 0, length);
-            } catch (MediaException.Malformed | EOFException truncated) {
-                finished = true;
-                return null;
-            }
-            var packet = new Packet(track.id(), data, timestamp, timestamp, frameSamples, true);
-            timestamp += frameSamples;
-            ForwardOnlySource.release(source, reader.position());
-            return packet;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("invalid AMR frame", exception);
+            replaying = false;
         }
+        if (finished) {
+            return null;
+        }
+        var length = blockLength(reader);
+        if (length < 0) {
+            finished = true;
+            return null;
+        }
+        var data = new byte[length];
+        try {
+            reader.readFully(data, 0, length);
+        } catch (MediaException.Malformed | EOFException truncated) {
+            finished = true;
+            return null;
+        }
+        var packet = new Packet(track.id(), data, timestamp, timestamp, frameSamples, true);
+        timestamp += frameSamples;
+        ForwardOnlySource.release(source, reader.position());
+        return packet;
     }
 }

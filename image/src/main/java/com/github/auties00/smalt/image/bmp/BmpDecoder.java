@@ -27,7 +27,6 @@ import com.github.auties00.smalt.image.png.PngDecoder;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.SlicedSource;
 import com.github.auties00.smalt.internal.io.SourceBytes;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -150,11 +149,9 @@ public final class BmpDecoder {
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
-        return Guards.reading(WHAT, () -> {
-            var entries = entries(source, MediaLimits.defaults());
-            var entry = entries.get(choose(entries, 0, 0));
-            return info(source, BmpHeader.read(source, entry.start()), entries.size());
-        });
+        var entries = entries(source, MediaLimits.defaults());
+        var entry = entries.get(choose(entries, 0, 0));
+        return info(source, BmpHeader.read(source, entry.start()), entries.size());
     }
 
     /**
@@ -199,11 +196,11 @@ public final class BmpDecoder {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
-        return ImageRegions.decode(options, () -> probe(source), whole -> Guards.reading(WHAT, () -> {
+        return ImageRegions.decode(options, () -> probe(source), whole -> {
             var entries = entries(source, whole.limits());
             var entry = entries.get(choose(entries, whole.minWidth(), whole.minHeight()));
             return decodeBitmap(source, BmpHeader.read(source, entry.start()), whole);
-        }));
+        });
     }
 
     /**
@@ -233,7 +230,7 @@ public final class BmpDecoder {
         if (region.isPresent()) {
             return ImageRegions.cropPages(openPages(source, options.toBuilder().wholeImage().build()), region.get());
         }
-        var entries = Guards.reading(WHAT, () -> entries(source, options.limits()));
+        var entries = entries(source, options.limits());
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
             @Override
@@ -244,13 +241,13 @@ public final class BmpDecoder {
             @Override
             public ImageInfo probe(int index) throws IOException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return Guards.reading(WHAT, () -> info(source, BmpHeader.read(source, entry.start()), entries.size()));
+                return info(source, BmpHeader.read(source, entry.start()), entries.size());
             }
 
             @Override
             public DecodedImage read(int index) throws IOException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return Guards.reading(WHAT, () -> decodeBitmap(source, BmpHeader.read(source, entry.start()), full));
+                return decodeBitmap(source, BmpHeader.read(source, entry.start()), full);
             }
         };
     }

@@ -9,7 +9,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -146,14 +145,8 @@ public final class VorbisDecoder implements AudioDecoder {
         var config = track.codecConfig()
                 .orElseThrow(() -> new MediaException.Malformed("Vorbis track without header packets"));
         var budget = new AllocationBudget(limits);
-        try {
-            this.setup = VorbisSetup.parse(config, budget);
-            this.decoder = new PacketDecoder(setup, kernel, budget);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Vorbis headers", exception);
-        }
+        this.setup = VorbisSetup.parse(config, budget);
+        this.decoder = new PacketDecoder(setup, kernel, budget);
         var channels = setup.channels;
         this.layout = ChannelLayout.defaultFor(channels);
         this.buffer = new AudioBuffer(layout, setup.sampleRate, decoder.maxSamples());
@@ -230,11 +223,7 @@ public final class VorbisDecoder implements AudioDecoder {
         } else if (coded != null) {
             var data = coded;
             coded = null;
-            try {
-                samples = decoder.decode(data, streamPlanes);
-            } catch (RuntimeException exception) {
-                throw Guards.translate("Vorbis audio packet", exception);
-            }
+            samples = decoder.decode(data, streamPlanes);
         } else {
             return null;
         }

@@ -101,7 +101,7 @@ public final class JpegRecompressor {
         if (jbrd.exif != null) {
             try {
                 orientation = TiffExif.orientation(jbrd.exif, 0).exifCode();
-            } catch (RuntimeException ignored) {
+            } catch (MediaException ignored) {
                 orientation = 1;
             }
         }

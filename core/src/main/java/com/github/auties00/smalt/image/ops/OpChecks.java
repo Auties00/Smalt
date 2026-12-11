@@ -6,8 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 /**
- * Checks the sizes of operation results and translates unexpected operation failures, for every class of this
- * package.
+ * Checks the sizes of operation results, for every class of this package.
  *
  * <p>A result that is no larger than its input, that is, whose area does not exceed the input's and whose longer
  * side does not exceed the input's longer side, is not checked against any {@link MediaLimits}: the input already
@@ -70,19 +69,4 @@ final class OpChecks {
         }
     }
 
-    /**
-     * Translates an unexpected runtime failure of an operation into {@link MediaException.Malformed}, passing
-     * through {@link MediaException}, {@link IllegalArgumentException} and {@link NullPointerException}.
-     *
-     * @param exception the failure
-     * @return the exception to throw
-     */
-    static RuntimeException translate(RuntimeException exception) {
-        if (exception instanceof MediaException
-                || exception instanceof IllegalArgumentException
-                || exception instanceof NullPointerException) {
-            return exception;
-        }
-        return new MediaException.Malformed("picture processing failed: " + exception, exception);
-    }
 }

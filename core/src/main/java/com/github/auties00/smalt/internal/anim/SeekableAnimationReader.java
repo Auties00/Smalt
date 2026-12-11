@@ -138,13 +138,7 @@ public final class SeekableAnimationReader implements AnimationReader {
         pending = null;
         if (micros < nextTimestamp || exhausted) {
             AnimationReader reopened;
-            try {
-                reopened = Objects.requireNonNull(opener.get(), "reader");
-            } catch (MediaException exception) {
-                throw exception;
-            } catch (RuntimeException exception) {
-                throw new MediaException.Malformed("cannot reopen the animation", exception);
-            }
+            reopened = Objects.requireNonNull(opener.get(), "reader");
             delegate.close();
             delegate = reopened;
             nextTimestamp = 0;

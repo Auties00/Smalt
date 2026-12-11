@@ -328,8 +328,6 @@ final class FrameScheduler {
             }
         } catch (MediaException exception) {
             failure = exception;
-        } catch (RuntimeException exception) {
-            failure = new MediaException.Malformed("corrupt av1 packet", exception);
         }
         var empty = false;
         lock.lock();
@@ -401,8 +399,6 @@ final class FrameScheduler {
             }
         } catch (MediaException exception) {
             failure = exception;
-        } catch (RuntimeException exception) {
-            failure = new MediaException.Malformed("corrupt av1 packet", exception);
         }
         var last = false;
         lock.lock();
@@ -447,8 +443,6 @@ final class FrameScheduler {
             }
         } catch (MediaException exception) {
             failure = exception;
-        } catch (RuntimeException exception) {
-            failure = new MediaException.Malformed("corrupt av1 packet", exception);
         }
         boolean aborted;
         lock.lock();
@@ -523,8 +517,6 @@ final class FrameScheduler {
             }
         } catch (MediaException exception) {
             failure = exception;
-        } catch (RuntimeException exception) {
-            failure = new MediaException.Malformed("corrupt av1 packet", exception);
         } finally {
             f.wavefront.complete(row);
             f.returnReconContext(t);
@@ -563,8 +555,6 @@ final class FrameScheduler {
             }
         } catch (MediaException exception) {
             failure = exception;
-        } catch (RuntimeException exception) {
-            failure = new MediaException.Malformed("corrupt av1 packet", exception);
         }
         lock.lock();
         try {
@@ -602,8 +592,6 @@ final class FrameScheduler {
             }
         } catch (MediaException exception) {
             failure = exception;
-        } catch (RuntimeException exception) {
-            failure = new MediaException.Malformed("corrupt av1 packet", exception);
         } finally {
             f.returnReconContext(t);
         }

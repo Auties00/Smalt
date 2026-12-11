@@ -17,7 +17,6 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.color.YcgcoR;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.plane.Narrow;
 import com.github.auties00.smalt.internal.plane.Planes;
@@ -225,13 +224,7 @@ public final class Av1Decoder implements VideoDecoder {
         context.filmGrain(options.applyFilmGrain());
         var config = track.codecConfig().orElse(null);
         if (config != null && config.length > 4) {
-            try {
-                context.decodeConfig(config);
-            } catch (MediaException exception) {
-                throw exception;
-            } catch (RuntimeException exception) {
-                throw new MediaException.Malformed("corrupt av1C configuration", exception);
-            }
+            context.decodeConfig(config);
         }
     }
 
@@ -296,8 +289,6 @@ public final class Av1Decoder implements VideoDecoder {
             } finally {
                 decoded.release();
             }
-        } catch (RuntimeException exception) {
-            throw Guards.translate("av1 packet", exception);
         }
     }
 

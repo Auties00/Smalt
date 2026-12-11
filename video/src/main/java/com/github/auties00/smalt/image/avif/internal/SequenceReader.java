@@ -287,27 +287,21 @@ public final class SequenceReader implements AnimationReader {
         if (exhausted) {
             return null;
         }
-        try {
-            var color = nextColor();
-            if (color == null) {
-                return null;
-            }
-            Packet alpha = null;
-            if (alphaTrack != null) {
-                alpha = nextAlpha();
-                if (alpha == null) {
-                    throw new MediaException.Malformed("avif: the alpha track has fewer samples than the color track");
-                }
-            }
-            LimitChecks.checkFrames(limits, frames + 1L);
-            var frame = frame(color, alpha);
-            frames++;
-            return frame;
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF sequence", exception);
+        var color = nextColor();
+        if (color == null) {
+            return null;
         }
+        Packet alpha = null;
+        if (alphaTrack != null) {
+            alpha = nextAlpha();
+            if (alpha == null) {
+                throw new MediaException.Malformed("avif: the alpha track has fewer samples than the color track");
+            }
+        }
+        LimitChecks.checkFrames(limits, frames + 1L);
+        var frame = frame(color, alpha);
+        frames++;
+        return frame;
     }
 
     /**
@@ -379,13 +373,7 @@ public final class SequenceReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, InterruptedException {
-        try {
-            seekFrom(Math.max(0, micros));
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF sequence", exception);
-        }
+        seekFrom(Math.max(0, micros));
     }
 
     /**

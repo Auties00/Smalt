@@ -212,7 +212,7 @@ public final class ImageMetadata {
             InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        return ImageFiles.guard(() -> ImageFiles.open(source, limits).metadata());
+        return ImageFiles.open(source, limits).metadata();
     }
 
     /**

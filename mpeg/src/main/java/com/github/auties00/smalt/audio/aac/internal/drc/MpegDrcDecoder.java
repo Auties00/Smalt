@@ -374,7 +374,7 @@ public final class MpegDrcDecoder {
         }
         try {
             select();
-        } catch (RuntimeException failure) {
+        } catch (MediaException failure) {
             // a configuration that fails the selection leaves no decoder to apply; the next frame starts over
             selection = null;
             throw failure;

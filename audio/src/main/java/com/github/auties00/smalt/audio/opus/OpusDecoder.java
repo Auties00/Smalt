@@ -12,7 +12,6 @@ import com.github.auties00.smalt.audio.opus.internal.celt.MathOps;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -458,14 +457,10 @@ public final class OpusDecoder implements AudioDecoder {
         var data = packet.data();
         var planes = buffer.planes();
         int result;
-        try {
-            if (data.length == 0) {
-                result = decodePlanar(null, 0, 0, planes, concealmentSize(packet), false, false);
-            } else {
-                result = decodePlanar(data, 0, data.length, planes, decoder.maxFrameSize(), false, false);
-            }
-        } catch (RuntimeException exception) {
-            throw Guards.translate("Opus packet", exception);
+        if (data.length == 0) {
+            result = decodePlanar(null, 0, 0, planes, concealmentSize(packet), false, false);
+        } else {
+            result = decodePlanar(data, 0, data.length, planes, decoder.maxFrameSize(), false, false);
         }
         if (result < 0) {
             throw new MediaException.Malformed("invalid Opus packet: " + OpusDefines.strerror(result));
@@ -639,12 +634,8 @@ public final class OpusDecoder implements AudioDecoder {
         checkIdle();
         checkSpan(packet, offset, length, pcm.length, pcmOffset, frameSize);
         int result;
-        try {
-            result = stream != null ? stream.decode(packet, offset, length, pcm, pcmOffset, frameSize, fec)
-                    : decodeInterleaved(packet, offset, length, null, pcm, pcmOffset, frameSize, fec);
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Opus packet", exception);
-        }
+        result = stream != null ? stream.decode(packet, offset, length, pcm, pcmOffset, frameSize, fec)
+                : decodeInterleaved(packet, offset, length, null, pcm, pcmOffset, frameSize, fec);
         return decoded(result, frameSize);
     }
 
@@ -656,13 +647,9 @@ public final class OpusDecoder implements AudioDecoder {
         checkIdle();
         checkSpan(packet, offset, length, pcm.length, pcmOffset, frameSize);
         int result;
-        try {
-            result = stream != null
-                    ? stream.decodeNative(packet, offset, length, pcm, pcmOffset, frameSize, fec, false, null, false)
-                    : decodeInterleaved(packet, offset, length, pcm, null, pcmOffset, frameSize, fec);
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Opus packet", exception);
-        }
+        result = stream != null
+                ? stream.decodeNative(packet, offset, length, pcm, pcmOffset, frameSize, fec, false, null, false)
+                : decodeInterleaved(packet, offset, length, pcm, null, pcmOffset, frameSize, fec);
         return decoded(result, frameSize);
     }
 
@@ -985,11 +972,7 @@ public final class OpusDecoder implements AudioDecoder {
         }
         checkSpan(null, 0, 0, pcm.length, pcmOffset, frameSize);
         int result;
-        try {
-            result = stream.decodeDred(dred.internal(), offset, pcm, pcmOffset, frameSize);
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("corrupt Opus DRED", exception);
-        }
+        result = stream.decodeDred(dred.internal(), offset, pcm, pcmOffset, frameSize);
         return decoded(result, frameSize);
     }
 

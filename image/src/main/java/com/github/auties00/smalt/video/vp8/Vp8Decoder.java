@@ -176,11 +176,11 @@ public final class Vp8Decoder implements VideoDecoder {
             }
             try {
                 picture = decoder.copyPicture(picture);
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 if (exception instanceof MediaException mediaException) {
                     throw mediaException;
                 }
-                throw new MediaException.Malformed("corrupt vp8 frame", exception);
+                throw exception;
             }
             var shown = picture;
             if (track.color().isPresent() && !track.color().get().equals(picture.color())) {

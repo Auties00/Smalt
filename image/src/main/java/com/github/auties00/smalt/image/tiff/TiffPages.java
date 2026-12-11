@@ -20,7 +20,6 @@ import com.github.auties00.smalt.image.tiff.internal.TiffFile;
 import com.github.auties00.smalt.image.tiff.internal.TiffPageDecoder;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
 import com.github.auties00.smalt.image.tiff.internal.TransparencyMask;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -118,7 +117,7 @@ public final class TiffPages implements PageReader {
     public TiffPage page(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pages.length);
         if (pages[index] == null) {
-            pages[index] = Guards.reading("TIFF file", () -> TiffPage.of(index, file.pages().get(index)));
+            pages[index] = TiffPage.of(index, file.pages().get(index));
         }
         return pages[index];
     }
@@ -141,16 +140,14 @@ public final class TiffPages implements PageReader {
     public List<TiffTag> tags(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pages.length);
         var directory = file.pages().get(index);
-        return Guards.reading("TIFF file", () -> {
-            var tags = new ArrayList<TiffTag>(directory.count());
-            for (var i = 0; i < directory.count(); i++) {
-                var type = TiffTag.Type.find(directory.type(i));
-                if (type != null) {
-                    tags.add(TiffTag.read(directory.tag(i), type, directory.raw(i), file.little()));
-                }
+        var tags = new ArrayList<TiffTag>(directory.count());
+        for (var i = 0; i < directory.count(); i++) {
+            var type = TiffTag.Type.find(directory.type(i));
+            if (type != null) {
+                tags.add(TiffTag.read(directory.tag(i), type, directory.raw(i), file.little()));
             }
-            return List.copyOf(tags);
-        });
+        }
+        return List.copyOf(tags);
     }
 
     /**
@@ -233,7 +230,7 @@ public final class TiffPages implements PageReader {
     @Override
     public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pages.length);
-        return Guards.reading("TIFF file", () -> decode(index));
+        return decode(index);
     }
 
     /**

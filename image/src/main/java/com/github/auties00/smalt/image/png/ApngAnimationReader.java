@@ -7,7 +7,6 @@ import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -263,9 +262,9 @@ final class ApngAnimationReader implements AnimationReader {
                 }
                 ended = true;
                 return false;
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 ended = true;
-                throw Guards.translate("APNG frame", exception);
+                throw exception;
             }
         }
     }

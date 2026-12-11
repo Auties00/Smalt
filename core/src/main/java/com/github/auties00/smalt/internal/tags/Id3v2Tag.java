@@ -720,7 +720,7 @@ public final class Id3v2Tag {
                         }
                     }
                 }
-            } catch (RuntimeException exception) {
+            } catch (MediaException exception) {
                 opaque.add(frame);
             }
         }

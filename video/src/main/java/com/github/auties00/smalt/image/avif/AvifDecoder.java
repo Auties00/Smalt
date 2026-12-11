@@ -15,7 +15,6 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.gainmap.GainMap;
 import com.github.auties00.smalt.internal.heif.HeifPages;
 import com.github.auties00.smalt.internal.io.IoSupplier;
-import com.github.auties00.smalt.internal.region.RegionOutsideImageException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.image.avif.internal.AvifFiles;
@@ -159,10 +158,6 @@ public final class AvifDecoder {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return AvifFiles.probe(source, MediaLimits.DEFAULT);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF file", exception);
         }
     }
 
@@ -210,12 +205,6 @@ public final class AvifDecoder {
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
             return AvifFiles.decode(source, options);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RegionOutsideImageException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF file", exception);
         }
     }
 
@@ -363,10 +352,6 @@ public final class AvifDecoder {
     private static <T> T auxiliaryGuarded(IoSupplier<T> operation) throws IOException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return operation.get();
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF file", exception);
         }
     }
 
@@ -413,10 +398,6 @@ public final class AvifDecoder {
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
             return AvifFiles.openAnimation(source, options);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF file", exception);
         }
     }
 
@@ -474,10 +455,6 @@ public final class AvifDecoder {
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
             return HeifPages.open(source, options, ImageFormat.AVIF);
-        } catch (MediaException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new MediaException.Malformed("malformed AVIF file", exception);
         }
     }
 }

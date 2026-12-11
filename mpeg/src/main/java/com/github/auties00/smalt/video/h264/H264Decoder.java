@@ -7,7 +7,6 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.limits.Guards;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.plane.Narrow;
@@ -443,19 +442,13 @@ public final class H264Decoder implements VideoDecoder {
                 .orElse(0L);
         var config = track.codecConfig().orElse(null);
         if (config != null && NalRecords.looksLikeAvc(config)) {
-            try {
-                var record = NalRecords.parseAvcStrict(config);
-                this.lengthSize = record.lengthSize();
-                engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-                for (var set : record.parameterSets()) {
-                    engine.decodeNal(set, 0, set.length);
-                }
-                engine.endPacket();
-            } catch (MediaException exception) {
-                throw exception;
-            } catch (RuntimeException exception) {
-                throw new MediaException.Malformed("corrupt AVCDecoderConfigurationRecord", exception);
+            var record = NalRecords.parseAvcStrict(config);
+            this.lengthSize = record.lengthSize();
+            engine.beginPacket(Packet.NO_TIMESTAMP, 0);
+            for (var set : record.parameterSets()) {
+                engine.decodeNal(set, 0, set.length);
             }
+            engine.endPacket();
         } else {
             this.lengthSize = 0;
             if (config != null && NalUnits.looksLikeAnnexB(config)) {
@@ -537,9 +530,9 @@ public final class H264Decoder implements VideoDecoder {
             engine.beginPacket(packet.pts(), packet.duration(), incomplete);
             feed(packet.data());
             engine.endPacket();
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             if (!tolerant) {
-                failure = Guards.translate("H.264 packet", exception);
+                failure = exception;
             } else if (exception instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {
@@ -571,8 +564,8 @@ public final class H264Decoder implements VideoDecoder {
                 if (!convertNext()) {
                     break;
                 }
-            } catch (RuntimeException exception) {
-                var media = Guards.translate("H.264 packet", exception);
+            } catch (MediaException exception) {
+                var media = exception;
                 if (tolerant && media instanceof MediaException.Malformed) {
                     engine.noteDamage();
                     continue;
@@ -693,8 +686,8 @@ public final class H264Decoder implements VideoDecoder {
         this.tolerant = tolerant;
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
-        } catch (RuntimeException exception) {
-            var media = Guards.translate("H.264 stream", exception);
+        } catch (MediaException exception) {
+            var media = exception;
             if (tolerant && media instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {

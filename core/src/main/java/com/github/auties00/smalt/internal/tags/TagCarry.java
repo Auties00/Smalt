@@ -562,7 +562,7 @@ public final class TagCarry {
         byte[][] packets;
         try {
             packets = XiphLacing.unlace(config);
-        } catch (RuntimeException malformed) {
+        } catch (MediaException malformed) {
             return null;
         }
         if (packets == null || packets.length != 3) {

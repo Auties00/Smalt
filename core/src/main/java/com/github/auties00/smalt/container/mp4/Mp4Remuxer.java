@@ -177,8 +177,6 @@ public final class Mp4Remuxer {
                     throw exception;
                 } catch (IllegalArgumentException | IllegalStateException | ArithmeticException exception) {
                     throw new MediaException.Malformed("cannot remux the input: " + exception.getMessage(), exception);
-                } catch (RuntimeException exception) {
-                    throw new MediaException.Malformed("cannot remux the input: " + exception, exception);
                 }
                 var tracks = new ArrayList<Track>();
                 var sources = new ArrayList<Integer>();

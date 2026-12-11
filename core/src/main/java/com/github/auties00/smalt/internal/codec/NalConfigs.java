@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 
@@ -146,7 +147,7 @@ public final class NalConfigs {
                 return null;
             }
             return new int[]{chroma, luma, chromaDepth};
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
@@ -294,7 +295,7 @@ public final class NalConfigs {
                 return null;
             }
             return new HevcFields(profileTierLevel, chroma, luma, chromaDepth, maxSubLayersMinus1 + 1, nested);
-        } catch (RuntimeException exception) {
+        } catch (MediaException exception) {
             return null;
         }
     }
