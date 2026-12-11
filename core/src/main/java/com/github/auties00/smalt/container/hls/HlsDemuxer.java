@@ -340,7 +340,7 @@ public final class HlsDemuxer implements Demuxer {
             var shared = new LiveStream.Shared(resolver, options, hlsOptions, keys, new HashMap<>(), new HashMap<>(),
                     originTicks, this::addDateRanges);
             timeline(opened, shared, built);
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             for (var stream : all) {
                 closeQuietly(stream.demuxer(), stream.resources());
             }
@@ -357,7 +357,7 @@ public final class HlsDemuxer implements Demuxer {
         if (start != null && !followed && !planned.isEmpty()) {
             try {
                 seekToStart(start, planned.getFirst().playlist());
-            } catch (RuntimeException exception) {
+            } catch (IOException | InterruptedException | RuntimeException exception) {
                 merge.close();
                 throw exception;
             }
@@ -1130,7 +1130,7 @@ public final class HlsDemuxer implements Demuxer {
                     try {
                         demuxer = format != null ? Containers.openDemuxer(packed, inner)
                                 : new Ac3FramesDemuxer(packed, inner);
-                    } catch (RuntimeException exception) {
+                    } catch (IOException | InterruptedException | RuntimeException exception) {
                         packed.close();
                         throw exception;
                     }
@@ -1138,7 +1138,7 @@ public final class HlsDemuxer implements Demuxer {
                 }
             }
             return new Opened(plan, demuxer, parts, List.of(source));
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             if (source != null) {
                 source.close();
             }

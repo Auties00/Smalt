@@ -74,6 +74,7 @@ try (var source = MediaSource.of(Path.of("loop.gif"));
         writer.write(frame);
     }
     writer.finish();
+    sink.finish();
 }
 ```
 

@@ -70,6 +70,7 @@ try (var source = MediaSource.of(Path.of("song.wav"));
         writer.write(block);
     }
     writer.finish();
+    sink.finish();
 }
 ```
 

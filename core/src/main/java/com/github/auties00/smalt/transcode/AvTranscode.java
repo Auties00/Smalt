@@ -364,13 +364,13 @@ final class AvTranscode {
                         files.add(Containers.openDemuxer(source, demuxerOptions(shared)));
                     }
                     opened.add(new ConcatDemuxer(files));
-                } catch (RuntimeException exception) {
+                } catch (IOException | InterruptedException | RuntimeException exception) {
                     closeAll(files, exception);
                     throw exception;
                 }
             }
             return opened.size() == 1 ? opened.getFirst() : new MergedDemuxer(opened);
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             closeAll(opened, exception);
             throw exception;
         }
@@ -382,7 +382,7 @@ final class AvTranscode {
      * @param demuxers the demuxers opened so far
      * @param failure the failure being reported
      */
-    private static void closeAll(List<Demuxer> demuxers, RuntimeException failure) {
+    private static void closeAll(List<Demuxer> demuxers, Exception failure) {
         for (var demuxer : demuxers) {
             try {
                 demuxer.close();

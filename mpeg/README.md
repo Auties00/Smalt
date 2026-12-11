@@ -123,6 +123,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
         writer.write(block);
     }
     writer.finish();
+    sink.finish();
 }
 ```
 

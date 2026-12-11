@@ -358,7 +358,7 @@ public final class DemuxerAsserts {
                         }
                         packets.add(packet);
                     }
-                } catch (RuntimeException | StackOverflowError failure) {
+                } catch (IOException | RuntimeException | StackOverflowError failure) {
                     return new Outcome(header, packets, failure, added);
                 }
                 return new Outcome(header, packets, null, added);
