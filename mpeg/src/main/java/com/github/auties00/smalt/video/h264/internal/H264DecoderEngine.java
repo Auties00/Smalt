@@ -3644,7 +3644,8 @@ public final class H264DecoderEngine {
         firstSliceNum = concealSliceNum;
         DecoderFrame concealSource = null;
         for (var other : view.dpb) {
-            if (other != frame && !other.nonExisting && (concealSource == null || other.id > concealSource.id)) {
+            if (other != frame && !other.nonExisting && sameStorage(other, frame)
+                    && (concealSource == null || other.id > concealSource.id)) {
                 concealSource = other;
             }
         }
@@ -3997,6 +3998,19 @@ public final class H264DecoderEngine {
                 && frame.chromaFormat == sps.chromaFormatIdc && (frame.planes != null) == sps.separateColorPlane
                 && frame.bitDepthLuma == sps.bitDepthLuma
                 && frame.bitDepthChroma == (sps.separateColorPlane ? sps.bitDepthLuma : sps.bitDepthChroma);
+    }
+
+    /**
+     * Returns whether the sample and motion arrays of two frames have the same layout, so that a macroblock lies at
+     * the same index in both.
+     *
+     * @param a a frame
+     * @param b another frame
+     * @return whether their picture size, chroma format and sample type are equal
+     */
+    private static boolean sameStorage(DecoderFrame a, DecoderFrame b) {
+        return a.mbWidth == b.mbWidth && a.mbHeight == b.mbHeight && a.chromaFormat == b.chromaFormat
+                && a.wide == b.wide && (a.planes != null) == (b.planes != null);
     }
 
     /**
@@ -5704,7 +5718,9 @@ public final class H264DecoderEngine {
 
     /**
      * Replaces missing list entries within the active range with a substitute picture so that
-     * corrupt or truncated streams never dereference an absent picture.
+     * corrupt or truncated streams never dereference an absent picture. An entry of another picture size or
+     * sample format, which a damaged stream that switches sequence parameter sets between IDR pictures can
+     * leave in the buffer, counts as missing.
      *
      * @param slice the slice header
      */
@@ -5713,7 +5729,7 @@ public final class H264DecoderEngine {
             var target = lists[list];
             var active = slice.numRefIdxActive[list];
             for (var i = 0; i < active; i++) {
-                if (target[i] == null) {
+                if (target[i] == null || !sameStorage(target[i], current)) {
                     // a missing inter-view reference predicts from a damaged gray frame
                     var frame = slice.mvc ? grayFrame() : substitute();
                     target[i] = frame;
@@ -5739,7 +5755,7 @@ public final class H264DecoderEngine {
     private DecoderFrame substitute() {
         DecoderFrame best = null;
         for (var frame : view.dpb) {
-            if (frame != current && (best == null || frame.id > best.id)) {
+            if (frame != current && sameStorage(frame, current) && (best == null || frame.id > best.id)) {
                 best = frame;
             }
         }

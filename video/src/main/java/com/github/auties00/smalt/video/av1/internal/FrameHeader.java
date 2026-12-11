@@ -1563,6 +1563,8 @@ public final class FrameHeader {
             if (i == 7 || refs[ref] == null) {
                 return false;
             }
+            // load_grain_params() loads apply_grain too: a reference without grain gives the frame none
+            filmGrainPresent = refs[ref].filmGrainPresent;
             filmGrain.copyFrom(refs[ref].filmGrain);
             filmGrain.seed = seed;
             return true;

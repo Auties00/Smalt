@@ -24,6 +24,12 @@ import java.util.Objects;
  */
 public final class MsbBitReader {
     /**
+     * The largest unsigned Exp-Golomb value accepted: no syntax element read as one comes near it, and the offset a
+     * {@code _minusN} element is read with cannot overflow.
+     */
+    public static final int MAX_UE = Integer.MAX_VALUE - 64;
+
+    /**
      * Reads a big-endian {@code long} from a byte array at any offset.
      */
     private static final VarHandle LONG_BE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.BIG_ENDIAN);
@@ -276,7 +282,7 @@ public final class MsbBitReader {
             }
         }
         var value = (1L << zeros) - 1 + (readLong(zeros));
-        if (value > Integer.MAX_VALUE) {
+        if (value > MAX_UE) {
             throw new MediaException.Malformed("Exp-Golomb value " + value + " out of range");
         }
         return (int) value;

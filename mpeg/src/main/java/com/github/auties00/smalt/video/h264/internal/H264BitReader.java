@@ -18,6 +18,12 @@ import java.nio.ByteOrder;
  */
 public final class H264BitReader {
     /**
+     * The largest unsigned Exp-Golomb value accepted: no syntax element read as one comes near it, and the offset a
+     * {@code _minusN} element is read with cannot overflow.
+     */
+    public static final int MAX_UE = Integer.MAX_VALUE - 64;
+
+    /**
      * The number of zero bytes that must follow the payload in the buffer.
      */
     public static final int PADDING = 16;
@@ -221,7 +227,7 @@ public final class H264BitReader {
         }
         skipBits(zeros + 1);
         var value = (1L << zeros) - 1 + (readBits(zeros) & 0xFFFFFFFFL);
-        if (value > Integer.MAX_VALUE) {
+        if (value > MAX_UE) {
             throw new MediaException.Malformed("Exp-Golomb value " + value + " out of range");
         }
         return (int) value;

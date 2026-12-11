@@ -76,8 +76,8 @@ class H264SyntaxTest {
                 unsigned[i] = switch (i % 4) {
                     case 0 -> random.nextInt(8);
                     case 1 -> random.nextInt(1 << 16);
-                    case 2 -> random.nextInt(Integer.MAX_VALUE);
-                    default -> i < 10 ? Integer.MAX_VALUE : random.nextInt(300);
+                    case 2 -> random.nextInt(H264BitReader.MAX_UE);
+                    default -> i < 10 ? H264BitReader.MAX_UE : random.nextInt(300);
                 };
                 signed[i] = random.nextInt(1 << 20) - (1 << 19);
                 writer.ue(unsigned[i]).se(signed[i]);
@@ -229,7 +229,7 @@ class H264SyntaxTest {
             assertMalformedSps(new H264BitWriter().bits(66, 8).bits(0, 8).bits(30, 8).ue(0).ue(13));
             assertMalformedSps(new H264BitWriter().bits(66, 8).bits(0, 8).bits(30, 8).ue(0).ue(0).ue(3));
             assertMalformedSps(new H264BitWriter().bits(66, 8).bits(0, 8).bits(30, 8).ue(0).ue(0).ue(2).ue(17));
-            assertMalformedSps(new H264BitWriter().bits(66, 8).bits(0, 8).bits(30, 8).ue(0).ue(0).ue(2).ue(1).bit(0).ue(Integer.MAX_VALUE - 1));
+            assertMalformedSps(new H264BitWriter().bits(66, 8).bits(0, 8).bits(30, 8).ue(0).ue(0).ue(2).ue(1).bit(0).ue(H264BitReader.MAX_UE));
             assertMalformedSps(new H264BitWriter().bits(66, 8));
         }
 

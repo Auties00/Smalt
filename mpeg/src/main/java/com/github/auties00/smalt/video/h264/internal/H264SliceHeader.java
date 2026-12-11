@@ -708,6 +708,8 @@ public final class H264SliceHeader {
                         numRefIdxActive[1] = 0;
                         modificationCount[1] = 0;
                         refPicListModification[1] = false;
+                    } else if (numRefIdxActive[1] == 0) {
+                        throw new MediaException.Malformed("a B slice takes its lists from a slice without list 1");
                     }
                 }
                 if (numRefIdxActive[0] > 16 || numRefIdxActive[1] > 16) {

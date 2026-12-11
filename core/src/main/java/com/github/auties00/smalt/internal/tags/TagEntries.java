@@ -32,7 +32,7 @@ final class TagEntries {
     /**
      * Appends a key and value read from a file to a builder.
      *
-     * @param builder the builder
+     * @param builder the tags the entry is added to
      * @param key the key as the file declares it
      * @param value the value as the file declares it
      * @throws MediaException.Malformed if the key or the value is invalid, as {@link #entry} describes
@@ -45,8 +45,8 @@ final class TagEntries {
     /**
      * Checks a key and value with the rules of {@link MediaTags.Entry}.
      *
-     * @param key the key
-     * @param value the value
+     * @param key the key as the file declares it
+     * @param value the value as the file declares it
      * @throws MediaException.Malformed if the key or the value is invalid
      */
     private static void check(String key, String value) throws MediaException.Malformed {

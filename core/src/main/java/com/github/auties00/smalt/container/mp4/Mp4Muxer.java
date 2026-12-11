@@ -411,7 +411,7 @@ public final class Mp4Muxer implements Muxer {
      * {@return why {@link #writePacket} would reject the timing or size of a packet of a declared track, or
      * {@code null} when it would accept them}
      *
-     * @param packet the packet
+     * @param packet the packet to write, addressed to a declared track
      */
     String packetProblem(Packet packet) {
         for (var text : textTracks) {
