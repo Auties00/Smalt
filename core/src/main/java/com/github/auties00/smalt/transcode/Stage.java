@@ -17,7 +17,7 @@ sealed interface Stage extends TrackReceiver, AutoCloseable
     /**
      * Drains the stage once the input ended or every stage is done.
      */
-    void finish() throws IOException, InterruptedException;
+    void finish() throws IOException, Cancellation.Canceled, InterruptedException;
 
     /**
      * Returns how much of the output timeline the stage wrote.

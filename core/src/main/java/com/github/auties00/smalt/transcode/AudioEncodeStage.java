@@ -435,7 +435,7 @@ final class AudioEncodeStage implements Stage {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void normalize(Demuxer demuxer, LoudnessNormalization normalization, Cancellation cancellation)
-            throws IOException, InterruptedException {
+            throws IOException, InterruptedException, Cancellation.Canceled {
         var meter = new LoudnessMeter(encoder.layout(), encoder.sampleRate());
         var measuringChain = chain == null ? null : createChain(LimitChecks.UNLIMITED);
         AudioChain.Receiver metered = (planes, frames) -> meter.accept(planes, 0, frames);

@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.concurrent.CancellationException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -213,12 +212,12 @@ class PcmTranscodeTest {
             var jobs = new TranscodeJob[1];
             jobs[0] = Transcoder.job(MediaSource.of(wav()), MediaSink.memory(), TranscodeOptions.of(OutputContainer.AIFF)
                     .toBuilder().listener(progress -> jobs[0].cancel()).build());
-            assertThrows(CancellationException.class, jobs[0]::run);
+            assertInstanceOf(TranscodeOutcome.Canceled.class, jobs[0].run());
             assertTrue(jobs[0].isCanceled());
             var output = MediaSink.memory();
             var job = Transcoder.job(MediaSource.of(wav()), output, TranscodeOptions.of(OutputContainer.AIFF));
             job.cancel();
-            assertThrows(CancellationException.class, job::run);
+            assertInstanceOf(TranscodeOutcome.Canceled.class, job.run());
             assertEquals(0, output.toByteArray().length);
         }
     }
