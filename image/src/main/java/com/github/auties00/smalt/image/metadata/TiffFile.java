@@ -179,6 +179,12 @@ final class TiffFile implements ImageFile {
     final Ifd lastIfd;
 
     /**
+     * Whether {@link #lastIfd} holds every entry it declares and its next-directory pointer, where a directory can be
+     * linked.
+     */
+    final boolean lastIfdComplete;
+
+    /**
      * The directories of the main chain after IFD0, the other pages, without {@link #c2paIfd}.
      */
     final List<Ifd> pages;
@@ -257,6 +263,8 @@ final class TiffFile implements ImageFile {
         }
         this.c2paIfd = store;
         this.lastIfd = last;
+        this.lastIfdComplete = last == ifd0 ? ifd0Complete
+                : declaredEntries(last.offset()) == last.count() && endOf(last) <= source.size();
         this.pages = List.copyOf(others);
         var c2paStore = store != null ? value(store, C2PA) : null;
         this.c2paStore = c2paStore != null ? c2paStore : owned(C2PA);

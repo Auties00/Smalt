@@ -43,7 +43,8 @@ class StreamingFuzzTest {
             }
             answered = response.status() == 200;
         }
-        if (request(playlists, "q.m3u8?" + query).status() != 404) {
+        // a malformed query is refused before the playlist is looked up
+        if (!List.of(400, 404).contains(request(playlists, "q.m3u8?" + query).status())) {
             throw new AssertionError("a playlist never written was answered");
         }
         if (answered) {
