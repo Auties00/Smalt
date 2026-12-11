@@ -132,9 +132,10 @@ public final class TagFiles {
          * @param limits the bounds
          * @return the tag file
          * @throws IOException if reading the source fails
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        TagFile open(MediaSource source, MediaLimits limits) throws IOException, InterruptedException;
+        TagFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException;
     }
 
     /**

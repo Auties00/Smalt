@@ -207,7 +207,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
             var stream = new EncodedAudioInputStream(source, format, reader);
             reader = null;
             return stream;
-        } catch (UnsupportedAudioFileException | IOException | RuntimeException exception) {
+        } catch (Throwable exception) {
             if (reader != null) {
                 reader.close();
             }

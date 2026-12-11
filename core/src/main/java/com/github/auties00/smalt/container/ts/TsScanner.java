@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -120,8 +121,9 @@ final class TsScanner {
          * @param section the section, its {@code CRC_32} verified
          * @param fileOffset the offset of the transport packet in which the section started
          * @param sink the sink of the scan step that completed the section
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          */
-        void section(int pid, byte[] section, long fileOffset, ElementaryParser.UnitSink sink);
+        void section(int pid, byte[] section, long fileOffset, ElementaryParser.UnitSink sink) throws MediaException;
     }
 
     /**

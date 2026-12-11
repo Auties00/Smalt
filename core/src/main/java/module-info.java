@@ -167,6 +167,12 @@ module com.github.auties00.smalt {
             com.github.auties00.smalt.image,
             com.github.auties00.smalt.video,
             com.github.auties00.smalt.mpeg;
+    exports com.github.auties00.smalt.internal.function to
+            com.github.auties00.smalt.image,
+            com.github.auties00.smalt.audio,
+            com.github.auties00.smalt.video,
+            com.github.auties00.smalt.mpeg,
+            com.github.auties00.smalt.aot;
     exports com.github.auties00.smalt.internal.io to
             com.github.auties00.smalt.image,
             com.github.auties00.smalt.audio,

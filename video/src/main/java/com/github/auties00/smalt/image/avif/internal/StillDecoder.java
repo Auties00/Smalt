@@ -56,8 +56,12 @@ final class StillDecoder {
          *
          * @param index the tile index in row-major order
          * @param frame the decoded frame, released by the caller after this returns
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.LimitExceeded if the data exceeds the limits
          */
-        void accept(int index, Av1Picture frame);
+        void accept(int index, Av1Picture frame)
+                throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded;
     }
 
     /**

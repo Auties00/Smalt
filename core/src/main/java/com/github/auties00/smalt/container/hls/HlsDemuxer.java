@@ -242,7 +242,11 @@ public final class HlsDemuxer implements Demuxer {
         if (HlsPlaylist.isMaster(lines)) {
             var defined = HlsPlaylist.define(lines, uri, null, options.limits());
             var master = HlsPlaylist.master(defined.lines(), uri, defined.variables());
-            this.variants = master.variants().stream().map(HlsVariant::of).toList();
+            var described = new ArrayList<HlsVariant>(master.variants().size());
+            for (var variant : master.variants()) {
+                described.add(HlsVariant.of(variant));
+            }
+            this.variants = List.copyOf(described);
             for (var key : master.sessionKeys()) {
                 // a session key lets the keys of the media playlists be read before them (RFC 8216 clause 4.3.4.5);
                 // one that cannot be read is left to the segments that need it, which the options' keys may decrypt
@@ -341,7 +345,7 @@ public final class HlsDemuxer implements Demuxer {
             var shared = new LiveStream.Shared(resolver, options, hlsOptions, keys, new HashMap<>(), new HashMap<>(),
                     originTicks, this::addDateRanges);
             timeline(opened, shared, built);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             for (var stream : all) {
                 closeQuietly(stream.demuxer(), stream.resources());
             }
@@ -358,7 +362,7 @@ public final class HlsDemuxer implements Demuxer {
         if (start != null && !followed && !planned.isEmpty()) {
             try {
                 seekToStart(start, planned.getFirst().playlist());
-            } catch (IOException | InterruptedException | RuntimeException exception) {
+            } catch (Throwable exception) {
                 merge.close();
                 throw exception;
             }
@@ -968,7 +972,7 @@ public final class HlsDemuxer implements Demuxer {
      * as zero, or {@code null}
      */
     record Opened(Planned plan, Demuxer demuxer, List<SegmentSource.Part> parts,
-                          List<AutoCloseable> resources, Long packedOrigin) {
+                          List<MediaSource> resources, Long packedOrigin) {
         /**
          * Describes a stream opened without packed audio.
          *
@@ -977,7 +981,7 @@ public final class HlsDemuxer implements Demuxer {
          * @param parts the WebVTT segments
          * @param resources the sources the demuxer reads
          */
-        Opened(Planned plan, Demuxer demuxer, List<SegmentSource.Part> parts, List<AutoCloseable> resources) {
+        Opened(Planned plan, Demuxer demuxer, List<SegmentSource.Part> parts, List<MediaSource> resources) {
             this(plan, demuxer, parts, resources, null);
         }
     }
@@ -1131,7 +1135,7 @@ public final class HlsDemuxer implements Demuxer {
                     try {
                         demuxer = format != null ? Containers.openDemuxer(packed, inner)
                                 : new Ac3FramesDemuxer(packed, inner);
-                    } catch (IOException | InterruptedException | RuntimeException exception) {
+                    } catch (Throwable exception) {
                         packed.close();
                         throw exception;
                     }
@@ -1139,7 +1143,7 @@ public final class HlsDemuxer implements Demuxer {
                 }
             }
             return new Opened(plan, demuxer, parts, List.of(source));
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             if (source != null) {
                 source.close();
             }
@@ -1355,7 +1359,7 @@ public final class HlsDemuxer implements Demuxer {
      * @return the stream
      */
     private static StreamMerge.Stream stream(Demuxer demuxer, long offsetMicros, HlsPlaylist.Media media,
-                                             List<AutoCloseable> resources) {
+                                             List<MediaSource> resources) {
         if (media == null) {
             return new StreamMerge.Stream(demuxer, offsetMicros, null, null, Set.of(), resources);
         }
@@ -1385,7 +1389,7 @@ public final class HlsDemuxer implements Demuxer {
      * @param demuxer the demuxer of the stream, or {@code null}
      * @param resources the sources it reads
      */
-    static void closeQuietly(Demuxer demuxer, List<AutoCloseable> resources) {
+    static void closeQuietly(Demuxer demuxer, List<MediaSource> resources) {
         try {
             if (demuxer != null) {
                 demuxer.close();
@@ -1396,7 +1400,7 @@ public final class HlsDemuxer implements Demuxer {
         for (var resource : resources) {
             try {
                 resource.close();
-            } catch (Exception ignored) {
+            } catch (RuntimeException ignored) {
                 // the failure being reported matters more
             }
         }

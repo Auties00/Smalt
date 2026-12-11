@@ -229,12 +229,11 @@ public final class TiffDirectory {
         var size = TiffTypes.size(type);
         var little = file.little();
         var result = new double[(int) valueCount(index)];
+        if (result.length > 0 && !TiffTypes.isNumeric(type)) {
+            throw new MediaException.Malformed("TIFF tag " + tag + " has non-numeric type " + type);
+        }
         for (var i = 0; i < result.length; i++) {
-            try {
-                result[i] = TiffTypes.number(data, i * size, type, little);
-            } catch (IllegalArgumentException exception) {
-                throw new MediaException.Malformed("TIFF tag " + tag + " has non-numeric type " + type);
-            }
+            result[i] = TiffTypes.number(data, i * size, type, little);
         }
         return result;
     }

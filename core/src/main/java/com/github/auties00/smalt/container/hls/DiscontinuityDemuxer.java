@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.hls;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -89,7 +90,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param discontinuity the discontinuity sequence number of its segments
      * @param positionMicros the time of its first segment on the playlist's timeline
      */
-    record Section(Demuxer demuxer, List<AutoCloseable> resources, long discontinuity, long positionMicros) {
+    record Section(Demuxer demuxer, List<MediaSource> resources, long discontinuity, long positionMicros) {
         /**
          * Copies the resources.
          */
@@ -889,11 +890,8 @@ final class DiscontinuityDemuxer implements Demuxer {
             for (var resource : section.resources()) {
                 try {
                     resource.close();
-                } catch (Exception exception) {
-                    if (failure == null) {
-                        failure = exception instanceof RuntimeException runtime ? runtime
-                                : new IllegalStateException(exception);
-                    }
+                } catch (RuntimeException exception) {
+                    failure = failure == null ? exception : failure;
                 }
             }
         }

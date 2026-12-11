@@ -278,9 +278,8 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
         }
         var capacityMax = reals(xmp, "HDRCapacityMax", Double.NaN)[0];
         var capacityMin = reals(xmp, "HDRCapacityMin", 0)[0];
-        var baseIsHdr = xmp.text(XMP_NAMESPACE, "BaseRenditionIsHDR")
-                .map(text -> parseBoolean(text.strip()))
-                .orElse(false);
+        var hdrFlag = xmp.text(XMP_NAMESPACE, "BaseRenditionIsHDR").orElse(null);
+        var baseIsHdr = hdrFlag != null && parseBoolean(hdrFlag.strip());
         var count = Math.max(Math.max(maximum.length, minimum.length), Math.max(gamma.length,
                 Math.max(offsetSdr.length, offsetHdr.length)));
         var channels = new GainMapChannel[count];
@@ -294,7 +293,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
             return Optional.of(new GainMapMetadata(baseIsHdr ? capacityMax : capacityMin,
                     baseIsHdr ? capacityMin : capacityMax, List.of(channels), true));
         } catch (IllegalArgumentException exception) {
-            throw new MediaException.Malformed("gain map: invalid hdrgm values: " + exception.getMessage());
+            throw new MediaException.Malformed("gain map: invalid hdrgm values", exception);
         }
     }
 

@@ -2,9 +2,13 @@ package com.github.auties00.smalt.aot.internal;
 
 import com.github.auties00.smalt.aot.TrainingRound;
 import com.github.auties00.smalt.aot.TrainingWorkload;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
+import com.github.auties00.smalt.internal.function.CheckedFunction;
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -16,8 +20,6 @@ import com.github.auties00.smalt.video.VideoFrame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * Runs the video encoders and decoders of the training workloads on synthetic 640x360 video at
@@ -96,7 +98,7 @@ final class VideoStreams {
      */
     static TrainingRound encodeRound(VideoEncoder encoder, List<? extends Picture> pictures) {
         long[] pts = {0};
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return () -> {
             for (var picture : pictures) {
                 Codecs.encode(encoder, new VideoFrame(picture, pts[0]++, 1, false), output);
@@ -185,8 +187,8 @@ final class VideoStreams {
      * @param decoders creates the decoder of a track that carries the encoder's configuration
      * @return the workload
      */
-    static TrainingWorkload session(String name, Codec codec, Supplier<VideoEncoder> encoders,
-                                    Function<VideoTrack, VideoDecoder> decoders) {
+    static TrainingWorkload session(String name, Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders,
+                                    CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders) {
         var clips = new ArrayList<List<YuvPicture>>(SyntheticVideo.CONTENT_CLASSES);
         for (var kind = 0; kind < SyntheticVideo.CONTENT_CLASSES; kind++) {
             clips.add(SyntheticVideo.content(kind, WIDTH, HEIGHT, SESSION_FRAMES));
@@ -260,7 +262,7 @@ final class VideoStreams {
         /**
          * Creates the decoder once the encoder's configuration is known.
          */
-        private final Function<VideoTrack, VideoDecoder> decoders;
+        private final CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders;
 
         /**
          * The packets of the frame being coded.
@@ -284,7 +286,7 @@ final class VideoStreams {
          * @param encoders creates the encoder
          * @param decoders creates the decoder of a track
          */
-        Session(Codec codec, Supplier<VideoEncoder> encoders, Function<VideoTrack, VideoDecoder> decoders) {
+        Session(Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders, CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders) {
             this.codec = codec;
             this.encoder = encoders.get();
             this.decoders = decoders;

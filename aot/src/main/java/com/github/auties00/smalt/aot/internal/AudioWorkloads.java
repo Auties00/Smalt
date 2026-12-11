@@ -35,6 +35,8 @@ import com.github.auties00.smalt.audio.voice.VoiceProcessorOptions;
 import com.github.auties00.smalt.audio.vorbis.VorbisDecoder;
 import com.github.auties00.smalt.audio.vorbis.VorbisEncoder;
 import com.github.auties00.smalt.audio.vorbis.VorbisEncoderOptions;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -457,7 +459,7 @@ final class AudioWorkloads {
                     .quality(quality).build()));
         }
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioStreams.BLOCK_FRAMES);
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of("vorbis-encode", () -> {
             for (var encoder : encoders) {
                 SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
@@ -481,7 +483,7 @@ final class AudioWorkloads {
                 new VorbisEncoder(VorbisEncoderOptions.ofQuality(4).toBuilder().maximumBitrate(48_000)
                         .reservoirBits(8_000).build()));
         var block = new AudioBuffer(ChannelLayout.STEREO, 44100, AudioStreams.BLOCK_FRAMES);
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of("vorbis-encode-managed", () -> {
             for (var encoder : encoders) {
                 SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));

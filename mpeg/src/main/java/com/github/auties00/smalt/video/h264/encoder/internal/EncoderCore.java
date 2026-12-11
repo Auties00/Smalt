@@ -2158,7 +2158,7 @@ public final class EncoderCore implements EncoderEngine {
             participants[i] = ParallelBands.start(() -> {
                 try {
                     task.run(index);
-                } catch (Wavefront.Aborted | RuntimeException | Error exception) {
+                } catch (Throwable exception) {
                     first.abort();
                     if (second != null) {
                         second.abort();

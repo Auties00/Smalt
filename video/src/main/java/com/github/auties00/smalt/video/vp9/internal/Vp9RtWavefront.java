@@ -182,7 +182,7 @@ final class Vp9RtWavefront {
                     filterReady(participant, row);
                 }
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             abort();
             throw exception;
         }

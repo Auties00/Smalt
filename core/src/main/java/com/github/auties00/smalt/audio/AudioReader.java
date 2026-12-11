@@ -173,7 +173,7 @@ public final class AudioReader implements AutoCloseable {
             var gain = replayGain(source, demuxer.format(), options);
             var decoder = AudioStreamDecoder.create(track, decoderOptions);
             return new AudioReader(demuxer, track, decoder, decoderOptions, options.blockFrames(), gain);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             demuxer.close();
             throw exception;
         }
@@ -448,7 +448,7 @@ public final class AudioReader implements AutoCloseable {
         var replacement = AudioStreamDecoder.create(track, decoderOptions);
         try {
             replacement.startAt(micros, timing);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             replacement.close();
             throw exception;
         }

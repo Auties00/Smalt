@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.tags.TsDescriptors;
 import com.github.auties00.smalt.track.DolbyVision;
@@ -10,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Reassembles and parses the program specific information of a transport stream: the program
@@ -736,8 +736,11 @@ final class Psi {
          * @param unitStart whether the payload unit start indicator is set
          * @param continuous whether the packet follows the previous one without a continuity error
          * @param sections receives every complete section whose CRC holds
+         * @param <X> the checked exception {@code sections} may throw
+         * @throws X if {@code sections} throws it
          */
-        void accept(byte[] data, int offset, int end, boolean unitStart, boolean continuous, Consumer<byte[]> sections) {
+        <X extends Exception> void accept(byte[] data, int offset, int end, boolean unitStart, boolean continuous,
+                                          CheckedConsumer<byte[], X> sections) throws X {
             if (!continuous) {
                 collecting = false;
             }
@@ -781,9 +784,12 @@ final class Psi {
          * @param from the index of the first byte
          * @param end the index after the last available byte
          * @param sections receives the section when complete
+         * @param <X> the checked exception {@code sections} may throw
          * @return the index after the bytes consumed
+         * @throws X if {@code sections} throws it
          */
-        private int append(byte[] data, int from, int end, Consumer<byte[]> sections) {
+        private <X extends Exception> int append(byte[] data, int from, int end, CheckedConsumer<byte[], X> sections)
+                throws X {
             var position = from;
             while (position < end) {
                 var target = length < 3 ? 3 : 3 + ((buffer[1] & 0x0F) << 8 | (buffer[2] & 0xFF));

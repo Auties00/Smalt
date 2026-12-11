@@ -322,11 +322,7 @@ final class FrameJob {
                 }
             }
         }
-        try {
-            updateTile = FrameDecoder.initTiles(f);
-        } catch (IllegalStateException exception) {
-            throw new MediaException.Malformed("av1: " + exception.getMessage());
-        }
+        updateTile = FrameDecoder.initTiles(f);
     }
 
     /**

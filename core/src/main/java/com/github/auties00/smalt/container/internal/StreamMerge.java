@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.internal;
 
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -63,7 +64,7 @@ public final class StreamMerge implements AutoCloseable {
      * @param resources what is closed after the demuxer: the sources it reads
      */
     public record Stream(Demuxer demuxer, long offsetMicros, String language, String title,
-                         Set<TrackDisposition> dispositions, List<AutoCloseable> resources) {
+                         Set<TrackDisposition> dispositions, List<MediaSource> resources) {
         /**
          * Copies the lists of the stream.
          */
@@ -455,11 +456,8 @@ public final class StreamMerge implements AutoCloseable {
             for (var resource : stream.resources()) {
                 try {
                     resource.close();
-                } catch (Exception exception) {
-                    if (failure == null) {
-                        failure = exception instanceof RuntimeException runtime ? runtime
-                                : new IllegalStateException(exception);
-                    }
+                } catch (RuntimeException exception) {
+                    failure = failure == null ? exception : failure;
                 }
             }
         }

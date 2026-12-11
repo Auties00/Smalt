@@ -591,7 +591,7 @@ public final class FlacDemuxer implements Demuxer {
             nextPts = frameSample(current);
             samplesRead = nextPts;
             hasFrame = true;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             // a failed seek leaves the demuxer where it was
             moveBuffer(savedStart);
             frameStart = savedStart;

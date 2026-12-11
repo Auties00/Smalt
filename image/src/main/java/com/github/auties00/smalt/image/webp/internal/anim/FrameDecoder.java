@@ -202,7 +202,7 @@ public final class FrameDecoder {
         YuvPicture picture;
         byte[] alpha;
         if (parallel && (long) width * shown >= PARALLEL_PIXELS && ParallelBands.available() > 0) {
-            var parts = ParallelBands.<Object, RuntimeException>invokeAll(List.<ParallelBands.Task<Object, RuntimeException>>of(
+            var parts = ParallelBands.<Object, MediaException>invokeAll(List.<ParallelBands.Task<Object, MediaException>>of(
                     () -> decodeColor(vp8, limits, true, colorRows, loopFilter),
                     () -> AlphaDecoder.decode(alph, 0, alph.length, width, height, limits, shown)));
             picture = checkSize((YuvPicture) parts.get(0), width, shown);

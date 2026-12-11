@@ -458,7 +458,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
         var current = timestamp;
         try {
             locate(micros);
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             // a failed seek leaves the demuxer where it was
             reader.seek(position);
             timestamp = current;

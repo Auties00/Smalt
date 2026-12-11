@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.track.Codec;
@@ -20,7 +21,6 @@ import com.github.auties00.smalt.video.VideoDecoderOptions;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.util.Arrays;
-import java.util.function.Function;
 
 /**
  * Decodes a Dolby Vision stream without a backward compatible base layer: decodes the base layer with another decoder
@@ -59,7 +59,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     /**
      * Creates the base layer decoders.
      */
-    private final Function<VideoDecoderOptions, VideoDecoder> factory;
+    private final CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory;
 
     /**
      * The options the caller gave.
@@ -214,7 +214,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param factory creates a base layer decoder for options
      */
     public DolbyVisionVideoDecoder(Codec codec, byte[] config, boolean declared, VideoDecoderOptions options,
-                                   Function<VideoDecoderOptions, VideoDecoder> factory) {
+                                   CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory) {
         this.options = options;
         this.factory = factory;
         this.reader = new DolbyVisionRpuReader(codec, config);

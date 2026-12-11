@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoEncoder;
@@ -82,38 +83,45 @@ final class Codecs {
         }
     }
 
-    static void encode(VideoEncoder encoder, VideoFrame frame, Consumer<? super Packet> output) {
+    static void encode(VideoEncoder encoder, VideoFrame frame, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         encoder.encode(frame);
         drain(encoder, output);
     }
 
-    static void finish(VideoEncoder encoder, Consumer<? super Packet> output) {
+    static void finish(VideoEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         encoder.finish();
         drain(encoder, output);
     }
 
-    private static void drain(VideoEncoder encoder, Consumer<? super Packet> output) {
+    private static void drain(VideoEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }
     }
 
-    static void encode(AudioEncoder encoder, AudioBuffer input, Consumer<? super Packet> output) {
+    static void encode(AudioEncoder encoder, AudioBuffer input, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    static void encode(AudioEncoder encoder, IntegerAudioBuffer input, Consumer<? super Packet> output) {
+    static void encode(AudioEncoder encoder, IntegerAudioBuffer input, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         encoder.encode(input);
         drain(encoder, output);
     }
 
-    static void finish(AudioEncoder encoder, Consumer<? super Packet> output) {
+    static void finish(AudioEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         encoder.finish();
         drain(encoder, output);
     }
 
-    private static void drain(AudioEncoder encoder, Consumer<? super Packet> output) {
+    private static void drain(AudioEncoder encoder, CheckedConsumer<? super Packet, MediaException> output)
+            throws MediaException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }

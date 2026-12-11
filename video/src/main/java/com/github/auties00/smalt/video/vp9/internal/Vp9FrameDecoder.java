@@ -1637,7 +1637,7 @@ public final class Vp9FrameDecoder {
             front = decodeProgress;
             front.reset(tileCols);
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void, Vp9Wavefront.Aborted>>(workers - 1);
+        var pending = new ArrayList<ParallelBands.Pending<Void, Exception>>(workers - 1);
         var overlap = false;
         Throwable failure = null;
         try {
@@ -1651,7 +1651,7 @@ public final class Vp9FrameDecoder {
             var decoder = tileDecoders.getFirst();
             decoder.progress = front;
             decodeTileColumns(decoder, data, 0, workers);
-        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
+        } catch (Exception | Error exception) {
             failure = exception;
         }
         for (var task : pending) {
@@ -1661,7 +1661,7 @@ public final class Vp9FrameDecoder {
                 if (failure == null) {
                     failure = aborted;
                 }
-            } catch (RuntimeException | Error exception) {
+            } catch (Exception | Error exception) {
                 if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
@@ -1727,7 +1727,7 @@ public final class Vp9FrameDecoder {
             parser.progress = null;
             parser.recon.progress = front;
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void, Vp9Wavefront.Aborted>>(2 * workers - 1);
+        var pending = new ArrayList<ParallelBands.Pending<Void, Exception>>(2 * workers - 1);
         Throwable failure = null;
         try {
             for (var w = 0; w < workers; w++) {
@@ -1764,7 +1764,7 @@ public final class Vp9FrameDecoder {
             if (filterFront != null) {
                 joinFilter(tileDecoders.getFirst(), loopFilters.getFirst(), frame, sbRows, filterFront);
             }
-        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
+        } catch (Exception | Error exception) {
             failure = exception;
         }
         for (var task : pending) {
@@ -1774,7 +1774,7 @@ public final class Vp9FrameDecoder {
                 if (failure == null) {
                     failure = aborted;
                 }
-            } catch (RuntimeException | Error exception) {
+            } catch (Exception | Error exception) {
                 if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
@@ -1809,7 +1809,7 @@ public final class Vp9FrameDecoder {
                     parser.decodeTile(data, tileStarts[row * 64 + col], tileSizes[row * 64 + col], row, col);
                 }
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             abortPipeline(parser, filter);
             throw exception;
         }
@@ -1842,7 +1842,7 @@ public final class Vp9FrameDecoder {
             if (rows != null) {
                 filterRows(filter, frame, sbRows, rows, true);
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             abortPipeline(parser, rows);
             throw exception;
         }
@@ -1862,7 +1862,7 @@ public final class Vp9FrameDecoder {
                             Vp9Wavefront rows) throws Vp9Wavefront.Aborted {
         try {
             filterRows(filter, frame, sbRows, rows, true);
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             abortPipeline(parser, rows);
             throw exception;
         }
@@ -1948,7 +1948,7 @@ public final class Vp9FrameDecoder {
                     decoder.decodeTile(data, tileStarts[row * 64 + col], tileSizes[row * 64 + col], row, col);
                 }
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             if (decoder.progress != null) {
                 decoder.progress.abort();
             }
@@ -2080,6 +2080,7 @@ public final class Vp9FrameDecoder {
         switch (failure) {
             case null -> {
             }
+            case MediaException media -> throw media;
             case RuntimeException runtime -> throw runtime;
             case Error error -> throw error;
             // only a thread's own failure aborts a frame, and it is reported in preference to the aborts
@@ -2115,7 +2116,7 @@ public final class Vp9FrameDecoder {
                 }
                 filter.filterRow(frame, row << 3, front);
             }
-        } catch (RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             front.abort();
             throw exception;
         }

@@ -193,7 +193,9 @@ public final class PngEncoder {
         if (options.significantBits().isPresent()) {
             out.significantBits(layout.significantBits(options.significantBits().getAsInt()));
         }
-        options.density().ifPresent(out::physicalDimensions);
+        if (options.density().isPresent()) {
+            out.physicalDimensions(options.density().get());
+        }
         out.metadata(options.exif().orElse(null), options.xmp().orElse(null));
         if (layout.palette() != null) {
             out.palette(layout.palette());

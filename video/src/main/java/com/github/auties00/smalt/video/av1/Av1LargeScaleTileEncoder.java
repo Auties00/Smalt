@@ -258,7 +258,11 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
                         + tileRows() + "x" + tileColumns() + " tiles of a view");
             }
             checkSize(tile.camera());
-            var view = converted.computeIfAbsent(tile.camera(), this::coded);
+            var view = converted.get(tile.camera());
+            if (view == null) {
+                view = coded(tile.camera());
+                converted.put(tile.camera(), view);
+            }
             engineTiles.add(new LargeScaleTileEngine.Tile(view, tile.anchor(), tile.row(), tile.column()));
         }
         try (var _ = ParallelBands.operation(operation)) {

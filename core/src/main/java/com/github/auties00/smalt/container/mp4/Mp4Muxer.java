@@ -395,6 +395,79 @@ public final class Mp4Muxer implements Muxer {
     }
 
     /**
+     * {@return why a sample of a declared track would be rejected, or {@code null} when it would be accepted}
+     *
+     * @param trackId the track identifier
+     * @param size the sample size
+     * @param pts the presentation timestamp, or {@link Packet#NO_TIMESTAMP}
+     * @param dts the decoding timestamp, or {@link Packet#NO_TIMESTAMP}
+     * @param duration the duration, or {@link Packet#UNKNOWN_DURATION}
+     */
+    String sampleProblem(int trackId, int size, long pts, long dts, long duration) {
+        return declared(trackId).sampleProblem(size, pts, dts, duration);
+    }
+
+    /**
+     * {@return why {@link #writePacket} would reject the timing or size of a packet of a declared track, or
+     * {@code null} when it would accept them}
+     *
+     * @param packet the packet
+     */
+    String packetProblem(Packet packet) {
+        for (var text : textTracks) {
+            if (text.trackId() == packet.trackId()) {
+                var problem = text.problem(packet);
+                return problem != null ? problem : sampleProblem(packet.trackId(), packet.size(),
+                        packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts(), Packet.NO_TIMESTAMP,
+                        packet.duration());
+            }
+        }
+        return sampleProblem(packet.trackId(), packet.size(), packet.pts(), packet.dts(), packet.duration());
+    }
+
+    /**
+     * {@return why a declared track cannot continue with another description, or {@code null} when the description
+     * has the form {@link #changeTrack} and {@link #changeCodecConfig} take}
+     *
+     * @param trackId the track identifier
+     * @param replacement the new description of the track, or {@code null} for none
+     * @param config the new codec configuration, or {@code null} for none
+     */
+    String changeProblem(int trackId, Track replacement, byte[] config) {
+        if (replacement != null) {
+            var target = declared(trackId);
+            if (replacement.kind() != target.kind()) {
+                return "track " + trackId + " switches from " + target.kind() + " to " + replacement.kind();
+            }
+            config = replacement.codecConfig().orElse(null);
+            if (config == null && replacement.codec() != target.codec()) {
+                return "track " + trackId + " switches to " + replacement.codec().displayName()
+                        + " without a codec configuration";
+            }
+        }
+        return config != null && config.length == 0
+                ? "track " + trackId + " changes to an empty codec configuration" : null;
+    }
+
+    /**
+     * {@return why {@link #finish()} could not describe a declared track, or {@code null} when it can: a video track
+     * whose codec needs a configuration has none, and none of its key frames holds one}
+     */
+    String descriptionProblem() {
+        for (var track : tracks) {
+            var needed = switch (track.codec()) {
+                case H264, HEVC, VVC, VP8, VP9, AV1 -> true;
+                default -> false;
+            };
+            if (needed && track.config == null) {
+                return track.codec().displayName() + " track " + track.track.id()
+                        + " has no codec configuration and no key frame it can be derived from";
+            }
+        }
+        return null;
+    }
+
+    /**
      * Completes a plan and returns the {@code ftyp}, {@code moov} and {@code mdat} header of the
      * planned file.
      *
@@ -416,7 +489,7 @@ public final class Mp4Muxer implements Muxer {
      * it, instead of spooling the media data.
      *
      * <p>The packets written afterwards must have exactly the sizes and timestamps the plan was
-     * built from; {@link #finish()} recomputes the header and fails if it differs.
+     * built from; {@link #finish()} recomputes the header and throws {@link MediaException.Malformed} if it differs.
      *
      * @param header the header returned by {@link #finishPlan()}
      * @throws IllegalStateException if the muxer is not a fast-start muxer or a packet was already
@@ -1394,7 +1467,8 @@ public final class Mp4Muxer implements Muxer {
             plannedHeader = fastStartHeader(plans, movieTimescale);
         } else if (plannedHeader != null) {
             if (!Arrays.equals(plannedHeader, fastStartHeader(plans, movieTimescale))) {
-                throw new IllegalStateException("the written samples diverge from the planned layout");
+                throw new MediaException.Malformed("the input changed while it was remuxed: the samples differ from "
+                        + "those the header was planned from");
             }
         } else if (options.fastStart()) {
             finishFastStart(plans, movieTimescale);

@@ -104,7 +104,7 @@ public final class HevcFirstPassStats {
         try {
             return new HevcFirstPassStats(width, height, new PassRecords(types, qps, bits, seconds));
         } catch (IllegalArgumentException exception) {
-            throw new MediaException.Malformed("invalid hevc first pass statistics: " + exception.getMessage());
+            throw new MediaException.Malformed("invalid hevc first pass statistics", exception);
         }
     }
 

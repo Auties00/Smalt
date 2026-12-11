@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -249,7 +250,7 @@ final class FrameDecoder {
      *
      * @param f the frame
      * @return the index of the tile whose CDFs the frame stores, or {@code -1}
-     * @throws IllegalStateException when the tile sizes are inconsistent
+     * @throws MediaException.Malformed if the tile sizes are inconsistent
      */
     static int initTiles(FrameContext f) {
         var hdr = f.frameHdr;
@@ -269,7 +270,7 @@ final class FrameDecoder {
                     tileSz = size;
                 } else {
                     if (hdr.tilingNBytes > size) {
-                        throw new IllegalStateException("truncated tile size");
+                        throw new MediaException.Malformed("av1: truncated tile size");
                     }
                     tileSz = 0;
                     for (var k = 0; k < hdr.tilingNBytes; k++) {
@@ -278,7 +279,7 @@ final class FrameDecoder {
                     tileSz++;
                     size -= hdr.tilingNBytes;
                     if (tileSz <= 0 || tileSz > size) {
-                        throw new IllegalStateException("tile size exceeds the tile group");
+                        throw new MediaException.Malformed("av1: tile size exceeds the tile group");
                     }
                 }
                 TileDecoder.setupTile(f.ts[j], f, data, pos, tileSz, tileRow, tileCol++);

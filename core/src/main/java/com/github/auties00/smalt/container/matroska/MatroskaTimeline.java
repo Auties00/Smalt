@@ -553,7 +553,7 @@ final class MatroskaTimeline implements AutoCloseable {
                      | EOFException exception) {
                 source.close();
                 return null;
-            } catch (IOException | InterruptedException | RuntimeException | Error exception) {
+            } catch (Throwable exception) {
                 source.close();
                 throw exception;
             }
@@ -832,7 +832,7 @@ final class MatroskaTimeline implements AutoCloseable {
             }
             builder.closeAll();
             return null;
-        } catch (IOException | InterruptedException | RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             builder.closeAll();
             throw exception;
         }

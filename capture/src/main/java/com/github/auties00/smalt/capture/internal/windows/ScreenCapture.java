@@ -11,6 +11,7 @@ import com.github.auties00.smalt.capture.internal.FramePacing;
 import com.github.auties00.smalt.capture.internal.PictureExchange;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.capture.internal.ScreenAudio;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.track.Rational;
 
@@ -70,8 +71,10 @@ final class ScreenCapture<P extends Picture, F> {
          * @param grabber the grabber that reads the source
          * @param picture the picture receiving the image
          * @return the outcome
+         * @throws MediaException if the image cannot be converted to the picture
+         * @throws CaptureException if the device fails
          */
-        ScreenGrabber.Result grab(ScreenGrabber grabber, P picture);
+        ScreenGrabber.Result grab(ScreenGrabber grabber, P picture) throws MediaException, CaptureException;
     }
 
     /**

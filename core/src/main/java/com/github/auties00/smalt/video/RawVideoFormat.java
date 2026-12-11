@@ -416,7 +416,7 @@ public final class RawVideoFormat {
             }
             return format;
         } catch (IllegalArgumentException invalid) {
-            throw new MediaException.Malformed("invalid raw video configuration: " + invalid.getMessage());
+            throw new MediaException.Malformed("invalid raw video configuration", invalid);
         }
     }
 

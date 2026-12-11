@@ -104,7 +104,7 @@ public final class H264FirstPassStats {
         try {
             return new H264FirstPassStats(width, height, new PassRecords(types, qps, bits, seconds));
         } catch (IllegalArgumentException exception) {
-            throw new MediaException.Malformed("invalid h264 first pass statistics: " + exception.getMessage());
+            throw new MediaException.Malformed("invalid h264 first pass statistics", exception);
         }
     }
 

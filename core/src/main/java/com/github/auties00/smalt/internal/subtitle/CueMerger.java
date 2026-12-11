@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 
 import java.util.ArrayDeque;
@@ -30,9 +31,10 @@ public final class CueMerger {
          *
          * @param cue the merged cue, in presentation order
          * @throws IOException if writing the cue fails
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */
-        void accept(SubtitleCue cue) throws IOException, InterruptedException;
+        void accept(SubtitleCue cue) throws IOException, MediaException, InterruptedException;
     }
 
     /**

@@ -71,9 +71,10 @@ final class Presentation implements AutoCloseable {
          * Writes it.
          *
          * @throws IOException if writing a file of the package fails
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */
-        void run() throws IOException, InterruptedException;
+        void run() throws IOException, MediaException, InterruptedException;
     }
 
     /**
@@ -406,8 +407,9 @@ final class Presentation implements AutoCloseable {
          * Receives one packet.
          *
          * @param packet the packet, carrying the track's identifier in its rendition
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          */
-        void write(Packet packet) throws IOException, InterruptedException;
+        void write(Packet packet) throws IOException, MediaException, InterruptedException;
     }
 
     /**
@@ -590,7 +592,7 @@ final class Presentation implements AutoCloseable {
             for (var event : options.events()) {
                 addEvent(event);
             }
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }

@@ -4,7 +4,6 @@ package com.github.auties00.smalt.internal.font;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.IntToDoubleFunction;
 
 /**
  * Shapes a run of characters of one font, script and direction into positioned glyphs.
@@ -66,7 +65,7 @@ public final class Shaper {
      */
     public static ShapeBuffer shape(TrueTypeFont font, OpenTypeLayout layout, int[] codePoints, int first,
                                     Character.UnicodeScript script, boolean rightToLeft, boolean ligatures,
-                                    boolean kerning, IntToDoubleFunction advances) {
+                                    boolean kerning, GlyphAdvances advances) {
         return shape(font, layout, codePoints, first, script, rightToLeft, ligatures, kerning, false, advances);
     }
 
@@ -88,7 +87,7 @@ public final class Shaper {
      */
     public static ShapeBuffer shape(TrueTypeFont font, OpenTypeLayout layout, int[] codePoints, int first,
                                     Character.UnicodeScript script, boolean rightToLeft, boolean ligatures,
-                                    boolean kerning, boolean vertical, IntToDoubleFunction advances) {
+                                    boolean kerning, boolean vertical, GlyphAdvances advances) {
         var clusters = new int[codePoints.length];
         for (var index = 0; index < clusters.length; index++) {
             clusters[index] = first + index;
@@ -229,10 +228,10 @@ public final class Shaper {
      * Positions the glyphs: advances (with the widths of fallback spaces), mark zeroing, {@code GPOS} or
      * the {@code kern} table, attachments, and the fallback placement of marks.
      */
-    private static void position(ShapePlan plan, ShapeBuffer buffer, IntToDoubleFunction advances) {
+    private static void position(ShapePlan plan, ShapeBuffer buffer, GlyphAdvances advances) {
         var layout = plan.layout;
         for (var index = 0; index < buffer.length; index++) {
-            buffer.xAdvances[index] = advances.applyAsDouble(buffer.glyphs[index]);
+            buffer.xAdvances[index] = advances.advance(buffer.glyphs[index]);
             buffer.yAdvances[index] = 0;
             buffer.xOffsets[index] = 0;
             buffer.yOffsets[index] = 0;

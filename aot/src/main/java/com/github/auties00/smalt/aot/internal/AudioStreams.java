@@ -6,6 +6,8 @@ import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -46,7 +48,7 @@ final class AudioStreams {
     static TrainingWorkload encode(String name, float[][] planes, ChannelLayout layout, int rate,
                                    AudioEncoder encoder) {
         var block = new AudioBuffer(layout, rate, BLOCK_FRAMES);
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of(name, () -> SyntheticAudio.feed(planes, block, buffer -> Codecs.encode(encoder,
                 buffer, output)));
     }
@@ -138,7 +140,7 @@ final class AudioStreams {
     static TrainingWorkload encodeRetargeted(String name, float[][] planes, ChannelLayout layout, int rate,
                                              AudioEncoder encoder, long... targets) {
         var block = new AudioBuffer(layout, rate, rate / 50);
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of(name, () -> {
             var blocks = 0;
             var changes = 0;

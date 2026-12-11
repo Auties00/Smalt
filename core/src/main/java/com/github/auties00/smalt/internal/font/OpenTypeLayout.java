@@ -5,6 +5,7 @@ package com.github.auties00.smalt.internal.font;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -172,8 +173,10 @@ public final class OpenTypeLayout {
      *
      * @param key the key of the plan's parameters
      * @param maker makes the plan
+     * @throws MediaException.Malformed if a layout table the plan reads is corrupt
      */
-    ShapePlan plan(Object key, java.util.function.Supplier<ShapePlan> maker) {
+    ShapePlan plan(Object key, CheckedSupplier<ShapePlan, MediaException.Malformed> maker)
+            throws MediaException.Malformed {
         var plan = plans.get(key);
         if (plan == null) {
             plan = maker.get();
@@ -709,7 +712,7 @@ public final class OpenTypeLayout {
      */
     @FunctionalInterface
     private interface GlyphTest {
-        boolean test(int glyph);
+        boolean test(int glyph) throws MediaException.Malformed;
     }
 
     /**
@@ -1838,7 +1841,7 @@ public final class OpenTypeLayout {
      */
     @FunctionalInterface
     private interface StepTest {
-        boolean test(int step, int glyph);
+        boolean test(int step, int glyph) throws MediaException.Malformed;
     }
 
     private boolean inMarkSet(int set, int glyph) {

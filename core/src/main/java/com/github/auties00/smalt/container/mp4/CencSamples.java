@@ -564,8 +564,12 @@ final class CencSamples {
          * @return the bytes
          * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if they lie outside the file
+         * @throws MediaException.LimitExceeded if the data exceeds the limits
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        byte[] read(long offset, int length) throws IOException, InterruptedException;
+        byte[] read(long offset, int length)
+                throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported,
+                       InterruptedException;
     }
 }

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.color;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.nio.ByteBuffer;
@@ -186,6 +187,25 @@ final class IccReader {
     }
 
     /**
+     * Returns the decoded form of a tag, decoding and caching it the first time.
+     *
+     * @param tag the tag signature
+     * @param reader decodes the tag
+     * @param <X> the checked exception {@code reader} may throw
+     * @return the decoded form
+     * @throws X if {@code reader} throws it
+     */
+    private <X extends Exception> Object cached(int tag, CheckedSupplier<Object, X> reader) throws X {
+        var known = cache.get(tag);
+        if (known != null) {
+            return known;
+        }
+        var read = reader.get();
+        var raced = cache.putIfAbsent(tag, read);
+        return raced != null ? raced : read;
+    }
+
+    /**
      * Returns whether the profile is version 4 or later.
      *
      * @return {@code true} for a version 4 profile
@@ -242,7 +262,7 @@ final class IccReader {
         if (entry == null) {
             return null;
         }
-        return ((double[]) cache.computeIfAbsent(tag, _ -> {
+        return ((double[]) cached(tag, () -> {
             var at = entry[0];
             expectType(at, "XYZ ", tag);
             require(entry[1] >= 20, tag);
@@ -263,10 +283,16 @@ final class IccReader {
             return null;
         }
         if (entry[0] < 0 || entry[1] < 0 || (long) entry[0] + entry[1] > data.length) {
-            return (ToneCurve) cache.computeIfAbsent(tag, _ -> decodeCurve(tag, entry));
+            return (ToneCurve) cached(tag, () -> decodeCurve(tag, entry));
         }
-        return curves.computeIfAbsent(ByteBuffer.wrap(data, entry[0], entry[1]).asReadOnlyBuffer(),
-                _ -> decodeCurve(tag, entry));
+        var key = ByteBuffer.wrap(data, entry[0], entry[1]).asReadOnlyBuffer();
+        var known = curves.get(key);
+        if (known != null) {
+            return known;
+        }
+        var curve = decodeCurve(tag, entry);
+        var raced = curves.putIfAbsent(key, curve);
+        return raced != null ? raced : curve;
     }
 
     /**
@@ -339,7 +365,7 @@ final class IccReader {
         if (entry == null) {
             return null;
         }
-        var cached = (Pipeline) cache.computeIfAbsent(tag, _ -> readLut(tag, entry[0], entry[1]));
+        var cached = (Pipeline) cached(tag, () -> readLut(tag, entry[0], entry[1]));
         return cached.copy(cached.inputs(), cached.outputs());
     }
 
@@ -355,24 +381,20 @@ final class IccReader {
     private Pipeline readLut(int tag, int at, int length) {
         var end = at + length;
         var type = u32(at);
-        try {
-            if (type == signature("mft1")) {
-                return readLut8(at, end);
-            }
-            if (type == signature("mft2")) {
-                return readLut16(at, end);
-            }
-            if (type == signature("mAB ")) {
-                return readLutAtoB(at, end, true);
-            }
-            if (type == signature("mBA ")) {
-                return readLutAtoB(at, end, false);
-            }
-            if (type == signature("mpet")) {
-                return readMultiProcess(at, end);
-            }
-        } catch (IndexOutOfBoundsException | IllegalArgumentException | ArithmeticException exception) {
-            throw new MediaException.Malformed("ICC tag " + name(tag) + " is truncated or invalid", exception);
+        if (type == signature("mft1")) {
+            return readLut8(at, end);
+        }
+        if (type == signature("mft2")) {
+            return readLut16(at, end);
+        }
+        if (type == signature("mAB ")) {
+            return readLutAtoB(at, end, true);
+        }
+        if (type == signature("mBA ")) {
+            return readLutAtoB(at, end, false);
+        }
+        if (type == signature("mpet")) {
+            return readMultiProcess(at, end);
         }
         throw new MediaException.Unsupported.Feature("icc", "ICC lookup table type " + name(type) + " in tag "
                 + name(tag));
@@ -394,7 +416,7 @@ final class IccReader {
         checkElementChannels(inputs, outputs);
         var count = u32(at + 12) & 0xFFFFFFFFL;
         if (count > (end - (at + 16)) / 8) {
-            throw new IllegalArgumentException("element table does not fit");
+            throw new MediaException.Malformed("ICC element table does not fit");
         }
         var pipeline = new Pipeline(inputs, outputs);
         for (var i = 0; i < count; i++) {
@@ -415,12 +437,12 @@ final class IccReader {
             var channels = stages.getFirst().inputs;
             for (var stage : stages) {
                 if (stage.inputs != channels) {
-                    throw new IllegalArgumentException("elements with inconsistent channels");
+                    throw new MediaException.Malformed("ICC elements with inconsistent channels");
                 }
                 channels = stage.outputs;
             }
             if (stages.getFirst().inputs != inputs || channels != outputs) {
-                throw new IllegalArgumentException("elements do not match the tag channels");
+                throw new MediaException.Malformed("ICC elements do not match the tag channels");
             }
         }
         return pipeline;
@@ -438,7 +460,7 @@ final class IccReader {
         checkRange(entry, 8, end);
         var offset = u32(entry) & 0xFFFFFFFFL;
         if (base + offset + 8 > end) {
-            throw new IllegalArgumentException("element outside the tag");
+            throw new MediaException.Malformed("ICC element outside the tag");
         }
         return (int) (base + offset);
     }
@@ -451,7 +473,7 @@ final class IccReader {
      */
     private static void checkElementChannels(int inputs, int outputs) {
         if (inputs == 0 || inputs > MAX_CHANNELS || outputs == 0 || outputs > MAX_CHANNELS) {
-            throw new IllegalArgumentException("invalid channel count");
+            throw new MediaException.Malformed("ICC element with an invalid channel count");
         }
     }
 
@@ -468,7 +490,7 @@ final class IccReader {
         var outputs = u16(at + 10);
         checkElementChannels(inputs, outputs);
         if (inputs != outputs) {
-            throw new IllegalArgumentException("curve set with different input and output channels");
+            throw new MediaException.Malformed("ICC curve set with different input and output channels");
         }
         var curves = new ToneCurve[inputs];
         for (var c = 0; c < inputs; c++) {
@@ -488,11 +510,11 @@ final class IccReader {
     private ToneCurve readSegmentedCurve(int at, int end) {
         checkRange(at, 12, end);
         if (u32(at) != signature("curf")) {
-            throw new IllegalArgumentException("curve set element is not a segmented curve");
+            throw new MediaException.Malformed("ICC curve set element is not a segmented curve");
         }
         var count = u16(at + 8);
         if (count == 0) {
-            throw new IllegalArgumentException("segmented curve without segments");
+            throw new MediaException.Malformed("ICC segmented curve without segments");
         }
         checkRange(at + 12, (count - 1) * 4, end);
         var segments = new ToneCurve.Segment[count];
@@ -509,7 +531,7 @@ final class IccReader {
             if (type == signature("parf")) {
                 var function = u16(cursor + 8);
                 if (function > 2) {
-                    throw new IllegalArgumentException("unknown segment formula " + function);
+                    throw new MediaException.Malformed("ICC curve segment of unknown formula " + function);
                 }
                 var parameters = new double[ToneCurve.SEGMENT_PARAMETERS[function]];
                 checkRange(cursor + 12, parameters.length * 4, end);
@@ -521,7 +543,7 @@ final class IccReader {
             } else if (type == signature("samf")) {
                 var samples = u32(cursor + 8) & 0xFFFFFFFFL;
                 if (samples > (end - (cursor + 12)) / 4) {
-                    throw new IllegalArgumentException("sampled segment does not fit");
+                    throw new MediaException.Malformed("ICC sampled segment does not fit");
                 }
                 var points = new float[(int) samples + 1];
                 for (var j = 1; j < points.length; j++) {
@@ -530,7 +552,7 @@ final class IccReader {
                 segments[i] = new ToneCurve.Segment(breaks[i], breaks[i + 1], 0, null, points);
                 cursor += 12 + (int) samples * 4;
             } else {
-                throw new IllegalArgumentException("unknown curve segment " + name(type));
+                throw new MediaException.Malformed("ICC curve segment of unknown type " + name(type));
             }
         }
         return ToneCurve.segmented(segments);
@@ -578,12 +600,12 @@ final class IccReader {
         for (var i = 0; i < inputs; i++) {
             var points = u8(at + 12 + i);
             if (points < 2) {
-                throw new IllegalArgumentException("invalid grid points " + points);
+                throw new MediaException.Malformed("ICC lookup table with invalid grid points " + points);
             }
             grid[i] = points;
             samples *= points;
             if (samples > size) {
-                throw new IllegalArgumentException("lookup table longer than the profile");
+                throw new MediaException.Malformed("ICC lookup table longer than the profile");
             }
         }
         checkRange(at + 28, samples * 4, end);
@@ -606,41 +628,37 @@ final class IccReader {
         if (entry == null) {
             return null;
         }
-        return (NamedColors) cache.computeIfAbsent(tag, _ -> {
+        return (NamedColors) cached(tag, () -> {
             var at = entry[0];
             var end = at + entry[1];
             expectType(at, "ncl2", tag);
-            try {
-                checkRange(at, 84, end);
-                var count = u32(at + 12) & 0xFFFFFFFFL;
-                var devices = u32(at + 16) & 0xFFFFFFFFL;
-                if (devices > MAX_CHANNELS) {
-                    throw new MediaException.Malformed("ICC named colors with " + devices + " device coordinates");
-                }
-                var record = NAME_LENGTH + 6 + 2 * (int) devices;
-                if (count > (end - (at + 84)) / record) {
-                    throw new MediaException.Malformed("ICC tag ncl2 of " + count + " colors is truncated");
-                }
-                var prefix = string(at + 20, NAME_LENGTH - 1);
-                var suffix = string(at + 52, NAME_LENGTH - 1);
-                var roots = new String[(int) count];
-                var pcs = new int[(int) count * 3];
-                var device = new int[(int) (count * devices)];
-                var cursor = at + 84;
-                for (var i = 0; i < count; i++) {
-                    roots[i] = string(cursor, NAME_LENGTH);
-                    for (var c = 0; c < 3; c++) {
-                        pcs[i * 3 + c] = u16(cursor + NAME_LENGTH + c * 2);
-                    }
-                    for (var c = 0; c < devices; c++) {
-                        device[(int) (i * devices + c)] = u16(cursor + NAME_LENGTH + 6 + c * 2);
-                    }
-                    cursor += record;
-                }
-                return new NamedColors(prefix, suffix, roots, pcs, (int) devices, device);
-            } catch (IndexOutOfBoundsException | IllegalArgumentException exception) {
-                throw new MediaException.Malformed("ICC tag ncl2 is truncated or invalid", exception);
+            checkRange(at, 84, end);
+            var count = u32(at + 12) & 0xFFFFFFFFL;
+            var devices = u32(at + 16) & 0xFFFFFFFFL;
+            if (devices > MAX_CHANNELS) {
+                throw new MediaException.Malformed("ICC named colors with " + devices + " device coordinates");
             }
+            var record = NAME_LENGTH + 6 + 2 * (int) devices;
+            if (count > (end - (at + 84)) / record) {
+                throw new MediaException.Malformed("ICC tag ncl2 of " + count + " colors is truncated");
+            }
+            var prefix = string(at + 20, NAME_LENGTH - 1);
+            var suffix = string(at + 52, NAME_LENGTH - 1);
+            var roots = new String[(int) count];
+            var pcs = new int[(int) count * 3];
+            var device = new int[(int) (count * devices)];
+            var cursor = at + 84;
+            for (var i = 0; i < count; i++) {
+                roots[i] = string(cursor, NAME_LENGTH);
+                for (var c = 0; c < 3; c++) {
+                    pcs[i * 3 + c] = u16(cursor + NAME_LENGTH + c * 2);
+                }
+                for (var c = 0; c < devices; c++) {
+                    device[(int) (i * devices + c)] = u16(cursor + NAME_LENGTH + 6 + c * 2);
+                }
+                cursor += record;
+            }
+            return new NamedColors(prefix, suffix, roots, pcs, (int) devices, device);
         });
     }
 
@@ -657,31 +675,27 @@ final class IccReader {
         if (entry == null) {
             return null;
         }
-        return (Colorants) cache.computeIfAbsent(tag, _ -> {
+        return (Colorants) cached(tag, () -> {
             var at = entry[0];
             var end = at + entry[1];
-            try {
-                checkRange(at, 12, end);
-                expectType(at, "clrt", tag);
-                var count = u32(at + 8) & 0xFFFFFFFFL;
-                if (count > MAX_CHANNELS) {
-                    throw new MediaException.Malformed("ICC tag " + name(tag) + " lists " + count + " colorants");
-                }
-                checkRange(at + 12, (int) count * (NAME_LENGTH + 6), end);
-                var names = new String[(int) count];
-                var pcs = new int[(int) count * 3];
-                var cursor = at + 12;
-                for (var i = 0; i < count; i++) {
-                    names[i] = string(cursor, NAME_LENGTH);
-                    for (var c = 0; c < 3; c++) {
-                        pcs[i * 3 + c] = u16(cursor + NAME_LENGTH + c * 2);
-                    }
-                    cursor += NAME_LENGTH + 6;
-                }
-                return new Colorants(names, pcs);
-            } catch (IndexOutOfBoundsException | IllegalArgumentException exception) {
-                throw new MediaException.Malformed("ICC tag " + name(tag) + " is truncated or invalid", exception);
+            checkRange(at, 12, end);
+            expectType(at, "clrt", tag);
+            var count = u32(at + 8) & 0xFFFFFFFFL;
+            if (count > MAX_CHANNELS) {
+                throw new MediaException.Malformed("ICC tag " + name(tag) + " lists " + count + " colorants");
             }
+            checkRange(at + 12, (int) count * (NAME_LENGTH + 6), end);
+            var names = new String[(int) count];
+            var pcs = new int[(int) count * 3];
+            var cursor = at + 12;
+            for (var i = 0; i < count; i++) {
+                names[i] = string(cursor, NAME_LENGTH);
+                for (var c = 0; c < 3; c++) {
+                    pcs[i * 3 + c] = u16(cursor + NAME_LENGTH + c * 2);
+                }
+                cursor += NAME_LENGTH + 6;
+            }
+            return new Colorants(names, pcs);
         });
     }
 
@@ -705,13 +719,13 @@ final class IccReader {
      *
      * @param at the offset
      * @return the value
-     * @throws IllegalArgumentException if the value is out of range, subnormal, infinite or NaN
+     * @throws MediaException.Malformed if the value is out of range, subnormal, infinite or NaN
      */
     private float float32(int at) {
         var value = Float.intBitsToFloat(u32(at));
         if (value > 1e20 || value < -1e20 || !(value == 0 || Math.getExponent(value) >= Float.MIN_EXPONENT)
                 || Float.isNaN(value)) {
-            throw new IllegalArgumentException("invalid float32Number " + value);
+            throw new MediaException.Malformed("ICC invalid float32Number value " + value);
         }
         return value;
     }
@@ -724,6 +738,7 @@ final class IccReader {
      * @return the pipeline
      */
     private Pipeline readLut8(int at, int end) {
+        checkRange(at, 48, end);
         var inputs = u8(at + 8);
         var outputs = u8(at + 9);
         var points = u8(at + 10);
@@ -758,6 +773,7 @@ final class IccReader {
      * @return the pipeline
      */
     private Pipeline readLut16(int at, int end) {
+        checkRange(at, 52, end);
         var inputs = u8(at + 8);
         var outputs = u8(at + 9);
         var points = u8(at + 10);
@@ -770,7 +786,7 @@ final class IccReader {
         var inputEntries = u16(at + 48);
         var outputEntries = u16(at + 50);
         if (inputEntries > 0x7FFF || outputEntries > 0x7FFF) {
-            throw new IllegalArgumentException("table too large");
+            throw new MediaException.Malformed("ICC lookup table with curves of too many entries");
         }
         var cursor = at + 52;
         cursor = readTables16(pipeline, cursor, inputs, inputEntries, end);
@@ -798,10 +814,11 @@ final class IccReader {
      * @return the pipeline
      */
     private Pipeline readLutAtoB(int at, int end, boolean forward) {
+        checkRange(at, 32, end);
         var inputs = u8(at + 8);
         var outputs = u8(at + 9);
         if (inputs == 0 || inputs > MAX_CHANNELS || outputs == 0 || outputs > MAX_CHANNELS) {
-            throw new IllegalArgumentException("invalid channel count");
+            throw new MediaException.Malformed("ICC element with an invalid channel count");
         }
         var offsetB = offset(at, 12, end);
         var offsetMatrix = offset(at, 16, end);
@@ -843,7 +860,7 @@ final class IccReader {
             }
         }
         if (pipeline.stages().isEmpty()) {
-            throw new IllegalArgumentException("lookup table without elements");
+            throw new MediaException.Malformed("ICC lookup table without elements");
         }
         return pipeline;
     }
@@ -859,7 +876,7 @@ final class IccReader {
     private int offset(int at, int field, int end) {
         var value = u32(at + field) & 0xFFFFFFFFL;
         if (value != 0 && at + value >= end) {
-            throw new IllegalArgumentException("element offset outside the tag");
+            throw new MediaException.Malformed("ICC element offset outside the tag");
         }
         return (int) value;
     }
@@ -909,23 +926,23 @@ final class IccReader {
         for (var i = 0; i < 16; i++) {
             var points = u8(at + i);
             if (points == 1) {
-                throw new IllegalArgumentException("one grid point");
+                throw new MediaException.Malformed("ICC lookup table with one grid point");
             }
             if (i < inputs) {
                 if (points < 2) {
-                    throw new IllegalArgumentException("missing grid points");
+                    throw new MediaException.Malformed("ICC lookup table without the grid points of an input");
                 }
                 grid[i] = points;
                 samples *= points;
                 if (samples > size) {
-                    throw new IllegalArgumentException("lookup table longer than the profile");
+                    throw new MediaException.Malformed("ICC lookup table longer than the profile");
                 }
             }
         }
         var precision = u8(at + 16);
         var cursor = at + 20;
         if (precision != 1 && precision != 2) {
-            throw new IllegalArgumentException("unknown table precision " + precision);
+            throw new MediaException.Malformed("ICC lookup table of unknown precision " + precision);
         }
         checkRange(cursor, samples * precision, end);
         var table = new int[(int) samples];
@@ -956,7 +973,7 @@ final class IccReader {
         for (var i = 0; i < channels; i++) {
             var read = readCurve(cursor, end);
             if (read == null) {
-                throw new IllegalArgumentException("embedded element is not a curve");
+                throw new MediaException.Malformed("ICC embedded element is not a curve");
             }
             curves[i] = read.curve;
             cursor = (read.end + 3) & ~3;
@@ -1003,7 +1020,7 @@ final class IccReader {
             return at;
         }
         if (entries < 2) {
-            throw new IllegalArgumentException("table of one entry");
+            throw new MediaException.Malformed("ICC lookup table with curves of one entry");
         }
         checkRange(at, channels * entries * 2, end);
         var curves = new ToneCurve[channels];
@@ -1027,7 +1044,7 @@ final class IccReader {
      */
     private static void checkLutShape(int inputs, int outputs, int points) {
         if (inputs == 0 || inputs > MAX_CHANNELS || outputs == 0 || outputs > MAX_CHANNELS || points == 1) {
-            throw new IllegalArgumentException("invalid lookup table shape");
+            throw new MediaException.Malformed("ICC lookup table with an invalid shape");
         }
     }
 
@@ -1047,7 +1064,7 @@ final class IccReader {
         for (var i = 0; i < inputs; i++) {
             samples *= points;
             if (samples > size) {
-                throw new IllegalArgumentException("lookup table longer than the profile");
+                throw new MediaException.Malformed("ICC lookup table longer than the profile");
             }
         }
         return samples;
@@ -1083,45 +1100,41 @@ final class IccReader {
      * @return the curve, or {@code null} when the element is not a curve type
      */
     private ReadCurve readCurve(int at, int end) {
-        try {
-            checkRange(at, 12, end);
-            var type = u32(at);
-            if (type == signature("curv")) {
-                var count = u32(at + 8) & 0xFFFFFFFFL;
-                if (count == 0) {
-                    return new ReadCurve(ToneCurve.gamma(1.0), at + 12);
-                }
-                if (count == 1) {
-                    checkRange(at + 12, 2, end);
-                    return new ReadCurve(ToneCurve.gamma(u16(at + 12) / 256.0), at + 14);
-                }
-                if (count > 0x7FFF) {
-                    throw new MediaException.Malformed("ICC curve of " + count + " entries");
-                }
-                checkRange(at + 12, (int) count * 2, end);
-                var samples = new int[(int) count];
-                for (var i = 0; i < count; i++) {
-                    samples[i] = u16(at + 12 + i * 2);
-                }
-                return new ReadCurve(ToneCurve.tabulated(samples), at + 12 + (int) count * 2);
+        checkRange(at, 12, end);
+        var type = u32(at);
+        if (type == signature("curv")) {
+            var count = u32(at + 8) & 0xFFFFFFFFL;
+            if (count == 0) {
+                return new ReadCurve(ToneCurve.gamma(1.0), at + 12);
             }
-            if (type == signature("para")) {
-                var function = u16(at + 8);
-                if (function > 4) {
-                    throw new MediaException.Malformed("ICC parametric curve of unknown function " + function);
-                }
-                var count = new int[]{1, 3, 4, 5, 7}[function];
-                checkRange(at + 12, count * 4, end);
-                var parameters = new double[count];
-                for (var i = 0; i < count; i++) {
-                    parameters[i] = s15Fixed16(at + 12 + i * 4);
-                }
-                return new ReadCurve(ToneCurve.parametric(function + 1, parameters), at + 12 + count * 4);
+            if (count == 1) {
+                checkRange(at + 12, 2, end);
+                return new ReadCurve(ToneCurve.gamma(u16(at + 12) / 256.0), at + 14);
             }
-            return null;
-        } catch (IndexOutOfBoundsException | IllegalArgumentException exception) {
-            throw new MediaException.Malformed("ICC curve is truncated or invalid", exception);
+            if (count > 0x7FFF) {
+                throw new MediaException.Malformed("ICC curve of " + count + " entries");
+            }
+            checkRange(at + 12, (int) count * 2, end);
+            var samples = new int[(int) count];
+            for (var i = 0; i < count; i++) {
+                samples[i] = u16(at + 12 + i * 2);
+            }
+            return new ReadCurve(ToneCurve.tabulated(samples), at + 12 + (int) count * 2);
         }
+        if (type == signature("para")) {
+            var function = u16(at + 8);
+            if (function > 4) {
+                throw new MediaException.Malformed("ICC parametric curve of unknown function " + function);
+            }
+            var count = new int[]{1, 3, 4, 5, 7}[function];
+            checkRange(at + 12, count * 4, end);
+            var parameters = new double[count];
+            for (var i = 0; i < count; i++) {
+                parameters[i] = s15Fixed16(at + 12 + i * 4);
+            }
+            return new ReadCurve(ToneCurve.parametric(function + 1, parameters), at + 12 + count * 4);
+        }
+        return null;
     }
 
     /**
@@ -1135,6 +1148,7 @@ final class IccReader {
         var end = at + length;
         var type = u32(at);
         if (type == signature("mluc")) {
+            checkRange(at, 16, end);
             var records = u32(at + 8) & 0xFFFFFFFFL;
             var recordSize = u32(at + 12) & 0xFFFFFFFFL;
             if (records == 0 || recordSize < 12 || records > 4096) {
@@ -1143,7 +1157,7 @@ final class IccReader {
             var chosen = -1L;
             for (var i = 0; i < records; i++) {
                 var record = at + 16 + i * recordSize;
-                checkRange((int) record, 12, end);
+                checkRange(record, 12, end);
                 var language = u16((int) record);
                 if (chosen < 0 || language == ('e' << 8 | 'n')) {
                     chosen = record;
@@ -1154,10 +1168,11 @@ final class IccReader {
             }
             var stringLength = u32((int) chosen + 4) & 0xFFFFFFFFL;
             var stringOffset = u32((int) chosen + 8) & 0xFFFFFFFFL;
-            checkRange((int) (at + stringOffset), (int) stringLength, end);
+            checkRange(at + stringOffset, stringLength, end);
             return trim(new String(data, (int) (at + stringOffset), (int) stringLength, StandardCharsets.UTF_16BE));
         }
         if (type == signature("desc")) {
+            checkRange(at, 12, end);
             var count = u32(at + 8) & 0xFFFFFFFFL;
             if (count > length) {
                 return null;
@@ -1190,7 +1205,7 @@ final class IccReader {
      * @param end the end of the tag
      * @throws MediaException.Malformed if the range leaves the tag
      */
-    private void checkRange(int at, long length, int end) {
+    private void checkRange(long at, long length, int end) {
         if (at < 0 || length < 0 || at + length > end || end > size) {
             throw new MediaException.Malformed("an ICC tag declares a range outside the tag");
         }

@@ -23,12 +23,15 @@ import com.github.auties00.smalt.audio.amr.AmrEncoderOptions;
 import com.github.auties00.smalt.audio.amr.AmrMode;
 import com.github.auties00.smalt.audio.amr.AmrVad;
 import com.github.auties00.smalt.container.wav.WavDemuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.heic.HeicDecoder;
 import com.github.auties00.smalt.image.heic.HeicEncoder;
 import com.github.auties00.smalt.image.heic.HeicEncoderOptions;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
 import com.github.auties00.smalt.track.DolbyVision;
 import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.io.MediaSink;
@@ -69,7 +72,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import static com.github.auties00.smalt.aot.internal.VideoStreams.HEIGHT;
 import static com.github.auties00.smalt.aot.internal.VideoStreams.TIME_BASE;
@@ -385,7 +387,7 @@ final class MpegWorkloads {
     private static TrainingWorkload h264TuningEncode() {
         var pictures = SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.ENCODED_FRAMES);
         var file = fileOptions(H264Profile.MAIN, H264EncoderSpeed.FAST, 1);
-        Supplier<H264FirstPassStats> firstPass = () -> {
+        CheckedSupplier<H264FirstPassStats, MediaException> firstPass = () -> {
             var pass = new H264FirstPass(WIDTH, HEIGHT, file);
             for (var i = 0; i < pictures.size(); i++) {
                 pass.add(new VideoFrame(pictures.get(i), i, 1, false));
@@ -1021,7 +1023,7 @@ final class MpegWorkloads {
         var decoder = new Ac3Decoder(AudioStreams.track(Codec.AC3, 48000, ChannelLayout.STEREO, null));
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        Consumer<Packet> output = packet -> Codecs.decode(decoder, packet, decoded);
+        CheckedConsumer<Packet, MediaException> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of("ac3", () -> SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder,
                 buffer, output)));
     }
@@ -1055,7 +1057,7 @@ final class MpegWorkloads {
         var decoder = new Ac3Decoder(AudioStreams.track(Codec.EAC3, 48000, ChannelLayout.STEREO, null));
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        Consumer<Packet> output = packet -> Codecs.decode(decoder, packet, decoded);
+        CheckedConsumer<Packet, MediaException> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of(name, () -> SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder,
                 buffer, output)));
     }
@@ -1076,7 +1078,7 @@ final class MpegWorkloads {
                 Ac3DecoderOptions.builder().preNoiseHoldback(true).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        Consumer<Packet> output = packet -> Codecs.decode(decoder, packet, decoded);
+        CheckedConsumer<Packet, MediaException> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of("eac3-tpnp-holdback", () -> {
             SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             Codecs.finish(decoder, decoded);
@@ -1225,7 +1227,7 @@ final class MpegWorkloads {
         var encoder = new AmrEncoder(wide ? AmrEncoderOptions.wideband() : AmrEncoderOptions.narrowband());
         var modes = Arrays.stream(AmrMode.values()).filter(mode -> mode.codec() == codec).toList();
         int[] round = {0};
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of(name, () -> {
             encoder.setMode(modes.get(modes.size() - 1 - round[0]++ % modes.size()));
             SyntheticAudio.feed(speech, block, buffer -> Codecs.encode(encoder, buffer, output));
@@ -1248,7 +1250,7 @@ final class MpegWorkloads {
         }
         var modes = Arrays.stream(AmrMode.values()).filter(mode -> mode.codec() == Codec.AMR_NB).toList();
         int[] round = {0};
-        Consumer<Packet> output = packet -> Blackhole.consume(packet.size());
+        CheckedConsumer<Packet, MediaException> output = packet -> Blackhole.consume(packet.size());
         return TrainingWorkload.of("amr-nb-dtx-encode", () -> {
             var encoder = encoders[round[0] % encoders.length];
             encoder.setMode(modes.get(round[0]++ / encoders.length % modes.size()));

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.util.Arrays;
 
 /**
@@ -427,8 +428,15 @@ final class SvcMotion {
      * Derives {@link #ilType} and {@link #ilSub} from the predictors (ITU-T H.264 F.8.6.1.3).
      *
      * @param b whether the slice is an EB slice
+     * @throws MediaException.Malformed if a quadrant of an EB macroblock is predicted from neither list
      */
-    private void deriveTypes(boolean b) {
+    private void deriveTypes(boolean b) throws MediaException.Malformed {
+        for (var q = 0; b && q < 4; q++) {
+            if (mode(q) == 0) {
+                throw new MediaException.Malformed("h264: the reference layer gives an inter macroblock a partition"
+                        + " without a reference picture");
+            }
+        }
         var lists = b ? 2 : 1;
         var size16x16 = true;
         var size16x8 = true;

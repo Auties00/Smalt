@@ -77,7 +77,11 @@ final class EncoderMetadata {
         if (orientation != Orientation.NORMAL || exif != null || options.orientation().isPresent()) {
             builder.orientation(orientation);
         }
-        EncodeMetadata.xmp(options).map(EncoderMetadata::xmp).ifPresent(builder::xmp);
+        var xmp = EncodeMetadata.xmp(options).orElse(null);
+        var packet = xmp == null ? null : xmp(xmp);
+        if (packet != null) {
+            builder.xmp(packet);
+        }
         return builder.build();
     }
 

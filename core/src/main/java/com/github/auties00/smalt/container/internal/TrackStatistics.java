@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.internal;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.IOException;
 
 /**
@@ -25,9 +26,10 @@ public record TrackStatistics(Total sampleCount, Total sampleBytes) {
          * @param trackId the track identifier
          * @return the total, or {@code -1} when unknown
          * @throws IOException if reading the source fails
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
-        long applyAsLong(int trackId) throws IOException, InterruptedException;
+        long applyAsLong(int trackId) throws IOException, MediaException, InterruptedException;
     }
 
     /**

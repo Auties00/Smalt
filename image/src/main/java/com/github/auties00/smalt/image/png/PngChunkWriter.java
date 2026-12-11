@@ -120,7 +120,8 @@ final class PngChunkWriter {
             var color = profile.colorInfo().orElseThrow();
             var cicp = new byte[]{(byte) color.primaries().code(), (byte) color.transfer().code(), 0, 1};
             chunk(PngChunks.CICP, cicp, 0, cicp.length);
-            color.masteringDisplay().ifPresent(display -> {
+            var display = color.masteringDisplay().orElse(null);
+            if (display != null) {
                 var mdcv = new byte[24];
                 var primaries = new Chromaticity[]{display.red(), display.green(), display.blue(), display.whitePoint()};
                 for (var i = 0; i < primaries.length; i++) {
@@ -130,13 +131,14 @@ final class PngChunkWriter {
                 ByteArrays.put32be(mdcv, 16, fixed(display.maxLuminance(), 10000, Integer.MAX_VALUE));
                 ByteArrays.put32be(mdcv, 20, fixed(display.minLuminance(), 10000, Integer.MAX_VALUE));
                 chunk(PngChunks.MDCV, mdcv, 0, mdcv.length);
-            });
-            color.contentLightLevel().ifPresent(level -> {
+            }
+            var level = color.contentLightLevel().orElse(null);
+            if (level != null) {
                 var clli = new byte[8];
                 ByteArrays.put32be(clli, 0, level.maxContentLightLevel() * 10000);
                 ByteArrays.put32be(clli, 4, level.maxFrameAverageLightLevel() * 10000);
                 chunk(PngChunks.CLLI, clli, 0, clli.length);
-            });
+            }
         }
         var gray = colorType == PngHeader.GRAY || colorType == PngHeader.GRAY_ALPHA;
         if (profile != null && !(profile.isHighDynamicRange() && gray)) {

@@ -17,6 +17,7 @@ import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.track.Packet;
 
+import com.github.auties00.smalt.track.TrackKind;
 import java.io.IOException;
 import java.util.List;
 
@@ -61,7 +62,10 @@ class RemuxFuzzTest {
                 // presents, so the output must present the input's packets of the copied tracks
                 var expected = result.inputFormat() == ContainerFormat.MP4 && packets < result.packets()
                         ? presented(data, limits, result.sourceTrackIds()) : result.packets();
-                if (packets != expected) {
+                // the muxer cuts PCM audio and timed text into samples of its own
+                var recut = result.tracks().stream()
+                        .anyMatch(track -> track.codec().isPcm() || track.kind() == TrackKind.DATA);
+                if (packets != expected && !recut) {
                     throw new AssertionError("the remuxed file holds " + packets + " packets, expected " + expected
                             + " (reported " + result.packets() + ")");
                 }

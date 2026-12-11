@@ -20,13 +20,13 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.Colorant;
 import com.github.auties00.smalt.image.color.ColorTransform;
 import com.github.auties00.smalt.image.color.ColorTransformOptions;
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Applies color transforms to pictures.
@@ -344,7 +344,7 @@ final class ManagedColor {
      * @param table the accessor of the table
      * @return the colorants, empty when the table is damaged
      */
-    private static List<Colorant> readableColorants(Supplier<List<Colorant>> table) {
+    private static List<Colorant> readableColorants(CheckedSupplier<List<Colorant>, MediaException> table) {
         try {
             return table.get();
         } catch (MediaException.Malformed exception) {

@@ -704,7 +704,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         var decoder = AudioDecoders.create(track, built);
         try {
             return new AudioStreamDecoder(track, decoder, built, options);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             decoder.close();
             throw exception;
         }
@@ -1313,7 +1313,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         var replacement = AudioDecoders.create(builder.build(), decoderOptions);
         try {
             requireIntegers(replacement);
-        } catch (RuntimeException exception) {
+        } catch (Throwable exception) {
             replacement.close();
             throw exception;
         }

@@ -174,7 +174,7 @@ public final class SegmentSource implements MediaSource {
             for (var index = 0; index < this.parts.size(); index++) {
                 starts[index + 1] = Math.addExact(starts[index], sizeOf(index));
             }
-        } catch (IOException | InterruptedException | RuntimeException exception) {
+        } catch (Throwable exception) {
             close();
             throw exception;
         }

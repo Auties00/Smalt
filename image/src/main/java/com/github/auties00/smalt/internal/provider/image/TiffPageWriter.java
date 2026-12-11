@@ -78,13 +78,13 @@ final class TiffPageWriter implements PageWriter {
                 // EXIF bytes that do not parse are left out
             }
         }
-        page.xmp().ifPresent(bytes -> {
+        if (page.xmp().isPresent()) {
             try {
-                options.xmp(XmpPacket.parse(bytes));
+                options.xmp(XmpPacket.parse(page.xmp().get()));
             } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
                 // an XMP packet that does not parse is left out
             }
-        });
+        }
         encoder.addPage(page.picture(), options.build());
     }
 

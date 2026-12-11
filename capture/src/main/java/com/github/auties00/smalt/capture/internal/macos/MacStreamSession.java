@@ -236,8 +236,9 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
          * @param height the picture height, even
          * @param frameRate the frames per second
          * @return the session, not started
+         * @throws CaptureException.Unsupported if the device cannot deliver the format asked for
          */
-        S create(CaptureDevice source, int width, int height, Rational frameRate);
+        S create(CaptureDevice source, int width, int height, Rational frameRate) throws CaptureException.Unsupported;
     }
 
     /**

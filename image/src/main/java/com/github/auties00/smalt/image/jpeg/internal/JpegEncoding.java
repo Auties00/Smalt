@@ -157,13 +157,12 @@ public final class JpegEncoding {
             System.arraycopy(exif, 0, payload, EXIF_ID.length, exif.length);
             payloads.add(payload);
         });
-        options.xmp().ifPresent(xmp -> {
-            if (xmp.length <= JpegXmp.MAX_MAIN) {
-                var payload = Arrays.copyOf(JpegXmp.XMP_ID, JpegXmp.XMP_ID.length + xmp.length);
-                System.arraycopy(xmp, 0, payload, JpegXmp.XMP_ID.length, xmp.length);
-                payloads.add(payload);
-                return;
-            }
+        var xmp = options.xmp().orElse(null);
+        if (xmp != null && xmp.length <= JpegXmp.MAX_MAIN) {
+            var payload = Arrays.copyOf(JpegXmp.XMP_ID, JpegXmp.XMP_ID.length + xmp.length);
+            System.arraycopy(xmp, 0, payload, JpegXmp.XMP_ID.length, xmp.length);
+            payloads.add(payload);
+        } else if (xmp != null) {
             XmpPacket packet;
             try {
                 packet = XmpPacket.parse(xmp);
@@ -172,7 +171,7 @@ public final class JpegEncoding {
                         + " segments, but it does not parse: " + exception.getMessage(), exception);
             }
             payloads.addAll(JpegXmp.payloads(packet));
-        });
+        }
         return payloads;
     }
 

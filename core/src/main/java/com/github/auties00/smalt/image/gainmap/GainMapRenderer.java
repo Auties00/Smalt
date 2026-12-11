@@ -38,7 +38,8 @@ final class GainMapRenderer {
         var metadata = gainMap.metadata();
         var referenceWhite = options.referenceWhite();
         var source = LinearSource.of(base, referenceWhite);
-        var alternate = gainMap.alternateProfile().map(Primaries::of).orElse(source.primaries);
+        var alternateProfile = gainMap.alternateProfile().orElse(null);
+        var alternate = alternateProfile == null ? source.primaries : Primaries.of(alternateProfile);
         var math = metadata.useBaseColorSpace() ? source.primaries : alternate;
         var output = options.primaries().map(Primaries::of).orElseGet(() -> alternate.cicp() != null ? alternate
                 : Primaries.of(ColorPrimaries.BT2020));

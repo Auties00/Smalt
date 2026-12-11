@@ -461,7 +461,7 @@ public final class AvifFiles {
                     crop = region;
                 }
             }
-        } catch (IOException | InterruptedException | RuntimeException | Error failure) {
+        } catch (Throwable failure) {
             if (embeddedProfile != null) {
                 embeddedProfile.cancel();
             }
@@ -686,11 +686,8 @@ public final class AvifFiles {
         var file = parse(source, limits, options.dataReferences());
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
-            try {
-                return foreign.decodeAuxiliaryImage(source, index, options);
-            } catch (IndexOutOfBoundsException exception) {
-                return null;
-            }
+            return index >= 0 && index < foreign.auxiliaryImages(source, limits).size()
+                    ? foreign.decodeAuxiliaryImage(source, index, options) : null;
         }
         var listed = listed(source, file, limits);
         if (index < 0 || index >= listed.size()) {

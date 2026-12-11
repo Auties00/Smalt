@@ -1680,7 +1680,7 @@ public final class EncoderEngine {
                     writeRow(w, row);
                 }
             }
-        } catch (Aborted | RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             progress.fail();
             throw exception;
         } finally {

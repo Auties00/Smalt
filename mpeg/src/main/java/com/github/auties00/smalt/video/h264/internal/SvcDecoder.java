@@ -298,7 +298,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
         }
         try {
             decodeAccessUnit();
-        } catch (RuntimeException failure) {
+        } catch (Throwable failure) {
             lossEvents++;
             throw failure;
         } finally {

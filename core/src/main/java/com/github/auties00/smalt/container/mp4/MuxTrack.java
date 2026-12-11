@@ -424,6 +424,58 @@ final class MuxTrack {
     }
 
     /**
+     * {@return why {@link #addSample} would reject a sample, or {@code null} when it accepts it}
+     *
+     * @param size the sample size in bytes
+     * @param packetPts the presentation timestamp in the track's time base, or {@link Packet#NO_TIMESTAMP}
+     * @param packetDts the decoding timestamp in the track's time base, or {@link Packet#NO_TIMESTAMP}
+     * @param packetDuration the duration in the track's time base, or {@link Packet#UNKNOWN_DURATION}
+     */
+    String sampleProblem(int size, long packetPts, long packetDts, long packetDuration) {
+        if (pcmFrameBytes > 0) {
+            if (size <= 0 || size % pcmFrameBytes != 0) {
+                return "a packet of PCM track " + track.id() + " holds " + size + " bytes, not a whole number of "
+                        + pcmFrameBytes + "-byte frames";
+            }
+            if (pcmFrames + size / pcmFrameBytes > 0xFFFFFFFFL) {
+                return "PCM track " + track.id() + " exceeds 2^32 - 1 frames";
+            }
+            var first = packetDts != Packet.NO_TIMESTAMP ? packetDts : packetPts;
+            return count > 0 || first == Packet.NO_TIMESTAMP ? null : timeProblem(first);
+        }
+        String problem = null;
+        if (packetDuration > 0) {
+            problem = timeProblem(packetDuration);
+        }
+        if (problem == null && packetPts != Packet.NO_TIMESTAMP) {
+            problem = timeProblem(packetPts);
+        }
+        if (problem != null || packetDts == Packet.NO_TIMESTAMP || count > 0 && ptsOnly) {
+            return problem;
+        }
+        problem = timeProblem(packetDts);
+        if (problem == null && count > 0 && toMedia(packetDts) < dts[count - 1]) {
+            problem = "decoding timestamps of track " + track.id() + " decrease: " + dts[count - 1] + " then "
+                    + toMedia(packetDts);
+        }
+        return problem;
+    }
+
+    /**
+     * {@return why a timestamp cannot be stored in the media timescale, or {@code null} when it can}
+     *
+     * @param value the timestamp in the track's time base
+     */
+    private String timeProblem(long value) {
+        try {
+            toMedia(value);
+            return null;
+        } catch (IllegalArgumentException exception) {
+            return exception.getMessage();
+        }
+    }
+
+    /**
      * Records one sample.
      *
      * @param size the sample size in bytes

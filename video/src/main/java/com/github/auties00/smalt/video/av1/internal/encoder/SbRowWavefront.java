@@ -267,7 +267,7 @@ final class SbRowWavefront {
             for (var unit = nextUnit.getAndIncrement(); unit < units; unit = nextUnit.getAndIncrement()) {
                 coder.code(participant, unit);
             }
-        } catch (Aborted | RuntimeException | Error exception) {
+        } catch (Throwable exception) {
             abort();
             throw exception;
         }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Track;
 import java.io.IOException;
 
@@ -19,8 +20,10 @@ interface SegmentedDemuxer extends Demuxer {
          * @param trackId the identifier of the track, as {@link #tracks()} numbers it
          * @param track the file's track, with that identifier and the time base of the track
          * @param startMicros the start of the file on the demuxer's timeline, in microseconds
+         * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
          */
-        void segmentStarted(int trackId, Track track, long startMicros) throws IOException, InterruptedException;
+        void segmentStarted(int trackId, Track track, long startMicros)
+                throws IOException, MediaException, InterruptedException;
     }
 
     /**

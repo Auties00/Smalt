@@ -245,9 +245,8 @@ public final class OpusDecoder implements AudioDecoder {
         if (track.codec() != Codec.OPUS) {
             throw new IllegalArgumentException(track.codec() + " is not Opus");
         }
-        var parsed = track.codecConfig()
-                .map(config -> OpusHead.parse(config, options.limits()))
-                .orElseGet(() -> fallbackHead(track));
+        var config = track.codecConfig().orElse(null);
+        var parsed = config != null ? OpusHead.parse(config, options.limits()) : fallbackHead(track);
         this(options, nativeRemix(parsed, options), track.timeBase());
     }
 

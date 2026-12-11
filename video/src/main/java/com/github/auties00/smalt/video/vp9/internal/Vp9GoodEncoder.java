@@ -4,12 +4,13 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP9 encoding loop: a lookahead of source pictures, golden frame groups
@@ -338,7 +339,7 @@ public final class Vp9GoodEncoder {
      * pass analyzed
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) {
+                       CheckedConsumer<Packet, MediaException> output) {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -358,7 +359,7 @@ public final class Vp9GoodEncoder {
      * pass analyzed
      */
     public void encode(Yuv16Picture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) {
+                       CheckedConsumer<Packet, MediaException> output) {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -378,7 +379,7 @@ public final class Vp9GoodEncoder {
      * Adds a copied picture to the lookahead.
      */
     private void push(Vp9EncPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                      Consumer<Packet> output) {
+                      CheckedConsumer<Packet, MediaException> output) {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             free.add(picture);
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
@@ -400,7 +401,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    public void finish(Consumer<Packet> output) {
+    public void finish(CheckedConsumer<Packet, MediaException> output) {
         rc.finishStats();
         while (!queue.isEmpty()) {
             codeNext(output);
@@ -412,7 +413,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(Consumer<Packet> output) {
+    private void codeNext(CheckedConsumer<Packet, MediaException> output) {
         if (rc.nextIsArf() && rc.arfSourceOffset() < queue.size()) {
             codeAltRef(rc.arfSourceOffset());
             return;

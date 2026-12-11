@@ -263,7 +263,44 @@ class WavDescriptiveChunksTest {
         }
 
         @Test
-        @DisplayName("rejects a chna line that is not four fields and a smpl loop that is not six numbers")
+        @DisplayName("reads damaged cart timers, acid tempos and chna entries as values the tag editor writes back")
+        void damaged() throws IOException, InterruptedException {
+            var cart = new byte[2048];
+            // AES46-2002: post timers from byte 684, a FourCC and a sample offset each
+            System.arraycopy("SEC ".getBytes(StandardCharsets.ISO_8859_1), 0, cart, 684, 4);
+            System.arraycopy("AUD1".getBytes(StandardCharsets.ISO_8859_1), 0, cart, 692, 4);
+            cart[696] = 7;
+            // a text field that is not UTF-8 and is full in ISO 8859-1
+            for (var index = 4; index < 68; index++) {
+                cart[index] = (byte) 0xE9;
+            }
+            var acid = new byte[24];
+            acid[20] = 0;
+            acid[21] = 0;
+            acid[22] = (byte) 0xC0;
+            acid[23] = 0x7F;
+            var chna = new byte[4 + 2 * 40];
+            chna[0] = 2;
+            chna[2] = 2;
+            chna[4] = 1;
+            System.arraycopy("ATU_00000001".getBytes(StandardCharsets.ISO_8859_1), 0, chna, 6, 12);
+            System.arraycopy("AT_00010001_01".getBytes(StandardCharsets.ISO_8859_1), 0, chna, 18, 14);
+            chna[44] = 2;
+            var file = append(plain(), chunk("cart", cart), chunk("acid", acid), chunk("chna", chna));
+            var read = TagEditor.read(MediaSource.of(file));
+            assertEquals(List.of("AUD1 7"), read.getAll("cart:post_timer"));
+            assertTrue(read.get("acid:tempo").isEmpty(), "a tempo that is not a number is left out");
+            assertEquals("1 ATU_00000001 AT_00010001_01", read.get("chna").orElseThrow());
+            var written = TagEditor.write(file, read.toBuilder().add("title", "edited").build(),
+                    TagWriteOptions.defaults());
+            var again = TagEditor.read(MediaSource.of(written));
+            assertEquals(read.get("cart:title"), again.get("cart:title"));
+            assertEquals(read.getAll("cart:post_timer"), again.getAll("cart:post_timer"));
+            assertEquals(read.get("chna"), again.get("chna"));
+        }
+
+        @Test
+        @DisplayName("rejects a chna line that holds too few fields and a smpl loop that is not six numbers")
         void malformed() throws IOException {
             try (var muxer = new WavMuxer(MediaSink.memory())) {
                 assertThrows(IllegalArgumentException.class, () -> muxer.setTags(MediaTags.builder()

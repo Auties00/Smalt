@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,9 +36,14 @@ public final class CueSegmenter<T> {
          * @param cues the values of the cues shown, in arrival order, empty in a gap; valid only
          * during the call
          * @throws IOException if writing the sink fails
+         * @throws MediaException.Malformed if the data is corrupt
+         * @throws MediaException.Unsupported if the data uses a feature that is not supported
+         * @throws MediaException.CapacityExceeded if the output cannot represent the result
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        void segment(long start, long end, List<T> cues) throws IOException, InterruptedException;
+        void segment(long start, long end, List<T> cues)
+                throws IOException, MediaException.Malformed, MediaException.Unsupported,
+                       MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**
