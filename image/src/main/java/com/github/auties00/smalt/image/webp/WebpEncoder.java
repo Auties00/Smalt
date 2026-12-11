@@ -26,7 +26,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.Callable;
 
 /**
  * Encodes still WebP images.
@@ -213,7 +212,7 @@ public final class WebpEncoder {
                         : prepareLossyRgba(ImageOps.toRgba(eight), options, limits);
             }
         };
-        var first = ParallelBands.<byte[]>invokeAll(List.of(
+        var first = ParallelBands.<byte[], RuntimeException>invokeAll(List.<ParallelBands.Task<byte[], RuntimeException>>of(
                 () -> FrameEncoder.encodeAlpha(yuv, options.alphaQuality(), alphaFilterMode(options.alphaFilter()),
                         options.method()),
                 () -> FrameEncoder.encodeVp8(yuv, vp8Settings(options, options.quality()))));
@@ -234,7 +233,7 @@ public final class WebpEncoder {
             var lows = new float[nodes + 1];
             var highs = new float[nodes + 1];
             var mids = new float[nodes + 1];
-            var tasks = new ArrayList<Callable<byte[]>>(nodes);
+            var tasks = new ArrayList<ParallelBands.Task<byte[], RuntimeException>>(nodes);
             lows[1] = low;
             highs[1] = high;
             for (var node = 1; node <= nodes; node++) {

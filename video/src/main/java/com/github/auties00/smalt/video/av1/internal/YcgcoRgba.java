@@ -19,7 +19,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
  * thread-safe; {@link #convert} splits the rows across {@link ParallelBands} and allocates only when the shape or
  * the quantization changes.
  */
-public final class YcgcoRgba implements ParallelBands.Band {
+public final class YcgcoRgba implements ParallelBands.Band<RuntimeException> {
     /**
      * The approximate number of operations per pixel, weighed against {@link ParallelBands#MIN_PARALLEL_WORK}.
      */

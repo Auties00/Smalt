@@ -368,7 +368,7 @@ final class Vp9FirstPassAnalyzer {
     /**
      * The helper participants of the picture being measured.
      */
-    private ParallelBands.Pending<?>[] helpers = new ParallelBands.Pending<?>[0];
+    private ParallelBands.Pending<Void, RuntimeException>[] helpers = ParallelBands.Pending.array(0);
 
     /**
      * Holds the scratch memory of one participant.
@@ -651,7 +651,7 @@ final class Vp9FirstPassAnalyzer {
             scratch = grown;
         }
         if (helpers.length < count) {
-            helpers = new ParallelBands.Pending<?>[count];
+            helpers = ParallelBands.Pending.array(count);
         }
         progress.reset(mbRows);
         nextRow.set(0);

@@ -505,7 +505,7 @@ public final class Vp9FrameDecoder {
     /**
      * The loop filter workers running on helper threads for the current frame.
      */
-    private final List<ParallelBands.Pending<Void>> filterWorkers = new ArrayList<>();
+    private final List<ParallelBands.Pending<Void, RuntimeException>> filterWorkers = new ArrayList<>();
 
     /**
      * The number of superblock rows each tile column has decoded, one wavefront row per column,
@@ -1638,7 +1638,7 @@ public final class Vp9FrameDecoder {
             front = decodeProgress;
             front.reset(tileCols);
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void>>(workers - 1);
+        var pending = new ArrayList<ParallelBands.Pending<Void, RuntimeException>>(workers - 1);
         var overlap = false;
         Throwable failure = null;
         try {
@@ -1724,7 +1724,7 @@ public final class Vp9FrameDecoder {
             parser.progress = null;
             parser.recon.progress = front;
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void>>(2 * workers - 1);
+        var pending = new ArrayList<ParallelBands.Pending<Void, RuntimeException>>(2 * workers - 1);
         Throwable failure = null;
         try {
             for (var w = 0; w < workers; w++) {

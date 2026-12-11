@@ -1439,7 +1439,7 @@ final class FrameEncoder implements FilterTarget {
         var rows = hdr.tilingRows;
         var bands = Math.min(cols, threads);
         rowParallel = hdr.isInterOrSwitch() && (good || (threads > 1 && f.sbh > 1));
-        ParallelBands.Pending<Void> replay = null;
+        ParallelBands.Pending<Void, RuntimeException> replay = null;
         deblockedInLoop = false;
         deferCdef = good;
         if (good) {
@@ -1544,7 +1544,7 @@ final class FrameEncoder implements FilterTarget {
      * @param data receives the coded bytes of each tile
      * @return the handle of the follower
      */
-    private ParallelBands.Pending<Void> encodeRows(FrameHeader hdr, int threads, int[] sizes, byte[][] data) {
+    private ParallelBands.Pending<Void, RuntimeException> encodeRows(FrameHeader hdr, int threads, int[] sizes, byte[][] data) {
         var cols = hdr.tilingCols;
         var units = 0;
         for (var tileRow = 0; tileRow < hdr.tilingRows; tileRow++) {

@@ -259,7 +259,7 @@ final class FrameScheduler {
         toStart = 0;
         lock.unlock();
         for (var i = 0; i < n; i++) {
-            ParallelBands.start(workLoop);
+            ParallelBands.start(workLoop::run);
         }
     }
 

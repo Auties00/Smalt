@@ -111,7 +111,7 @@ final class RowWavefront {
     /**
      * The started helper participants of the current run.
      */
-    private ParallelBands.Pending<?>[] helpers = new ParallelBands.Pending<?>[0];
+    private ParallelBands.Pending<Void, RuntimeException>[] helpers = ParallelBands.Pending.array(0);
 
     /**
      * Creates the wavefront of a frame.
@@ -170,7 +170,7 @@ final class RowWavefront {
         this.tasks = tasks;
         var count = participants - 1;
         if (helpers.length < count) {
-            helpers = new ParallelBands.Pending<?>[count];
+            helpers = ParallelBands.Pending.array(count);
         }
         Throwable failure = null;
         try {

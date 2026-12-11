@@ -18,7 +18,7 @@ import java.util.Queue;
  * ever waits for jobs of the same engine started before it, and the engine waits for its jobs in
  * start order, so every wait ends: see {@link ParallelBands#submit}.
  */
-final class PictureJob implements Runnable {
+final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
      * The frame the picture is decoded into.
      */
@@ -79,7 +79,7 @@ final class PictureJob implements Runnable {
     /**
      * The handle of the started job, or {@code null} before {@link #start()}.
      */
-    private ParallelBands.Pending<Void> pending;
+    private ParallelBands.Pending<Void, RuntimeException> pending;
 
     /**
      * The first failure of the picture, read after {@link DecoderFrame#awaitDone()}.

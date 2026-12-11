@@ -6,10 +6,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -37,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ParallelTasksTest {
     private static final String WORKER_PREFIX = "smalt-worker-";
 
-    static List<Callable<Integer>> squares(int count) {
-        var tasks = new ArrayList<Callable<Integer>>();
+    static List<ParallelBands.Task<Integer, RuntimeException>> squares(int count) {
+        var tasks = new ArrayList<ParallelBands.Task<Integer, RuntimeException>>();
         for (var i = 0; i < count; i++) {
             var value = i;
             tasks.add(() -> value * value);
@@ -65,7 +65,7 @@ class ParallelTasksTest {
             assertEquals(expected, ParallelBands.invokeAll(squares(100)));
             assertEquals(List.of(), ParallelBands.invokeAll(squares(0)));
             assertEquals(List.of(0), ParallelBands.invokeAll(squares(1)));
-            List<Callable<Object>> nulls = List.of(() -> null, () -> 1, () -> null);
+            List<ParallelBands.Task<Object, RuntimeException>> nulls = List.of(() -> null, () -> 1, () -> null);
             var results = ParallelBands.invokeAll(nulls);
             assertEquals(3, results.size());
             assertEquals(null, results.get(0));
@@ -79,7 +79,7 @@ class ParallelTasksTest {
                 var first = new IllegalArgumentException("first");
                 var second = new IllegalStateException("second");
                 var ran = new AtomicIntegerArray(6);
-                List<Callable<Integer>> tasks = List.of(() -> {
+                List<ParallelBands.Task<Integer, RuntimeException>> tasks = List.of(() -> {
                     ran.incrementAndGet(0);
                     return 1;
                 }, () -> {
@@ -108,26 +108,72 @@ class ParallelTasksTest {
                 }
             }
             var error = new AssertionError("error");
-            List<Callable<Integer>> failing = List.of(() -> 1, () -> {
+            List<ParallelBands.Task<Integer, RuntimeException>> failing = List.of(() -> 1, () -> {
                 throw error;
             });
             assertSame(error, assertThrows(AssertionError.class, () -> ParallelBands.invokeAll(failing)));
         }
 
         @Test
-        @DisplayName("wraps a checked exception, which codec tasks never throw, in an unchecked one")
+        @DisplayName("rethrows a checked exception of a task as itself, typed by the task interface")
         void checked() {
-            List<Callable<Integer>> tasks = List.of(() -> 1, () -> {
-                throw new Exception("checked");
+            var checked = new IOException("checked");
+            List<ParallelBands.Task<Integer, IOException>> tasks = List.of(() -> 1, () -> {
+                throw checked;
             });
-            var thrown = assertThrows(IllegalStateException.class, () -> ParallelBands.invokeAll(tasks));
-            assertEquals("checked", thrown.getCause().getMessage());
+            assertSame(checked, assertThrows(IOException.class, () -> ParallelBands.invokeAll(tasks)));
+        }
+
+        @Test
+        @DisplayName("rethrows the first failure of the bands in index order whatever its type")
+        void bandsInIndexOrder() {
+            for (var round = 0; round < 50; round++) {
+                var checked = new IOException("checked");
+                var unchecked = new IllegalStateException("unchecked");
+                var thrown = assertThrows(IOException.class, () -> ParallelBands.<IOException>run(6, band -> {
+                    if (band == 2) {
+                        throw checked;
+                    }
+                    if (band == 4) {
+                        throw unchecked;
+                    }
+                }));
+                assertSame(checked, thrown);
+                assertEquals(1, thrown.getSuppressed().length);
+                assertSame(unchecked, thrown.getSuppressed()[0]);
+                var first = assertThrows(IllegalStateException.class, () -> ParallelBands.<IOException>run(6, band -> {
+                    if (band == 1) {
+                        throw unchecked;
+                    }
+                    if (band == 3) {
+                        throw checked;
+                    }
+                }));
+                assertSame(unchecked, first);
+            }
+        }
+
+        @Test
+        @DisplayName("rethrows the failures of bands that read a source as themselves")
+        void ioBands() {
+            var interrupted = new InterruptedException("interrupted");
+            var thrown = assertThrows(InterruptedException.class, () -> ParallelBands.<RuntimeException>runIo(4,
+                    band -> {
+                        if (band == 1) {
+                            throw interrupted;
+                        }
+                        if (band == 2) {
+                            throw new IOException("later");
+                        }
+                    }));
+            assertSame(interrupted, thrown);
+            assertEquals(1, thrown.getSuppressed().length);
         }
 
         @Test
         @DisplayName("runs nested batches inside tasks without deadlocking")
         void nested() {
-            var tasks = new ArrayList<Callable<Integer>>();
+            var tasks = new ArrayList<ParallelBands.Task<Integer, RuntimeException>>();
             for (var i = 0; i < 4 * ParallelBands.THREADS; i++) {
                 var outer = i;
                 tasks.add(() -> {
@@ -229,7 +275,7 @@ class ParallelTasksTest {
         @DisplayName("runs every submitted task once and hands back its result or failure on each join")
         void results() {
             var started = new AtomicInteger();
-            var pending = new ArrayList<ParallelBands.Pending<Integer>>();
+            var pending = new ArrayList<ParallelBands.Pending<Integer, RuntimeException>>();
             for (var i = 0; i < 64; i++) {
                 var value = i;
                 pending.add(ParallelBands.submit(() -> {
@@ -243,15 +289,16 @@ class ParallelTasksTest {
             }
             assertEquals(64, started.get());
             var failure = new IllegalStateException("failed");
-            var failed = ParallelBands.<Integer>submit(() -> {
+            var failed = ParallelBands.<Integer, RuntimeException>submit(() -> {
                 throw failure;
             });
             assertSame(failure, assertThrows(IllegalStateException.class, failed::join));
             assertSame(failure, assertThrows(IllegalStateException.class, failed::join));
-            var checked = ParallelBands.<Integer>submit(() -> {
-                throw new Exception("checked");
+            var exception = new IOException("checked");
+            var checked = ParallelBands.<Integer, IOException>submit(() -> {
+                throw exception;
             });
-            assertEquals("checked", assertThrows(IllegalStateException.class, checked::join).getCause().getMessage());
+            assertSame(exception, assertThrows(IOException.class, checked::join));
         }
 
         @Test
@@ -472,8 +519,8 @@ class ParallelTasksTest {
             }
         }
 
-        private static List<Callable<Integer>> nestedWork(Set<Thread> executing) {
-            var tasks = new ArrayList<Callable<Integer>>();
+        private static List<ParallelBands.Task<Integer, RuntimeException>> nestedWork(Set<Thread> executing) {
+            var tasks = new ArrayList<ParallelBands.Task<Integer, RuntimeException>>();
             for (var i = 0; i < 8; i++) {
                 var value = i;
                 tasks.add(() -> {

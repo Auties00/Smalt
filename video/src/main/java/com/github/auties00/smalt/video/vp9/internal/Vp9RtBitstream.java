@@ -120,13 +120,13 @@ final class Vp9RtBitstream {
      * Codes one tile column with its worker writer: the band of {@link #writeTilesInParallel},
      * created once so that coding a frame allocates no band.
      */
-    private final ParallelBands.Band tileBand = this::writeWorkerTile;
+    private final ParallelBands.Band<RuntimeException> tileBand = this::writeWorkerTile;
 
     /**
      * Runs one stage of {@link #writeTilePipelined}, created once so that coding a frame
      * allocates no band.
      */
-    private final ParallelBands.Band pipelineStage = this::runPipelineStage;
+    private final ParallelBands.Band<RuntimeException> pipelineStage = this::runPipelineStage;
 
     /**
      * The boolean encoder of the tile {@link #writeTilePipelined} codes.

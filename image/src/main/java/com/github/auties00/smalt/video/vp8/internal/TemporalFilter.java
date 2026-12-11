@@ -136,7 +136,7 @@ final class TemporalFilter {
     /**
      * The filtering of one band of rows.
      */
-    private final ParallelBands.Band body = this::band;
+    private final ParallelBands.Band<RuntimeException> body = this::band;
 
     /**
      * The pictures of the filtering in progress, in display order.

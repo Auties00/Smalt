@@ -90,7 +90,7 @@ final class SbRowWavefront {
     /**
      * The started helper participants of the current frame.
      */
-    private ParallelBands.Pending<?>[] participants = new ParallelBands.Pending<?>[0];
+    private ParallelBands.Pending<Void, RuntimeException>[] participants = ParallelBands.Pending.array(0);
 
     /**
      * Creates a wavefront.
@@ -128,7 +128,7 @@ final class SbRowWavefront {
      * @return the follower's handle
      * @throws CancellationException if a participant failed and the failure was a cancellation
      */
-    ParallelBands.Pending<Void> run(int units, int extra, int participants, UnitCoder coder, Runnable follower) {
+    ParallelBands.Pending<Void, RuntimeException> run(int units, int extra, int participants, UnitCoder coder, Runnable follower) {
         ensure(units + extra);
         for (var unit = 0; unit < units + extra; unit++) {
             progress.set(unit * STRIDE, 0);
@@ -146,19 +146,19 @@ final class SbRowWavefront {
                 coder.code(0, unit);
                 ParallelBands.checkpoint();
             }
-            return ParallelBands.start(follower);
+            return ParallelBands.start(follower::run);
         }
         if (this.participants.length < helpers) {
-            this.participants = new ParallelBands.Pending<?>[helpers];
+            this.participants = ParallelBands.Pending.array(helpers);
         }
         Throwable failure = null;
-        ParallelBands.Pending<Void> following = null;
+        ParallelBands.Pending<Void, RuntimeException> following = null;
         try {
             for (var i = 0; i < helpers; i++) {
                 var index = i + 1;
                 this.participants[i] = ParallelBands.start(() -> participate(index, coder));
             }
-            following = ParallelBands.start(follower);
+            following = ParallelBands.start(follower::run);
             participate(0, coder);
         } catch (RuntimeException | Error exception) {
             abort();

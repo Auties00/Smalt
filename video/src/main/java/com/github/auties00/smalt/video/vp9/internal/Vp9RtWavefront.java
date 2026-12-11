@@ -51,7 +51,7 @@ final class Vp9RtWavefront {
     /**
      * The helper participants of the current frame.
      */
-    private ParallelBands.Pending<?>[] participants = new ParallelBands.Pending<?>[0];
+    private ParallelBands.Pending<Void, RuntimeException>[] participants = ParallelBands.Pending.array(0);
 
     /**
      * The number of tiles of the current frame.
@@ -123,7 +123,7 @@ final class Vp9RtWavefront {
         }
         nextJob.set(0);
         if (participants.length < helpers) {
-            participants = new ParallelBands.Pending<?>[helpers];
+            participants = ParallelBands.Pending.array(helpers);
         }
         Throwable failure = null;
         try {

@@ -151,7 +151,7 @@ public final class EncoderEngine {
     /**
      * The helper participants of the running wavefront.
      */
-    private final ParallelBands.Pending<?>[] participants;
+    private final ParallelBands.Pending<Void, RuntimeException>[] participants;
 
     /**
      * The operation the calls of this engine form on the module's shared pool.
@@ -499,7 +499,7 @@ public final class EncoderEngine {
         this.fields = s.interlaced ? new FieldSplitter() : null;
         this.rate = new RateController(s);
         this.hrd = s.hrd ? new HrdModel(s) : null;
-        this.participants = new ParallelBands.Pending<?>[Math.max(0, s.options.threads() - 1)];
+        this.participants = ParallelBands.Pending.array(Math.max(0, s.options.threads() - 1));
         var count = s.substreams.length;
         this.wppStates = new byte[count * CabacTables.COUNT];
         this.writtenSizes = new int[count];

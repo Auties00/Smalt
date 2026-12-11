@@ -279,13 +279,12 @@ final class PngPixelDecoder implements AutoCloseable {
         for (var y = 0; y < height; ) {
             var batch = Math.min(batchRows, height - y);
             var following = Math.min(batchRows, height - y - batch);
-            ParallelBands.Pending<Void> pending = null;
+            ParallelBands.IoPending<RuntimeException> pending = null;
             if (following > 0 && spareBuffer != null) {
                 var nextBuffer = spareBuffer;
                 var nextLength = following * lineBytes;
                 pending = ParallelBands.startIo(() -> {
                     inflateFully(reader, nextBuffer, 0, nextLength);
-                    return null;
                 });
             }
             try {
@@ -333,7 +332,7 @@ final class PngPixelDecoder implements AutoCloseable {
                 throw failure;
             }
             if (pending != null) {
-                pending.joinIo();
+                pending.join();
                 var swap = buffer;
                 buffer = spareBuffer;
                 spareBuffer = swap;

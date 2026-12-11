@@ -20,7 +20,7 @@ import java.util.Queue;
  * the same engine started before it, and the engine waits for its jobs in start order, so every
  * wait ends: see {@link ParallelBands#submit}.
  */
-final class PictureJob implements Runnable {
+final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
      * One slice segment of the picture, owning a copy of its payload.
      *
@@ -109,7 +109,7 @@ final class PictureJob implements Runnable {
     /**
      * The handle of the started job, or {@code null} when it was not started on the pool.
      */
-    private ParallelBands.Pending<Void> pending;
+    private ParallelBands.Pending<Void, RuntimeException> pending;
 
     /**
      * The first failure of the picture, read after {@link HevcFrame#awaitDone()}.

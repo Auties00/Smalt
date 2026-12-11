@@ -163,7 +163,7 @@ public final class FrameDecoder {
      * @param count the number of indices
      * @param task the work for one index
      */
-    private static void run(boolean single, int count, ParallelBands.Band task) {
+    private static void run(boolean single, int count, ParallelBands.Band<RuntimeException> task) {
         if (single || count <= 1) {
             for (var i = 0; i < count; i++) {
                 task.run(i);

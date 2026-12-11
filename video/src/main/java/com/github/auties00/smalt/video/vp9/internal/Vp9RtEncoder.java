@@ -561,7 +561,7 @@ public final class Vp9RtEncoder {
     /**
      * Runs one band of {@link #sceneDetection()}, created once so that a frame allocates no band.
      */
-    private final ParallelBands.Band sceneBand = this::sceneBandRows;
+    private final ParallelBands.Band<RuntimeException> sceneBand = this::sceneBandRows;
 
     /**
      * The picture {@link #copyReference} copies the reconstruction into.
@@ -2144,7 +2144,7 @@ public final class Vp9RtEncoder {
                 | (refreshAlt ? 1 << refSlot[2] : 0);
         var reference = refreshMask == 0 ? null : freePicture();
         copyTarget = reference;
-        var copy = reference != null && coders.length > 1 ? ParallelBands.start(copyReference) : null;
+        var copy = reference != null && coders.length > 1 ? ParallelBands.start(copyReference::run) : null;
         int size;
         try {
             size = bitstream.pack();
