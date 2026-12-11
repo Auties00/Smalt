@@ -2273,9 +2273,14 @@ public final class RtEncoder {
         }
         var helpers = helpers();
         if (helpers == 0) {
-            for (var row = 0; row < mbRows; row++) {
-                codeRow(coders[0], threadStats[0], row, null);
-                ParallelBands.checkpoint();
+            try {
+                for (var row = 0; row < mbRows; row++) {
+                    codeRow(coders[0], threadStats[0], row, null);
+                    ParallelBands.checkpoint();
+                }
+            } catch (RowWavefront.Aborted impossible) {
+                // a row coded without a wavefront never waits, so nothing aborts it
+                throw new AssertionError(impossible);
             }
         } else {
             resetWavefront();
@@ -2338,7 +2343,7 @@ public final class RtEncoder {
      * @param row the macroblock row
      * @param wait how to wait for the row above, or {@code null} on a single thread
      */
-    private void codeRow(RtMbCoder coder, RtStats stats, int row, RowWavefront wait) {
+    private void codeRow(RtMbCoder coder, RtStats stats, int row, RowWavefront wait) throws RowWavefront.Aborted {
         var state = rows[row];
         var above = 0;
         for (var col = 0; col < mbCols; col++) {
@@ -2511,8 +2516,13 @@ public final class RtEncoder {
     private void filterWhilePacking() {
         var helpers = helpers();
         if (helpers == 0) {
-            for (var row = 0; row < mbRows; row++) {
-                filterRow(coders[0].filterScratch, row, null);
+            try {
+                for (var row = 0; row < mbRows; row++) {
+                    filterRow(coders[0].filterScratch, row, null);
+                }
+            } catch (RowWavefront.Aborted impossible) {
+                // a row filtered without a wavefront never waits, so nothing aborts it
+                throw new AssertionError(impossible);
             }
             for (var task : packTasks) {
                 task.run();
@@ -3067,7 +3077,7 @@ public final class RtEncoder {
      * @param row     the macroblock row
      * @param wait    the wavefront, or {@code null} on a single thread
      */
-    private void filterRow(byte[] scratch, int row, RowWavefront wait) {
+    private void filterRow(byte[] scratch, int row, RowWavefront wait) throws RowWavefront.Aborted {
         if (wait == null) {
             filterRow(cur, row, false, scratch);
             return;

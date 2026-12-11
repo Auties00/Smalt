@@ -70,9 +70,9 @@ final class Deblocker {
      * @param mbY the macroblock row
      * @param progress the wavefront holding the number of filtered macroblocks of every row
      * @param base the index of row {@code 0}'s progress in {@code progress}
-     * @throws java.util.concurrent.CancellationException if the wavefront was aborted
+     * @throws Wavefront.Aborted if the wavefront was aborted
      */
-    void filterRow(Frame frame, PictureInfo pi, int mbY, Wavefront progress, int base) {
+    void filterRow(Frame frame, PictureInfo pi, int mbY, Wavefront progress, int base) throws Wavefront.Aborted {
         var mbWidth = pi.mbWidth;
         var above = 0;
         for (var mbX = 0; mbX < mbWidth; mbX++) {

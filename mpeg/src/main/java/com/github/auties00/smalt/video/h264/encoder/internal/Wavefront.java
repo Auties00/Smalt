@@ -2,7 +2,6 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.locks.Condition;
@@ -32,6 +31,24 @@ import java.util.concurrent.locks.ReentrantLock;
  * the row advanced.
  */
 final class Wavefront {
+    /**
+     * Signals to a waiting worker that another worker of the wavefront failed; one preallocated instance,
+     * without a stack trace, caught where the workers are joined.
+     */
+    static final class Aborted extends Exception {
+        /**
+         * The only instance.
+         */
+        static final Aborted INSTANCE = new Aborted();
+
+        /**
+         * Constructs the instance.
+         */
+        private Aborted() {
+            super("another encoder thread failed", null, false, false);
+        }
+    }
+
     /**
      * The number of busy-wait iterations before a waiting worker blocks.
      */
@@ -145,9 +162,9 @@ final class Wavefront {
      * @param row the macroblock row, from 0
      * @param needed the progress to wait for
      * @return the row's progress, at least {@code needed}
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    int awaitProgress(int row, int needed) {
+    int awaitProgress(int row, int needed) throws Aborted {
         await(row, needed);
         return progress.get(row * STRIDE);
     }
@@ -157,14 +174,14 @@ final class Wavefront {
      *
      * @param row the macroblock row, from 0
      * @param needed the progress to wait for
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    void await(int row, int needed) {
+    void await(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         var spins = 0;
         while (progress.get(index) < needed) {
             if (aborted.get()) {
-                throw new CancellationException("another encoder thread failed");
+                throw Aborted.INSTANCE;
             }
             if (spins >= SPINS) {
                 block(row, needed);
@@ -180,9 +197,9 @@ final class Wavefront {
      *
      * @param row the macroblock row, from 0
      * @param needed the progress to wait for
-     * @throws CancellationException if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted
      */
-    private void block(int row, int needed) {
+    private void block(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         ParallelBands.beginBlocking();
         progress.incrementAndGet(index + 1);
@@ -190,7 +207,7 @@ final class Wavefront {
         try {
             while (progress.get(index) < needed) {
                 if (aborted.get()) {
-                    throw new CancellationException("another encoder thread failed");
+                    throw Aborted.INSTANCE;
                 }
                 published[row].awaitUninterruptibly();
             }

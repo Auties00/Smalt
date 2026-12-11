@@ -203,9 +203,9 @@ final class FrameAnalyzer {
      * @param mbY the macroblock row
      * @param progress the wavefront holding the progress of every row
      * @param base the index of row {@code 0}'s progress in {@code progress}
-     * @throws java.util.concurrent.CancellationException if the wavefront was aborted
+     * @throws Wavefront.Aborted if the wavefront was aborted
      */
-    void analyzeRow(Frame source, int mbY, Wavefront progress, int base) {
+    void analyzeRow(Frame source, int mbY, Wavefront progress, int base) throws Wavefront.Aborted {
         downscaleRows(source, mbY * 8, mbY * 8 + 8);
         if (mbY == 0) {
             padTop();

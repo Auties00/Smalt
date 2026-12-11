@@ -2585,7 +2585,7 @@ public final class Vp9RtEncoder {
      * @param sbRow the superblock row
      * @param wait the scheduler, which orders the row after the one above
      */
-    void codeRow(Vp9RtCoder coder, int tile, int sbRow, Vp9RtWavefront wait) {
+    void codeRow(Vp9RtCoder coder, int tile, int sbRow, Vp9RtWavefront wait) throws Vp9Wavefront.Aborted {
         coder.codeRow(tile, sbRow, rowTokens(tile, sbRow), wait);
     }
 
@@ -2646,9 +2646,9 @@ public final class Vp9RtEncoder {
      *
      * @param participant the index of the calling thread's coder
      * @param sbRow the superblock row
-     * @throws java.util.concurrent.CancellationException if another thread failed
+     * @throws Vp9Wavefront.Aborted if another thread failed
      */
-    void filterRow(int participant, int sbRow) {
+    void filterRow(int participant, int sbRow) throws Vp9Wavefront.Aborted {
         loopFilters[participant].filterRow(recon, sbRow << 3, filterFront);
     }
 
@@ -2668,7 +2668,7 @@ public final class Vp9RtEncoder {
         }
         setFilterLevels();
         for (var sbRow = 0; sbRow < sbRows; sbRow++) {
-            loopFilters[0].filterRow(recon, sbRow << 3, null);
+            loopFilters[0].filterRow(recon, sbRow << 3);
         }
     }
 
@@ -3294,7 +3294,7 @@ public final class Vp9RtEncoder {
             filter.lumaOnly = true;
             try {
                 for (var sbRow = 0; sbRow < sbRows; sbRow++) {
-                    filter.filterRow(recon, sbRow << 3, null);
+                    filter.filterRow(recon, sbRow << 3);
                 }
             } finally {
                 filter.lumaOnly = false;

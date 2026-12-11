@@ -1738,9 +1738,9 @@ final class FrameEncoder implements FilterTarget {
      * @param sby the superblock row, or -1 for none
      * @param units the number of coding units of the wavefront, the index of the progress slot of
      * the first row's deblocking
-     * @throws java.util.concurrent.CancellationException if another participant failed
+     * @throws SbRowWavefront.Aborted if another participant failed
      */
-    private void deblockReady(int sby, int units) {
+    private void deblockReady(int sby, int units) throws SbRowWavefront.Aborted {
         var cols = f.frameHdr.tilingCols;
         if (sby < 0 || rowTilesDone.get(sby) != cols) {
             return;
@@ -1767,7 +1767,7 @@ final class FrameEncoder implements FilterTarget {
      * @param sizes receives the coded size of each tile
      * @param data receives the coded bytes of each tile
      */
-    private void replayRows(int cols, int units, int[] sizes, byte[][] data) {
+    private void replayRows(int cols, int units, int[] sizes, byte[][] data) throws SbRowWavefront.Aborted {
         for (var i = 0; i < sizes.length; i++) {
             var tile = tiles[i];
             tile.bind(i / cols, i % cols, true);

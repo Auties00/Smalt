@@ -93,17 +93,19 @@ public final class RowProgress {
         }
         ParallelBands.beginBlocking();
         waiters.set(row, Thread.currentThread());
+        var interrupted = false;
         try {
             while (progress.get(row) < needed) {
                 if (failed) {
                     return false;
                 }
-                LockSupport.parkNanos(this, PARK_NANOS);
+                interrupted |= Uninterruptible.parkNanos(this, PARK_NANOS);
             }
             return true;
         } finally {
             waiters.set(row, null);
             ParallelBands.endBlocking();
+            Uninterruptible.restore(interrupted);
         }
     }
 

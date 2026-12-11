@@ -4,7 +4,6 @@ package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 
@@ -51,7 +50,7 @@ final class Vp9RtWavefront {
     /**
      * The helper participants of the current frame.
      */
-    private ParallelBands.Pending<Void, RuntimeException>[] participants = ParallelBands.Pending.array(0);
+    private ParallelBands.Pending<Void, Vp9Wavefront.Aborted>[] participants = ParallelBands.Pending.array(0);
 
     /**
      * The number of tiles of the current frame.
@@ -108,9 +107,14 @@ final class Vp9RtWavefront {
             helpers = Math.min(coders.length - 1, ParallelBands.available());
         }
         if (helpers == 0) {
-            for (var job = 0; job < rows; job++) {
-                enc.codeRow(coders[0], job % tiles, job / tiles, null);
-                ParallelBands.checkpoint();
+            try {
+                for (var job = 0; job < rows; job++) {
+                    enc.codeRow(coders[0], job % tiles, job / tiles, null);
+                    ParallelBands.checkpoint();
+                }
+            } catch (Vp9Wavefront.Aborted impossible) {
+                // rows coded outside the wavefront never wait, so nothing aborts them
+                throw new AssertionError(impossible);
             }
             return false;
         }
@@ -133,16 +137,18 @@ final class Vp9RtWavefront {
                 participants[i] = ParallelBands.start(() -> participate(coder, participant, jobs));
             }
             participate(coders[0], 0, jobs);
-        } catch (RuntimeException | Error exception) {
+        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
             abort();
             failure = exception;
         }
         failure = finish(helpers, failure);
-        if (failure instanceof RuntimeException runtime) {
-            throw runtime;
-        }
-        if (failure instanceof Error error) {
-            throw error;
+        switch (failure) {
+            case null -> {
+            }
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            // only a participant's own failure aborts a frame, and it is reported in preference to the aborts
+            default -> throw new AssertionError("a vp9 wavefront aborted without a failure", failure);
         }
         return filter;
     }
@@ -166,7 +172,7 @@ final class Vp9RtWavefront {
      * @param participant the index of the participant's coder
      * @param jobs the number of rows
      */
-    private void participate(Vp9RtCoder coder, int participant, int jobs) {
+    private void participate(Vp9RtCoder coder, int participant, int jobs) throws Vp9Wavefront.Aborted {
         try {
             for (var job = nextJob.getAndIncrement(); job < jobs; job = nextJob.getAndIncrement()) {
                 var row = job / tiles;
@@ -188,9 +194,9 @@ final class Vp9RtWavefront {
      *
      * @param participant the index of the calling thread's coder
      * @param sbRow the superblock row, or -1 for none
-     * @throws CancellationException if another participant failed
+     * @throws Vp9Wavefront.Aborted if another participant failed
      */
-    private void filterReady(int participant, int sbRow) {
+    private void filterReady(int participant, int sbRow) throws Vp9Wavefront.Aborted {
         if (sbRow < 0 || tilesDone.get(sbRow) != tiles) {
             return;
         }
@@ -223,9 +229,12 @@ final class Vp9RtWavefront {
             participants[i] = null;
             try {
                 participant.join();
+            } catch (Vp9Wavefront.Aborted aborted) {
+                if (failure == null) {
+                    failure = aborted;
+                }
             } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof CancellationException
-                        && !(exception instanceof CancellationException)) {
+                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
                     failure = exception;
                 }
             }
@@ -249,10 +258,9 @@ final class Vp9RtWavefront {
      * @param tile the row's tile
      * @param sbRow the row
      * @param needed the number of superblocks
-     * @throws IllegalStateException if the thread is interrupted while blocked
-     * @throws CancellationException if another participant failed
+     * @throws Vp9Wavefront.Aborted if another participant failed
      */
-    void await(int tile, int sbRow, int needed) {
+    void await(int tile, int sbRow, int needed) throws Vp9Wavefront.Aborted {
         progress.awaitProgress(index(tile, sbRow), needed);
     }
 

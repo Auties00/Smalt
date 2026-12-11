@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.internal.task.RowProgress;
 
 import java.util.concurrent.atomic.AtomicIntegerArray;
@@ -169,17 +170,19 @@ final class ReconWavefront {
         }
         ParallelBands.beginBlocking();
         waiters.set(row, Thread.currentThread());
+        var interrupted = false;
         try {
             while (parsed.get(idx) < needed) {
                 if (parseAborted) {
                     return false;
                 }
-                LockSupport.parkNanos(this, PARK_NANOS);
+                interrupted |= Uninterruptible.parkNanos(this, PARK_NANOS);
             }
             return true;
         } finally {
             waiters.set(row, null);
             ParallelBands.endBlocking();
+            Uninterruptible.restore(interrupted);
         }
     }
 
