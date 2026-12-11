@@ -869,12 +869,12 @@ public final class AnimationEncoderCore {
          * The encode producing the bitstream ({@code byte[]} for lossy, the encoded image for
          * lossless), or {@code null} when reused from {@link #same}.
          */
-        ParallelBands.Pending<Object> bitstream;
+        ParallelBands.Pending<Object, RuntimeException> bitstream;
 
         /**
          * The encode producing the alpha payload, or {@code null} without transparency.
          */
-        ParallelBands.Pending<byte[]> alpha;
+        ParallelBands.Pending<byte[], RuntimeException> alpha;
 
         /**
          * Whether {@link #info} holds the encoded image.
@@ -919,7 +919,7 @@ public final class AnimationEncoderCore {
      * @param plane the alpha samples, row by row
      * @param payload the encode of the payload, possibly still running
      */
-    private record AlphaEntry(int width, int height, byte[] plane, ParallelBands.Pending<byte[]> payload) {
+    private record AlphaEntry(int width, int height, byte[] plane, ParallelBands.Pending<byte[], RuntimeException> payload) {
     }
 
     /**
@@ -1061,7 +1061,7 @@ public final class AnimationEncoderCore {
      * @param plane the alpha samples, row by row
      * @return the encode of the payload, or {@code null} when the plane was not coded recently
      */
-    private ParallelBands.Pending<byte[]> rememberedAlpha(int width, int height, byte[] plane) {
+    private ParallelBands.Pending<byte[], RuntimeException> rememberedAlpha(int width, int height, byte[] plane) {
         for (var entry : alphaMemo) {
             if (entry.width() == width && entry.height() == height && Arrays.equals(entry.plane(), plane)) {
                 return entry.payload();
@@ -1079,7 +1079,7 @@ public final class AnimationEncoderCore {
      * @param plane the alpha samples, row by row
      * @param payload the encode of the payload
      */
-    private void rememberAlpha(int width, int height, byte[] plane, ParallelBands.Pending<byte[]> payload) {
+    private void rememberAlpha(int width, int height, byte[] plane, ParallelBands.Pending<byte[], RuntimeException> payload) {
         if (rememberedAlpha(width, height, plane) != null) {
             return;
         }

@@ -270,7 +270,7 @@ public final class OpusMultistreamEncoder {
     /**
      * The band of {@link ParallelBands#run} that runs {@link #encodeParallelStream(int)}.
      */
-    private final ParallelBands.Band parallelStream;
+    private final ParallelBands.Band<RuntimeException> parallelStream;
 
     /**
      * Creates an encoder for a channel mapping family ({@code opus_multistream_surround_encoder_init}).

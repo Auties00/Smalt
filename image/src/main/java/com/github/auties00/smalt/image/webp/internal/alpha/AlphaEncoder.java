@@ -4,7 +4,6 @@ import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lEncoder;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.ArrayList;
-import java.util.concurrent.Callable;
 
 /**
  * Encodes an alpha plane as the payload of a WebP {@code ALPH} chunk.
@@ -66,7 +65,7 @@ public final class AlphaEncoder {
             quantizeLevels(data, width, height, levels);
         }
         var tryMap = filterMap(data, width, height, filterMode, effortLevel);
-        var trials = new ArrayList<Callable<byte[]>>(4);
+        var trials = new ArrayList<ParallelBands.Task<byte[], RuntimeException>>(4);
         for (var filter = AlphaFilters.NONE; tryMap != 0; filter++, tryMap >>= 1) {
             if ((tryMap & 1) != 0) {
                 var trialFilter = filter;

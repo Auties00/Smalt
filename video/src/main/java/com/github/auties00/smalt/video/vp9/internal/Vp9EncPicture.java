@@ -141,7 +141,7 @@ final class Vp9EncPicture {
     /**
      * Copies one band of the copy in progress, created once so that a copy allocates no band.
      */
-    private final ParallelBands.Band copyBand = this::copyBand;
+    private final ParallelBands.Band<RuntimeException> copyBand = this::copyBand;
 
     /**
      * Creates an 8-bit 4:2:0 picture.

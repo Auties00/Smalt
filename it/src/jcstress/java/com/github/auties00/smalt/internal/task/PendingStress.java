@@ -27,7 +27,7 @@ public final class PendingStress {
     @State
     public static class RunOrCancel {
         private final AtomicInteger runs = new AtomicInteger();
-        private final ParallelBands.Pending<Integer> pending = ParallelBands.submit(runs::incrementAndGet);
+        private final ParallelBands.Pending<Integer, RuntimeException> pending = ParallelBands.submit(runs::incrementAndGet);
 
         @Actor
         public void run(II_Result result) {
@@ -46,7 +46,7 @@ public final class PendingStress {
     @State
     public static class RunAndJoin {
         private final AtomicInteger runs = new AtomicInteger();
-        private final ParallelBands.Pending<Integer> pending = ParallelBands.submit(() -> {
+        private final ParallelBands.Pending<Integer, RuntimeException> pending = ParallelBands.submit(() -> {
             runs.incrementAndGet();
             return 42;
         });
@@ -75,7 +75,7 @@ public final class PendingStress {
     @State
     public static class CancelWaits {
         private int written;
-        private final ParallelBands.Pending<Void> pending = ParallelBands.start(() -> written = 1);
+        private final ParallelBands.Pending<Void, RuntimeException> pending = ParallelBands.start(() -> written = 1);
 
         @Actor
         public void run(II_Result result) {

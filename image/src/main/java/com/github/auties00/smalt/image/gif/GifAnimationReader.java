@@ -66,7 +66,7 @@ final class GifAnimationReader implements AnimationReader {
     /**
      * The decompression of the next group, or {@code null} when no group is pending.
      */
-    private ParallelBands.Pending<Void> pending;
+    private ParallelBands.Pending<Void, RuntimeException> pending;
 
     /**
      * The compositing canvas.

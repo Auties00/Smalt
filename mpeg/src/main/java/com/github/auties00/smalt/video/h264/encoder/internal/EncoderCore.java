@@ -346,7 +346,7 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * The started participants of the running wavefront, in start order.
      */
-    private final ParallelBands.Pending<?>[] participants;
+    private final ParallelBands.Pending<Void, RuntimeException>[] participants;
 
     /**
      * The number of helper participants to start per wavefront, or {@code -1} to ask the pool.
@@ -680,7 +680,7 @@ public final class EncoderCore implements EncoderEngine {
             analyzers[i] = new MacroblockAnalyzer(settings, pixels, transform, interpolation);
         }
         this.writer = new SliceWriter(settings, pixels);
-        this.participants = new ParallelBands.Pending<?>[threads];
+        this.participants = ParallelBands.Pending.array(threads);
         if (parallel) {
             this.ring = new Macroblock[2 * workers + 2][settings.mbWidth()];
             for (var row : ring) {
