@@ -413,7 +413,7 @@ public final class RiffMetadataChunks {
     /**
      * {@return whether a field is one word: not empty and without blanks or control characters}
      *
-     * @param field the field
+     * @param field the text of one reference
      */
     private static boolean isToken(String field) {
         return !field.isEmpty() && field.chars().allMatch(c -> c > 0x20 && c != 0x7F && !Character.isWhitespace(c)

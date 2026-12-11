@@ -84,7 +84,7 @@ public final class AppleGainMaps {
         if (headroom.isEmpty() && exif != null) {
             headroom = makerHeadroom(exif);
         }
-        if (headroom.isEmpty()) {
+        if (headroom.isEmpty() || !Double.isFinite(headroom.getAsDouble())) {
             return Optional.empty();
         }
         return Optional.of(convert(image, headroom.getAsDouble()));

@@ -226,7 +226,7 @@ final class SbRowWavefront {
      * reports that failure and never returns the follower's handle, so a follower that stops on an abort ends
      * normally.
      *
-     * @param follower the follower
+     * @param follower the follower that filters behind the participants
      * @return the follower's handle
      */
     private static ParallelBands.Pending<Void, RuntimeException> follow(Follower follower) {

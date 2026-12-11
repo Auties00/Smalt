@@ -75,7 +75,7 @@ class BitStreamTest {
         }
 
         @ParameterizedTest(name = "value {0}")
-        @ValueSource(longs = {0, 1, 2, 3, 7, 254, 255, 65534, 1_000_000, Integer.MAX_VALUE - 1, Integer.MAX_VALUE})
+        @ValueSource(longs = {0, 1, 2, 3, 7, 254, 255, 65534, 1_000_000, MsbBitReader.MAX_UE - 1, MsbBitReader.MAX_UE})
         @DisplayName("round-trips unsigned Exp-Golomb codes including the longest in range")
         void unsignedExpGolomb(long value) {
             var writer = new MsbBitWriter();

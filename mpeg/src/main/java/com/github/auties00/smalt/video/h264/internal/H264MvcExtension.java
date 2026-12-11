@@ -184,7 +184,7 @@ public final class H264MvcExtension {
      * its depth views (see {@link #depth}); the operation points that follow are skipped.
      *
      * @param reader the reader positioned at the extension
-     * @return the extension
+     * @return the extension, or {@code null} when it declares no view with depth
      * @throws MediaException.Malformed if a field is out of range or the extension is truncated
      */
     static H264MvcExtension parseMvcd(H264BitReader reader) {
@@ -228,6 +228,9 @@ public final class H264MvcExtension {
         var depthViews = 0;
         for (var present : depthPresent) {
             depthViews += present ? 1 : 0;
+        }
+        if (depthViews == 0) {
+            return null;
         }
         var depthIds = new int[depthViews];
         var depthAnchorRefs = new int[depthViews][][];

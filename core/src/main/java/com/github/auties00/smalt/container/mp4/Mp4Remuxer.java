@@ -743,7 +743,7 @@ public final class Mp4Remuxer {
      * Checks that a muxer takes a packet of the input, whose timestamps, size and new descriptions the input
      * declares.
      *
-     * @param muxer the muxer
+     * @param muxer the muxer the packet goes to
      * @param packet the packet, with its output track identifier
      * @throws MediaException.Malformed if it does not
      */
