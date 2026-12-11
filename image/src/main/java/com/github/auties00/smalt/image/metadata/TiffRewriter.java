@@ -229,7 +229,8 @@ final class TiffRewriter {
      * @return the plan of the whole output
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
-     * @throws MediaException.Malformed if IFD0 is truncated
+     * @throws MediaException.Malformed if IFD0 is truncated, or the edit changes the C2PA manifest store and the last
+     * directory is
      * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
      * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
      * TIFF offsets address
@@ -238,6 +239,9 @@ final class TiffRewriter {
     EditPlan plan() throws IOException, InterruptedException {
         if (!file.ifd0Complete) {
             throw new MediaException.Malformed("IFD0 is truncated");
+        }
+        if (target.changesC2pa() && !file.lastIfdComplete) {
+            throw new MediaException.Malformed("the last directory is truncated, so a C2PA directory cannot follow it");
         }
         ExifData exif = null;
         if (target.exif() instanceof Change.Replace) {
