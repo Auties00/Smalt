@@ -69,6 +69,7 @@ try (var input = MediaSource.of(Path.of("clip.mkv"));
     var options = RemuxOptions.builder().allAudioTracks().allSubtitleTracks().build();
     var result = Mp4Remuxer.remux(input, output, options);
     System.out.println(result.inputFormat() + ": " + result.tracks().size() + " tracks");
+    output.finish();
 }
 ```
 
@@ -112,6 +113,7 @@ try (var source = MediaSource.of(Path.of("talk.srt"));
      var sink = MediaSink.of(Path.of("talk.vtt"))) {
     var cues = Subtitles.read(source);
     Subtitles.write(cues, SubtitleMarkup.SUBRIP, ContainerFormat.WEBVTT, sink);
+    sink.finish();
 }
 ```
 
@@ -442,7 +444,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 ### I/O and runtime
 
 - A source read from an `InputStream` keeps 16 MiB in memory, then spills to an encrypted temporary file.
-- With `StreamSourceOptions.memoryOnly()`, a read past the memory budget fails with a `MediaException.Io` caused by `MemoryBudgetExceededException`.
+- With `StreamSourceOptions.memoryOnly()`, a read past the memory budget fails with a `MemoryBudgetExceededException`, an `IOException`.
 - An HTTP server without range support gives a forward-only source.
 - Image work uses a shared pool of helper threads; `-Dsmalt.threads=N` caps it, and `1` runs on the calling thread.
 - On Windows the SIMD kernels are opt-in with `-Dsmalt.simd=true` ([JDK-8365196](https://bugs.openjdk.org/browse/JDK-8365196)).

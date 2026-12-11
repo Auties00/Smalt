@@ -54,6 +54,7 @@ try (var source = MediaSource.of(Path.of("talk.mp4"));
         writer.write(frame.picture());
     }
     writer.finish();
+    sink.finish();
 }
 ```
 

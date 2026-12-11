@@ -216,7 +216,7 @@ public final class DashDemuxer implements Demuxer {
             this.live = new LiveState(text, context, manifest, options, dashOptions, inner);
             try {
                 live.start(streams, descriptors, streamOffsets);
-            } catch (RuntimeException exception) {
+            } catch (IOException | InterruptedException | RuntimeException exception) {
                 closeAll(streams);
                 throw exception;
             }
@@ -234,7 +234,7 @@ public final class DashDemuxer implements Demuxer {
                         streamOffsets.add(representation.offsetMicros());
                     }
                 }
-            } catch (RuntimeException exception) {
+            } catch (IOException | InterruptedException | RuntimeException exception) {
                 closeAll(streams);
                 throw exception;
             }
@@ -488,7 +488,7 @@ public final class DashDemuxer implements Demuxer {
                 demuxer = Containers.openDemuxer(source, inner);
             }
             return new Opened(demuxer, List.of(source));
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             source.close();
             throw exception;
         }

@@ -509,7 +509,7 @@ public final class ReaderAsserts {
                 body.run();
             } catch (AssertionFailedError | MultipleFailuresError failure) {
                 failures.add(failure);
-            } catch (RuntimeException | StackOverflowError failure) {
+            } catch (IOException | RuntimeException | StackOverflowError failure) {
                 failures.add(new AssertionFailedError(behavior + ": " + failure, failure));
             }
         }
@@ -611,7 +611,7 @@ public final class ReaderAsserts {
                 for (var frame = reader.read(); frame != null; frame = reader.read()) {
                     lines.add(lines.size() + " " + frameLine(frame));
                 }
-            } catch (RuntimeException | StackOverflowError failure) {
+            } catch (IOException | RuntimeException | StackOverflowError failure) {
                 return new Decoded(header, lines, lines, failure);
             }
             return new Decoded(header, lines, lines, null);
@@ -652,7 +652,7 @@ public final class ReaderAsserts {
                     exact.add(index + " frames=" + frames + " crc=" + "%08x".formatted(bits.getValue()));
                     golden.add(index + " frames=" + frames + " crc16=" + "%08x".formatted(rounded.getValue()));
                 }
-            } catch (RuntimeException | StackOverflowError failure) {
+            } catch (IOException | RuntimeException | StackOverflowError failure) {
                 return new Decoded(header, exact, golden, failure);
             }
             return new Decoded(header, exact, golden, null);

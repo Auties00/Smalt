@@ -319,7 +319,7 @@ public final class ImageDecoderAsserts {
                             + Dumps.firstDifference(reference, text));
                 }
                 return null;
-            } catch (MediaException failure) {
+            } catch (IOException | MediaException failure) {
                 if (Behaviors.isCleanFault(failure)) {
                     return null;
                 }
@@ -343,7 +343,7 @@ public final class ImageDecoderAsserts {
                 body.run();
             } catch (AssertionFailedError | MultipleFailuresError failure) {
                 failures.add(failure);
-            } catch (RuntimeException | StackOverflowError failure) {
+            } catch (IOException | RuntimeException | StackOverflowError failure) {
                 failures.add(new AssertionFailedError(behavior + ": " + failure, failure));
             }
         }

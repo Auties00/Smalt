@@ -456,7 +456,7 @@ final class ImageTranscode {
                     written++;
                 }
                 writer.finish();
-            } catch (RuntimeException failure) {
+            } catch (IOException | InterruptedException | RuntimeException failure) {
                 if (sink.exceeded) {
                     return new AnimationAttempt(null, ops.outputWidth(), ops.outputHeight(), written, sink.reached);
                 }

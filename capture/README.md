@@ -253,6 +253,7 @@ try (var session = AudioDevices.openCapture(microphone);
         frames += chunk.frames();
     }
     writer.finish();
+    output.finish();
 }
 ```
 
@@ -273,6 +274,7 @@ try (var loopback = AudioDevices.openLoopback(speakers);
         frames += chunk.frames();
     }
     writer.finish();
+    output.finish();
 }
 ```
 

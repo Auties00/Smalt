@@ -590,7 +590,7 @@ final class Presentation implements AutoCloseable {
             for (var event : options.events()) {
                 addEvent(event);
             }
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             close();
             throw exception;
         }

@@ -551,7 +551,7 @@ final class MatroskaTimeline implements AutoCloseable {
             } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
                 source.close();
                 return null;
-            } catch (RuntimeException | Error exception) {
+            } catch (IOException | InterruptedException | RuntimeException | Error exception) {
                 source.close();
                 throw exception;
             }
@@ -830,7 +830,7 @@ final class MatroskaTimeline implements AutoCloseable {
             }
             builder.closeAll();
             return null;
-        } catch (RuntimeException | Error exception) {
+        } catch (IOException | InterruptedException | RuntimeException | Error exception) {
             builder.closeAll();
             throw exception;
         }

@@ -461,7 +461,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
                             + "and media segments");
                 }
             }
-        } catch (RuntimeException exception) {
+        } catch (IOException | InterruptedException | RuntimeException exception) {
             for (var section : opened) {
                 HlsDemuxer.closeQuietly(section.demuxer(), section.resources());
             }

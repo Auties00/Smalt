@@ -460,7 +460,7 @@ public final class AvifFiles {
                     crop = region;
                 }
             }
-        } catch (RuntimeException | Error failure) {
+        } catch (IOException | InterruptedException | RuntimeException | Error failure) {
             if (embeddedProfile != null) {
                 embeddedProfile.cancel();
             }
