@@ -5,7 +5,6 @@ import com.github.auties00.smalt.internal.check.Checks;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Holds the settings of a {@link MediaSource} over an {@link InputStream}: how it keeps the bytes it
@@ -22,7 +21,7 @@ import java.util.function.Supplier;
  * the operating system even if the process dies.
  *
  * @see MediaSource#of(InputStream, long, StreamSourceOptions)
- * @see MediaSource#of(Supplier, long, StreamSourceOptions)
+ * @see MediaSource#of(StreamOpener, long, StreamSourceOptions)
  */
 public final class StreamSourceOptions {
     /**
